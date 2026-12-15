@@ -45,10 +45,20 @@
 // levelTypeOf(L).base and eTarget = eTargetOf(L). A Horde script is checked as its run phase (holdsim.runPartOf, against
 // levelgen.runCurve) plus its hold section: tools/holdsim.js validateHoldSection, runs 3, the D37 rules as errors (the run
 // phase's errors are reported once); the hold time is printed against the plan's 90 s for --type horde --to 60.
+// 1.7 (PLAN-1.7.0 2.3, the BOSS TOLL): a RUN / NIGHT level from GATE_RULES.generation.toll.from (to toll.to when set) ends
+// with two TOLL events ('MAX N | -M'); its road is toll.extend longer and it has two more gate events (shape check). Per TOLL
+// script it prints the printed pairs, the READER's count, pick and margin, and levelgen.lineR's lines in need3 units: the
+// READER (A refit, expected shop: T1 band 1.00-1.18), always MAX (FACE: T2a, it must stay under min((1 - d) x READER,
+// need3 - 0.02 x E_boss)), always minus, the side habits (hold left / hold right / stay on the side of the last classic pick)
+// and the position habits (MAX-then-minus / minus-then-MAX), classic gates read by the READER; T4 = the READER's pick at the
+// design line's count differs. Errors: a dead TOLL (no sizing fitted), a weak (0.3 H) line that clears the boss in the model
+// (T3w), and over at least TOLL_MIN_CELLS TOLL scripts: T2a misses over 10 %, always MAX or always minus reaching need3 on
+// over 1/3 of L20+ or 25 % of L30+ scripts (T2b), a side habit over 40 % of 40+ L20+ scripts (T2c; over 1/3 a warning: by
+// PLAN-AMENDMENTS M5 / M12 the 1/3 bar is pooled over seed sets and belongs to the gate tools).
 // Exit code 1 on any error.
 
-import { generateLevel, generateChunk, validateLevel, curve, runCurve, endlessParams, laneLabel, simulateEndless, endlessDesignMult, endlessPressure, endlessPoolPeaks, endlessPoolReserve, escortAux } from '../js/levelgen.js';
-import { LEVELS, GATE_RULES, LEAK_BANDS, BOSSES, WORLD, ZOMBIES, PICKUP_SCHEDULE, PICKUPS, WEAPONS, GEAR, TROOPS, bossIdOf, eBossOf, LEVEL_TYPES, levelTypeOf, eTargetOf, ESCORT_GEN } from '../js/data.js';
+import { generateLevel, generateChunk, validateLevel, curve, runCurve, endlessParams, laneLabel, simulateEndless, endlessDesignMult, endlessPressure, endlessPoolPeaks, endlessPoolReserve, escortAux, lineR, modeLines } from '../js/levelgen.js';
+import { LEVELS, GATE_RULES, LEAK_BANDS, BOSSES, WORLD, ZOMBIES, PICKUP_SCHEDULE, PICKUPS, WEAPONS, GEAR, TROOPS, bossIdOf, eBossOf, LEVEL_TYPES, levelTypeOf, eTargetOf, ESCORT_GEN, expectedRanksOf } from '../js/data.js';
 import { validateHoldSection, runPartOf } from './holdsim.js';
 import { escortBuild, escortRunPart } from '../js/escortgen.js';   // 1.5.0 (P3)
 import { validateChaseSection, chasePartOf } from './chasesim.js';
@@ -162,16 +172,20 @@ function parityCheck(where, script, res) {
 
 /** Contract checks of the generated script shape that level.js relies on (ARCH §6.16 / §8.7); r8: c = a run phase's runCurve. */
 function shapeCheck(where, script, L, c = curve(L)) {
-  if (script.length !== c.len) fail(where, `length ${script.length} ≠ curve ${c.len}`);
+  // 1.7: a TOLL level has two TOLL events after its classic gates and a road toll.extend longer (the boss moves with it)
+  const nToll = script.events.filter((e) => e.type === 'gates' && e.toll).length, want = tollLevel(L, script) ? 2 : 0;
+  const ext = want ? TOLL.extend[0] + TOLL.extend[1] : 0, len = c.len + ext;
+  if (nToll !== want) fail(where, `${nToll} TOLL events, want ${want}`);
+  if (script.length !== len) fail(where, `length ${script.length} ≠ curve ${c.len}${ext ? ` + ${ext} (TOLL)` : ''}`);
   if (script.roadSpeed !== c.v) fail(where, `roadSpeed ${script.roadSpeed} ≠ curve ${c.v}`);
   if (script.eBoss !== c.eBoss) fail(where, `eBoss ${script.eBoss} ≠ curve ${c.eBoss}`);
   if (!Array.isArray(script.expected) || script.expected.length < 2) fail(where, 'expected[] not filled');
   else if (script.expected[0].at !== 0) fail(where, `expected[] must start at 0 (starts at ${script.expected[0].at})`);
   const gates = countType(script, 'gates');
-  if (gates !== c.gates) fail(where, `${gates} gate events, curve says ${c.gates}`);
+  if (gates !== c.gates + want) fail(where, `${gates} gate events, curve says ${c.gates}${want ? ' + 2 TOLL' : ''}`);
   const boss = script.events.filter((e) => e.type === 'boss');
-  if (boss.length !== 1 || boss[0].at !== c.len || boss[0].archetype !== c.bossId || boss[0].hp !== c.bossHp) {
-    fail(where, `boss event mismatch (want ${c.bossId} hp ${c.bossHp} @${c.len})`);
+  if (boss.length !== 1 || boss[0].at !== len || boss[0].archetype !== c.bossId || boss[0].hp !== c.bossHp) {
+    fail(where, `boss event mismatch (want ${c.bossId} hp ${c.bossHp} @${len})`);
   }
   for (let i = 0; i < script.events.length; i++) {
     const ev = script.events[i];
@@ -249,6 +263,13 @@ function runLevel(L, k = OPT.seeds[0]) {
     shapeCheck(where, script, gL, c);
     parityCheck(where, script, res);
   }
+  // 1.7: the TOLL lines of a RUN / NIGHT script (T3w and a dead TOLL fail the script; the population checks run in main)
+  const toll = !authored && type.base === 'standard' ? tollStats(full, res, gL) : null;
+  if (toll) {
+    tollRows.push(toll);
+    if (toll.dead) fail(where, 'a TOLL is dead (no sizing fitted)');
+    if (toll.weakWin) fail(where, `T3w: the weak (0.3·H) line ends at ${Math.round(res.cautiousFinal)} and clears the boss in the model`);
+  }
   if (!authored && k === OPT.seeds[0]) {
     // determinism: same (L, seed, base) → identical JSON; the run seed actually matters
     const again = JSON.stringify(generateLevel(gL, seed, type.base));
@@ -274,11 +295,88 @@ function runLevel(L, k = OPT.seeds[0]) {
     errors: res.errors.slice(), warnings: res.warnings.slice(), ref: k === OPT.seeds[0], toolErrors: errorCount - errorsBefore,
     typeKey: type.key, base: type.base, hold: hold ? { eHold: hold.eHold, N: hold.N, rho: hold.rho, peakAlive: hold.peakAlive, exp: hold.lines.exp.max, r10: hold.lines.r10.max,
       passive: hold.passive.won, aimerR: hold.aimerR, human: hold.human, errors: hold.errors, warnings: hold.warnings, ms: hold.ms } : null,
-    escort: esc,
+    escort: esc, toll,
     chase: chaseRes ? { idle: chaseRes.idle, design: chaseRes.design, wrecks: chaseRes.wrecks, sprints: chaseRes.sprints, planks: chaseRes.planks, sliceMs: chaseRes.sliceMs, errors: chaseRes.errors, warnings: chaseRes.warnings } : null,
   };
   report.levels.push(entry);
   return { entry, script, res };
+}
+
+// ---------------------------------------------------------------------------------------------
+// 1.7: the BOSS TOLL (PLAN-1.7.0 2.3) — per-script lines and the population targets
+// ---------------------------------------------------------------------------------------------
+
+const TOLL = GATE_RULES.generation.toll;
+/** Population checks (T2a / T2b / T2c) run over at least this many TOLL scripts (each L20+ / L30+ subset too). */
+const TOLL_MIN_CELLS = 20;
+const tollRows = [];
+/** Does level L (script: its run options) carry the two TOLLs? (levelgen.tollPlan for a campaign RUN / NIGHT script) */
+function tollLevel(L, script) { return !!TOLL && !script.run && levelTypeOf(L, null, ON).base === 'standard' && L >= TOLL.from && !(L > TOLL.to); }
+/** levelgen's piecewise-linear [[L, v], …] table (toll.d). */
+function lerpTable(t, L) {
+  let i = 0;
+  while (i < t.length - 1 && L > t[i + 1][0]) i++;
+  const a = t[i], b = t[Math.min(i + 1, t.length - 1)];
+  return L <= a[0] || a === b ? a[1] : a[1] + (b[1] - a[1]) * (L - a[0]) / (b[0] - a[0]);
+}
+/** One TOLL script's lines (R / need3) and events; null without TOLL events. */
+function tollStats(script, res, L) {
+  if (!script.events.some((e) => e.type === 'gates' && e.toll)) return null;
+  const rd = lineR(script, 'reader'), n3 = rd.need3, E = script.eBoss;
+  const line = (pol) => lineR(script, pol).R / n3;
+  const gates = rd.r.rows.filter((w) => w.kind === 'gate'), last = gates.filter((w) => !w.ev.toll).pop();
+  const exit = last ? (last.ev.lanes.length === 3 ? (last.lane === 2 ? 1 : 0) : last.lane) : 0;   // a triple's centre counts left
+  const design = modeLines(script, expectedRanksOf(L)).greedy.rows.filter((w) => w.kind === 'gate');
+  const t = { L, seed: script.seed, need3: n3, combo: script.toll ? script.toll.combo : -1, dead: !!(script.toll && script.toll.dead), weakWin: !!res.weakWin,
+    reader: rd.R / n3, face: line('face'), minh: line('minh'), holdL: line(() => 0), holdR: line(() => 1), stay: line(() => exit),
+    mxmi: line((ev, mi) => (ev.toll === 1 ? mi : 1 - mi)), mimx: line((ev, mi) => (ev.toll === 1 ? 1 - mi : mi)), events: [] };
+  t.t2a = !(t.face <= Math.min((1 - lerpTable(TOLL.d, L)) * t.reader, 1 - 0.02 * E / n3) + 1e-9);
+  for (let i = 0; i < gates.length; i++) {
+    const g = gates[i];
+    if (!g.ev.toll) continue;
+    const mi = g.ev.lanes[0].op === 'max' ? 0 : 1, N = g.ev.lanes[mi].value, M = g.ev.lanes[1 - mi].value, h = g.hits;
+    const pick = (C) => (Math.max(0, C - N - h) < M - h ? 'MAX' : 'minus');   // both lanes gain the same hits
+    t.events.push({ k: g.ev.toll, N, M, maxLeft: mi === 0, C: g.eBefore, pick: pick(g.eBefore), margin: Math.abs(Math.max(0, g.eBefore - N - h) - (M - h)) / g.eBefore,
+      D: design[i].eBefore, t4: pick(g.eBefore) !== pick(design[i].eBefore) });
+  }
+  return t;
+}
+/** "MAX 640 | -230" in lane order. */
+function tollPair(e) { return e.maxLeft ? `MAX ${e.N} | -${e.M}` : `-${e.M} | MAX ${e.N}`; }
+
+/** The TOLL table, the population summary and its errors (main, after the level summary). */
+function tollSummary() {
+  if (!tollRows.length) return;
+  const f3 = (x) => x.toFixed(3), share = (xs, k) => xs.filter((t) => t[k] >= 1).length / Math.max(1, xs.length);
+  out('');
+  out(`BOSS TOLL (PLAN-1.7.0 2.3): ${tollRows.length} TOLL script(s); lines in need3 units (READER = levelgen.lineR, A refit, expected shop); pattern 0 MAX,- / 1 -,MAX / 2 -,-`);
+  out(`${pad('L/seed', 11)}${pad('pat', 4)}${pad('TOLL 1 (READER count → pick, margin)', 46)}${pad('TOLL 2', 46)}${pad('READER', 8)}${pad('FACE', 7)}${pad('minus', 7)}${pad('holdL/R/stay', 19)}${pad('T4', 4)}status`);
+  for (const t of tollRows) {
+    const ev = t.events.map((e) => pad(`${tollPair(e)} (${Math.round(e.C)} → ${e.pick}, ${pct(e.margin)})`, 46)).join('');
+    const st = [t.reader >= 1 && t.reader <= 1.18 ? '' : 'T1 out', t.t2a ? 'T2a miss' : '', t.dead ? 'DEAD' : '', t.weakWin ? 'T3w WIN' : ''].filter(Boolean).join(', ') || 'ok';
+    out(`${pad(`L${t.L}/${t.seed}`, 11)}${pad(t.combo, 4)}${ev}${pad(f3(t.reader), 8)}${pad(f3(t.face), 7)}${pad(f3(t.minh), 7)}${pad(`${f3(t.holdL)}/${f3(t.holdR)}/${f3(t.stay)}`, 19)}${pad(t.events.map((e) => (e.t4 ? 1 : 0)).join(''), 4)}${st}`);
+  }
+  const n = tollRows.length, c20 = tollRows.filter((t) => t.L >= 20), c30 = tollRows.filter((t) => t.L >= 30), evs = tollRows.flatMap((t) => t.events);
+  const rd = tollRows.map((t) => t.reader).sort((a, b) => a - b), m = evs.map((e) => e.margin).sort((a, b) => a - b);
+  const T1 = tollRows.filter((t) => t.reader >= 1 && t.reader <= 1.18).length / n, T2a = tollRows.filter((t) => t.t2a).length / n, T4 = evs.filter((e) => e.t4).length / Math.max(1, evs.length);
+  out(`T1  READER in [1.00, 1.18] x need3: ${pct(T1)} (min ${f3(rd[0])}, median ${f3(rd[rd.length >> 1])}, max ${f3(rd[rd.length - 1])}); T2a FACE over its ceiling: ${pct(T2a)} (error over 10 %)`);
+  out(`T2b reach need3, L20+ (${c20.length}) / L30+ (${c30.length}): always MAX ${pct(share(c20, 'face'))} / ${pct(share(c30, 'face'))}, always minus ${pct(share(c20, 'minh'))} / ${pct(share(c30, 'minh'))} (errors over 1/3 / 25 %)`);
+  out(`T2c side habits, L20+: hold left ${pct(share(c20, 'holdL'))}, hold right ${pct(share(c20, 'holdR'))}, stay on the exit side ${pct(share(c20, 'stay'))} (errors over 40 % of ${2 * TOLL_MIN_CELLS}+ scripts, warnings over 1/3); position habits: MAX-then-minus ${pct(share(c20, 'mxmi'))}, minus-then-MAX ${pct(share(c20, 'mimx'))}`);
+  out(`T4  the READER's pick differs at the design line's count: ${pct(T4)} of ${evs.length} TOLL events; right-lane margin min ${pct(m[0])}, p10 ${pct(m[Math.floor(0.1 * (m.length - 1))])}, median ${pct(m[m.length >> 1])}; MAX printed ${Math.min(...evs.map((e) => e.N))}-${Math.max(...evs.map((e) => e.N))}, minus ${Math.min(...evs.map((e) => e.M))}-${Math.max(...evs.map((e) => e.M))}`);
+  out(`dead TOLLs ${tollRows.filter((t) => t.dead).length}, weak-line model wins ${tollRows.filter((t) => t.weakWin).length} (each an error of its script)`);
+  if (n < TOLL_MIN_CELLS) { out(`(population checks need ${TOLL_MIN_CELLS} TOLL scripts: skipped)`); return; }
+  if (T2a > 0.1) fail('TOLL', `T2a: always MAX over its ceiling on ${pct(T2a)} of ${n} TOLL scripts (> 10 %)`);
+  for (const [xs, bar, tag] of [[c20, 1 / 3, 'L20+'], [c30, 0.25, 'L30+']]) {
+    if (xs.length < TOLL_MIN_CELLS) continue;
+    for (const k of ['face', 'minh']) if (share(xs, k) > bar + 1e-9) fail('TOLL', `T2b: always ${k === 'face' ? 'MAX' : 'minus'} reaches need3 on ${pct(share(xs, k))} of ${xs.length} ${tag} TOLL scripts (> ${pct(bar)})`);
+  }
+  // M12 (PLAN-AMENDMENTS M5): T2c is a pooled 1/3 bar (the gate tools); one run errs only over 40 % of at least 40 scripts (one
+  // L20-60 seed has 20, where 40 % is inside the noise), over 1/3 it warns
+  if (c20.length >= TOLL_MIN_CELLS) for (const k of ['holdL', 'holdR', 'stay']) {
+    const s = share(c20, k), msg = `T2c: side habit ${k} reaches need3 on ${pct(s)} of ${c20.length} L20+ TOLL scripts`;
+    if (s > 0.4 + 1e-9 && c20.length >= 2 * TOLL_MIN_CELLS) fail('TOLL', `${msg} (> 40 %)`);
+    else if (s > 1 / 3 + 1e-9) { warningCount++; out(`warning: ${msg} (> 1/3: the pooled bar is the gate tools'; an error only over 40 % of ${2 * TOLL_MIN_CELLS}+ scripts)`); }
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -398,6 +496,7 @@ function printLevelDetail(e) {
     const flagged = e.warnings.some((msg) => msg.indexOf(`${w.kind} @${w.at} (`) === 0 && msg.indexOf('expected leak') !== -1);
     out(`   ${pad(w.kind, 6)}@${lpad(w.at, 4)} → ${lpad(Math.round(w.contact), 4)} m  ${pad(w.pattern, 7)}${pad(units, 46)} hp ${pad(hp, 26)} leak ${lpad(round1(w.leak * 100), 5)} %${flagged ? ' !' : '  '} bites ${lpad(round1(w.bites), 4)}  E ${lpad(Math.round(w.eBefore), 4)} → ${lpad(Math.round(w.eAfter), 4)}`);
   }
+  if (e.toll) for (const t of e.toll.events) out(`   TOLL ${t.k}: ${tollPair(t)}  READER ${Math.round(t.C)} → ${t.pick} (margin ${pct(t.margin)}), design ${Math.round(t.D)} → ${t.t4 ? (t.pick === 'MAX' ? 'minus' : 'MAX') : t.pick}`);
   if (OPT.verbose) for (let i = 0; i < e.trace.length; i++) out(`   · ${lpad(Math.round(e.trace[i].at), 5)} m  E ${lpad(e.trace[i].e, 4)}  ${e.trace[i].note}`);
   for (let i = 0; i < e.warnings.length; i++) out(`   warning: ${e.warnings[i]}`);
   for (let i = 0; i < e.errors.length; i++) out(`   ERROR: ${e.errors[i]}`);
@@ -646,6 +745,7 @@ function main() {
   printSummaryHeader();
   for (let i = 0; i < entries.length; i++) printSummaryRow(entries[i]);
   out('(gates p/s/t = pair/single/triple layouts; red = events with a − or ÷ lane; item = special lanes; grd = guarded events; weak/caut = the survivability line in % of E_boss, L1: Σ EV greedy; no-steer = the squad that never steers — centre lane, full intake, fresh profile — in % of E_boss, warned above GATE_RULES.generation.noSteerMax, round-3 QA LVL-22)');
+  tollSummary();
   // QA LVL-30: openers vary — never the same values on consecutive levels, no opener on more than 30 % of the levels (reference seed;
   // r8: the campaign generator's levels — a Horde run phase is a short run of its own)
   const std = refEntries.filter((e) => e.base !== 'horde');

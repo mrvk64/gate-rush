@@ -1,0 +1,59 @@
+GATE RUSH 1.7.0 - OWNER FEEL-CHECK PREVIEW (round 11, part A, PLAN-AMENDMENTS M1). Package note; copy to docs/build/r11/ at P4.
+==========================================================================================================================
+Built 2026-11-18 from r11-170 ea575cd (= 744d128 + P2 dd06b55 + P1a ea575cd). Uncalibrated: the TOLLs are sized by the node
+model (P1b / P1c calibration and balance come only after the owner's go). NOT published.
+
+OUTPUT
+  E:/Temp/claude/r11build/preview-owner   the page to publish: artifact.html (seeded, <title> "Gate Rush 1.7 preview") + js/*.js (31)
+                                          + css/game.css = 33 files (the rest of the folder is the git archive, as in round 10)
+  E:/Temp/claude/r11build/preview         the same page without the seed (PREVIEW-COMMIT.txt = ea575cd)
+  Rebuild: bash harness/r11/preview/mkpreview.sh r11-170   (save: node harness/r11/preview/mkowner160.mjs <repo> 744d128)
+
+THE SEEDED SAVE (harness/r11/preview/owner-160.json; written only when the page's own storage is empty, so progress stays)
+  Built with 1.6.0's own save.js / data.js: v2, 18,450 coins, every shop line rank 10, frontier L45, L1-44 cleared in their
+  1.6.0 types (3 stars; 2 on L7, 14, 21, 28, 35, 42 as round 10's save; bests agree with the stars), every 1.6.0 lesson,
+  briefing and Field Guide row seen and read, HARD unlocked (L30) with the HARD UNLOCKED card already seen. Not seen: the
+  BOSS TOLL hint and its Field Guide row (1.6.0 has neither), so the owner meets both at the first TOLL.
+
+CHECKS (evidence in this folder)
+  smoke/           tools/smoke.js --scenario all on r11-170: CLEAN, 0 page / console errors, HOME tap -> title.
+  sanity/          reader17 / face17, rank 10, seed 0 (1000 + L), High, harness clock (sanity.txt has the traces):
+                   every run: 14 classic gate events, TOLL 1 70 m after the last one, TOLL 2 60 m later, boss at the road end
+                   (1530 m). Lane rule held on every pass (MAX: min(count, printed); minus: count - printed; both numbers
+                   move +1 per hit).
+                   reader17 L46 RUN   "-320 | MAX 890", "MAX 580 | -290": 1038 > 1011 (MAX), 1011 > 845 (minus), both the
+                                      cheaper lane; won, 831 survivors = 1.15 x need3, 3 stars.
+                   face17 L46         same road, MAX twice: 1038 > 1011 > 704 (minus would leave 791); won, 0.93 x need3, 2 stars.
+                   reader17 L45 NIGHT "-220 | MAX 560", "-400 | MAX 680": arrived with 669, under both MAX numbers once
+                                      shot (669 > 664, then free); won, 648 = 0.91 x need3, 2 stars. The model expected
+                                      1.08 with (-, MAX): the engine reader is ~16 % under the model on this road (L46: ~8.5 %
+                                      over). check-P2 saw the same on F (L45/1045 669 in, 2 stars; L46/1146 too). For P1b.
+  shots/           360x640, read: L46 TOLL 1 by day "-320 | MAX 900" and L45 NIGHT TOLL 1 "-220 | MAX 570" at the armed
+                   line: MAX digits 22.0 px, MAX pill 20.0 / 19.9 px, minus digits 19.6 px (floor 18); clear by day and
+                   night; the hint pill shows on the first TOLL.
+  owner/           the real export once in Chrome, artifact shell, empty profile, 412x915 (ownercheck.mjs): 9/9 PASS -
+                   seed loads untouched, title with no HARD card, "LEVEL 45 · ★★★ at 713 survivors", PLAY HARD shown;
+                   a tap on PLAY starts L45 NIGHT (seed 1045, two TOLLs before the boss); on the real-time loop the first
+                   TOLL appears 111 s in with the BOSS TOLL hint; TOLL 1 passed by the rule (test steer took the minus:
+                   800 > 704, MAX would leave 570); 0 errors. (The hint stays unmarked here: a test steer is not a
+                   trusted touch, by design.)
+
+NOTES FOR THE MAIN SESSION
+  - L45 is the owner's first level in this save, and on its first try (seed 1045) the TOLLs barely cost a perfect bot and
+    3 stars stay out of reach (0.91 x need3). Retries use other seeds (1145 3-starred on F). L46 shows the intended bite.
+    Say so when handing the preview over, so the owner does not judge the toll on L45 alone.
+  - The title shows v1.6.0 (the version bump is the release's job).
+  - Frame time was not measured here (screenshots stall the compositor); P2's probe stands (7.2 ms worst after the first TOLL).
+
+OWNER TIPS (plain words)
+  TOLL levels are the run and night levels from 16 on. From the save's L45: 45 (night), 46, 50, 51, 53 (night), 55, 56,
+  58 (night), 60 (night); 47-49, 52, 54, 57, 59 (horde, escort, chase) have none. Older ones replay from LEVELS: 16, 17, 20,
+  21, 25, 26, 30, 31, 35, 36, 38, 40, 41 (21 and 35 have 2 stars in the save).
+  What happens: right after the last normal gate come two toll gates, then the boss. Each is a grey "MAX N" (dark MAX tag)
+  beside a red "-M". MAX cuts your squad down to N (free if you have fewer); red takes M. Take the one that costs less:
+  your count minus MAX against the red number. Shooting a lane helps it (+1 per hit), so read the numbers when you commit.
+  What to judge: can you read both numbers and do the subtraction in time, by day and at night? Do two "paying" gates
+  before every boss feel fair, or annoying? 3 stars on these levels should now take near-perfect play (2 for good play).
+  This build is not tuned yet: on L45's first try the tolls may cost you little and 3 stars may be out of reach; that is
+  the calibration step's job, so tell us how it felt rather than the stars. Levels are about 11 s longer. HARD is
+  unchanged on toll gates. The page keeps its own progress; your real game save is not touched.

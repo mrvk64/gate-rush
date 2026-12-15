@@ -806,6 +806,7 @@ export class Squad {
     else if (op === '-') after = before - Math.abs(value);
     else if (op === 'x') after = before * value;
     else if (op === '/') { if (value > 0) after = Math.ceil(before / value); }
+    else if (op === 'max') after = Math.min(before, value);    // 1.7 TOLL
     after = clamp(Math.round(after), 1, SQUAD.countCap);           // "a gate never takes C below 1"
     if (after > before) this.addSoldiers(after - before, 'gate', originX, originZ);
     else this.setCount(after, 'gate');

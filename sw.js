@@ -50,9 +50,11 @@
 //            REPAIRING feedback; 31 modules). v9 shipped in the 1.4.0 dist/.
 //   v10 → v11: release 1.6.0 (round 10: HARD mode, Hulk Twins lane lever, harder HORDE holds from L31, escort loss notice,
 //            chase SURGE! pill; 31 modules). v10 shipped in the 1.5.0 dist/.
+//   v11 → v12: release 1.7.0 (round 11: the BOSS TOLL, two toll gate pairs before the boss on RUN / NIGHT levels from L16;
+//            31 modules). v11 shipped in the 1.6.0 dist/.
 'use strict';
 
-const VERSION = 'v11';
+const VERSION = 'v12';
 const APP_CACHE = 'gaterush-' + VERSION;          // §15.4 cache names gaterush-<VERSION> / gaterush-cdn-<VERSION>
 const CDN_CACHE = 'gaterush-cdn-' + VERSION;
 const CACHE_PREFIX = 'gaterush-';

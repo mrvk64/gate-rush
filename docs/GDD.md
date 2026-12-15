@@ -732,3 +732,78 @@ P3 HARD, P4 integration).
   with others, and a FUSE that bites alone is a 1.7 design question.
 - **Waits for 1.6.1 / 1.7.** See the known-issues list in docs/build/r10-release.md (trade-off gates, Twins sweeper, hold cost,
   early chases at rank 10).
+
+## 21. Round 11 (release 1.7.0): BOSS TOLL
+
+The values are in `js/data.js` (GATE_RULES.generation.toll and .trade, GATE_RULES.glyph.pill / pillLift, GATE_RULES.colors.toll,
+BOSSES.tollRef, HINTS.toll and the Field Guide rows 'gate.toll' and 'mode.hard'); the design is the round-11 plan PLAN-1.7.0 (design C
+as fixed by its checker, "variant F", with the required changes R1-R6) and its amendments M1-M16 (kept with the build evidence, not in
+the repo); the package notes are docs/build/r11/ (P2 engine, P1a generator, the feel-check preview, P3 small items, P1bc calibration
+and balance, P4 integration).
+
+- **Why.** The owner plays at about L45 with every shop line at rank 10 and found normal mode too easy: in the node model a perfect
+  gate reader reached the boss with 1.40-1.44x the 3-star squad (need3) at the median on 1.6.0. Round 10's trade-off gates worked in
+  proportion and could not take that away (§20). A TOLL is convex: it costs nothing below its MAX and more the further the squad is
+  above it, right before the boss, so it removes the surplus a perfect player builds and never lifts anyone (it only takes).
+- **Where.** Every RUN and NIGHT level from L16, with no last level (P1a proved L61-120 and L250-300): 22 of L16-60, 6 of them NIGHT.
+  Not L1-15, HORDE (run phases included), CHASE, ESCORT or endless; their scripts are identical to 1.6.0.
+- **Placement (D3).** TOLL 1 is 70 m after the last classic gate's arrival, TOLL 2 60 m after TOLL 1. The road grows 130 m (about
+  11 s) and the boss stands at the new road end. Every classic gate stays where it was.
+- **The pair.** "MAX N | -M". The MAX lane is a grey panel that prints the digits only, under a dark slate "MAX" tag; the minus lane
+  is a normal red "-M". MAX: count = min(count, N + hits), free below N. Minus: count - (M - hits), with M at least the shot window's
+  capacity + 6, so it never flips blue. Every hit makes a lane 1 cheaper (MAX up by 1, the red
+  number down by 1), so the numbers on the panels decide at any moment: take MAX when
+  count - MAX is less than the minus. A TOLL never adds a soldier. A MAX lane never takes the classic gold MAX state and pays the
+  normal pass coins.
+- **Patterns.** The perfect reader's right lanes at (TOLL 1, TOLL 2) are pattern 0 (MAX, -), 1 (-, MAX) or 2 (-, -); never
+  (MAX, MAX). The cycle 0, 1, 2, 1, 0 walks the RUN / NIGHT levels from L16 and moves one step per retry seed (1000 + L + 100 x
+  fails), so a retry gets another pattern. Which side MAX stands on is drawn per TOLL.
+- **Sizing.** The classic road is built first with the TOLLs as free placeholders, so its gates come out as in 1.6.0. Then the
+  generator sizes the four numbers against node-model lines:
+  - the READER (perfect reads) lands at tau x need3, tau drawn in [1.04, 1.13];
+  - FACE (always MAX, the bigger printed number on nearly every TOLL) stays under min((1 - d) x READER, need3 - 0.02 E_boss) -
+    0.03 need3, with d 0.08 at L16, 0.10 at L20 and 0.12 from L30;
+  - every READER pick beats the other lane by at least 10 % of its count;
+  - always taking the minus stays under 0.98 need3 on patterns 0 and 1;
+  - the design line (a typical player: 0.75 of perfect intake, reads a TOLL right at its own count) keeps at least 0.855 E_boss,
+    and where it can its right lane differs from the READER's (T4).
+  A scan and up to four refining passes per pattern; fallbacks: the easier landing, then 1.02, then the other patterns. A TOLL where
+  nothing fits ("dead": a free MAX) counts against the attempt and is a validator error. MAX may print 4 digits on TOLL lanes only
+  (up to 9999); every other lane keeps 999.
+- **Stars and coins (D1).** Three stars on L16+ RUN / NIGHT need near-perfect play; a typical player mostly earns 2. Earned stars are
+  kept. Players still buying ranks keep the shop pace (M2): each expected-shop step comes at most one level later on L16-35 and rank
+  10 at L30 instead of L29, inside the 2-level bar, so no coins were moved.
+- **Boss relief on TOLL levels (M11).** The TOLL lands a typical player at about 0.86-0.93 E_boss on purpose, and 1.6.0's boss
+  punished that a second time (the under-curve HP floor and the fading extra enrage seconds): a typical bot's clears on L55 and on
+  L60N fell to 4 of 16 each, against 1.6.0's 12. On a level with TOLLs those two boss rules now take 0.9 E_boss (BOSSES.tollRef) as
+  the curve; nothing else in the boss changes, and HARD gets the same rule. levelgen's boss model does not mirror it
+  (ARCHITECTURE.md §20), so no script changed.
+- **Teaching.** The first TOLL MAX lane a player ever sees holds the BOSS TOLL hint ("MAX CUTS YOUR SQUAD DOWN TO IT. PAY THE ONE
+  THAT COSTS LESS") with the lesson slow-mo; a save already past L16 meets it at its next TOLL. Field Guide rows: BOSS TOLL (from
+  L16) and, new in 1.7, HARD (from L30).
+- **Feel.** A MAX pass that cuts the count plays the full pass-down sound and shows the loss ("-n", red vignette); a free MAX pass is
+  neutral. Taking either TOLL lane never costs the no-red-loss score bonus (+500). A 4-digit MAX fills the panel width (18.8 px at
+  360x640, against 22.0 px for 3 digits).
+- **HARD (D4).** No TOLL change under HARD: TIGHT changes '+' caps and 'x' steps only, and no other modifier reads a gate.
+- **Escort results line.** "Delivered 12 of 14 — lost 2" never starts a line with a number, and on portrait phones it shrinks to one
+  line in the game's font.
+- **How it plays (engine bots, rank 10; P1c's 64 runs on L20-L60N unless named).** A perfect reader clears 64 / 64 with 3 stars on 61
+  (row medians 1.057-1.133 x need3); always-MAX clears 64 / 64 with 3 stars on 4; always-minus earns 3 stars on 11, holding one side
+  on 6; hands-off bots 0 clears in 480 runs (both shops, 6-try retry streaks). A typical bot on L50 + L55 + L58N + L60N clears 50 / 64
+  against 1.6.0's 48 / 64 (27 / 32 against 26 / 32 on fresh seeds); its 3 stars fall (0 / 56 against 19 / 56), as D1 intends. The
+  digest's typical steerer at the expected shop clears 58 of 66 RUN / NIGHT L16-60 rows (1.6.0: 61).
+- **HARD, all four mods (M14)** (L30 / L45N / L46 / L60N, 16 seeds each): a perfect reader clears 43 / 64 (1.6.0: 31 / 64), just over
+  the 40-65 % band; a typical player 0 / 64 on both releases, careless and idle bots 0. Shipped as built: HARD stays normal mode plus
+  the printed modifiers, against the same boss (relief included). IRON falls to about 1 in 10 clears (1.6.0: about half): the TOLL
+  caps the squad near need3 and HARD then costs survivors. TIGHT alone now costs about 2 % of the squad on L45N (1.6.0: 21 %). If
+  all four feel too easy, THICK is the lever (5 / 10 points more zombie health on every level: 38 / 30 of 64); FUSE is not (4 to 6 s
+  instead of 3: 42 to 40 of 64).
+- **T2c is pooled (M5).** "Hold one side at both TOLLs" reaches need3 on about a quarter of levels by construction (the MAX sides are
+  independent draws), so its 1/3 bar is judged pooled over all measured seed sets (25.0 / 25.7 / 19.3 % at P1bc) with at most 40 %
+  in any one set; tools/validate-levels.js errors only over 40 % of at least 40 TOLL scripts in one run and warns over 1/3 (M12, M15).
+- **Owner decisions (2026-11-18).** Build the BOSS TOLL with an owner feel check first: yes. D1 (3 stars need near-perfect play):
+  yes. D3 (+130 m): yes. D2 (the byte raise to 3,240,000 / 1,010,000 after the cut order): yes, not used. Defaults for D4 (no TOLL
+  change under HARD), D5 (TOLLs past L60 as far as proven), D6 (no early-chase fix in 1.7) and D7 (a phone preview before release).
+  The owner played the uncalibrated feel-check preview and replied "go" on 2026-12-14 with no comments (M10).
+- **Waits for 1.7.1.** See the known-issues list in docs/build/r11-release.md (HARD all-mods, late dead TOLLs, past-L60 habits
+  and calibration, the 4-digit panel, early chases at rank 10).

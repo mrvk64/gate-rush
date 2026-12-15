@@ -217,8 +217,9 @@ export const GATE_RULES = deepFreeze({
     icon: 0.95,                          // op glyph (+ −) height (m; round-2 QA GAT-7: 0.7 read as a small grey mark); also the MAX letters / pill size
     opMultDiv: 1.05,                     // extra: × and ÷ op glyph height (m) — the ÷ dots must survive at decision distance
     badgeLift: 0.5,                      // extra: MAX letters / gold pill centred this far above the panel top (m), clear of the frame bar
+    pill: 1.5, pillLift: 0.9,            // 1.7 TOLL: the "MAX" pill's letters (m) and centre above the panel top
     pop: 0.28, popTime: 0.12,            // scale 1 + 0.28·decay over 120 ms per hit
-    fit: 0.9,                            // extra: value text never wider than 90 % of the panel (triples shrink the text)
+    fit: 0.9,                            // extra: value text ≤ 90 % of the panel (triples shrink); TOLL MAX lanes 100 %
     // round-3 FTUE (moved from gates.js DATA-MISSING by the round-3 verifier): while a gate's text block overlaps the count
     // label's plate on screen, its op + digit glyphs fade out over labelYieldS (s, ctx.time.elapsed); both extents × labelYieldMargin
     labelYieldS: 0.1, labelYieldMargin: 1.1,
@@ -275,6 +276,7 @@ export const GATE_RULES = deepFreeze({
     sprint: { tint: 0x1FD6C4, frame: 0x129E90 },   // 1.5.0 chase: the » SPRINT gate (teal, arrow top) and the PLANK gate (wood amber, flat top)
     wall:  { tint: 0xD9973A, frame: 0xA0661F },
     max: 0xFFD166,
+    toll: 0x334155,                      // 1.7 TOLL pill
   },
   generation: {
     layoutWeights: { early: { pair: 85, single: 15, triple: 0 }, mid: { pair: 72, single: 8, triple: 20 }, tripleFromLevel: 8 },  // L4–7: triple weight folded into pair
@@ -333,6 +335,10 @@ export const GATE_RULES = deepFreeze({
     // weak (0.3·H) line toward ≥ cautiousTarget·E_boss; weights of each excess in the per-gate selection error (ln units)
     lineGuards: { maxTarget: 1.3, maxWeight: 5, cautiousTarget: 0.3, cautiousWeight: 0.3 },
     faceItem: { mult: 1.15, add: 2 },     // the design / weak lines value a special lane at E·mult + add (≈ 15 % of the squad; the smoke bot agrees)
+    // 1.7 BOSS TOLL (levelgen tollSize)
+    toll: { from: 16, extend: [70, 60], tau: [1.04, 1.13], d: [[16, 0.08], [20, 0.1], [30, 0.12]], faceMargin: 0.03, delta: 0.1, cycle: [0, 1, 2, 1, 0], designFloor: 0.855, evFraction: 0.85, mSlack: 6, maxValue: 9999, weakCap: [[16, 0.5], [60, 0.5], [120, 0.65], [250, 0.7]] },
+    // 1.7 READER model (A refit)
+    trade: { bite: 1.7, effR: 0.8, loss: { def: 0.0012, spitterQueen: 0.00397, juggernaut: 0.00868, colossus: 0.000865, colossusPrime: 0.000865, hulkTwins: 0.00392 } },
     secondSlotMaxErr: 0.15,               // QA LVL-30: the second gate keeps its best bag roll unless its selection error (ln units) exceeds this
     noSteerPenalty: 2,                    // round-3 QA LVL-22: attempt-score cost (ln units) of a no-steer line above noSteerMax
   },
@@ -569,6 +575,7 @@ export const BOSSES = deepFreeze({
     // r8: tAt { L: t } overrides t (D17); effStatic multiplies the floor at the spawn of a run without its counted gate decisions
     // (LEVELS.curve.assist) and for bossOutcome's fixed lines (D18 / A2) — 1.0: the P1 audit fixed the sniper's cap instead
     under: { fromLevel: 3, t: 11.5, tAt: { 3: 9.5, 5: 10.5 }, k: 3, minRatio: 0.3, tFrom: 60, tPer: 0.005, tCap: 12.5, effStatic: 1.0 } },   // r8v2: t rises past L60
+  tollRef: 0.9,   // 1.7 (M11): a TOLL level's under-curve floor and enrage extra use tollRef·E_boss as the curve
   milestoneMult: 1.25,
   milestones: [5, 10, 15, 20, 25, 30],
   hpRound: 50,
@@ -2973,7 +2980,7 @@ export const ESCORT_TEXT = deepFreeze({
     escort: {
       checkpoint: 'CHECKPOINT', safeZone: 'SAFE ZONE', gauntlet: 'GAUNTLET!', safeAhead: 'SAFE ZONE AHEAD', start: 'GET THEM HOME',
       plate: 'PLATE', plus: (n) => `+${n} PLATE${n === 1 ? '' : 'S'}`, minus: (n) => `−${n}`, lost: (n) => `LOST ${n}`,
-      roll: (a, b, n) => `${a} → ${b} (+${n})`, delivered: (d, t) => `Delivered ${d} of${ESC_NB}${t}${ESC_DASH} lost${ESC_NB}${t - d}`,
+      roll: (a, b, n) => `${a} → ${b} (+${n})`, delivered: (d, t) => `Delivered${ESC_NB}${d} of${ESC_NB}${t}${ESC_DASH} lost${ESC_NB}${t - d}`,
     },
   },
   codex: {
@@ -3339,6 +3346,7 @@ export const HINTS = deepFreeze({
   // round 2: '… OR SHOOT THE RED ONE BLUE' named one red lane where both are red (and a ÷ only climbs to ×1): 'cancel' is
   // the div lesson's word for both; level takes the caption down once a lane stops hurting (a − flipped, a ÷ at ×1)
   lesser: `BOTH LANES HURT${DASH} TAKE THE SMALLER LOSS, OR SHOOT ONE TO CANCEL IT`,
+  toll: `BOSS TOLL${DASH} MAX CUTS YOUR SQUAD DOWN TO IT. PAY THE ONE THAT COSTS LESS`,
   // r7 (lead decision): the first special delivered on a generated level, the moment the squad marker reaches its gold
   // diamond on the progress bar (the tester read them as checkpoints). Words, not the ◆ glyph: neither game font serves
   // U+25C6 (a fallback-font lookup is a first-show hitch, the round-1 ☠ lesson)
@@ -3404,6 +3412,8 @@ for (const a of CODEX_BOSSES) { const i = BOSSES.rotation.indexOf(a); if (i >= 0
 // r8 (P1T): the kit items on the 1.4.0 map: the crate from the Horde debut, the KITS ×2 lane from kitsLaneFrom
 codexUnlock['item.kit'] = LEVEL_TYPES.horde.debut;
 codexUnlock['item.kit2'] = nextLevelOfType('horde', HORDE_GEN.run.kitsLaneFrom, { horde: true });
+codexUnlock['gate.toll'] = 16;   // 1.7
+codexUnlock['mode.hard'] = HARD.unlock;
 const codexLegacy = {
   'ctl.steer': ['steer'], 'ctl.fire': ['fire'], 'gate.plus': ['shoot', 'more'], 'gate.minus': ['red'], 'gate.mult': ['x2', 'tryx2'],
   'gate.div': ['div'], 'gate.single': ['single'], 'pickup.crate': ['crate'], 'zombie.walker': ['bite'], 'zombie.brute': ['brute'],
@@ -3413,13 +3423,13 @@ for (const k in CODEX_ITEMS) for (const id of CODEX_ITEMS[k]) codexLegacy[id] = 
 export const CODEX = deepFreeze({
   sections: [
     { id: 'controls', ids: ['ctl.steer', 'ctl.fire', 'ctl.pause', 'ctl.mute'] },
-    { id: 'gates', ids: ['gate.plus', 'gate.max', 'gate.minus', 'gate.mult', 'gate.div', 'gate.zero', 'gate.item', 'gate.single', 'gate.guards'] },
+    { id: 'gates', ids: ['gate.plus', 'gate.max', 'gate.minus', 'gate.mult', 'gate.div', 'gate.zero', 'gate.item', 'gate.single', 'gate.guards', 'gate.toll'] },
     { id: 'pickups', ids: ['pickup.crate', 'pickup.coins', 'coins', 'pickup.duplicate', 'item.kit', 'item.kit2'] },
     { id: 'weapons', ids: CODEX_ITEMS.weapons.slice() },
     { id: 'gear', ids: CODEX_ITEMS.gear.slice() },
     { id: 'troops', ids: CODEX_ITEMS.troops.slice() },
     { id: 'zombies', ids: ZOMBIES.common.types.map((t) => 'zombie.' + t) },
-    { id: 'bosses', ids: CODEX_BOSSES.map((a) => 'boss.' + a).concat(['boss.valve']) },
+    { id: 'bosses', ids: CODEX_BOSSES.map((a) => 'boss.' + a).concat(['boss.valve', 'mode.hard']) },   // HARD: the skull icon
     { id: 'hud', ids: ['hud.progress', 'hud.bossbar', 'hud.stars', 'hud.fire', 'hud.shield', 'hud.pills'] },
     ...textList('codex', 'sections'),
   ],
@@ -3492,6 +3502,7 @@ const CODEX_STRINGS = {
     'gate.item': { name: 'PURPLE GATE', line: 'Gives the special it shows. It cannot be shot: take it, or the gate beside it.' },
     'gate.single': { name: 'SINGLE GATE', line: 'Spans the whole road: no way around it. Shoot a red one down before you reach it.' },   // r7 fix: HINTS.single's verb
     'gate.guards': { name: 'GUARDS', line: `${GR.generation.guards.min}–${GR.generation.guards.max} zombies stand ${WORLD.guardOffset} m in front of the richer gate.` },
+    'gate.toll': { name: 'BOSS TOLL', line: 'MAX: a squad above it drops to it; below it, it is free. Compare your count minus MAX with the red number.' },
     // pickups
     'pickup.crate': { name: 'CRATE', line: `Opens after ${PICKUPS.crate.hitsToOpen} hits or a touch and gives its special.` },
     'pickup.coins': { name: 'COIN LINE', line: `${PICKUPS.coinLine.count} coins in a row. A magnet pulls them in from ${numTxt(G.magnet.radius)} m.` },
@@ -3551,6 +3562,7 @@ const CODEX_STRINGS = {
     'boss.hulkTwins': { name: BOSS_ARCH.hulkTwins.name, line: `Two Hulks at ${pctOf(BOSS_ARCH.hulkTwins.hpSplit)} % HP each, one HP bar; the fight ends when both fall.` },
     'boss.colossusPrime': { name: BOSS_ARCH.colossusPrime.name, line: `A Colossus whose shield takes ${BOSS_ARCH.colossusPrime.shieldHits} hits.` },
     'boss.valve': { name: 'ENRAGE', line: `The clock beside the boss bar counts down: after ${BOSSES.valve.campaign.after} s of fight (${BOSSES.valve.campaign.afterMilestone} s on a finale; slow bosses may wait a bit longer) the boss walks in and eats more soldiers every second. Endless: ${BOSSES.valve.after} s, ${BOSSES.valve.perSec} a second.` },
+    'mode.hard': { name: 'HARD', line: `Opens after level ${HARD.unlock}: play a level from ${HARD.from} with up to ${HARD.mods.length} modifiers for more coins and a skull mark; all of them and ★★★ earn a gold IRON skull.` },
     // on screen (HUD)
     'hud.progress': { name: 'ROAD BAR', line: 'The road to the boss (the skull). Each gold diamond is a special ahead — a crate or a purple gate.' },
     'hud.bossbar': { name: 'BOSS BAR', line: `Ticks at ${P2_PCT} % and ${P3_PCT} % mark new phases: the bar turns orange, then pulses red in phase 3.` },

@@ -79,9 +79,9 @@ const HINT_WORD_RE = /\s+/;                             // words of a hint (\s i
 // r7 (teaching:0 D): the pill's 2 px rim by what the lesson is about — warn (it costs soldiers / dodge it), gain (it grows
 // the squad); the rest are info (no rim). Hint ids with a prefix match by prefix ('dodge.*', 'boss.<arch>.<n>')
 const HINT_TONE = Object.freeze({ red: 'warn', single: 'warn', bite: 'warn', brute: 'warn', spitter: 'warn', runner: 'warn',
-  crawler: 'warn', lesser: 'warn', 'boss.stomp': 'warn', more: 'gain', x2: 'gain', div: 'gain', tryx2: 'gain' });
+  crawler: 'warn', lesser: 'warn', toll: 'warn', 'boss.stomp': 'warn', more: 'gain', x2: 'gain', div: 'gain', tryx2: 'gain' });
 // r7 (teaching:0, lead decision): the core gate lessons get a brief slow-mo the first time they are on screen (JUICE.slowmo.lesson)
-const LESSON_SLOWMO = Object.freeze({ red: true, single: true, div: true });
+const LESSON_SLOWMO = Object.freeze({ red: true, single: true, div: true, toll: true });
 const HINT_BACK_OPTS = { hold: 0, until: null, event: -1 };   // reused: the options of a cut hint re-queued (_hideHintDom)
 // r7 (teaching:5): the FIELD GUIDE's entry ids in order, and their save keys ('seen:<id>' set by level at the first
 // encounter, 'read:<id>' set when the guide that showed it closes), built once; 'codex:v1' = the one-time migration ran
@@ -98,7 +98,7 @@ const CODEX_ICON = (() => {
     'ctl.steer': { k: 'key', t: '← →' }, 'ctl.fire': { k: 'key', t: 'SPACE' }, 'ctl.pause': { k: 'key', t: 'ESC' }, 'ctl.mute': { k: 'key', t: 'M' },
     'gate.plus': { k: 'gate', g: 'plus', t: '+5' }, 'gate.max': { k: 'gate', g: 'max', t: 'MAX' }, 'gate.minus': { k: 'gate', g: 'minus', t: '−8' },
     'gate.mult': { k: 'gate', g: 'mult', t: '×2' }, 'gate.div': { k: 'gate', g: 'div', t: '÷2' }, 'gate.zero': { k: 'gate', g: 'zero', t: '×1' },
-    'gate.item': { k: 'gate', g: 'item', t: '' }, 'gate.single': { k: 'gate', g: 'minus', t: '−N', wide: true },
+    'gate.item': { k: 'gate', g: 'item', t: '' }, 'gate.single': { k: 'gate', g: 'minus', t: '−N', wide: true }, 'gate.toll': { k: 'gate', g: 'zero', t: 'MAX' },
     'gate.guards': { k: 'zombie', z: 'walker', t: '' },
     'pickup.crate': { k: 'crate' }, 'pickup.coins': { k: 'item', id: 'coins' }, coins: { k: 'item', id: 'coins' },
     'pickup.duplicate': { k: 'item', id: 'coins' },
@@ -2292,6 +2292,7 @@ export class UI {
     // 1.6.0 (P3): HARD UNLOCKED, once
     if ((target === 'title' || target === 'levels') && this._hardUnlocked() && !this.ctx.save.hintDone('hard.unlock')) {
       this._markHint('hard.unlock');
+      this._markHint('seen:mode.hard');   // 1.7: its FIELD GUIDE row is NEW
       this.showScreen('hardnew');
     }
   }
@@ -5128,9 +5129,10 @@ export class UI {
     const R = RS[c.typeKey] || RS[LEVEL_TYPES[c.typeKey].base] || null;
     if (el.completeTitle) el.completeTitle.textContent = R ? R.title : STRINGS.complete.title(c.level);
     if (el.completeKicker) { el.completeKicker.textContent = R ? STRINGS.hud.level(c.level) : ''; el.completeKicker.hidden = !R; }
+    const esc = LEVEL_TYPES[c.typeKey].base === 'escort';
     const killsLine = R && R.kills && c.modeKills > 0 ? R.kills(fmtCoins(c.modeKills))
-      : (LEVEL_TYPES[c.typeKey].base === 'escort' ? STRINGS.escort.delivered(c.metric, c.eTarget) : '');   // 1.6.0
-    if (el.completeLine) { el.completeLine.textContent = killsLine; el.completeLine.hidden = !killsLine; }
+      : (esc ? STRINGS.escort.delivered(c.metric, c.eTarget) : '');   // 1.6.0
+    if (el.completeLine) { el.completeLine.textContent = killsLine; el.completeLine.hidden = !killsLine; el.completeLine.classList.toggle('long', esc); }   // 1.7 (css)
     const hc = c.hard, all = this._hardAll(c.level);   // 1.6.0 (P3)
     el.completeHard.hidden = !hc;
     if (hc) { el.completeHard.classList.toggle('iron', c.stars === 3 && (hc.mask & all) === all); el.completeHard.lastChild.textContent = this.ctx.save.markOf(hc.mask) + (hc.newMark ? STRINGS.hard.newMark : ''); }

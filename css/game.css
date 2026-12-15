@@ -3756,6 +3756,8 @@ html.left-handed #hud.fire-on.action-on { --hint-l: calc(var(--mirror-l) + var(-
   #complete-kicker:not([hidden]) ~ #complete-title { margin-top: var(--fs-h3); }
 }
 #complete-line { margin-top: calc(-4 * var(--u)); color: #FFFFFF; font-variant-numeric: tabular-nums; }
+/* 1.7: the escort line ("Delivered 10 of 20 — lost 10", about 12.3 em) stays one line on a portrait phone, Large text too */
+@media (orientation: portrait) { #complete-line.long { font-size: min(var(--fs-h2), 7.4vw); } }
 /* the separator of a list that may wrap (_fillParts): a plain space drawn as a dot; ending a line it collapses, and the dot with it */
 .part-gap {
   word-spacing: 0.62em;

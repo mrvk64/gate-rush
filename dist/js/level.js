@@ -202,7 +202,7 @@ const SEEN_KEY = (() => {
 })();
 const CARD_OK = Object.freeze(CODEX.cards.reduce((o, id) => { o[id] = true; return o; }, {}));
 /** gate op → its FIELD GUIDE entry. */
-const GATE_CODEX = Object.freeze({ '+': 'gate.plus', '-': 'gate.minus', x: 'gate.mult', '/': 'gate.div', item: 'gate.item' });
+const GATE_CODEX = Object.freeze({ '+': 'gate.plus', '-': 'gate.minus', x: 'gate.mult', '/': 'gate.div', item: 'gate.item', max: 'gate.toll' });
 const ZOMBIE_CODEX = TYPES.map((t) => 'zombie.' + t);
 const RELEASE_CRATE = 'crate';                            // hint:release key of the held "GRAB THE CRATE" (L1)
 /** teaching:0 B: the core gate lessons held while their gate event is on the road (and slowed the first time, ui). */
@@ -2374,7 +2374,7 @@ export class LevelRunner {
     const vc = BOSSES.valve && BOSSES.valve.campaign;   // r8: the campaign enrage — earlier, and its chew scales with E_boss
     if (vc && !mini) {
       const ms = isFinale(this._level);   // r8v2: every 5th level
-      spec.enrageExtra = enrageExtra(vc, archetype, (this.ctx.squad ? this.ctx.squad.count : 0) / eBoss);   // r8v2: slow archetypes, on-curve squads
+      spec.enrageExtra = enrageExtra(vc, archetype, (this.ctx.squad ? this.ctx.squad.count : 0) / (eBoss * (this._script.toll ? BOSSES.tollRef : 1)));   // r8v2: slow archetypes, on-curve squads
       spec.valveAfter = (ms && vc.afterMilestone > 0 ? vc.afterMilestone : vc.after) + spec.enrageExtra - ctx.hard.fuseS;
       spec.chew = Math.max(BOSSES.valve.perSec, Math.round((vc.perSecFrac || 0) * eBoss));
       spec.chewRamp = vc.rampPerSec > 0 ? vc.rampPerSec : 0;
@@ -2466,10 +2466,11 @@ export class LevelRunner {
     if (!uf || !(bossUnderT(this._level) > 0) || mini || this._endless) return hp;   // r8v2: from under.fromLevel (L3)
     const pr = this.ctx.profile;
     const c = this.ctx.squad ? this.ctx.squad.count : 0;
-    if (!pr || !(c > 0) || !(eBoss > 0) || c >= eBoss) return hp;
-    const r = Math.max(uf.minRatio > 0 ? uf.minRatio : 0.25, c / eBoss);
+    const eR = eBoss * (this._script.toll ? BOSSES.tollRef : 1);
+    if (!pr || !(c > 0) || !(eBoss > 0) || c >= eR) return hp;
+    const r = Math.max(uf.minRatio > 0 ? uf.minRatio : 0.25, c / eR);
     const mult = tableHp > 0 ? tableHp / (BOSSES.hpPerE * eBoss) : 1;
-    const dpsE = eBoss * pr.fireRate * pr.damage * pr.bossDamage * band.acc;
+    const dpsE = eR * pr.fireRate * pr.damage * pr.bossDamage * band.acc;
     // r8 (D18 / A2): a run without its counted gate decisions meets the floor × under.effStatic, decided at the spawn only
     const eff = uf.effStatic > 1 && !this._runCounted() ? uf.effStatic : 1;
     const floor = roundBossHp(dpsE * bossUnderT(this._level) * mult * Math.pow(1 / r, (uf.k > 0 ? uf.k : 2) - 1) * eff);
@@ -2667,6 +2668,7 @@ export class LevelRunner {
       const lane = this._gateLane[slot];
       if (!lane || !(lane.cap <= 1)) this.showHint('div', gate.base, this._gateHold(p.eventId));
     }
+    if (gate.op === 'max') this.showHint('toll', undefined, this._gateHold(p.eventId));   // 1.7: held, once ever
     // r7 (teaching:5): the FIELD GUIDE — a purple item lane gets its NEW card now, before the choice (the pickup hint only
     // came after it: a skipped special was never explained); the other gate kinds are taught by their hints
     const cid = GATE_CODEX[gate.op];
@@ -2722,7 +2724,8 @@ export class LevelRunner {
     if (this._phase === 'lost' || this._phase === 'won') return;     // QA LVL-20: nothing counts after C = 0 / the kill
     const run = this.ctx.run;
     run.gatesPassed++;
-    if ((p.op === '-' || p.op === '/') && p.after < p.before) run.lostToRed += p.before - p.after;
+    // 1.7: a TOLL's lanes (a 'max' and its red partner) never cost the noRedLoss bonus
+    if ((p.op === '-' || p.op === '/') && p.after < p.before && !(p.other && p.other.op === 'max')) run.lostToRed += p.before - p.after;
     const gate = p.gate;
     if (gate) {
       // final value vs spawn value: multiplier ratio for x / ÷, |value| / |base| otherwise

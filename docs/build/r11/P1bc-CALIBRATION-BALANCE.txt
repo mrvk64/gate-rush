@@ -1,0 +1,156 @@
+GATE RUSH 1.7.0 - PACKAGE P1bc: BOSS TOLL ENGINE CALIBRATION (P1b) AND BALANCE (P1c) (PLAN-1.7.0 section 4 P1; M2 M5 M6 M8)
+=====================================================================================================================
+Branch r11/P1b from r11-170 ea575cd (1.6.0 + P2 + P1a). Engine rows come from Chrome under the lock (harness r11/P1b/calib.mjs).
+Evidence: E:/ClaudeWork/gate-rush/evidence/r11/build/P1b/
+  GATE-P1bc.txt   the numbers table
+  CALIB-0.txt     before any change
+  CALIB-1.txt     after the changes
+  PROGRESS.txt
+  calib0-2/, gate1-2/, p1c/, dead/, digest/, closing/, pace.txt, maxdigits.txt
+Harness: E:/ClaudeWork/gate-rush/r8build/harness/r11/P1b/ (see HARNESS below).
+
+RESULT
+  Every P1b bar and every P1c bar passes except one. human17 on L60N clears 2 / 8 against 1.6.0's 7 / 8 (the bar is
+  >= 6). The miss predates this package: it was 3 / 8 on r11-170. It is a design conflict at L55-60 (see THE MISS) that
+  the planner / owner has to settle. FIX PASS 1 (below) measured the options. No generator lever meets the bar.
+  An engine relief on TOLL levels (P4) restores most of it.
+
+WHAT CHANGED (js/levelgen.js, js/data.js GATE_RULES.generation.trade, tools/validate-levels.js; js/ -26 raw / +16 gzip)
+  0602df2  The steered READER is A's refit (R6, picked by CALIB-0).
+           - Gate hits (lineHits) use the full intake window in every line: min(window capacity, intake + burst).
+           - The reader's waves drop compDps.
+           - Its wave bites scale by trade.bite 1.7.
+           - trade = { bite 1.7, effR 0.8, loss table }; readerHits is gone.
+  c172b3b  plan() keeps the design floor (0.855 E) as the hard filter. It now uses the 0.015 E cushion only to order the
+           T4-best candidates. Before, the cushion filtered first, and after the switch T4 fell to 28-35 %, because FACE's
+           full-window TOLL hits print lower MAX caps. The validator's text names A's refit.
+  c478b02  A dead TOLL (no fair plan fits) used MAX 9999, and its shot cap (+125) printed up to 10,115 at the decision
+           line. Its MAX is now 9999 minus the window, so the cap is <= 9,985. Over L16-300, scripts are byte-identical
+           except the dead cells.
+  Unchanged: toll.tau [1.04, 1.13] (no retune used), faceMargin 0.03, the d table, designFloor, level bonuses (no M2
+  compensation), and every engine file.
+
+CALIBRATION (P1b; 72 engine runs per pass: L20 expected shop, L30 L40 L45N L46 L50 L55 L60N rank 10 x 8 seeds, L80 / L100 x 4)
+  CALIB-0 (ea575cd):
+    - reader17 in [1.00, 1.18] x need3 on 49 / 64 (76.6 %). L20e median 1.191, out of band.
+    - Engine / model median on survivors: F (r10 fit) 1.026 (|err| 3.2 %), A 1.013 (2.3 %).
+    - F's error drifts with the level, and its parts are wrong (hits 1.18x, wave losses near 0).
+    - A's parts match (gains 0.995, hits 0.992). RUN / NIGHT share one offset (1.011 / 1.015).
+    So steer on A. No tau nudge: the offset is +1.3 %, under the 3 % trigger.
+  CALIB-2 (final):
+    - In band on 56 / 64 (87.5 %).
+    - Row medians: L20e 1.057, L30 1.089, L40 1.092, L45N 1.065, L46 1.133, L50 1.107, L55 1.108, L60N 1.119. L80 1.073,
+      L100 1.033.
+    - 3 stars 61 / 64; clears 72 / 72.
+    - TOLL picks equal the model rule at the engine's count on 144 / 144 for both models.
+    - The M6 STOP rule did not trigger.
+    - Out-of-band runs are engine events no model sees: COLOSSUS stomp counts on L40, reader16's /3 misread on L45N/1045,
+      a spit dodge into an item lane on L46/2046.
+  The P1a node gate on the final steering (gate2; A steered, F the unsteered check) passes every row, on in / held / new:
+    - T1 100 %. F T1x 90.9 / 97.7 / 88.6 %. hits x0.95 95.5 / 86.4 / 88.6 %.
+    - T2a 0. T2b minus 15.0-18.8 %. T2c per set <= 30.0 %; pooled 25.0 / 25.7 / 19.3 % (M5).
+    - Positions <= 45.0 %. T3 / T3w 0 wins. T4 35.6 / 37.5 / 35.2 %. Design min .851-.855. Margin min 9.9 %.
+    - 0 dead. Generation 0.47-0.52x of 1.6.0.
+    - L61-120 and L250-300: 0 errors, T1 100 %.
+
+BALANCE (P1c; the same 64 cases unless named)
+  reader17    clears 64 / 64, 3 stars 61 / 64, over 1.25 x need3 1 / 64, every row median in band     pass
+  face17      clears 63 / 64, 3 stars 4 / 64 (6.3 %)                                                pass
+  minus17     3 stars 12 / 64 (18.8 %)                                                               pass
+  side17      3 stars 7 / 64 (10.9 %)                                                                pass
+  careless17  clears 50 / 64, 3 stars 0 / 64                                                         printed
+  hands-off   idle / idleL / idleR / passive, --seq 6 --replayStreaks, L16 L20 L30 L45 L60, seeds
+              {0,1000}, expected shop and rank 10: 0 clears in 480 runs, 0 runs with assist          pass
+  human17     paired with a 1.6.0 worktree. Clears: L30 7 / 8 vs 8 / 8, L45N 6 vs 7, L46 8 vs 8, L60N 2 vs 7 (MISS).
+              3 stars 0 / 32 vs 11 / 32: this fall is expected (D1).
+              Information rows: L50 6 vs 7, L55 3 vs 6, L58N 5 vs 6.
+  M2 coin pace (pace.mjs, design-line pay at the expected shop):
+    - Under variant b, each expectedShop row is owned at most 1 level later on L16-35, and rank 10 moves L29 -> L30.
+    - Variant a (HORDE / CHASE / ESCORT pay 0) is an upper bound that also puts 1.6.0's max at L40, which is not
+      realistic.
+    - No compensation.
+  4-digit MAX at spawn, L16-120 x {0,100,200}: 70 of 162 TOLL cells on 34 levels, first L51. The list is in GATE-P1bc.txt.
+
+THE MISS: human17 on L60N (E_boss 900, need3 855)
+  human17 takes the bigger printed number, so it always takes MAX, like face17. face17 reaches the boss with 794-834
+  and clears 8 / 8. human17 dies at the same counts: three runs capped by a TOLL arrived with 789-799 and died to
+  COLOSSUS PRIME's chew. The two clears arrived with 832-834. Of the other failures, two arrived low with no TOLL
+  binding (733 and 600; 1.6.0 also lost the 600 seed), and one died to spit at 53 s.
+  Below E, the boss under-curve floor (k 3) stretches the fight, and human16's boss play falls off a cliff at about
+  0.90-0.93 E. In 1.6.0 the road's surplus carried human17 past it: arrivals 835-1018, and only 120 kept at 840. The
+  FACE ceiling removes that surplus by design, and L55 shows the same pattern.
+  Levers, none taken:
+  (1) d at L55+ from 0.12 to about 0.06 saves the capped runs (about 5 / 8), but by face17's margins it would lift its
+      3 stars to an estimated 15-20 % against a 10 % bar.
+  (2) Engine (P4): ease the under-curve floor, or the chew, within about 10 % under E on TOLL levels.
+  (3) Accept it as part of D1: typical players have to read the TOLL from about L55.
+
+LATE DEAD TOLLs (M8)
+  Under A the READER reaches lean late roads lower, so some cells draw only dead attempts (32 tries):
+  - L121-249 x so {0..400}: 6 of 340 cells. L250-300 x {0..2000}: 12 of 588. r11-170 had 0 of 928.
+  - None on L16-120. Among the validator's own seeds, only L220/1420 (L250-300 validates clean).
+  - Engine on six of them: reader17 reaches 0.69-0.92 x need3 (one L133 night misread fails). r11-170 reaches 0.74-0.94
+    on the same seeds, so nobody 3-stars them on either build. A dead TOLL is harmless: a free MAX against a 140 minus.
+
+DETERMINISM, DIGEST POLICY, CLOSING
+  - Digest policy: 252 non-TOLL rows identical (L1-15, escort, horde, chase, endless, chunks); RUN / NIGHT L16+ 132 changed.
+    PASS.
+  - Identity vs 1.6.0 (check-C, 12 seeds), on c172b3b and c478b02: L1-15 180, escort 228, horde 324, chase 228, chunks
+    144, simulateEndless 9, all identical.
+  - Order test: order-independent.
+  - Longest generator slice 2 ms.
+  - validate-levels L1-120 (358 scripts) and L250-300 (153): 0 error scripts.
+  - package --lint OK, check-imports 0, check-codex 0. js/ 3,211,430 / 1,004,400 (cap 1,005,000).
+
+DEVIATIONS FROM THE PLAN TEXT
+  - c172b3b changes plan()'s candidate order (T4 before the design cushion). No plan item; needed to keep T4 after R6.
+  - c478b02 lowers the dead fallback's MAX by the shot window. No plan item; it keeps every TOLL print at 4 digits.
+  - human17 information rows (L50, L55, L58N, and r11-170 on L60N) and the six-cell dead-TOLL engine check were added.
+
+FIX PASS 1 (after check-P1bc: 0 blockers, 1 major = the human17 L60N miss, and L55 with it, confirmed on fresh seeds)
+  Evidence: fix/DECISION-L50-60.txt (the brief), fix/OPTIONS.txt (every row), fix/roads-L60.txt, fix/xd.diff, fix/xe.diff.
+  No game code changed in this pass.
+  - Cause, measured. Every human17 boss death on L50-60 is the campaign enrage chew, about 34 s into the fight, after
+    60-580 soldiers lost to slams that human16 does not dodge. Under E_boss the boss's HP floor grows as (E / C)^2, and the
+    archetype's extra enrage seconds fade out between 0.95 E and 0.8 E. The TOLL lands typical players there on purpose:
+    the design line reaches the L60 boss at 0.86-0.91 E (plan R9), and always-MAX at 0.88-0.93 E.
+  - The classic road is not the cause: before the TOLLs the design line has 1.012 x its 1.6.0 count (L60, 16 seeds).
+  - levelgen's bossOutcome (DPS x1.4, attacks ignored) calls 0.855 E a win, so the model never saw the cliff.
+  - Rows (rank 10; human17 clears, builder + fresh seeds, 16 per level; 1.6.0 = 12 on both):
+                         build   xd: toll.d 0.06 from L50   xe: engine relief indicator (0.9 E as the curve on TOLL levels)
+      L55                4       10                         11
+      L60N               4       5 (builder 3 / 8)          10 (builder 5 / 8, fresh 5 / 8 = 1.6.0)
+    - xd also lifts face17's L55 3 stars to 5 / 16 (P1c set 6 / 64) and cuts the reader's lead over always-MAX at L50+ to
+      about 9 %.
+    - xe leaves face17, reader17 and hands-off unchanged (480 --seq 6 runs, 0 clears).
+    - humanr17 (a new bot: human17 that reads the TOLL) reaches 9 / 16 and 6 / 16 on the build, so reading alone does not
+      save a typical player.
+  - Recommendation for the planner: an engine relief on TOLL levels in P4 (a reference of 0.85-0.9 E, tuned on pooled
+    16-seed rows). The interim alternative is to accept it under D1 with a release note, which knowingly breaks R2 from
+    about L55. A generator-only lever cannot serve face17's bar and R2 at once on L55, and half of the L60N failures are
+    not TOLL-capped.
+
+FOR LATER PACKAGES
+  - Planner / owner: the human17 L55-60 call; FIX PASS 1 measured the options (fix/DECISION-L50-60.txt). R2's risk has
+    materialized there.
+  - P4 release notes (M8): rare late dead TOLLs, about 2 % of L121-300 cells (dead/cmpdead.txt lists 18). They print
+    MAX 9,4xx-9,9xx.
+  - P3 / P4: the 4-digit MAX list starts at L51. P3's toll4 measured 18.8 px for 4 digits.
+  - Tools: the steered READER is now A. The r10 fit is the check model through harness mkmodelB.mjs (extra { r10: 1 }).
+    trade.readerHits no longer exists. gateB.mjs / gate5B.sh run the P1a gate with those roles.
+
+HARNESS (r11/P1b; new files only)
+  calib.mjs          engine rows per case "L:so" ("20e:0" = expected shop); --bot, --noscript
+  calib-an.mjs       engine vs both models per event; --steer A | F
+  diverge.mjs        where the counts part
+  trace1.mjs         one run's trace
+  mkmodelB.mjs       tools-side knob copy of the build
+  gateB.mjs, gate5B.sh, gatetxtB.mjs, briefB.mjs   the P1a gate, A steered, M5 pooled T2c
+  p1c.sh, p1csum.mjs                               P1c rows
+  pace.mjs           M2
+  closing.sh         identity, detorder, slices, scan2, validate-levels
+  digestB.sh         digest and policy
+  cmpdead.mjs        two builds cell by cell
+  fix/               the fix pass: opts*.sh (option rows), optsum*.mjs (tables), hsum.mjs (per-run boss arrivals),
+                     roads.mjs (1.7 vs 1.6.0 classic roads, design line)
+  bots/humanr17.mjs  human17's habits and jitter stream with the reader's TOLL rule

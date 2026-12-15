@@ -3228,6 +3228,7 @@ export class Fx {
   // ---- gates -----------------------------------------------------------------------------------
   /** Gate type index (GATE_RULES.colors key order) for the colour a gate currently shows. */
   _gateType(op, value, gate) {
+    if (op === 'max') return 4;                                // 1.7 TOLL
     if (op === 'item') return 5;
     if (op === 'sprint') return 6;
     if (op === 'wall') return 7;
@@ -3302,7 +3303,7 @@ export class Fx {
       this._labelPending = JUICE.label.multShow;
     } else if (op === '+') {
       L.tweenTo(after);
-    } else if (op === '-' || op === '/' || op === 'x') {
+    } else if (op === '-' || op === '/' || op === 'x' || op === 'max') {
       if (after > before) L.tweenTo(after); else L.snapTo(after);   // neutral x1 / '/1': no badge, no change
     }
     // ---- panel shatter + juice ----

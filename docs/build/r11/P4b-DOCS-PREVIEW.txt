@@ -1,0 +1,54 @@
+GATE RUSH 1.7.0 - PACKAGE P4b: RELEASE DOC DRAFTS AND THE FINAL OWNER PREVIEW (PLAN-1.7.0 section 4 P4 and D7; package note;
+docs/build/r11/P4b-DOCS-PREVIEW.txt)
+=====================================================================================================================
+Branch r11/P4b from r11-170 d08df24 (1.6.0 + P2 + P1a + P3 + P1bc + P4a). No change to js/, css/, index.html, sw.js or the version.
+Evidence: E:/ClaudeWork/gate-rush/evidence/r11/build/P4b/ (PROGRESS.txt, PREVIEW.txt, docs/, owner/). Harness:
+E:/ClaudeWork/gate-rush/r8build/harness/r11/P4b/ (new files only).
+
+IN THIS BRANCH
+  docs/build/r11/README.txt              the index of the round-11 notes in merge order, and the digest
+  docs/build/r11/PREVIEW-FEELCHECK.txt   part A's feel-check preview note, verbatim
+  docs/build/r11/digest-170.json         committed by P4a; equal to the recorded evidence copy (sha256 c4554851...)
+  this note
+
+RELEASE DRAFTS (evidence/r11/build/P4b/docs/; the main session puts them in place at release; nothing of them is in the branch)
+  README-1.7.txt       the version line and a new README bullet (plus an optional Field Guide bullet)
+  GDD-21.txt           docs/GDD.md section 21, "Round 11 (release 1.7.0): BOSS TOLL"
+  ARCHITECTURE-20.txt  docs/ARCHITECTURE.md section 20, "Round 11 (release 1.7.0): what was added"
+  r11-release.txt      docs/build/r11-release.md: what changed, how it was built, measured, known issues for 1.7.1, phone checks
+  Each draft says where its text goes and lists the source of every number. They assume option A for the open HARD all-mods
+  decision (ship as built) and carry the lines to swap in for option B.
+
+THE FINAL OWNER PREVIEW (not published)
+  Built 2026-12-14 from d08df24 by harness r11/P4b/mkpreview.sh (part A's steps with the durable paths):
+  E:/ClaudeWork/gate-rush/r11build/preview-owner, 33 publish files = artifact.html (seeded, <title> "Gate Rush 1.7 preview",
+  sha256 0de34c56...) + js/*.js (31) + css/game.css. Every js/ and css/ file is byte-identical to d08df24 (sha256 and length
+  against git show; none missing, none extra). The rest of the folder is git archive d08df24 (209 files in all, every one
+  d08df24's blob except artifact.html and the build stamp PREVIEW-COMMIT.txt); the unseeded page with its title put back is
+  byte-identical to d08df24's artifact.html. PREVIEW.txt in the evidence lists every file's sha256.
+  Seed: harness r11/preview/owner-160.json, the save part A used, built with 1.6.0's own save.js / data.js: v2, 18,450 coins, every
+  shop line rank 10, L1-44 cleared, frontier L45, HARD unlocked with its card seen; the BOSS TOLL hint and its Field Guide row not
+  seen. Regenerated from 744d128 today: equal except createdAt / updatedAt. Loaded through d08df24's SaveStore in node it comes
+  back unchanged (check-save's (a) rule on the preview save; js/save.js is byte-identical to 1.6.0).
+  Chrome, once (harness r11/preview/ownercheck.mjs, empty profile, 412x915): 9/9 PASS, 0 page or console errors, 0 failed
+  requests. The title boots with no HARD card, "LEVEL 45 · ★★★ at 713 survivors" and PLAY HARD. PLAY starts L45 NIGHT (seed
+  1045): 14 classic gates, TOLL 1 "-240 | MAX 560" at 1,320 m, TOLL 2 "-320 | MAX 680" at 1,380 m, the boss at 1,530 m. TOLL 1
+  appears 111 s in with the BOSS TOLL hint and is passed by the rule (800 -> 684 on the minus; MAX would have left 570).
+  The title label still reads v1.6.0 and sw.js names 1.6.0's cache: the release bumps both. The page writes its seed only into
+  empty storage: republished over the feel-check artifact it keeps that page's progress; a new artifact starts from the seed.
+
+FOR THE MAIN SESSION
+  - Still open (P4a): HARD with all four mods is out of band (reader17 22/32 = 68.8 %, band 40-65 %; fresh seeds 21/32). Options:
+    A ship as built (P4a's lean), B relief off under HARD (measured 18/32), C retune in 1.7.1. The drafts assume A.
+  - check-P4a's open item (check-save on the owner preview save) is closed by the SaveStore load and ownercheck's save check above.
+  - check-P4a minor 1 (no smoke cell with a TOLL under HARD) and planner item 3 (M12's one-run T2c error on one-seed runs) are
+    listed as 1.7.1 known issues; no tools change here.
+
+HOW TO REPRODUCE (Git Bash; H = E:/ClaudeWork/gate-rush/r8build/harness; E = E:/ClaudeWork/gate-rush/evidence/r11/build/P4b)
+  export GR_ROOT=<an r11 worktree>; . E:/ClaudeWork/gate-rush/r8build/env.sh; cd $H
+  bash r11/P4b/mkpreview.sh r11-170
+  node r11/P4b/prevfiles.mjs E:/ClaudeWork/gate-rush/r11build/preview-owner $GR_ROOT r11-170 r11/preview/owner-160.json
+  node r11/P4b/exportall.mjs E:/ClaudeWork/gate-rush/r11build/preview-owner $GR_ROOT r11-170
+  node r11/P4b/seedload.mjs $GR_ROOT r11/preview/owner-160.json
+  node r11/preview/ownercheck.mjs $E/owner E:/ClaudeWork/gate-rush/r11build/preview-owner
+  node r11/P4b/tolllist.mjs $GR_ROOT --levels 16-60 --seeds 0      (the TOLL levels and their first-try prints)

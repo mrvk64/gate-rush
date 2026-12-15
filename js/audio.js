@@ -259,9 +259,11 @@ function num(v, fallback) { return typeof v === 'number' && v === v ? v : fallba
 const PASS_NEUTRAL = 0, PASS_UP = 1, PASS_DOWN = -1, PASS_ITEM = 2;
 
 /** Classifies a gate:pass by its effective op / value: '+' N>0 up; '-' (unflipped; a flipped '-' is
- *  reported as '+') N>0 down; 'x' N>1 up; '/' flipped (x2) up, divisor > 1 down; x1 / '+0' neutral. */
-function passKind(op, value, flipped) {
+ *  reported as '+') N>0 down; 'x' N>1 up; '/' flipped (x2) up, divisor > 1 down; x1 / '+0' neutral.
+ *  1.7: 'max' down when it cut the count, else neutral. */
+function passKind(op, value, flipped, cut) {
   if (op === 'item') return PASS_ITEM;
+  if (op === 'max') return cut ? PASS_DOWN : PASS_NEUTRAL;
   if (op === '+') return value > 0 ? PASS_UP : PASS_NEUTRAL;
   if (op === '-') return value > 0 ? PASS_DOWN : PASS_NEUTRAL;
   if (op === 'x') return value > 1 ? PASS_UP : value < 1 ? PASS_DOWN : PASS_NEUTRAL;
@@ -2633,7 +2635,7 @@ export class AudioSystem {
     on('gate:pass', (p) => {
       const g = p.gate;
       if (g) this._gateHits[g.id & GATE_SLOT_MASK] = 0;
-      const kind = passKind(p.op, num(p.value, 0), !!(g && g.flipped));
+      const kind = passKind(p.op, num(p.value, 0), !!(g && g.flipped), p.after < p.before);
       if (kind === PASS_ITEM) {
         resetOpts();
         this.play('jingle', OPTS);

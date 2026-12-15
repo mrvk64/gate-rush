@@ -4,19 +4,20 @@ The zombie gate-runner from the mobile ads, built as the real game. Your squad m
 
 It runs in any modern phone or desktop browser and installs to the home screen like an app. Everything is generated in code: the 3D models, textures, effects and sound. There are no image, model or audio files to download.
 
-This is version 1.6.0.
+This is version 1.7.0.
 
 ## What's in the game
 
 - **Gates that answer every bullet.** `+N` gates count up as you shoot them until they hit MAX. Red `−N` gates count toward zero, then flip blue, and a pulsing blue ring on a gate you are shooting means it will flip before you reach it. `x2` gates climb to `x5`. The `÷` ladder climbs from `÷3` to `÷2` up to a harmless `x1`. Your lane counts from the moment you steer for it, so a late dodge holds.
 - **Five zombie types.** Walkers, zig-zagging runners, lunging crawlers, brutes that keep swinging, and spitters that lob acid.
 - **A boss on every RUN and Horde level.** Each boss gets an intro, three attack phases with telegraphed attacks and a slow-motion death. Every attack is heard as it winds up, its warning mark stays visible over your squad, and the first time you meet an attack, time slows while a one-line lesson names it. There are six archetypes: Hulk, Spitter Queen, Juggernaut, Colossus (shot through its shield), Hulk Twins and Colossus Prime. The skull levels (5, 10, 15 …) are district finales with a tougher boss.
+- **Toll gates before the boss.** From level 16, every run and night level ends with two toll pairs right before the boss: a grey number under a dark `MAX` tag next to a red `−N` gate. You pay one of them. `MAX 640` cuts a bigger squad down to 640 and costs nothing if you have fewer; the red gate takes its number off. Compare your count minus the MAX number with the red number and take the cheaper one. Shooting a toll gate makes it cheaper: every hit raises MAX by 1 or takes 1 off the red number. Three stars on these levels now take near-perfect play.
 - **Specials along the road.** These come from purple gates and crates, and each gold diamond on the progress bar is one coming up. The first time you meet one, a NEW card says what it does:
   - Weapons: shotgun, minigun, rocket launcher, railgun and laser.
   - Gear: armor plates, magnet, fire-rate chip and damage booster.
   - Troops: sniper, medic, flamethrower trooper, drone turret and APC.
 - **Weapons you fire when you choose.** A picked-up weapon is stored, not started. Up to two wait in the slot behind the round FIRE button at the bottom right, and each one runs its full time from the moment you fire it. A third pickup while the slot is full pays 25 coins, and so does each weapon still unused when you win a level. Save a rocket for the boss if you like.
-- **A Field Guide.** The "?" on the title and in the pause panel opens a guide to every control, gate, special, zombie and boss you have met, with the real numbers, and marks what is new.
+- **A Field Guide.** The "?" on the title and in the pause panel opens a guide to every control, gate, special, zombie and boss you have met, and to HARD mode, with the real numbers, and marks what is new.
 - **A campaign that keeps climbing.** Thirty levels cross six districts, and after level 30 the road goes round them again and keeps getting harder. Level 1 is the ad, played straight. Every five levels the road moves to a new district with its own light, fog, props and weather: Sunset Boulevard (drifting dust), Overcast Highway (rain), Night City (falling ash under neon), Toxic Industrial (spores), Ash Wasteland (embers) and Frozen Outskirts (snow).
 - **Horde levels.** Marked with planks on the level grid, first on level 4. A short gate run ends at a barricade, and your squad holds it against three surges of thousands of zombies and then a boss. Drag to sweep your fire along the wall, hold still to focus it, and tap REPAIR to spend a repair kit on a broken section. Supply crates and your stored weapons help.
 - **Night levels.** Marked with a crescent, first on level 7. The squad's flashlights light the road, zombie eyes glow in the dark, and crates launch flares. In Night City the finale is a BLACKOUT.

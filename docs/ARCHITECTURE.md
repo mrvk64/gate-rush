@@ -1598,7 +1598,7 @@ The package notes are under docs/build/r9/ (P1 hooks, P2 chase, P3 escort, P4 in
 
 The package notes are under docs/build/r10/ (P1 small items, P3 HARD, P4 integration); js/data.js is the source of truth. No new
 module: still 31 ES modules. The trade-off gates of the 1.6.0 plan (WEAKEN, CAP, the generator contract, pace tick, boss chip) are
-not in this release (moved to 1.7), so levelgen.js is 1.5.0's; only the HORDE hold scripts from L31 change (holdgen.js reads the new
+not in this release (moved to 1.7; 1.7.0 shipped the BOSS TOLL instead, see §20), so levelgen.js is 1.5.0's; only the HORDE hold scripts from L31 change (holdgen.js reads the new
 HORDE_GEN.rho).
 
 - **HARD data (data.js).** `HARD` (mods GLASS / TIGHT / THICK / FUSE in bit order 1 / 2 / 4 / 8, `bit` maps each ctx.hard factor to
@@ -1633,3 +1633,77 @@ HORDE_GEN.rho).
 - **Tools.** check-save H-a..H-g; smoke --matrix cells hard45 (L45 night, all mods, rank 10, a save with L1-45 cleared) and
   hardfront46 (the HARD frontier L46): a HARD cell also fails unless both levels are HARD-open and the run's ctx.hard.mask is 15.
 - **Budgets.** js/ at most 3,220,000 B raw and 1,005,000 B gzip (tools/package.js --lint): 1.6.0 is 3,196,874 / 999,263.
+
+## 20. Round 11 (release 1.7.0): what was added
+
+The package notes are under docs/build/r11/ (P2 engine, P1a generator, the feel-check preview, P3 small items, P1bc calibration and
+balance, P4 integration; README.txt indexes them); js/data.js is the source of truth. No new module: still 31 ES modules. Only RUN /
+NIGHT scripts from L16 change; L1-15, HORDE, CHASE, ESCORT and endless generate scripts byte-identical to 1.6.0.
+
+- **The TOLL event (levelgen.js; data.js GATE_RULES.generation.toll).** tollPlan(c) gives 2 TOLLs on a non-run curve from toll.from
+  16 (toll.to unset: no last level). buildAttemptSteps adds two gate specs at the last classic arrival + toll.extend 70 and 70 + 60 m,
+  grows the road by 130 m and marks them toll 1 / 2. A TOLL is { type: 'gates', layout: 'pair', toll, lanes } with { op: 'max',
+  value: N, cap: N + ceil(window capacity), step: 1 } and { op: '-', value: M, flipCap: M } in either order; script.length = c.len +
+  130 with the boss at the new length, and script.toll (non-enumerable) keeps the sizing record. While an attempt is built the TOLLs
+  are placeholders (MAX 9999 | -9999) that annotateMoments skips, so the classic gates are sized as in 1.6.0.
+- **tollSize (a generator).** Runs after the build on the attempt's events, one yield per try (short slices for the idle prefetch).
+  Lines through lineR(script, pol, rk): 'reader', 'face' (always MAX), 'minh' (always the minus) and the design line (simulate
+  'greedy'). Targets: READER at tau x need3 (tau from the attempt rng in toll.tau [1.04, 1.13]; R1 took the slot of an unused draw,
+  so no other draw moved); FACE <= min((1 - d) x READER, need3 - 0.02 E) - faceMargin 0.03 x need3 (d from the toll.d table); each
+  reader pick right by >= toll.delta 10 %; 'minh' <= 0.98 x need3 on patterns 0 / 1; the design line >= designFloor 0.855 x E as the
+  hard filter, then the most T4 (a 0.015 E cushion only orders the T4-best candidates). Per pattern: a closed-form guess, a 13-point
+  scan, up to 4 secant passes with full simulations, the waves after TOLL 1 re-solved on the design line. Pattern = toll.cycle
+  [0, 1, 2, 1, 0] at the count of standard-base levels from L16 (a table grown lazily to L) plus floor((seed - seedBase - L) / 100);
+  fallbacks: the easier landing, 1.02, then the other patterns (order shuffled on the attempt rng; a switch adds 0.5 to the score). A
+  dead TOLL (no plan fits) prints MAX 9999 minus the shot window (so its cap stays 4 digits) and adds 3; best.dead blocks the clean
+  stop (up to 32 attempts) and the validator calls it an error.
+- **Value range and guards.** toll.maxValue 9999 for TOLL lanes only (the sizing clamp, the placeholders, validateLane on both lanes
+  of a TOLL); every other lane keeps GEN.maxValue 999. The Σ EV check uses toll.evFraction 0.85 on TOLL levels (GEN.evFraction 0.9
+  elsewhere). Weak-line guard (R4): on TOLL levels a weak (0.3 H) line above toll.weakCap(L) x E_boss scores its excess, a model win
+  adds winPenalty, and either keeps the attempt loop on the long budget.
+- **The READER model (A's refit; GATE_RULES.generation.trade).** trade { bite 1.7, effR 0.8, loss per boss }: gate hits use the full
+  intake window in every line (min(window capacity, intake + burst)), the reader's waves drop compDps and its wave bites scale by 1.7;
+  fightR and bossLossRate turn bossOutcome's fight into the reader's survivors R. lineR is exported for tools only (validator,
+  harness). Chosen at calibration because its parts match the engine (gains 0.995, hits 0.992; engine / model 1.013 against the
+  r10 fit's 1.026).
+- **Boss relief (level.js; data.js BOSSES.tollRef 0.9).** On a level whose script has TOLLs, _bossUnderFloor and the enrageExtra
+  ratio in _fireBoss use eRef = tollRef x E_boss in place of E_boss; table HP, ttkBand at the curve, chew, capHp and minions are
+  unchanged, and a level without script.toll multiplies by 1. Not mirrored in levelgen's bossOutcome, on purpose: that model is the
+  generous bound (DPS x1.4, attacks ignored; its floor fight is 0.71x the engine's unrelieved one against the relieved 0.73x), and
+  hands-off and weak lines arrive far below the 0.72 E where the enrage change starts, so mirroring it would change scripts for
+  nothing. Every script stayed byte-identical to the P1bc merge (981 / 981). HARD uses the same rule.
+- **The MAX lane (gates.js, squad.js).** OP_MAX = 7 ('max'). Spawn and hits take the '+' branch (value, fill cap, +1 per weighted
+  hit up to the cap); it never takes the MAX state (no gate:max, no gold, no MAX coins) and pays coins.pass. squad.applyGate('max',
+  v) = min(count, v), never below 1, no flip; gate:pass reports op 'max' and other.wouldBe = min(C, v). HARD TIGHT reads '+' lanes
+  only (op === OP_PLUS), so no modifier touches a TOLL lane.
+- **The look (gates.js, materials.js; data.js glyph / colors).** The panel is the grey 'zero' type with digits only. The "MAX" pill
+  is a flag in the panel code, iPanel.x = colour type + 8 x maxed + 16 x pill, decoded in both shader stages (uPill / uPillC), so
+  codes 0..15 (every 1.6.0 state) keep their values; colors.toll 0x334155, letters glyph.pill 1.5 m, centred glyph.pillLift 0.9 m
+  above the panel top. The three pill letters are reserved in the 60-quad glyph pool and drop last. TOLL digits start at glyph.h3
+  for any digit count and fit the whole panel (fit 1 instead of glyph.fit 0.9): 3 digits stay 1.7 m tall, 4 digits are 1.452 m.
+  A TOLL must be a pair (the 3.35 m pill clips on a triple panel). JIT priming: a decorative single TOLL lane (MAX 640, cap 670)
+  replaces the single ÷2 prime lane, so the pill branch is warm before the first TOLL and the prime gate count and rngFx stay the same.
+- **fx, audio, score.** fx: a 'max' lane is grey for sparks and the pass shatter; a clamp reads as a loss (red vignette, "-n"), a free
+  pass crumbles neutral, and the count label snaps to the new count on a 'max' pass. audio passKind(op, value, flipped, cut): 'max'
+  plays PASS_DOWN when the pass cut the count, else PASS_NEUTRAL (6 dB quieter). level._onGatePass: a '-' / '/' pass whose other lane
+  is 'max' does not add to run.lostToRed, so neither TOLL lane costs the noRedLoss +500.
+- **Hint and Field Guide (data.js, level.js, ui.js).** HINTS.toll, held on the first 'max' lane spawn ever (level._onGateSpawn, like
+  the ÷ lesson), warn tone and LESSON_SLOWMO. Field Guide 'gate.toll' (gates section, unlock 16, marked seen when a TOLL spawns) and
+  'mode.hard' (bosses section, so it gets the skull icon with no ui.js change; unlock HARD.unlock, "MEET IT ON LEVEL 30" before
+  that; ui marks it seen, so NEW, when the HARD UNLOCKED card shows). check-codex: 77 entries in 14 sections.
+- **Escort results line.** ESCORT_TEXT delivered joins "Delivered" and its number with a no-break space; ui._enterComplete toggles
+  class 'long' on #complete-line for an escort clear; css (portrait only) font-size min(var(--fs-h2), 7.4vw).
+- **Determinism.** Every TOLL draw comes from the attempt's forked rng, the pattern cycle uses none, nothing reads the tier, rngFx or
+  time; generation is order-independent. The relief is a plain factor on the fixed step. High, Low and software GL play identical
+  rows with TOLLs and the relief. docs/build/r11/digest-170.json: its 252 non-TOLL rows equal digest-160; the 132 RUN / NIGHT L16+
+  rows change.
+- **Tools.** tools/validate-levels.js: the TOLL shape check (2 TOLL events, length c.len + 130, gates c.gates + 2), per-script TOLL
+  lines, errors for a dead TOLL, a weak-line model win (T3w) and, over at least 20 TOLL scripts, T2a > 10 %, T2b > 1/3 from L20 or
+  25 % from L30, T2c > 40 % over at least 40 TOLL scripts (over 1/3 prints a warning, M12 / M15). tools/smoke.js --matrix cells toll16
+  (rank 6) and toll46 (rank 10) need two 'max' passes and the main boss; the HARD cells (hard45, hardfront46) check them only when the
+  run reaches the boss, which hardfront46 does. Bots (harness, not the
+  repo): reader17, face17, minus17, side17, human17, careless17 and humanr17 decide a TOLL from printed glyphs and the HUD count
+  only; no bot or assist calls tollSize, lineR or any generator model.
+- **Save.** Unchanged: v2, js/save.js byte-identical to 1.6.0; the hint and Field Guide marks are ordinary hint keys.
+- **Budgets.** js/ at most 3,220,000 B raw and 1,005,000 B gzip (tools/package.js --lint): 1.7.0 is 3,212,538 / 1,004,785 (215 B
+  gzip left; the allowed raise was not used).

@@ -32,7 +32,7 @@
 //   instance matrix: translation (x, 0, z), scale (sx, 1, 1) with sx = 1 | wTriple / w (triple lanes).
 //
 // panels  (materials.gatePanel(), ONE ShaderMaterial, InstancedMesh of models.geo.gatePanel 3.6 × 2.4, centred)
-//   iPanel   vec4 = (tintIdx + 8·maxed, stripeMix, flash, ring01 + 2·reach)
+//   iPanel   vec4 = (tintIdx + 8·maxed + 16·toll, stripeMix, flash, ring01 + 2·reach)
 //     tintIdx       0..5 current colour type as above, except 4 (grey) during the first half of a recolour
 //                   (red → grey → blue on a flip; ÷2 → grey x1 → green x2 on the ladder);
 //                   + 8 when maxed → gold MAX pill + gold rim; the "MAX" letters are 3 glyph quads gates places
@@ -151,17 +151,17 @@ const SINK_RATE = SINK && SINK.rate > 0 ? SINK.rate : 2;
 const SINK_FREE_Y = GATE_RULES.panel.bottom + GATE_RULES.panel.h + GATE_RULES.glyph.badgeLift + GATE_RULES.glyph.icon * 0.5;
 
 // Op / layout / state vocabularies (indices into the typed arrays ↔ contract strings)
-const OP_PLUS = 0, OP_MINUS = 1, OP_MULT = 2, OP_DIV = 3, OP_ITEM = 4, OP_SPRINT = 5, OP_WALL = 6;
+const OP_PLUS = 0, OP_MINUS = 1, OP_MULT = 2, OP_DIV = 3, OP_ITEM = 4, OP_SPRINT = 5, OP_WALL = 6, OP_MAX = 7;   // 1.7: TOLL
 // 1.5.0 (chase §4): 'sprint' (» metres, filled toward 2× like a + gate) and 'wall' (a PLANK lane: barricade charges, one step
 // like a × gate) never change the count; gate:pass reports the op and value (chase.js applies them)
-const OP_STR = ['+', '-', 'x', '/', 'item', 'sprint', 'wall'];
+const OP_STR = ['+', '-', 'x', '/', 'item', 'sprint', 'wall', 'max'];
 const LAYOUT_STR = ['single', 'pair', 'triple'];
 const ST_FAR = 0, ST_ARMED = 1, ST_LOCKED = 2, ST_PASSED = 3, ST_MISSED = 4;
 const STATE_STR = ['far', 'armed', 'locked', 'passed', 'missed'];
 // Type (colour) indices — GATE_RULES.colors key order; shared with the materials.js gateFrame / gatePanel shaders
 const T_PLUS = 0, T_MULT = 1, T_MINUS = 2, T_DIV = 3, T_ZERO = 4, T_ITEM = 5, T_SPRINT = 6, T_WALL = 7;
 const TYPE_KEYS = ['plus', 'mult', 'minus', 'div', 'zero', 'item', 'sprint', 'wall'];
-const MAX_FLAG = 8;                   // iPanel.x += 8 when maxed (gold MAX pill, materials.js)
+const MAX_FLAG = 8, PILL_FLAG = 16;   // iPanel.x += 8 when maxed (gold MAX pill), 16 on a TOLL (slate pill; materials.js)
 
 // Glyph indices into the per-glyph UV cache (RENDER.atlas rows: digits 0–9, then the op/badge row)
 const G_PLUS = 10, G_MINUS = 11, G_TIMES = 12, G_DIV = 13, G_M = 14, G_A = 15, G_X = 16;
@@ -469,7 +469,7 @@ export class Gates {
     const ids = [
       this.spawnEvent({ layout: 'pair', z: -30.37, decorative: true, lanes: [{ op: '+', value: 12, cap: 48 }, { op: 'x', value: 2, step: 13.5 }] }),
       this.spawnEvent({ layout: 'triple', z: -20.61, decorative: true, lanes: [{ op: '-', value: 7 }, { op: '/', value: 3, step: 8.5 }, { op: 'item', item: 'weapon.shotgun' }] }),
-      this.spawnEvent({ layout: 'single', z: -11.13, decorative: true, lanes: [{ op: '/', value: 2, step: 9.5 }] }),
+      this.spawnEvent({ layout: 'single', z: -11.13, decorative: true, lanes: [{ op: 'max', value: 640, cap: 670 }] }),
     ];
     if (ids[0] < 0 || ids[1] < 0 || ids[2] < 0) { this.reset(); return; }
     const last = GATE_RULES.div.ladder.length - 1;
@@ -729,7 +729,7 @@ export class Gates {
   /** The current display value of a gate: '+' / '−' → signed integer value; 'x' → multiplier; '/' → divisor (or flipTo). */
   _displayValue(g) {
     const op = this._op[g];
-    if (op === OP_PLUS || op === OP_MINUS || op === OP_SPRINT) return intValueAt(this._valueF, g);
+    if (op === OP_PLUS || op === OP_MINUS || op === OP_SPRINT || op === OP_MAX) return intValueAt(this._valueF, g);
     if (op === OP_MULT || op === OP_WALL) return this._mult[g];
     if (op === OP_DIV) return this._flipped[g] ? this._mult[g] : GATE_RULES.div.ladder[this._divStage[g]];
     return 0;
@@ -738,6 +738,7 @@ export class Gates {
   /** Current static colour type of a gate (GDD §4.1 table incl. the x1 / 0 neutral state). */
   _typeIdx(g) {
     const op = this._op[g];
+    if (op === OP_MAX) return T_ZERO;
     if (op === OP_ITEM) return T_ITEM;
     if (op === OP_SPRINT) return T_SPRINT;
     if (op === OP_WALL) return T_WALL;
@@ -997,7 +998,7 @@ export class Gates {
 
       const opStr = lane.op;
       const op = opStr === '+' ? OP_PLUS : opStr === '-' ? OP_MINUS : opStr === 'x' ? OP_MULT : opStr === '/' ? OP_DIV
-        : opStr === 'sprint' ? OP_SPRINT : opStr === 'wall' ? OP_WALL : OP_ITEM;
+        : opStr === 'sprint' ? OP_SPRINT : opStr === 'wall' ? OP_WALL : opStr === 'max' ? OP_MAX : OP_ITEM;
       const raw = lane.value !== undefined && lane.value !== null ? +lane.value : 0;
       const value = Math.abs(Math.round(raw));        // magnitudes; the op carries the sign
       this._op[g] = op;
@@ -1036,10 +1037,10 @@ export class Gates {
 
       // op-specific state; caps always come from the script (gateDefaults ran in levelgen — ARCH D19); the
       // fallbacks below only keep a malformed authored lane playable and mirror gateDefaults' floors.
-      if (op === OP_PLUS) {
+      if (op === OP_PLUS || op === OP_MAX) {
         this._valueF[g] = value;
         this._cap[g] = lane.cap > 0 ? lane.cap : Math.max(GATE_RULES.plus.capMin, GATE_RULES.plus.capMult * value);
-        if (hd && hd.fill > 1) this._cap[g] = Math.min(this._cap[g], Math.max(GATE_RULES.plus.capMin, Math.round(hd.fill * value)));   // HARD TIGHT
+        if (op === OP_PLUS && hd && hd.fill > 1) this._cap[g] = Math.min(this._cap[g], Math.max(GATE_RULES.plus.capMin, Math.round(hd.fill * value)));   // HARD TIGHT
         this._flipCap[g] = 0; this._stepCost[g] = 0; this._mult[g] = 1; this._baseMult[g] = 1; this._divStage[g] = 0;
       } else if (op === OP_MINUS) {
         this._valueF[g] = -value;
@@ -1139,16 +1140,18 @@ export class Gates {
     const coinPerHit = GATE_RULES.plus.coinPerHit;
     let maxedNow = false, flippedNow = false, steps = 0;
 
-    if (op === OP_PLUS || op === OP_SPRINT) {
+    if (op === OP_PLUS || op === OP_SPRINT || op === OP_MAX) {
       if (this._maxed[g]) {
         this._maxCoinAcc[g] += w * coinPerHit;                 // every weighted hit past MAX pays
       } else {
-        this._valueF[g] += op === OP_PLUS ? w : w / this._stepCost[g];   // +1 per weighted hit (1.5.0: a sprint +1 m per step hits)
+        this._valueF[g] += op === OP_SPRINT ? w / this._stepCost[g] : w;   // +1 per weighted hit (1.5.0: a sprint +1 m per step hits)
         const cap = this._cap[g];
         if (this._valueF[g] >= cap - EPS) {
-          this._maxCoinAcc[g] += (this._valueF[g] - cap) * coinPerHit;   // the part of this hit beyond the cap
+          if (op !== OP_MAX) {                                 // 1.7: a TOLL never MAXes
+            this._maxCoinAcc[g] += (this._valueF[g] - cap) * coinPerHit;   // the part of this hit beyond the cap
+            maxedNow = true;
+          }
           this._valueF[g] = cap;
-          maxedNow = true;
         }
       }
     } else if (op === OP_MINUS) {
@@ -1403,7 +1406,7 @@ export class Gates {
   /** Magnitude passed to squad.applyGate with _effectiveOp (a flipped ÷ is 'x' flipTo, never '/' 2). */
   _effectiveValue(g) {
     const op = this._op[g];
-    if (op === OP_PLUS || op === OP_MINUS || op === OP_SPRINT) return Math.abs(intValueAt(this._valueF, g));
+    if (op === OP_PLUS || op === OP_MINUS || op === OP_SPRINT || op === OP_MAX) return Math.abs(intValueAt(this._valueF, g));
     if (op === OP_MULT || op === OP_WALL) return this._mult[g];
     if (op === OP_DIV) return this._flipped[g] ? this._mult[g] : GATE_RULES.div.ladder[this._divStage[g]];
     return 0;
@@ -1417,6 +1420,7 @@ export class Gates {
     else if (op === OP_MINUS) r = C - v;
     else if (op === OP_MULT) r = C * v;
     else if (op === OP_DIV) r = v > 0 ? Math.ceil(C / v) : C;
+    else if (op === OP_MAX) r = Math.min(C, v);
     if (r < 1) r = 1;
     if (r > SQUAD.countCap) r = SQUAD.countCap;
     return r;
@@ -1606,7 +1610,7 @@ export class Gates {
       if (op === OP_PLUS) opG = G_PLUS;
       else if (op === OP_MINUS) opG = !this._flipped[g] ? G_MINUS : (v > 0 ? G_PLUS : -1);
       else if (op === OP_MULT) opG = G_TIMES;
-      else opG = this._flipped[g] || v <= 1 ? G_TIMES : G_DIV;
+      else if (op !== OP_MAX) opG = this._flipped[g] || v <= 1 ? G_TIMES : G_DIV;   // 1.7: TOLL digits only
       if (opG >= 0) { idx[base + n++] = opG; this._hasOp[g] = 1; }
       // digits, most significant first (≤ SQUAD.countCap, i.e. ≤ 4 digits)
       let d = v < 0 ? -v : v;
@@ -1615,13 +1619,14 @@ export class Gates {
       for (let k = nd - 1; k >= 0; k--) { idx[base + n + k] = d % 10; d = (d / 10) | 0; }
       n += nd;
       this._textCount[g] = n;
-      let digitH = (nd <= 3 ? GATE_RULES.glyph.h3 : GATE_RULES.glyph.h4) * this._glyphScale;
+      let digitH = (nd <= 3 || op === OP_MAX ? GATE_RULES.glyph.h3 : GATE_RULES.glyph.h4) * this._glyphScale;
       // × / ÷ at GATE_RULES.glyph.opMultDiv (the ÷ dots must survive at decision distance), + / − at glyph.icon;
       // every quad is centred on the panel's mid-line, so the op glyph stays vertically centred on the digits
       let opH = (opG === G_TIMES || opG === G_DIV ? GATE_RULES.glyph.opMultDiv : GATE_RULES.glyph.icon) * this._glyphScale;
       let w = 0;
       for (let k = 0; k < n; k++) w += this._glyphAdv[idx[base + k]] * (k === 0 && this._hasOp[g] ? opH : digitH);
-      const maxW = GATE_RULES.panel.w * (this._layout[g] === 2 ? GATE_RULES.panel.wTriple / GATE_RULES.panel.w : 1) * TEXT_FIT;
+      // 1.7: TOLL digits (no op glyph) fit the whole panel, so 4 of them stay >= 18 px at the armed line
+      const maxW = GATE_RULES.panel.w * (this._layout[g] === 2 ? GATE_RULES.panel.wTriple / GATE_RULES.panel.w : 1) * (op === OP_MAX ? 1 : TEXT_FIT);
       if (w > maxW && w > 0) { const s = maxW / w; digitH *= s; opH *= s; w = maxW; }
       this._digitH[g] = digitH; this._opH[g] = opH; this._textW[g] = w;
       if (this._maxed[g]) { idx[base + n++] = G_M; idx[base + n++] = G_A; idx[base + n++] = G_X; this._hasBadge[g] = 1; }
@@ -1656,6 +1661,7 @@ export class Gates {
     // MAX letters centred GATE_RULES.glyph.badgeLift above the panel top — clear of the frame's top bar and sign
     // lamps (≤ 3.40 m); materials.js centres the gold pill at the same height (VIS-7)
     const badgeY = GATE_RULES.panel.bottom + panelH + GATE_RULES.glyph.badgeLift;
+    const pillH = GATE_RULES.glyph.pill, pillY = badgeY - GATE_RULES.glyph.badgeLift + GATE_RULES.glyph.pillLift;
     const sxTripleM1 = GATE_RULES.panel.wTriple / panelW - 1;
     const hitFlashDur = GATE_RULES.panel.hitFlash, emissiveFlash = GATE_RULES.fx.emissiveFlash;
     const flipDur = GATE_RULES.minus.flipFlash, flipPeakM1 = FLIP_FLASH_PEAK - 1;
@@ -1711,6 +1717,8 @@ export class Gates {
       }
     }
 
+    let pillLeft = 0;   // 1.7: TOLL pill letters to come (they drop last)
+    for (let i = 0; i < this._liveCount; i++) { const g = this._liveSlots[i]; if (this._op[g] === OP_MAX && this._state[g] !== ST_PASSED) pillLeft += 3; }
     for (let i = 0; i < this._liveCount; i++) {
       const g = this._liveSlots[i];
       const x = this._x[g];
@@ -1787,7 +1795,7 @@ export class Gates {
       // (1.5.0: 1 once maxed, the closed ring goes gold with the MAX badge); − → progress from the spawn value to 0, the flip (1 once
       // flipped). 1.5.0: an × / ÷ step shows the ring closed for RING_CLOSE of the step punch before it drops to the remainder
       const isMD = op === OP_MULT || op === OP_DIV || op === OP_WALL ? 1 : 0;
-      const isPlus = op === OP_PLUS || op === OP_SPRINT ? 1 : 0;
+      const isPlus = op === OP_PLUS || op === OP_SPRINT || op === OP_MAX ? 1 : 0;
       const isMinus = op === OP_MINUS ? 1 : 0;
       const divTop = op === OP_DIV && this._divStage[g] >= DIV_LAST && (DIV_TOP_FINAL || this._cap[g] <= 1) ? 1 : 0;
       const full = ((op === OP_MULT || op === OP_WALL) && this._mult[g] >= this._cap[g]) || (op === OP_DIV && this._flipped[g] === 1) || divTop === 1 ? 1 : 0;
@@ -1811,7 +1819,8 @@ export class Gates {
         + isPlus * (vF + add >= this._cap[g] - EPS ? 1 : 0)
         + (op === OP_MULT || op === OP_WALL ? 1 : 0) * (hits + add >= NEED[0] - EPS ? 1 : 0)
         + (op === OP_DIV && this._flipped[g] === 0 ? 1 : 0) * (hits + add >= divGoal - EPS ? 1 : 0));
-      iPanel[po] = tintIdx + (maxed ? MAX_FLAG : 0);
+      const pillN = op === OP_MAX ? 3 : 0;
+      iPanel[po] = tintIdx + (maxed ? MAX_FLAG : 0) + (pillN > 0 ? PILL_FLAG : 0);
       iPanel[po + 1] = stripe;
       iPanel[po + 2] = flash;
       iPanel[po + 3] = ring + (reachI > 0 ? REACH_FLAG : 0);
@@ -1826,8 +1835,10 @@ export class Gates {
       // ---- glyph quads: op glyph + digits, then the MAX letters (pooled: the badge is dropped first) ----
       let n = this._glyphCountOf[g];
       const textCount = this._textCount[g];
-      if (nQ + n > GLYPH_POOL) {
-        if (nQ + textCount <= GLYPH_POOL) n = textCount;
+      pillLeft -= pillN;
+      const room = GLYPH_POOL - pillLeft - pillN;
+      if (nQ + n > room) {
+        if (nQ + textCount <= room) n = textCount;
         else { n = 0; this._drop('gateGlyphs'); }
       }
       if (n > 0) {
@@ -1904,6 +1915,21 @@ export class Gates {
             iColor[co] = mr; iColor[co + 1] = mg; iColor[co + 2] = mb;
             nQ++;
           }
+        }
+      }
+      if (pillN > 0) {   // 1.7 TOLL: white "MAX" on the slate pill
+        PEN[0] = x - (advs[G_M] + advs[G_A] + advs[G_X]) * pillH * 0.5;
+        for (let m = 0; m < 3; m++) {
+          const gi = G_M + m;
+          const adv = advs[gi] * pillH;
+          const pen = PEN[0];
+          MA[0] = pen + adv * 0.5; MA[1] = pillY + sy; MA[2] = zr + Z_BADGE; MA[3] = aspects[gi] * pillH; MA[4] = pillH; MA[5] = 1;
+          setMat(qm, nQ);
+          PEN[0] = pen + adv;
+          const uo = gi * 4, qo = nQ * 4, co = nQ * 3;
+          iGlyph[qo] = uvs[uo]; iGlyph[qo + 1] = uvs[uo + 1]; iGlyph[qo + 2] = uvs[uo + 2]; iGlyph[qo + 3] = uvs[uo + 3];
+          iColor[co] = gr; iColor[co + 1] = gg; iColor[co + 2] = gb;
+          nQ++;
         }
       }
 

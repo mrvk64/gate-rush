@@ -1,0 +1,110 @@
+GATE RUSH 1.7.0 - P2 BOSS TOLL IN THE ENGINE, AND ITS LOOK (package note; docs/build/r11/P2-TOLL-ENGINE.txt)
+=====================================================================================================
+PLAN-1.7.0 section 4 "P2" (look 2.1 / 2.6, HARD 2.5), amendment M1 (part A). Branch r11/P2 on 744d128.
+Numbers and evidence: gate-rush-evidence/r11/build/P2/ (PROGRESS.txt lists every file). Harness: harness/r11/P2/.
+The generator is P1's: r11/P2 carries no js/levelgen.js and no GATE_RULES.generation change. To see TOLL lanes, P2 was
+tested on a scratch copy = this branch + check-C variant F's js/levelgen.js + F's generation.toll / .trade block
+(harness r11/P2/mkwithf.mjs -> E:/Temp/claude/r11build/P2-withF).
+
+WHAT IT IS
+- Lane op 'max' (gates.js OP_MAX = 7, OP_STR 'max'). Spawn: value and fill cap through the '+' branch (lane.cap; HARD TIGHT's
+  fill applies to '+' lanes only). Hits: the '+' hit path, +1 per weighted hit up to the cap; it never takes the MAX state
+  (no gate:max, no gold badge / rim, no MAX coins) and pays coins.pass when passed. Pass: squad.applyGate('max', v) =
+  min(count, v) (v = the value on the panel = spawn value + hits), no flip, never below 1. gate:pass reports op 'max';
+  other.wouldBe of a MAX lane is min(C, v). Ring gauge as a '+' lane (progress to its cap, reach colour white).
+- The minus lane of a TOLL is a normal red '-M' lane (no code change; _capRedLanes only caps singles).
+- Look (plan 2.6): the panel is the grey 'zero' type and prints the digits only, at the normal value size (glyph.h3 for
+  3 digits, fitted to 90 % of the panel for 4); "MAX" sits on a dark slate pill (GATE_RULES.colors.toll 0x334155, grey rim,
+  white letters, no gold, no halo, no pop) centred glyph.pillLift 0.9 m above the panel top, letters glyph.pill 1.5 m tall.
+  The pill is round 10's pill flag adapted to 8 colour types: iPanel.x = type + 8 x maxed + 16 x pill, decoded in both
+  shader stages; codes 0..15 (every old gate state) are unchanged. No new colour type, no new atlas cell (M, A, X exist).
+  The three pill letters are reserved in the 60-quad glyph pool, so under overflow they drop last.
+- fx: a 'max' lane is grey for hit sparks and the pass shatter (a clamp reads as a loss: red vignette, "-n" at the count;
+  a free pass crumbles neutral), and the count label snaps to the new count on a 'max' pass (it ignored squad:count
+  'gate' and had no 'max' branch, so the label kept the old count). Night lights and the lane decal already fall back
+  to grey. Audio plays its neutral pass sound (unchanged).
+- Lesson and Field Guide: HINTS.toll "BOSS TOLL — MAX CUTS YOUR SQUAD DOWN TO IT. PAY THE ONE THAT COSTS LESS", held on the
+  first TOLL MAX lane ever seen (level._onGateSpawn, like the ÷ lesson; once ever through the save, any level, so a player
+  past L16 meets it at their next TOLL), warn rim and the first-time lesson slow-mo (ui). Field Guide row 'gate.toll'
+  "BOSS TOLL": "MAX: a squad above it drops to it; below it, it is free. Compare your count minus MAX with the red number.",
+  unlock L16, grey "MAX" chip icon; marked seen when a TOLL spawns.
+- The road +130 m needs no engine line: the progress bar runs on script.length (the boss spawns at fraction 1.000), the boss
+  event sits at the extended length, night lights and decals read the lane colour. HARD: TIGHT touches '+' caps and 'x'
+  steps only; GLASS, THICK and FUSE never read a gate, so no modifier touches a TOLL lane (unit B).
+- JIT priming: the TOLL lane takes the place of the single ÷2 prime lane (÷ is still primed by the triple), so render's pill
+  branch is warm before the first TOLL and the prime gate count (and the cosmetic rngFx stream) is unchanged.
+
+MEASURED (evidence gate-rush-evidence/r11/build/P2/)
+- Unit checks, node (harness r11/P2/unit.mjs, unit.txt): all PASS. A: a 'max' pass gives min(count, value + hits) at counts
+  1000 / 660 / 500 with 10-80 weighted hits; the lane stops at its cap (670) and never MAXes (no gate:max, no 'max' coins,
+  maxed false); the pass pays coins.pass (3); gate:pass op 'max'; other.wouldBe = C - M / min(C, N). B: HARD with all four
+  mods at their HARD values leaves both TOLL lanes exactly as they spawn without HARD (the '+' cap / 'x' step do change).
+  C: applyGate('max') and the old ops. D: digits only (3 at 1.7 m, 4 fitted to 1.306 m), panel code 20 for a TOLL lane and
+  < 16 for the rest, 3 white pill quads 1.5 m tall at 4.3 m, the minus lane a normal "-230"; with the 60-quad pool overfull
+  the pill letters still draw and other text drops. E: the 8 old gate types (with gold MAX, a flip, the ÷ ladder, sprint /
+  plank) write the same render attributes as 1.6.0 over two frames.
+- Shots, 360x640 (shots/, each one read; glyph quad heights in CSS px through render.worldToScreen at the shot's z, round
+  10's measure). 1: L46 seed 1046, rank 10, TOLL 1 "-300 | MAX 910" by day at the armed line (z -35.6): MAX digits 22.0 px
+  (target 24, floor 18), pill letters 20.0 px (floor 18), the minus lane's digits 19.6 px; the first-sight hint on screen.
+  2: the same TOLL with its MAX forced to 1260: 16.9 px (a normal 4-digit '+' value is smaller: op glyph + 4 digits).
+  3: L45 NIGHT, "-290 | MAX 600": 22.0 / 19.9 px. 4: L46 road end, TOLL 2 "MAX 610 | -300" (22.0 / 19.9 px), then the boss
+  on the road (two frames side by side): the boss spawns at distance 1530 = script length (progress 1.000); TOLL 2 clamped
+  915 -> 724 and the count label shows 724. A first pass with 1.4 m letters measured 18.7 px, so the letters went to 1.5 m.
+  Deuteranopia / protanopia versions of shot 1 (node, Machado 2009 in linear RGB): the red lane turns olive / dark grey and
+  stays apart from the grey MAX lane by luminance, hazard stripes, square top, the minus sign and the pill.
+- Tier parity. Shot 1 on software GL (shots-sw/): the TOLL pair looks the same (crop mean difference 2.5 / 255, edge
+  anti-aliasing) at the same glyph px. Panel shader (still.mjs, still/): 1.6.0's materials.js against this build's, every
+  old panel code 0..15 in three variants (plain; stripes + hit flash + ring + triple scale; flip flash + reach): 0 of
+  786,432 pixels differ, on the GPU and on software GL. Outcome digest on TOLL levels (tiers.sh, F scratch copy, L45 NIGHT
+  and L46 x seeds 0/100/200 x smart / strongj x normal / HARD all four, rank 10): High = Low = software GL, 24 rows
+  IDENTICAL (1d581ef4...).
+- Digest. r11/P2 alone against r10/digest-160.json: 384 rows IDENTICAL (levels a3ebf313, L1-15 a8933036, L16-30 3efeb604,
+  L31-60 1a82616d, endless eee13ff5, chunks a5497d54). With F in the scratch copy: every non-TOLL row identical (252: L1-15
+  90, CHASE 42, ESCORT 42, HORDE 54, endless runs 6, chunk scripts 18), the 132 RUN / NIGHT L16+ rows changed (F's
+  scripts); digest policy PASS (digestpolicy.cjs). Script identity with F (check-C identity.mjs against 1.6.0): L1-15
+  180/180, CHASE 228/228, ESCORT 228/228, HORDE L16-150 324/324, endless chunks 144/144, simulateEndless 9/9.
+- Smoke (tools/smoke.js, smoke/): --scenario all on r11/P2 CLEAN (L1, HOME tap). L46 and L50 on the F scratch copy, rank 10:
+  CLEAN, 0 page errors, ctx.debug.dropped {} (no gate glyph drop), both TOLLs passed, boss beaten. Draw calls: 5 gate draws
+  at the peak frame on F L46 / L50 and on 1.6.0 L46; peak main 44 / 41 against 43 on 1.6.0 (scene content), 59 programs
+  on both (the pill is in the same panel program). Frame probe on L46: worst frame 7.2 ms in the 4 s after the first MAX
+  lane spawns (hint, slow-mo and Field Guide mark included); no long frame in any run.
+- Hint: shown held at TOLL 1 on both levels; on L50 it was read and marked once ever. In the L46 smoke (a fresh save with
+  every lesson still pending) a rocket lesson was ahead of it in the queue and TOLL 1 passed first, so it stayed unmarked
+  and comes back at the next TOLL: the rule every held lesson follows.
+- check-codex 0 errors (76 entries), check-imports OK, check-save every check PASS.
+
+SIZE
+tools/package.js --lint: js/ raw 3,200,235 B / gzip 1,000,253 B = +3,361 raw / +990 gzip on 1.6.0 (P2 budget 3,600 / 1,050;
+gzip: gates.js +428, materials.js +267, data.js +182, level.js +45, squad.js +26, fx.js +24, ui.js +18). No cut-order item
+used, no raise.
+
+DEVIATIONS
+- Pill flag value 16, not round 10's 32: round 10 added a ninth colour type and moved maxed to 16; 1.7 adds none, so maxed
+  stays 8 and every old panel code keeps its value (the "8 old types unchanged" check holds by construction).
+- Hint wording shortened from the plan's gist ("BOSS TOLL - PAY ONE. MAX CUTS ... TAKE THE ONE THAT COSTS LESS", 6 lines at
+  360 px) to 5 lines, keeping its three parts (a toll, what MAX does, pay the cheaper one).
+- The hint comes from the engine (the first 'max' lane spawn), not from a generator ev.hint: no script change, and a save
+  already past L16 (the owner's) meets it at its next TOLL.
+- fx.js needed two lines (grey colour type for 'max'; the count label on a 'max' pass). night.js and the progress bar
+  needed none.
+- codexUnlock['gate.toll'] = 16 is a literal (GATE_RULES.generation.toll is P1's).
+- A 4-digit MAX reads 16.9 px at the armed line (plan 2.6 estimated about 24 px; no floor is set for 4 digits). The digits
+  keep the normal fit (90 % of the panel) so they stay inside the ring gauge.
+
+FOR P1 / P4 / THE MERGE
+- A TOLL must be a pair: the pill (3.35 m wide) clips on a triple panel (2.4 m).
+- Gate view of a TOLL MAX lane: op 'max', value = the printed number (spawn value + hits; it can pass 999 while shot, since
+  cap = N + window capacity: 910 -> 1024 on L46/1046), base = spawn value, maxed always false; the minus lane is op '-' with
+  a signed value. gate:pass: op 'max', before / after, other.wouldBe = min(C, v). The harness's built-in laneValue /
+  anticipate read 'max' as an item / no change, so smart and strongj always take MAX; reader17 needs its own TOLL rule.
+- P1 need not add ev.hint 'toll' (it would be redundant). Audio plays its neutral pass sound on a 'max' pass.
+- P4: the first TOLL seen shows the held hint with the lesson slow-mo; the Field Guide row is marked seen at that spawn.
+
+HOW TO REPRODUCE (Git Bash; harness r11/P2; E = gate-rush-evidence/r11/build/P2)
+  node harness/r11/P2/mkwithf.mjs                  scratch copy = this branch + F (E:/Temp/claude/r11build/P2-withF)
+  node harness/r11/P2/unit.mjs <root>              unit checks A-E (base M:/Gate Rush, read only)
+  export GR_ROOT=E:/Temp/claude/r11build/P2-withF; . E:/Temp/claude/r8build/env.sh
+  node harness/r11/P2/p2shots.mjs --vp 360x640 --settle 150 --out $E/shots   (GR_GPU=sw ... --cases toll46: software GL)
+  node harness/r11/P2/still.mjs --out $E/still     (GR_GPU=sw: software GL)
+  bash harness/r11/P2/tiers.sh <scratch> $E/tiers; bash harness/r11/P2/smoke.sh $E/smoke
+  bash harness/r10/step0/digest.sh <root> $E/digest <tag>; node harness/r11/P2/digestpolicy.cjs <digest-160.json> <tag>.json

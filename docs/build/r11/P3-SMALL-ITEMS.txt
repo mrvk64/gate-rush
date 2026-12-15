@@ -1,0 +1,122 @@
+GATE RUSH 1.7.0 - P3 SMALL ITEMS: TOLL SOUND AND SCORE, ESCORT RESULTS LINE, 4-DIGIT TOLL TEXT (package note;
+docs/build/r11/P3-SMALL-ITEMS.txt)
+=====================================================================================================================
+PLAN-1.7.0 section 4 "P3", 2.7, amendment M7; M10: no owner feedback items. Branch r11/P3 on r11-170 ea575cd (744d128 + P2
+dd06b55 + P1a ea575cd). No js/levelgen.js or GATE_RULES.generation change; no script changes.
+Evidence: E:/ClaudeWork/gate-rush/evidence/r11/build/P3/ (PROGRESS.txt lists every file). Harness: harness/r11/P3/ (new files).
+Every "before" ran on E:/ClaudeWork/gate-rush/r11build/P3-base = git archive ea575cd (identical to the clean worktree).
+
+WHAT CHANGED
+1 Sound of a MAX pass (js/audio.js). passKind(op, value, flipped, cut): op 'max' is PASS_DOWN when the pass cut the count
+  (gate:pass after < before), else PASS_NEUTRAL (the same pass_down cue 6 dB quieter). Before, every 'max' pass played the
+  neutral sound while fx showed a loss (red vignette, "-n", passDown haptic).
+2 TOLL lanes and the score (js/level.js _onGatePass). A '-' / '/' pass whose other lane is 'max' (the red partner of a TOLL
+  pair; TOLLs are always pairs and only TOLLs have 'max' lanes) no longer adds to run.lostToRed; the 'max' lane never did.
+  So taking either TOLL lane never costs the noRedLoss +500; a classic red or / gate still does. run.lostToRed is read only
+  by the two score lines (_commitWon / _commitLost, the saved bestScore). A RUN / NIGHT results screen shows no score (as
+  in 1.6.0), so the breakdown does not change.
+3 Escort results line (js/data.js ESCORT_TEXT delivered, js/ui.js _enterComplete, css/game.css).
+  - "Delivered" and its number are now joined by a no-break space (the rest already was): the line can break only after
+    "Delivered 12" or after "of 14 -", so a number never starts a line or stands alone, at any width.
+  - ui.js toggles class 'long' on #complete-line for an escort clear; css, portrait only: #complete-line.long font-size
+    min(var(--fs-h2), 7.4vw). The longest realistic line ("Delivered 10 of 20 - lost 10", tabular digits) measures 12.33 em
+    in Lilita One, so at 7.4vw it takes 91 % of the width and fits the card (width - 16 px) on any portrait width from
+    about 185 px. The cap only bites where h2 would wrap; at 360x640 the line keeps its 23.8 px. Landscape keeps its own
+    fs-h3 rule (an unscoped .long rule would outrank it).
+  - Finding: with the real web font the line was ALREADY one line at 360x640 (273.9 of 344 px). r10's "wraps at 360 px"
+    reproduces with the web font blanked (the harness default, Arial Black fallback: wraps at every width <= 390 px) and,
+    in the real font, with Large text on a taller 360-wide phone (360x800: 4 of 7 realistic pairs wrapped, e.g. a full
+    delivery "Delivered 14 of 14 -" / "lost 0") and at <= 300 px (default) / <= 340 px (Large text).
+4 4-digit TOLL text (js/gates.js _rebuildText). A 'max' lane has no op glyph; its digits now start at glyph.h3 whatever the
+  digit count and fit the whole panel width (fit 1 instead of glyph.fit 0.9). A 3-digit MAX is unchanged (3 x 0.62 x 1.7 m
+  = 3.16 m fits either way); a 4-digit MAX goes 1.306 -> 1.452 m. Every other op takes the old path (h4 / glyph.fit), so the
+  8 old gate types are untouched by construction (and by P2's unit E). Trade-off, read on the crops: the 4 digits' advance
+  box spans the 3.6 m panel, so the outer digits sit a little past the dark backing plate (+-1.51 m) and over the ring gauge
+  band (inset 0.075-0.205 m) once the lane is shot; white digits with their dark outline still read cleanly.
+5 HARD Field Guide row: NOT added (plan cut order 1). P4 adds it only if bytes are left after P1bc (see SIZE).
+
+MEASURED (360x640, DPR 2, real web fonts: harness r11/P3/p3launch.mjs lets Google Fonts load; rank 10; High)
+- 1 + 2, engine runs (p3run.mjs, seed 1000+L, harness clock; run/p3run-{before,after}.txt):
+    reader17 L46: TOLL 1 MAX 1038 > 1011, TOLL 2 minus 1011 > 845. Before: lostToRed 166, score 46,825 (noRedLoss lost).
+      After: lostToRed 0, score 47,325 (+500); survivors 831, 3 stars and coins +4,735 unchanged.
+    reader17 L45N: a classic /2 (501 > 251) costs the bonus before and after (lostToRed 250, score 37,680 both); TOLL 1 MAX
+      669 > 664 and TOLL 2 MAX 664 > 664 (free) add nothing.
+    face17 L46: MAX twice (1038 > 1011 > 704), lostToRed 0 and score 44,275 before and after.
+    Sound per pass (the plays made while gate:pass is emitted): every MAX clamp was pass_down at -6 dB (neutral) before and
+      is full pass_down after (L46 1038 > 1011, L45N 669 > 664, face17 1011 > 704); the free MAX pass (L45N 664 > 664) stays
+      neutral (-6 dB) after. Minus passes: pass_down before and after.
+    L46 results screen (results-L46-reader17-after-360x640.png, read): LEVEL 46 CLEAR, 3 stars, Earned +4,735, chips Kills
+      +2,631 / Gates +76 / Pickups +53 / Boss +490 / 3-star +960 / Survivors +525, "831 survivors - 3 stars at 722": the
+      same chips and lines before and after; nothing odd on a TOLL level.
+- 3 (resline.mjs; resline/): the played L18 escort clear "Delivered 12 of 14 - lost 2" plus 7 realistic pairs (12/14,
+    14/14, 9/16, 16/18, 10/20, 10/24, 23/24) laid out at widths 280 / 300 / 320 / 340 / 360 / 375 / 390 / 412 x heights 640 /
+    800 x default / Large text, line boxes from per-character client rects.
+    Before: one line at 360x640 (both text sizes) and 360x800 default; 360x800 Large text 3 / 7 on one line; wraps at 280-300
+      (default) and 280-340 (Large), 360-390 at 800 tall with Large text. No measured line started with a number (the break
+      fell after the dash), but the old string could also break after "Delivered" ("12 of 14 -" starting a line) once the
+      box is narrower than "Delivered 12 of 14 -".
+    After: 7 / 7 pairs on one line at every width x height x text size above; no line starts with a number or holds one alone.
+    With the web font blanked (Arial Black, the harness default) the line still takes two lines after P3 at every width up
+      to 412 px, now always "Delivered 12 of 14 -" / "lost 2" (no number alone): the 7.4vw cap is sized for Lilita One.
+    Shots read: escort-before-360x640.png / escort-after-360x640.png (one line, same 23.8 px), escort-before-large-360x800-
+      large-14of14.png (2 lines) / escort-after-large-360x800-large-14of14.png (one line, 26.6 px), and
+      escort-{before,after}-fallbackfont-360x640.png (the r10 wrap; after: the same two lines, broken after the dash). The
+      14/14 shots set the line text for the shot; the other lines on those two screens are the played 12/14 clear's.
+- 4 (toll4.mjs; toll4/): the first frame with TOLL 1's MAX lane at z >= -36 (z -35.6), quad heights through
+    render.worldToScreen. L56 seed 1056 TOLL 1 "-250 | MAX 1120" (the first canonical TOLL that spawns 4 digits, max4list.mjs:
+    25 of the 108 L16-120 TOLLs at seed offset 0): MAX digits 16.9 -> 18.8 px. L46 forced to 1260 (P2's case): 16.9 -> 18.8 px.
+    L46 "-320 | MAX 900": 22.0 px before and after. Pill letters 20.0 px and the minus lane 19.6 px unchanged everywhere.
+    The 4-digit text block now spans the panel (46.4 of 46.4 px); crops read (toll-*-crop3x.png). The before / after frames
+    of the unchanged 3-digit case still differ by small per-pixel noise (crop mean 0.11 / 255, cause not traced); its text
+    geometry is identical (3 x 0.62 x 1.7 m = 3.16 m needs no fit under either rule; unit D reads 1.700 m on both).
+- P2's unit checks (harness r11/P2/unit.mjs) on this branch against M:/Gate Rush (1.6.0): all PASS; D: 4-digit MAX 1.452 m
+    (1.306 on r11-170); E: the 8 old gate types (gold MAX, a flip, the ladder, sprint / plank) write the same render
+    attributes as 1.6.0 over two frames (unit-p2-on-p3.txt).
+- RUN digest (harness r10/step0/digest.sh; digest/): b9f2930 vs r11-170 (P3-base): all 384 rows IDENTICAL (levels dabbd0c8,
+    endless eee13ff5, chunks a5497d54, L1-15 a8933036, L16-30 7ae500a8, L31-60 94c0321f), 0 page errors. r11-170 itself vs
+    1.6.0: L1-15, endless and chunks identical, 132 RUN / NIGHT L16+ rows differ (P1a's generator).
+    What it covers: L1-60 x seeds 0 / 100 / 200 x passive / strongj at the expected shop, each level as its own type, plus
+    6 endless run rows and 18 endless chunk scripts. A row is the gameplay record (end, stars, survivors, coins, the gate
+    pass trail with before > after, boss and loss tallies, peak); it holds no score, lostToRed, sound or rendering, so item 2
+    cannot change a row. Item 2 inside the digest's rows, replayed from the pass trails (tollscore.mjs, digest/tollscore-
+    p3.txt; every trail aligned with its script): 132 rows have TOLLs; 5 take a TOLL minus lane (all passive: L21 seed 1221,
+    L35 1035, L41 1041 / 1141 / 1241); 1 scores +500 with P3 (L41 seed 1141 passive, a lost run: lostToRed 351 -> 0); the
+    other 4 keep a classic red loss, so their score is unchanged. strongj never takes a TOLL minus lane in these rows.
+- Static (static.txt): check-imports 0 errors, check-save all PASS (save stays v2; nothing new is saved), check-codex 0
+    errors (76 entries), package --lint OK. docs/build/CALLSITES.md regenerated (line numbers only).
+- Smoke: node tools/smoke.js --scenario all --out <evidence>/smoke (390x844 phone, High, real GPU): verdict CLEAN, 0 page
+    errors, 0 console errors, 0 failed requests, 0 check failures; 8,156 frames, p95 8.5 ms.
+
+SIZE
+  js/ (package --lint, zlib 9 per file): raw 3,211,456 -> 3,211,959 (+503 of P3's 800), gzip 1,004,384 -> 1,004,549 (+165
+  of P3's 200). Per file raw / gzip: audio.js +141 / +51, level.js +126 / +50, gates.js +145 / +45, ui.js +83 / +22, data.js
+  +8 / -3. Left under the caps (3,220,000 / 1,005,000) after P3: raw 8,041 B, gzip 451 B. css/game.css +224 raw / +73 gzip
+  (outside the js caps).
+
+DEVIATIONS
+- The escort string is one character in js/data.js (ESCORT_TEXT.strings.escort.delivered): the no-break space is part of
+  the escort results line item (plan 4: data.js "P3 = its own item blocks").
+- (3) The line already fit at 360x640 in the real font; the fix targets the cases that do wrap at 360 px wide (Large text
+  on taller phones) and narrow widths, and keeps the 360x640 look.
+- (4) No new GATE_RULES key: the TOLL fit is the literal 1 next to TEXT_FIT (bytes).
+
+FOR P4 / THE MERGE
+- docs/build/CALLSITES.md: regenerate (node tools/callsites.js) after merging P1bc and P3; both shift line numbers.
+- Byte room: see SIZE. The HARD Field Guide row (cut order 1, about 0.1 KB gzip) is P4's call after P1bc's bytes.
+- M7's L81+ re-shoot (P1b / P4): harness r11/P3/toll4.mjs takes any L:T[:force] case and needs no forcing there, e.g.
+  85:1 (L85 seed 1085 TOLL 1 "MAX 1230 | -260") or 86:1 (MAX 1040); max4list.mjs lists more. The fit now gives every
+  4-digit MAX 1.452 m (18.8 px at 360x640) whatever its value, so the re-shoot should read 18.8 px unless P1b retunes the
+  armed line or the panel. p3run.mjs shows the sound and lostToRed per pass for any level x bot.
+
+HOW TO REPRODUCE (Git Bash; E = E:/ClaudeWork/gate-rush/evidence/r11/build/P3; H = E:/ClaudeWork/gate-rush/r8build/harness)
+  export GR_ROOT=E:/ClaudeWork/gate-rush/r11wt/P3; . E:/ClaudeWork/gate-rush/r8build/env.sh; cd $H
+  node r11/P3/p3run.mjs --cases 46:reader17,45:reader17,46:face17 --vp 360x640 --tag after --out $E/run
+  node r11/P3/resline.mjs --vp 360x640 --tag after --out $E/resline
+  node r11/P3/resline.mjs --vp 360x800 --large 1 --pair 14/14 --widths 360 --heights 800 --tag after-large --out $E/resline
+  node r11/P3/resline.mjs --vp 360x640 --fonts 0 --tag after-fallbackfont --out $E/resline
+  node r11/P3/tollscore.mjs $GR_ROOT $E/digest/p3-levels.jsonl
+  node r11/P3/toll4.mjs --cases 56:1,46:1,46:1:1260 --vp 360x640 --tag after --out $E/toll4
+  node r11/P3/max4list.mjs $GR_ROOT --levels 16-120 --seeds 0
+  node r11/P2/unit.mjs $GR_ROOT --base "M:/Gate Rush"
+  bash r10/step0/digest.sh $GR_ROOT $E/digest p3; node r10/step0/cmpdigest.cjs $E/digest/base.json $E/digest/p3.json
+  (before: the same with GR_ROOT=E:/ClaudeWork/gate-rush/r11build/P3-base and --tag before)

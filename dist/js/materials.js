@@ -15,7 +15,7 @@
 //
 //   gatePanel()  (gates.panels InstancedMesh; geometry = models.geo.gatePanel = PlaneGeometry(panel.w, panel.h),
 //                centred; the instance matrix already carries the triple x-scale AND the step punch)
-//     iPanel vec4 = (tintIdx + 8·maxed, stripeMix 0..1, flash 0..~1.5, ring01 0..1 + 2·reach)
+//     iPanel vec4 = (tintIdx + 8·maxed + 16·toll (1.7 slate pill), stripeMix 0..1, flash 0..~1.5, ring01 0..1 + 2·reach)
 //                   tintIdx: 0 plus, 1 mult, 2 minus, 3 div, 4 zero (x1 / 0, neutral grey), 5 item
 //                            (= GATE_RULES.colors key order); +8 = gold MAX badge (pill centred
 //                            GATE_RULES.glyph.badgeLift above the top edge, under the 3 "MAX" glyph quads gates
@@ -107,6 +107,8 @@ const BADGE_HALO_M = 0.1;             // extra quad growth above the pill (its g
 // MAX pill half size from the letters gates draws there: "M","A","X" at GATE_RULES.glyph.icon height
 const BADGE_HALF_W = 0.5 * GATE_RULES.glyph.icon * (RENDER.atlas.advance.M + RENDER.atlas.advance.A + RENDER.atlas.advance.X) + BADGE_PAD_X_M;
 const BADGE_HALF_H = 0.5 * GATE_RULES.glyph.icon + BADGE_PAD_Y_M;
+// 1.7 TOLL pill: "MAX" at glyph.pill, centred glyph.pillLift above the panel top
+const GLP = GATE_RULES.glyph, PILL_HALF_W = (BADGE_HALF_W - BADGE_PAD_X_M) * GLP.pill / GLP.icon + BADGE_PAD_X_M, PILL_HALF_H = 0.5 * GLP.pill + BADGE_PAD_Y_M;
 // VIS-7: the pill's centre sits GATE_RULES.glyph.badgeLift above the panel top (gates puts the "MAX" letters at the same
 // height, GAT-2), so the whole pill clears the frame's top bar and its sign lamps (the key always exists: VIS-23).
 const BADGE_LIFT_M = GATE_RULES.glyph.badgeLift;
@@ -272,6 +274,7 @@ const PANEL_VERT = /* glsl */`
   attribute float iScale;
   uniform vec2 uHalf;        // geometry half size (m) = (panel.w / 2, panel.h / 2)
   uniform vec4 uPad;         // quad growth (m): side, bottom, top, top when maxed
+  uniform vec4 uPill;
   varying vec2 vP;           // panel-local position in true metres (x already × iScale)
   varying vec4 vPanel;
   varying float vHalfW;      // true half width (m)
@@ -281,14 +284,15 @@ const PANEL_VERT = /* glsl */`
   void main() {
     vPanel = iPanel;
     float sx = max(iScale, 0.001);
-    float maxed = step(7.5, iPanel.x);
+    float pf = step(15.5, iPanel.x);
+    float maxed = step(7.5, iPanel.x - 16.0 * pf);
     vec3 p = position;
     // grow only the boundary vertices outward (a PlaneGeometry of any segment count stays valid)
     float ex = step(uHalf.x - 0.001, abs(p.x));
     float ey = step(uHalf.y - 0.001, abs(p.y));
     float top = step(0.0, p.y);
     p.x += sign(p.x) * ex * uPad.x / sx;
-    p.y += sign(p.y) * ey * mix(uPad.y, mix(uPad.z, uPad.w, maxed), top);
+    p.y += sign(p.y) * ey * mix(uPad.y, mix(mix(uPad.z, uPad.w, maxed), uPill.w, pf), top);
     vP = vec2(p.x * sx, p.y);
     vHalfW = uHalf.x * sx;
     #ifdef USE_INSTANCING
@@ -319,6 +323,8 @@ const PANEL_FRAG = /* glsl */`
   uniform vec3 uStripe;        // (band height, period, extra top band height under the frame bar)
   uniform vec3 uRing;          // (inset, half thickness, top drop under the frame bar)
   uniform vec3 uBadge;         // MAX pill (half width, half height, centre lift above the panel top)
+  uniform vec4 uPill;          // 1.7 TOLL pill (half w, half h, lift, top growth)
+  uniform vec3 uPillC;
   uniform vec4 uFogK;          // (hit-flash mix, far alpha, far background compensation, fog cap)
   uniform vec3 uRoadBg;        // road colour (linear): the near background behind a panel
   uniform vec4 uPlate;         // glyph backing plate (VIS-12): (centre drop × panel h, half w × half w, half h × half h, corner m)
@@ -362,8 +368,9 @@ const PANEL_FRAG = /* glsl */`
   }
   void main() {
     float code = vPanel.x;
-    float maxed = step(7.5, code);
-    int ti = int(clamp(floor(code - 8.0 * maxed + 0.5), 0.0, 7.0));
+    float pf = step(15.5, code);
+    float maxed = step(7.5, code - 16.0 * pf);
+    int ti = int(clamp(floor(code - 16.0 * pf - 8.0 * maxed + 0.5), 0.0, 7.0));
     vec3 tint = uTints[ti];
     float stripeMix = clamp(vPanel.y, 0.0, 1.0);
     float flash = clamp(vPanel.z, 0.0, 1.5);
@@ -531,19 +538,21 @@ const PANEL_FRAG = /* glsl */`
 
     // ---- MAX badge: dark pill with a gold rim and halo, centred uBadge.z above the top edge (clear of the frame
     //      bar and its lamps, VIS-7) ----
-    if (maxed > 0.5) {
-      vec2 bp = (vP - vec2(0.0, uHalf.y + uBadge.z)) / (1.0 + 0.12 * hitF);
-      float pd = grRoundBox(bp, uBadge.xy, uBadge.y);
+    if (maxed > 0.5 || pf > 0.5) {
+      vec3 bq = mix(uBadge, uPill.xyz, pf);
+      vec2 bp = (vP - vec2(0.0, uHalf.y + bq.z)) / (1.0 + 0.12 * hitF * maxed);
+      float pd = grRoundBox(bp, bq.xy, bq.y);
       float paa = max(fwidth(pd), 0.0005);
       float pill = 1.0 - smoothstep(-paa, paa, pd);
       float prim = (1.0 - smoothstep(0.0, 0.07, max(-pd, 0.0))) * pill;
-      float pgrad = clamp(bp.y / uBadge.y * 0.5 + 0.5, 0.0, 1.0);
+      float pgrad = clamp(bp.y / bq.y * 0.5 + 0.5, 0.0, 1.0);
       vec3 pillCol = mix(uDark + uGold * (0.08 + 0.1 * pgrad), uGold * 1.9, prim);
       float shine = (0.75 + 0.25 * sin(uTime * 4.0 * uMotion)) * prim;
       pillCol += uGold * 0.4 * shine;
+      pillCol = mix(pillCol, mix(uPillC * (0.8 + 0.4 * pgrad), uTints[4] * 1.2, prim), pf);
       col = mix(col, pillCol, pill);
       alpha = mix(alpha, 0.94, pill);
-      float phalo = exp(-max(pd, 0.0) / 0.08) * (1.0 - pill);
+      float phalo = exp(-max(pd, 0.0) / 0.08) * (1.0 - pill) * (1.0 - pf);
       col = mix(col, uGold * 1.6, phalo * (1.0 - inside) * 0.8);
       alpha = max(alpha, phalo * 0.5);
     }
@@ -966,6 +975,8 @@ export class MaterialLibrary {
       uStripe: { value: new Vector3(STRIPE_BAND_M, STRIPE_PERIOD_M, FRAME_COVER_M) },
       uRing: { value: new Vector3(RING_INSET_M, RING_HALF_W_M, FRAME_COVER_M) },
       uBadge: { value: new Vector3(BADGE_HALF_W, BADGE_HALF_H, BADGE_LIFT_M) },
+      uPill: { value: new Vector4(PILL_HALF_W, PILL_HALF_H, GLP.pillLift, GLP.pillLift + PILL_HALF_H + PANEL_PAD_M) },
+      uPillC: { value: lin(GATE_RULES.colors.toll) },
       uFogK: { value: new Vector4(PANEL_HIT_MIX, PANEL_FAR_ALPHA, PANEL_FAR_COMP, PANEL_FOG_CAP) },
       uRoadBg: { value: lin(PALETTE.road.asphalt) },
       uPlate: { value: new Vector4(PLATE_DROP, PLATE_HALF_W, PLATE_HALF_H, PLATE_RADIUS_M) },

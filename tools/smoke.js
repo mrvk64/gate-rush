@@ -45,10 +45,12 @@
 //                                              #   boss, end); runs on the real-time clock match only when frame timing
 //                                              #   does not matter — the harness (synthetic clock) is the parity tool
 //   node tools/smoke.js --quality med           # low | med (alias medium / mid) | high
-//   node tools/smoke.js --matrix [filter] --out d  # P8: every level type (1.5.0: + chase L12, escort L18; 1.6.0: + HARD L45, HARD frontier L46) × High / Medium / Low / software GL × phone / landscape, one Chrome
+//   node tools/smoke.js --matrix [filter] --out d  # P8: every level type (1.5.0: + chase L12, escort L18; 1.6.0: + HARD L45, HARD frontier L46; 1.7.0: + the BOSS TOLL debut L16, a rank-10 TOLL L46) × High / Medium / Low / software GL × phone / landscape, one Chrome
 //                                              #   per cell (the lock is free between cells); a filter keeps the cells whose name holds any
 //                                              #   of its comma-separated parts ('horde', 'night-low-landscape'); --shell, --root, --bootTimeout
-//                                              #   pass through (the sw cells bring their own --gpu). A cell passes with verdict CLEAN, programs min == max, the draw caps (ARCH §12);
+//                                              #   pass through (the sw cells bring their own --gpu). A cell passes with verdict CLEAN, programs min == max, the draw caps (ARCH §12)
+//                                              #   and, on a TOLL cell (toll16, toll46, hard45, hardfront46), both TOLLs passed (the bot takes MAX: two 'max' gate:pass events)
+//                                              #   and the main boss reached (the HARD cells: checked when the run reaches the boss; hardfront46 does, hard45's bot dies early);
 //                                              #   writes <out>/matrix.json and exits 1 on any failed cell
 // With GR_HEAVY_LOCK / GR_CHROME_LOCK set (E:/Temp/claude/r8build/env.sh) smoke takes a node slot, then the machine-wide
 // Chrome lock (tools/lib/chrome-lock.js; a waiter logs '[chrome.lock] waiting'); the Chrome profile is a fresh folder in
@@ -219,10 +221,12 @@ const PORT = server.address().port;
 // ---------------------------------------------------------------- matrix (P8)
 const MATRIX_TYPES = Object.freeze({ standard: { level: 2, seconds: 100 }, horde: { level: 9, seconds: 170 }, night: { level: 7, seconds: 135 },
   chase: { level: 12, seconds: 110 }, escort: { level: 18, seconds: 120 },   // 1.5.0 (P4): the chase and escort debuts
-  hard45: { level: 45, seconds: 190, hard: true }, hardfront46: { level: 46, seconds: 150, hard: true } });   // 1.6.0: HARD all mods, rank 10
+  hard45: { level: 45, seconds: 190, hard: true, toll: true }, hardfront46: { level: 46, seconds: 150, hard: true, toll: true },   // 1.6.0: HARD all mods, rank 10
+  toll16: { level: 16, seconds: 150, toll: true }, toll46: { level: 46, seconds: 160, toll: true, rank10: true } });   // 1.7.0: the BOSS TOLL (L45 has TOLLs too)
 const MATRIX_HARD_PRE = "for (const id of ['squad', 'fireRate', 'damage', 'coinMult', 'bossDamage']) g.save.setUpgrade(id, 10);"
   + " for (let L = 1; L <= 45; L++) g.save.recordLevel(L, { stars: 3, survivors: 300, score: 1, coins: 1, typeKey: g.level._typeOf(L).key, metric: 300 });"
   + " g.level.setHard(15); return [45, 46].filter((L) => g.save.hardOpen(L)).join('+')";   // 'ok 45+46': both HARD-open
+const MATRIX_RANK10_PRE = "for (const id of ['squad', 'fireRate', 'damage', 'coinMult', 'bossDamage']) g.save.setUpgrade(id, 10)";
 const MATRIX_TIERS = Object.freeze({ high: ['--quality', 'high'], med: ['--quality', 'med'], low: ['--quality', 'low'], sw: ['--gpu', 'sw'] });
 const MATRIX_BOXES = Object.freeze({ phone: ['--viewport', '390x844'], landscape: ['--viewport', '844x390'] });
 const MATRIX_PRE = "for (const id of ['squad', 'fireRate', 'damage', 'coinMult', 'bossDamage']) g.save.setUpgrade(id, 6)";
@@ -235,6 +239,12 @@ function matrixRow(name, type, tier, r) {
   else {
     if (r.verdict !== 'CLEAN') fails.push('verdict ' + r.verdict);
     if (MATRIX_TYPES[type].hard && (r.preResult !== 'ok 45+46' || !r.result || r.result.hard !== 15)) fails.push(`HARD ${r.preResult} mask ${r.result && r.result.hard}`);
+    // 1.7.0: the smoke bot rates a MAX lane above every other lane, so a TOLL cell that reached its main boss logged two 'max' passes
+    if (MATRIX_TYPES[type].toll) {
+      const evs = r.events || [], n = evs.filter((e) => e.name === 'gate:pass' && e.p && e.p.op === 'max').length;
+      const boss = evs.some((e) => e.name === 'boss:spawn' && e.p && !e.p.mini);
+      if ((boss || !MATRIX_TYPES[type].hard) && (n < 2 || !boss)) fails.push(`TOLL passes ${n}${boss ? '' : ', main boss not reached'}`);
+    }
     if (!r.programs || r.programs.min !== r.programs.max) fails.push('programs ' + JSON.stringify(r.programs));
     const cap = matrixCaps(type, tier);
     for (const [id, c] of Object.entries(r.callsMax || {})) for (const k of ['main', 'shadow', 'post']) if (c[k] > cap[k]) fails.push(`${id} ${k} ${c[k]} > ${cap[k]}`);
@@ -251,7 +261,7 @@ async function runMatrix(filter) {
     const name = `${type}-${tier}-${box}`;
     if (parts.length && !parts.some((p) => name.includes(p))) continue;
     const dir = path.join(OUT, name), m = MATRIX_TYPES[type];
-    const cellArgs = [process.argv[1], '--level', String(m.level), '--seconds', String(m.seconds), '--shots', '40', '--out', dir, '--pre', m.hard ? MATRIX_HARD_PRE : MATRIX_PRE, ...MATRIX_TIERS[tier], ...MATRIX_BOXES[box]];
+    const cellArgs = [process.argv[1], '--level', String(m.level), '--seconds', String(m.seconds), '--shots', '40', '--out', dir, '--pre', m.hard ? MATRIX_HARD_PRE : m.rank10 ? MATRIX_RANK10_PRE : MATRIX_PRE, ...(m.toll ? ['--events', 'gate:pass,boss:spawn'] : []), ...MATRIX_TIERS[tier], ...MATRIX_BOXES[box]];
     for (const k of MATRIX_ARGS) { const v = opt(k, null); if (typeof v === 'string') cellArgs.push('--' + k, v); }
     const t0 = Date.now();
     spawnSync(process.execPath, cellArgs, { stdio: 'ignore' });

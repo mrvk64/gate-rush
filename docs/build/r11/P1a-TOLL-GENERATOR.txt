@@ -1,0 +1,146 @@
+GATE RUSH 1.7.0 - PACKAGE P1, STEP P1a: THE BOSS TOLL GENERATOR AND ITS NODE MODEL GATE (PLAN-1.7.0, section 4 P1)
+=====================================================================================================================
+Branch r11/P1 from 744d128 (1.6.0). Run "part A" (plan amendment M1): node only; Chrome was used once, under the lock, for
+the bots' parity rows. P1b / P1c (engine calibration and balance) wait for P2's merge and the owner's feel check.
+Evidence: E:/Temp/claude/gate-rush-evidence/r11/build/P1a/ (GATE.txt = the numbers table; PROGRESS.txt; v1-v5 gate runs,
+final2/ = the gate on bcb8f8a, validate/, identity/, bots/, fix/ = the fix pass after check-P1a). Harness:
+E:/Temp/claude/r8build/harness/r11/P1/ (and r11/P1fix/ for the fix pass) and harness/bots/*17 (README.txt).
+
+WHAT IS BUILT
+  js/levelgen.js + js/data.js (GATE_RULES.generation.toll / .trade): check-C's variant F ported verbatim (commit 2bb0f4e),
+  then the plan's required changes (2.4):
+  R1  tau comes from the attempt rng (the slot of F's unused u1 draw); no new Rng(seed).fork(40009). The draw count and order
+      are unchanged, so every other TOLL draw keeps its place. Accepted landings stay U-like (pooled 154 cells: tau p10 1.046,
+      p50 1.095, p90 1.130; 19 cells at the 1.13 fallback landing, F in-sample 9 / 66 as here).
+  R2  toll.maxValue 9999 for TOLL lanes only (the sizing clamp, the build placeholders, validateLane for both lanes of a TOLL);
+      every other lane keeps GEN.maxValue 999. 4-digit MAX prints from L51 (9 of the 308 L16-60 TOLLs, seeds 0-600), on 71 / 192 at
+      L61-120 and 168 / 168 at L250-300 (MAX up to 1,660). The minus stays 140-510.
+  R3  L61-120 and L250-300 x {0,100,200} pass (0 validator errors, T1 100 %, T2a 0 %, T3 / T3w 0 wins), so toll.to stays
+      unset: TOLLs on every RUN / NIGHT level from L16. tollPlan still honours toll.to if a later step needs to set it.
+  R4  Weak-line guard on TOLL levels (validateLevel sets res.weakEx / res.weakWin): a weak (0.3 H) line above
+      toll.weakCap(L) x E_boss (a level table [[16, .5], [60, .5], [120, .65], [250, .7]], about 1.6.0's weak-line q90 per
+      band) scores its excess x fixedLines.penaltyPerExcess, a model win adds winPenalty, and either keeps the attempt loop
+      on the long budget (the weak-shortfall flag). Built in three steps (see deviations): the win-only guard of the plan
+      text left the weak q90 over its bar.
+  R5  Removed: globalThis.__tollLog, the hitMul / biteMul knobs, the kDodge term (ZOMBIES.spitter.bite is 0), bossOutcome's
+      unused cut, toll.goal (1.0) and trade.loss.b (0). The position policies (MAX-then-minus, minus-then-MAX) left levelgen:
+      lineR(script, pol, rk) takes 'reader' | 'face' | 'minh' or a function (ev, mi) => lane that tools pass (validator,
+      harness). The Sigma-EV error prints the TOLL floor (0.85) on TOLL levels. Sensitivity rows and A's refit run on a
+      tools-side copy with the knobs patched in (harness mkmodel.mjs). New js comments are short markers only (cut order 2).
+  R6  The steering line stays F's r10 fit (trade.readerHits 0.84, effR 0.8, the loss table) until P1b decides.
+  The one allowed sizing retune: toll.faceMargin 0.015 -> 0.03 (T2a under A's refit was 10.6 / 9.1 / 11.4 %; now 1.5 / 4.5 /
+  4.5 %; the r10-fit T2a stays 0 %).
+  Also: laneLabel prints 'MAX N (cap C)'. tollSize is a generator: one idle-prefetch slice for its three free-pass lines,
+  then one per pattern / landing try (the longest slice in node 1.4 / 1.9 ms, per-cell min / median; it was 3.0 / 4.4 ms).
+
+  The R5 refactor alone (R1 / R2 / R4 reverted in a copy) is byte-identical to F on 174 RUN / NIGHT scripts; the comment
+  cut and the slicing are byte-identical to the build the gate first measured (334 gate cells).
+
+FIX PASS (after check-P1a, commit 66108c4)
+  Dead TOLL stop rule. attemptSteps stopped on the first attempt that validated clean without reading the TOLL state, so an
+  attempt whose TOLL plan found nothing (free MAX lanes, attempt score +3) shipped when it was otherwise clean (check-P1a:
+  L41/1741 "-370 | MAX 9990 ; -520 | MAX 9300", READER = FACE = 1.319 x need3). Now the best attempt carries `dead`, the clean
+  stop waits while the best is dead, and a dead best counts in the weak-shortfall flag (no early stops, 32 attempts). L41/1741
+  prints "-220 | MAX 890 ; -230 | MAX 540" (READER 1.129, FACE 0.927). Over real retry seeds (L16-60 x 31 offsets, L61-120
+  and L250-300 x 9, L401-460 x 3; 1,312 cells) 4 dead TOLLs shipped before the fix and 0 after; every other cell on L16-300
+  is byte-identical (L401+ changes by the pattern walk below), including all 334 gate cells, so the gate table stands.
+  Left: on L16-120 the worst cell needs 32 bad attempts in a row at q 0.52 (P 6e-10); two L250+ cells (L250/1550, L430/1430)
+  draw dead or invalid attempts at q 0.94 / 0.97, and there every valid dead draw is a lean road (READER with free TOLLs
+  0.93-1.04 x need3), so a dead TOLL that ever ships late falls where a perfect reader is already near the 3-star line. The
+  validator keeps it an error.
+  Pattern walk past L400 (check-P1a minor): tollSize's standard-level table stopped at L400, so every RUN / NIGHT level past
+  it drew the same first pattern; it now grows lazily to L (identical for L <= 400; L401-1200 draw 171 / 170 / 85, not
+  0 / 426 / 0).
+  validate-levels L401-430 x {0,100,200} RUN / NIGHT: 0 error scripts (the NIGHT run's openers population error on its 5
+  levels is 1.6.0's own opener set).
+
+SCRIPT FORMAT (unchanged from F, what P2 plays)
+  A TOLL is a gate event { type: 'gates', layout: 'pair', toll: 1 | 2, lanes } with lanes { op: 'max', value: N, cap: N +
+  ceil(window capacity), step: 1 } and { op: '-', value: M, flipCap: M } in either order (each TOLL's MAX side is its own
+  attempt-rng draw). The two TOLLs ride 70 m and 130 m after the last classic gate's arrival; script.length is c.len + 130
+  and the boss sits at the new length. N may print 4 digits.
+
+THE GATE (GATE.txt has every row; seed sets on their own; RUN / NIGHT L16-60 unless named)
+                                         in {0,100,200}     held {300,400}     new {500,600}      bar
+  T1 steered READER in band              100 %              100 %              100 %              >= 80 %
+  T1x A's refit, unsteered, rank 10      90.9 %             97.7 %             88.6 %             >= 80 %
+  hits x0.95 in band (x0.90 / x1.10)     98.5 (71 / 68) %   95.5 (73 / 75) %   95.5 (68 / 73) %   >= 85 %
+  T2a r10 fit / A's refit                0 / 1.5 %          0 / 4.5 %          0 / 4.5 %          <= 10 %
+  T2b always MAX / minus, L20-60         0 / 21.7 %         0 / 20.0 %         0 / 22.5 %         <= 1/3
+      same, L30-60                       0 / 22.9 %         0 / 18.8 %         0 / 25.0 %         <= 25 %
+  T2c hold left / hold right / stay      26.7/23.3/13.3 %   30.0/27.5/25.0 %   25.0/32.5/35.0 %   each <= 1/3  MISS (new)
+  position habits                        41.7 / 36.7 %      42.5 / 37.5 %      40.0 / 37.5 %      <= 45 %
+  T3 hands-off wins / over soft limit    0 / 0              0 / 0              0 / 0              0 / <= 3 per 66
+  T3w weak wins; weak q90 vs 1.6.0       0; .460 vs .505    0; .445 vs .520    0; .451 vs .485    0; <= +0.03
+  T4                                     45.5 %             46.6 %             50.0 %             >= 30 %
+  design line min (median) / E_boss      .855 (.886)        .855 (.886)        .855 (.876)        >= 0.85
+  right-lane margin >= 6 %               100 % (min 10.2)   100 % (min 8.9)    100 % (min 10.4)   >= 99 %
+  dead TOLLs                             0                  0                  0                  0
+  Past L60: L61-120 / L250-300 x {0,100,200}: 0 errors, T1 100 / 100 %, T2a 0 / 0 %, T3 0 / 0 wins, T3w 0 / 0 wins. A's refit
+  there (information): T1x 88.5 / 89.3 %, T2a 20.8 / 26.2 % (its READER lands under need3 on 11 / 96 and 9 / 84 cells; its
+  always-MAX line never reaches need3, max 0.94).
+
+THE ONE MISS: T2c on the new seeds (stay on the exit side 14 / 40 = 35.0 %)
+  A side habit reaches need3 exactly when the independently drawn MAX sides line up with the READER's two answers (checked:
+  0 exceptions over all 140 L20-60 cells), so its expected share is 25 % by construction. Pooled over the 140 cells: hold
+  left 27.1 %, hold right 27.1 %, stay 22.9 %; MAX on the left on 139 / 308 TOLLs. Under p = 0.25, 14 or more of 40 has
+  probability 0.10, and all nine T2c checks (3 habits x 3 sets) pass together with probability about 0.44, so the bar fails
+  on chance alone more often than not; F's own sets ran 20-31.7 %. No sizing lever moves it (only the side rule, which plan
+  2.1 fixes as an independent draw per TOLL). Reported, not tuned.
+  check-P1a reproduced it (25.0 / 32.5 / 35.0 %; 4 of 12 seed pairs over 1/3; 480 cells pooled 25.2 / 27.5 / 23.3 %) and
+  left the call to the planner / owner (a pooled bar or a balanced side draw). For that call: by the exact-match rule the
+  layout sets the share. Independent draws (built) give every fixed side sequence 25 %; opposite sides at the two TOLLs give
+  hold / stay about 40 % (design C before check-C's fix: 43.6 / 35.7 / 38.6 %); the same side at both TOLLs gives hold / stay
+  about 10 % but left-then-right / right-then-left about 40 % (estimate). Balancing counts inside a set narrows the spread
+  only. Recommendation: keep the draw, restate T2c pooled over the seed sets (passes at 27.1 / 27.1 / 22.9 %) or per set
+  <= 40 % (25 % + 2.2 sd at n = 40).
+
+VALIDATOR (tools/validate-levels.js)
+  Shape check: a TOLL level has 2 TOLL events, length c.len + 130 and gates c.gates + 2 (boss at the new length). Per TOLL
+  script: the printed pairs, the READER's count, pick and margin, the READER / FACE / minus / side / position lines in need3
+  units and T4. Errors: a dead TOLL, a weak-line model win (T3w), and over at least 20 TOLL scripts T2a > 10 %, T2b over 1/3
+  (L20+) or 25 % (L30+), T2c over 1/3. validate-levels L1-120 and L250-300 x {0,100,200}, all types: 0 errors (358 and 153
+  scripts; GATE.txt has the population lines).
+
+DETERMINISM AND THE DIGEST POLICY
+  Identity vs 1.6.0 (check-C identity.mjs, 12 seeds): L1-15 every type 180 / 180, CHASE 228 / 228, ESCORT 228 / 228, HORDE
+  L16-150 324 / 324, endless chunks 144 / 144, simulateEndless 9 / 9. Order test (detorder.mjs): order-independent. Every TOLL
+  draw comes from the attempt's forked rng; the pattern cycle uses none; nothing reads the tier, rngFx or time. Generation
+  per RUN / NIGHT level in node: 0.43-0.48x of 1.6.0 on L16-60, 0.94x on L61-120, 0.75x on L250-300 (gate cells, unchanged by
+  the fix). Identity and the order test re-run on 66108c4: the same.
+
+BOTS (harness/bots, lib17.cjs; no bot imports js/levelgen.js or calls a generator model)
+  reader17 = reader16 + "take MAX iff count - MAX < minus" on printed values (re-read until the commit line, z = -4);
+  face17 always MAX; minus17 always the minus; side17 holds the side of its last classic pick at both TOLLs (a triple's
+  centre counts left); human17 = human16 + the bigger printed number, on human16's jitter stream (paired rows);
+  careless17 = reader17 without dodges. Node unit test (harness r11/P1/tollunit.mjs): 52 / 52. On a road without TOLLs
+  (L15 / 1015, expected shop, mx under the Chrome lock) every *17 row equals its 16 version field for field.
+  reader17 logs its last decision per TOLL in window.__b17.tolls ({ id, c, N, M, pick, z }) for P1b's pick check.
+
+BYTES (tools/package.js --lint, js/ only): +11,221 raw / +4,130 gzip over 1.6.0 (levelgen +10,692 / +3,915, data +529 /
+  +215; the fix pass +67 / +17); budget 11,500 / 4,300, met after the plan's cut order step 2 (the new comments cut to short
+  markers, -1.0 KB gzip). js/ 3,208,095 / 1,003,393 against 3,220,000 / 1,005,000: 1,607 B gzip left for P2 (1,050) and P3
+  (200). D2 not used.
+
+DEVIATIONS FROM THE PLAN TEXT
+  - R4 is broader than "a weak-line win scores like a fixed-line win": the win-only guard (v1) left the in-sample weak q90 at
+    0.554 against a 0.535 bar, and the fixed lines' soft limit (0.65, v2) left the new seeds at 0.530 against 0.515 after the
+    retune; the per-band cap toll.weakCap holds q90 under 1.6.0's. A flat 0.5 sent late levels to the long budget (155 ms vs
+    25 ms per level at L250-300), so the cap follows 1.6.0's q90 per band.
+  - toll.goal and trade.loss.b are gone (no-ops at 1.0 / 0); trade.loss is the old loss.a table. lineR has no `extra`
+    argument (the knob copy adds it back); readerProfile is folded into lineR.
+  - toll.faceMargin 0.03 (the retune).
+  - tollSize yields between its tries (no plan item; same scripts, shorter slices for the phone's idle prefetch).
+  - Fix pass: the stop rule tests the best attempt's TOLL (check-P1a's patch tested the current attempt; both give L41/1741
+    the same script); the pattern walk past L400 was a check-P1a minor, fixed with it.
+
+FOR P1b / P1c
+  - Steer stays on the r10 fit (R6). gate.mjs measures both readers on any build; mkmodel.mjs makes the knob copy.
+  - Calibration risk past L60: A's refit puts the READER under need3 on about 11 % of L61-120 / L250-300 cells.
+  - T2b always-minus at L30-60 sits at 25.0 % on the new seeds (8 / 32, the bar is <= 25 %); it follows the share of
+    pattern 2 (the cycle gives 20 %, fallbacks add a few).
+  - human17 replays human16's jitter stream, so its rows pair with human16's seed for seed.
+  - Late bands draw many dead TOLL attempts (L250-300 13 %, L401-460 18 % of attempts, against 9 % on L16-60 and 2 % on
+    L61-120). In the three worst late cells (L250/1550, L293/1693, L430/1430) all 68 dead draws are lean roads: the READER
+    with free TOLLs is already under 1.04 x need3, so there is nothing for a TOLL to take. A retune that touches the classic
+    road there (or the TOLL floor) would cut generation time in those cells (up to 32 attempts).

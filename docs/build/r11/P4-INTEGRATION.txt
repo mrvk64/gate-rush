@@ -1,0 +1,127 @@
+GATE RUSH 1.7.0 - PACKAGE P4a: BOSS RELIEF ON TOLL LEVELS (M11) AND THE INTEGRATION MEASUREMENTS (PLAN-1.7.0 section 4 P4,
+sections 5 and 6; amendments M3 M11 M12 M13)
+=====================================================================================================================
+Branch r11/P4 from r11-170 ab4b0b3 (1.6.0 + P2 + P1a + P3 + P1bc). 1.6.0 for pairing: a detached 744d128 worktree, removed after
+the runs. Engine rows ran in Chrome under the lock, at High and rank 10 unless stated.
+Evidence: E:/ClaudeWork/gate-rush/evidence/r11/build/P4/
+  GATE-P4.txt   every number with its bar and verdict, the known issues
+  PROGRESS.txt
+  m11/ bars/ hard/ digest/ static/ gen/ tier/ smoke/
+Harness: E:/ClaudeWork/gate-rush/r8build/harness/r11/P4/ (see HARNESS below).
+
+RESULT
+  Every bar passes except one. HARD with all four mods: reader17 clears 22/32 = 68.8 % pooled, above the 40-65 % band
+  (1.6.0: 16/32). Per the plan HARD was not retuned; the numbers went to the planner (see HARD). The relief kept r = 0.9: the
+  pooled human17 bars passed there, so 0.87 / 0.85 were not tried.
+
+WHAT CHANGED
+  79961c4  M11 boss relief. On a level whose script has TOLLs (script.toll), level.js _bossUnderFloor and the enrageExtra
+           ratio in _fireBoss use eRef = BOSSES.tollRef x E_boss in place of E_boss. BOSSES.tollRef = 0.9 is one data
+           constant with one comment line. This is xe.diff's arithmetic. xe's `this._script &&` guard is dropped: endless
+           bosses are always mini, and a campaign run always has a script. Nothing else in the boss changes. Levels
+           without script.toll (L1-15, CHASE, ESCORT, HORDE, endless) multiply by 1. levelgen is not touched, so every
+           script is byte-identical to the P1bc merge.
+           M12: tools/validate-levels.js T2c is an error only over 40 % in one run. Over 1/3 it prints a warning (the
+           pooled 1/3 bar belongs to the gate tools, M5).
+           GATE_RULES.glyph.fit comment: TOLL MAX lanes use the full panel (0 raw, -2 gzip).
+           HARD Field Guide row (cut-order item 1; it went in because 359 B gzip were left after the items above, and the
+           rule needs 150). 'mode.hard' sits in the BOSSES section, so it gets the skull icon without a ui.js change. It
+           opens at HARD.unlock and reads "MEET IT ON LEVEL 30" before that.
+           docs/build/CALLSITES.md regenerated (line numbers only).
+  99d6d43  tools/smoke.js matrix cells toll16 (the BOSS TOLL debut, rank 6) and toll46 (rank 10). A TOLL cell logs
+           gate:pass and needs two 'max' passes (the smoke bot rates MAX above every other lane).
+  5e8a4e0  The TOLL cells also need the main boss (boss:spawn, not mini). hard45 is also a TOLL cell (L45 has TOLLs), but
+           the smoke bot dies there on HARD at about 620 of 1,530 m, long before the TOLLs. So hard45 checks its passes only
+           when its run reaches the boss. HARD on TOLL roads is covered by the engine rows below.
+  this     docs/build/r11/P4-INTEGRATION.txt, docs/build/r11/digest-170.json (the 1.7.0 reference).
+  Not touched: js/levelgen.js, GATE_RULES.generation, the version, sw.js.
+
+BYTES (package.js --lint, js/)
+  3,212,461 raw / 1,004,755 gzip; caps 3,220,000 / 1,005,000, so 245 B gzip are left. The D2 raise was not used.
+  M11 + comments: +216 raw / +77 gzip (P4 budget 400 / 100). HARD row: +312 raw / +114 gzip.
+
+THE RELIEF (M11 bars; 16 seeds = the builder's so 0-4000 plus the checker's so 5000-12000; human17 vs 1.6.0, paired)
+  human17 pooled over L50 + L55 + L58N + L60N: 50/64 vs 1.6.0 48/64 (bar >= 44). Per level, out of 16: L50 16 vs 13,
+  L55 11 vs 12, L58N 13 vs 11, L60N 10 vs 12. Worst level 2 under (bar <= 3). The build reproduces the xe scratch exactly
+  (L55 11/16, L60N 10/16).
+  L30 8/8 vs 8/8, L45N 8/8 vs 7/8, L46 8/8 vs 8/8 (bar >= 1.6.0 - 1).
+  P1c 64 set with the relief:
+    - reader17: row medians 1.057-1.133, all in [1.00, 1.18]; 3 stars 61/64; over 1.25 x need3 1/64; clears 64/64.
+      62 runs end exactly as in P1bc.
+    - face17: 3 stars 4/64, clears 64/64.
+    - careless17: 57/64 clears, 0 3-stars (P1c: 50/64, 0).
+    - minus17: 63/64, 3 stars 11/64. side17: 55/64, 6/64.
+  Hands-off --seq 6 with replayed streaks (idle / idleL / idleR / passive, L16 L20 L30 L45 L60 x 2 seeds, both shops):
+  0/480, 0 assisted.
+  Past L60 (guard): L70 4/8 vs 5/8, L80 8/8 vs 5/8, L90N 6/8 vs 5/8, L100 6/8 vs 3/8. Nowhere more than 3 under.
+  human17's 3 stars fall on TOLL rows (L30 0 vs 8, L50 0 vs 7). human17 takes the bigger number, MAX, and MAX caps the
+  squad near need3. That is P1's design; the relief moves clears, not stars.
+  Digest view: strongj (the typical steerer at the expected shop) clears 61 of 66 RUN / NIGHT L16-60 rows on 1.6.0,
+  45 on P1bc and 58 with the relief. passive clears 0 on all three.
+
+HARD ON TOLL ROADS (plan section 5; rank 10, the builder's 8 seeds)
+  All four mods, clears of 8 at L30 / L45N / L46 / L60N:
+    reader17 6 / 5 / 4 / 7 = 22/32 (68.8 %). Band 40-65 %: MISS.
+    1.6.0: 3 / 4 / 6 / 3 = 16/32, the same as r10's reader16.
+    The relief off (BOSSES.tollRef 1 through the harness overlay): 4 / 4 / 4 / 6 = 18/32.
+  So the TOLL roads add 2 clears and the relief adds 4. careless17 0/32 and idle 0/32 (bars pass). face17 clears the same
+  22 runs as reader17.
+  IRON (M3): 3 stars on 3 of reader17's 22 clears = 13.6 % (1.6.0: 8/16 = 50 %). That is above the 10 % floor, but IRON is
+  much rarer on TOLL roads: for the release notes and the owner summary.
+  TIGHT alone at L45N: reader17 clears 8 -> 8, median survivor cost 2.2 % (1.6.0: 21.4 %, the r10 figure). The MAX cap
+  takes most of what TIGHT used to tax. Owner info (reported, not enforced).
+  HARD hands-off (all mods, --seq 6, replayed streaks, idle / idleL / idleR, L30 L45N L60N x 2 seeds): 0/108.
+
+CHECKS
+  - Static: check-imports OK; check-codex 77 entries, 0 errors; check-save every case PASS; package --lint OK.
+  - Script identity vs the P1bc merge, L1-300 + endless: 981 / 981 (RUN L16+ 288, NIGHT L16+ 162).
+  - validate-levels:
+    - L1-120 x {0,100,200}: 358 scripts, 0 errors.
+    - L250-300 x {0,100,200}: 153 scripts, 0 errors.
+    - L61-120 x {700,800}: 0 errors, with M12's warning printed (T2c hold-left 36 %).
+  - Digest (r11/P1b/digestB.sh on 99d6d43), recorded as evidence/r11/digest-170.json and here as digest-170.json:
+    - Policy vs digest-160: the 252 non-TOLL rows are identical (L1-15, CHASE, ESCORT, HORDE, endless runs, chunk scripts).
+    - Every RUN / NIGHT L16+ row changes (132). 64 of them change against P1bc's digest: 59 strongj rows, plus 5 passive
+      rows whose boss HP moves and which still fail.
+  - Generation at a 4x CPU throttle, 16 runs per level per build:
+    - L45: 109 ms vs 1.6.0 240 ms (x0.46).
+    - L60: 69 ms vs 131 ms (x0.53). Bar <= x1.5.
+  - Level load on a memo miss at 4x (median of 10):
+    - L45: 313 ms vs 1,121 ms.
+    - L60: 679 ms vs 663 ms (+16 ms; bar +250).
+  - Tier parity with the relief (L55/6055, reader17 / minus17 / human17): High = Low = software GL, identical. minus17 and
+    human17 arrive at 0.96-0.97 E, where the relief decides their boss.
+  - Confirmation row (L45N and L46 x 8 seeds), inside the P1c bars:
+    - reader17 16/16, 3 stars 14/16.
+    - human17 8 vs 7 and 8 vs 8.
+    - face17 16/16, 3 stars 1/16.
+    - idle 0/16.
+  - Smoke: --scenario all CLEAN (0 page errors).
+  - Smoke --matrix: toll16-high-phone, toll16-low-landscape, toll46-high-phone, toll46-sw-phone, hard45-high-phone and
+    hard45-med-landscape all pass (CLEAN, programs min = max, draw caps, 0 page errors).
+    - Every TOLL cell passed both TOLLs and won its boss.
+    - hard45 is HARD-open with mask 15 and loses at 622 m, before its TOLLs. The hard45 cells re-ran after 5e8a4e0;
+      their first run failed the first rule.
+    - check-save: every check passed.
+
+KNOWN ISSUES FOR THE 1.7.0 RELEASE NOTES (M13; for 1.7.1)
+  - Late dead TOLLs on about 2 % of L121-300 cells (a free MAX; M8). None turned up in this package's samples.
+  - Past L60 the MAX-then-minus habit reaches need3 on about 50-55 % (55 % on L61-120 x {700,800} here). The position
+    guard covers L16-60.
+  - Calibration past L60 is thin (reader17 in band L80 6/8, L100 2/4).
+  - A 4-digit MAX spans the panel (the owner looks at it in the phone preview).
+  - The escort results line wraps to two lines (no lone number) if the web font fails to load.
+  - Past L60 under M11: human17 L70 4/8 vs 1.6.0 5/8, L80 8 vs 5, L90N 6 vs 5, L100 6 vs 3. No 3 stars on these four.
+  - HARD on TOLL roads: all four mods are easier to clear (reader17 69 %, out of band) and IRON is rarer (13.6 % of
+    clears). TIGHT alone is nearly free on TOLL levels.
+
+HARNESS (E:/ClaudeWork/gate-rush/r8build/harness/r11/P4/; new files only)
+  human.sh      human17 rows on the build and on 1.6.0. The M11 set covers L50 / 55 / 58 / 60 x 16 seeds, L30 / 45 / 46
+                x 8 seeds, and past L60 L70 / 80 / 90 / 100 x 8 seeds.
+  m11sum.mjs    the M11 bars from those rows.
+  bars.sh       the P1c 64 set (reader17, face17, careless17, minus17, side17), hands-off, and idle for the confirmation row.
+  hard.sh       HARD all mods x 4 bots, TIGHT paired, HARD hands-off, and reader17 on 1.6.0.
+  hardsum17.mjs the HARD bars, M3, TIGHT, and the relief-off row.
+  chrome2.sh    timing (A B A B), tier parity, smoke.
+  loadtime.mjs  level load at a CPU throttle.
+  gensum.mjs    timing summary.

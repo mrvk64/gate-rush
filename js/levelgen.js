@@ -45,7 +45,7 @@ import { Rng, clamp, roundDesign, shopComp } from './util.js';
 import {
   WORLD, GATE_RULES, ZOMBIES, LEAK_MODEL, WAVE_WEIGHTS, WAVE_PATTERNS, WAVE_RULES, LEAK_BANDS,
   BOSSES, PICKUP_SCHEDULE, PICKUPS, LEVELS, HINTS, UPGRADES, FIRE, bossIdOf, isFinale, expectedRanksOf, lateRise, bossUnderT, eBossOf, enrageExtra,
-  LEVEL_TYPES, levelTypeOf, ESCORT_GEN,
+  LEVEL_TYPES, levelTypeOf, ESCORT_GEN, starNeed, starThreeOf,
 } from './data.js';
 import { holdSpec, generateHoldScript } from './holdgen.js';
 import { escortBuild } from './escortgen.js';              // 1.5.0 (P3)
@@ -175,6 +175,7 @@ const WAVE_POOL_CAPACITY = (() => { let n = 0; for (let i = 0; i < TYPES.length;
 const GEN = GATE_RULES.generation;
 const PATTERNS = GEN.patterns;
 const RED_OPS = { '-': true, '/': true };
+const TR = GEN.trade;
 const LANE_COUNT = { single: 1, pair: 2, triple: 3 };
 
 function patternById(id) {
@@ -797,6 +798,8 @@ export function laneOutcome(lane, E, hits) {
       }
       return Math.ceil(E / ladder[idx]);
     }
+    case 'max':                                               // 1.7 TOLL
+      return Math.min(E, lane.cap, lane.value + h);
     default:
       return E;                                               // item lane: count unchanged
   }
@@ -812,6 +815,10 @@ function isRedLane(lane) { return RED_OPS[lane.op] === true; }
  */
 function chooseLane(ev, E, hits, bandMid, mode, out) {
   const lanes = ev.lanes;
+  if (_pol && mode === 'reader' && ev.toll) {                // 1.7: TOLL habits
+    const mi = lanes[0].op === 'max' ? 0 : 1, i = typeof _pol === 'function' ? _pol(ev, mi) : _pol === 'face' ? mi : _pol === 'minh' ? 1 - mi : -1;
+    if (i >= 0) { out.idx = i; out.after = laneOutcome(lanes[i], E, hits); out.guardLoss = 0; return i; }
+  }
   let bestIdx = -1, bestAfter = -Infinity, bestLoss = 0;
   let plusIdx = -1, plusAfter = -Infinity, plusLoss = 0;
   let faceIdx = -1, faceVal = -Infinity, faceAfter = 0, faceLoss = 0;
@@ -850,6 +857,7 @@ function chooseLane(ev, E, hits, bandMid, mode, out) {
   return out.idx;
 }
 const _choice = { idx: 0, after: 0, guardLoss: 0 };
+let _pol = null;
 
 // ---------------------------------------------------------------------------------------------
 // E-trace simulation — shared by the generator (values are produced from the running trace) and the
@@ -1044,7 +1052,9 @@ function* simulateSteps(moments, p, mode, hooks) {
       const H = expectedHits(E, p.v);
       // 'max': the full-intake greedy line (QA LVL-1) — every lane takes min(40, C·f)·t_w hits, best lane chosen
       const hits = lineHits(mode, E, p.v, p.fire);
+      _pol = p.pol || null;
       chooseLane(ev, E, hits, p.bandMid, choiceMode(mode), _choice);
+      _pol = null;
       const eBefore = E;
       if (_choice.guardLoss > 0 && ev.guards) {
         // guards reach the squad before the gate does: sample the loss where they bite
@@ -1076,7 +1086,7 @@ function* simulateSteps(moments, p, mode, hooks) {
       if (ev.hp) leak = expectedLeak(Ed, p.v, ev.units, ev.hp, ev.hpMult, wc, p.bandMid);
       else if (ev.hpMult && ev.hpMult > 0) leak = leakOfRatio(survivorFactor(p.bandMid) / ev.hpMult);
       else leak = p.bandMid;
-      const bites = leak * st.bites;
+      const bites = leak * st.bites * (mode === 'reader' ? TR.bite : 1);
       const eBefore = E;
       E = Math.max(1, E - bites);
       pushSample(samples, m.d + 1, E, false);
@@ -1657,14 +1667,14 @@ function assignSide(spec, gx) {
  * small +A); the full-intake line ('max') the best outcome.
  */
 function choiceMode(mode) {
-  if (mode === 'cautious') return 'cautious';
+  if (mode === 'cautious' || mode === 'reader') return mode;
   if (mode === 'nosteer' || mode === 'fixL' || mode === 'fixR') return mode;
   return mode === 'max' ? 'greedy' : 'face';
 }
 
 /** Weighted hits a modelled line lands on its lane: cautious 0.3·H, design/greedy hitsAssumed·H, max = full intake. */
 function lineHits(mode, E, v, fire) {
-  if (mode === 'max' || mode === 'nosteer' || mode === 'fixL' || mode === 'fixR') {                // the full intake plus the bucket the gate starts with
+  if (mode === 'max' || mode === 'nosteer' || mode === 'fixL' || mode === 'fixR' || mode === 'reader') {                // the full intake plus the bucket the gate starts with
     const burst = GATE_RULES.intakePerSec * (Number.isFinite(GATE_RULES.intakeWindowS) ? GATE_RULES.intakeWindowS : 0);
     return Math.min(windowCapacity(v), windowIntake(E, v, fire) + burst);
   }
@@ -1882,7 +1892,7 @@ function annotateMoments(moments, bandMid) {
   let loss = 0, gates = 0, cycle = 0;
   for (let i = moments.length - 1; i >= 0; i--) {
     const m = moments[i];
-    if (m.kind === 'gate') { gates++; m.nextBites = cycle; cycle = 0; }
+    if (m.kind === 'gate' && !(m.spec && m.spec.toll)) { gates++; m.nextBites = cycle; cycle = 0; }
     m.gatesLeft = gates;
     m.lossAfter = loss;
     if ((m.kind === 'wave' || m.kind === 'runup') && m.ev && m.ev.units) {
@@ -1939,10 +1949,10 @@ export function shopOf(rk) {
 /**
  * r8v2 (B1 model): does a squad of C kill the level-L campaign boss with shop sh before the enrage chew wipes it? Mirrors
  * level._bossHpScale / _bossUnderFloor / _bossTtkBand and boss.js's enrage; DPS C·f·d·bd·acc·bossEff (generous, attacks
- * ignored). Returns { win, ttk }.
+ * ignored). Returns { win, ttk, R }.
  */
 export function bossOutcome(L, C, E, sh, c) {
-  if (!(C > 0) || !(E > 0)) return { win: false, ttk: Infinity };
+  if (!(C > 0) || !(E > 0)) return { win: false, ttk: Infinity, R: 0 };
   const fx = GEN.fixedLines || {};
   const band = BOSSES.ttkBand, sq = BOSSES.squadScale, ss = BOSSES.shopScale;
   const r = C / E;
@@ -1961,17 +1971,42 @@ export function bossOutcome(L, C, E, sh, c) {
   const extra = c && c.bossId ? enrageExtra(vc, c.bossId, r) : 0;   // r8v2: as level._fireBoss
   const tEnr = (vc ? (isFinale(L) && vc.afterMilestone > 0 ? vc.afterMilestone : vc.after) + extra : BOSSES.valve.after) + (fx.bossWalkS >= 0 ? fx.bossWalkS : 1.5);
   const dps = C * dps1 * eff;
-  if (hp <= dps * tEnr) return { win: true, ttk: hp / dps };
-  let left = hp - dps * tEnr, n = C, k = 0;
   const chew = Math.max(BOSSES.valve.perSec, Math.round((vc ? vc.perSecFrac : 0) * E));
   const ramp = vc && vc.rampPerSec > 0 ? vc.rampPerSec : 0;
+  const fr = fightR(hp, C, dps1 * TR.effR, tEnr, chew, ramp, bossLossRate(c, E)), R = fr > 0 ? fr : 0;
+  if (hp <= dps * tEnr) return { win: true, ttk: hp / dps, R };
+  let left = hp - dps * tEnr, n = C, k = 0;
   while (k < 60) {
     n -= Math.round(chew * (1 + ramp * k)); k++;
-    if (n <= 0) return { win: false, ttk: Infinity };
+    if (n <= 0) return { win: false, ttk: Infinity, R };
     left -= n * dps1 * eff;
-    if (left <= 0) return { win: true, ttk: tEnr + k };
+    if (left <= 0) return { win: true, ttk: tEnr + k, R };
   }
-  return { win: false, ttk: Infinity };
+  return { win: false, ttk: Infinity, R };
+}
+function fightR(hp, C, d1, tEnr, chew, ramp, lr) {
+  const dps = C * d1;
+  if (hp <= dps * tEnr) return C - lr * hp / dps;
+  let left = hp - dps * tEnr, n = C, k = 0;
+  while (k < 60) {
+    n -= Math.round(chew * (1 + ramp * k)); k++;
+    if (n <= 0) break;
+    left -= n * d1;
+    if (left <= 0) return n - lr * (tEnr + k);
+  }
+  return 0;
+}
+function bossLossRate(c, E) {
+  const f = TR.loss, id = c && c.bossId;
+  return id ? (f[id] !== undefined ? f[id] : f.def) * E : 0;
+}
+/** 1.7: a READER line (or TOLL habit pol) at shop rk. */
+export function lineR(script, pol, rk) {
+  const L = script.id, c = script.run ? runCurve(L, script.run) : curve(L), ex = expectedRanksOf(L), sh = shopOf(rk || ex), g = script.line === 'greedy';
+  const p = { v: script.roadSpeed, bandMid: c.bandMid, E0: Math.max(script.expected[0].e, sh.s0), len: script.length, waveModel: g, calibL: g ? levelCalib(L) : 0,
+    fire: sh.fire, pol };
+  const r = simulate(buildMoments(script.events, p.v), p, 'reader', null);
+  return { R: bossOutcome(L, r.final, c.eBoss, sh, c).R, final: r.final, r, need3: starNeed(c.eBoss, 3, L, starThreeOf(L, levelTypeOf(L).key)), eBoss: c.eBoss };
 }
 /** r8 (D26): a fixed line's DPS multiplier against the live waves, p / util.shopComp (p^(1 − exp) where that is the plain power). */
 function compDps(p, pExp, exp) {
@@ -2027,9 +2062,116 @@ export function fixedCheck(L, events, v, c, E0, len, waveModel, calibL, run) {
   return out;
 }
 
+// 1.7 BOSS TOLL
+const TOLL = GEN.toll;
+const _std = [];
+function tollPlan(c) { return !c.run && c.L >= TOLL.from && !(c.L > TOLL.to) ? 2 : 0; }
+function lerpTable(t, L) {
+  let i = 0;
+  while (i < t.length - 1 && L > t[i + 1][0]) i++;
+  const a = t[i], b = t[Math.min(i + 1, t.length - 1)];
+  return L <= a[0] || a === b ? a[1] : a[1] + (b[1] - a[1]) * (L - a[0]) / (b[0] - a[0]);
+}
+function tollLine(tmp, pol, pD) {
+  const x = pol ? lineR(tmp, pol) : null, r = x ? x.r : simulate(buildMoments(tmp.events, tmp.roadSpeed), pD, 'greedy', null);
+  const g = r.rows.filter((w) => w.kind === 'gate' && w.ev.toll);
+  return { a: g[0], b: g[1], fin: r.final, R: x ? x.R : r.final };
+}
+function* tollSize(events, c, len, rng, pD, seed) {
+  const v = c.v, E = c.eBoss, L = c.L, TL = TOLL, dl = TL.delta, MX = TL.maxValue;
+  const tmp = { id: L, roadSpeed: v, length: len, line: 'greedy', expected: [{ at: 0, e: Math.max(1, Math.round(c.eStart)) }], events };
+  const tolls = events.filter((e) => e.type === 'gates' && e.toll), fromD = tolls[0].at + SPAWN_DIST - 1;
+  const need3 = starNeed(E, 3, L, starThreeOf(L, levelTypeOf(L).key)), d = lerpTable(TL.d, L), DF = TL.designFloor * E;
+  for (let n = _std.length; n <= L; n++) _std.push(n > TL.from && levelTypeOf(n - 1).base === 'standard' ? _std[n - 1] + 1 : n ? _std[n - 1] : 0);
+  const drawn = TL.cycle[(_std[L] + Math.floor(Math.max(0, seed - LEVELS.seedBase - L) / 100)) % TL.cycle.length];
+  const tau0 = lerpRange(TL.tau, rng.next()), u2 = rng.next();
+  const order = [drawn].concat(rng.shuffle([0, 1, 2].filter((k) => k !== drawn)));
+  const mMin = Math.ceil(windowCapacity(v)) + TL.mSlack;
+  const r0 = tollLine(tmp, 'reader'), f0 = tollLine(tmp, 'face'), d0 = tollLine(tmp, null, pD);
+  yield;
+  const lAB = (x) => x.b.eBefore - x.a.eBefore, lB = (x) => x.fin - x.b.eBefore;
+  const CA = r0.a.eBefore, hA = r0.a.hits, hB = r0.b.hits, lrAB = lAB(r0), lrB = lB(r0);
+  const DA = d0.a.eBefore, gA = d0.a.hits, gB = d0.b.hits, ldAB = lAB(d0), ldB = lB(d0);
+  const dPass = (C, N, M, h) => { const cm = Math.max(0, C - N - h), cn = M - h; return cm <= cn ? [C - cm, 1] : [C - cn, 0]; };
+  let tau, Rt, T, Fa;
+  const aim = (t) => { tau = t; Rt = t * need3; T = Rt + r0.fin - r0.R; Fa = Math.min((1 - d) * Rt, need3 - 0.02 * E) - TL.faceMargin * need3 + f0.fin - f0.R; };
+  const plan = (k) => {
+    const cs = [], K = 12, NBf = Fa - f0.b.hits - lB(f0);
+    const mh = (tau - 0.97) * need3;
+    const add = (NA, MA, NB, MB, steer) => {
+      if (MA < mMin || MB < mMin || MA > MX || MB > MX) return;
+      const [x1, m1] = dPass(DA, NA, MA, gA), [x2, m2] = dPass(x1 + ldAB, NB, MB, gB);
+      cs.push({ NA, MA, NB, MB, steer, fd: x2 + ldB, t4: (k === 0 ? 0 : m1) + (k === 1 ? 0 : m2) });
+    };
+    if (k === 0) {
+      if (T - NBf - hB - lrB < 0.8 * dl * T) return null;
+      const lo = mMin + T - hA - lrAB - hB - lrB, hi = CA - hA - 0.5 * dl * CA;
+      for (let i = 0; i <= K + 1; i++) {
+        const NA = i > K ? Math.max(CA, lo) : lo + (hi - lo) * i / K;
+        if (i <= K && NA > hi) continue;
+        add(NA, Math.max(mMin, Math.max(0, CA - NA - hA) + hA + Math.max(dl * CA * (1 + 0.5 * u2), mh)), NBf, Math.min(CA, NA + hA) + lrAB + hB + lrB - T, 1);
+      }
+    } else if (k === 1) {
+      const NB = T - hB - lrB, NA = Fa - f0.a.hits - lAB(f0) - lB(f0), hi = Math.min(CA - NA - dl * CA, CA + hA + lrAB - NB - hB - dl * T);
+      for (let i = 0; i <= K && hi >= mMin; i++) {
+        const MA = mMin + (hi - mMin) * i / K, CB = CA - MA + hA + lrAB;
+        add(NA, MA, NB, Math.max(mMin, CB - NB + Math.max(dl * CB * (1 + 0.5 * u2), mh)), 0);
+      }
+    } else {
+      const S = CA + hA + hB + lrAB + lrB - T;
+      for (let i = 0; i <= K && S >= 2 * mMin; i++) {
+        const MA = mMin + (S - 2 * mMin) * i / K, CB = CA - MA + hA + lrAB, lo = NBf + 0.02 * E, hi = CA - MA - dl * CA;
+        if (CB - NBf - (S - MA) < dl * CB) continue;
+        for (let j = 0; j <= K / 2 && lo <= hi; j++) add(lo + (hi - lo) * j / (K / 2), MA, NBf, S - MA, 1);
+      }
+    }
+    const ok = cs.filter((q) => q.fd >= DF), top = Math.max(...ok.map((q) => q.t4));
+    let pool = ok.filter((q) => q.t4 === top && q.fd >= DF + 0.015 * E);
+    if (!pool.length) pool = ok.filter((q) => q.t4 === top);
+    pool.sort((a, b) => Math.min(b.MA, b.MB) - Math.min(a.MA, a.MB));
+    return pool.length ? pool[0] : null;
+  };
+  const run = (pl, combo) => {
+    let rd, fc;
+    for (let it = 0; it < 4; it++) {
+      for (let j = 0; j < 2; j++) {
+        const ev = tolls[j], mi = ev.lanes[0].op === 'max' ? 0 : 1, mx = ev.lanes[mi], mn = ev.lanes[1 - mi];
+        mx.value = clamp(gridDown(j ? pl.NB : pl.NA), 1, MX); mx.cap = mx.value + Math.ceil(windowCapacity(v));
+        mn.value = mn.flipCap = clamp(gridUp(j ? pl.MB : pl.MA), 1, MX);
+      }
+      simulate(buildMoments(events, v), pD, 'greedy', { wave(m, Ex, wc) { if (m.d > fromD && m.ev.hp) m.ev.hp = solveWaveHp(Ex, v, m.ev.units, pD.bandMid, null, wc); } });
+      rd = tollLine(tmp, 'reader'); fc = tollLine(tmp, 'face');
+      const err = rd.R - Rt, fe = fc.R - Math.min((1 - d) * rd.R, need3 - 0.02 * E);
+      const me = combo === 2 ? 0 : tollLine(tmp, 'minh').R - 0.98 * need3;
+      if (Math.abs(err) < 0.01 * need3 && fe <= 0 && me <= 0) break;
+      if (me > 0) { if (combo) pl.MB += 1.5 * me; else pl.MA += 1.5 * me; }
+      if (pl.steer) pl.MB = clamp(pl.MB + err, mMin, MX); else pl.NB -= err;
+      if (fe > 0) { if (combo === 1) pl.NA -= fe + 0.005 * need3; else pl.NB -= fe + 0.005 * need3; }
+    }
+    const de = tollLine(tmp, null, pD).fin;
+    const t1 = Math.max(0, need3 - rd.R, rd.R - 1.18 * need3), t2 = Math.max(0, fc.R - Math.min((1 - d) * rd.R, need3 - 0.02 * E));
+    return { combo, pl: Object.assign({}, pl), tau, reader: rd.R, face: fc.R, design: de, score: 6 * (t1 + t2 + Math.max(0, DF - de)) / E };
+  };
+  let best = null;
+  for (let i = 0; i < 3 && !(best && best.score === 0); i++) {
+    for (const t of [tau0, TL.tau[order[i] === 1 ? 0 : 1], 1.02]) {
+      aim(t);
+      const pl = plan(order[i]), r = pl && run(pl, order[i]);
+      if (r && (!best || r.score < best.score)) best = r;
+      yield;                                                 // 1.7: one slice per try
+      if (r && r.score === 0) break;
+    }
+  }
+  if (!best) { aim(tau0); best = run({ NA: MX - mMin, MA: mMin, NB: MX - mMin, MB: mMin, steer: 1 }, drawn); best.score += 3; best.dead = true; }   // shot cap stays 4 digits
+  else { aim(best.tau); run(best.pl, best.combo); }
+  if (best.combo !== drawn) best.score += 0.5;
+  return Object.assign(best, { drawn, need3 });
+}
+
 /** Builds one candidate script for level L from a forked rng (the loop: attemptSteps); r8v2: yields after every modelled moment. */
 function* buildAttemptSteps(L, seed, c, rng) {
-  const len = c.len, v = c.v, G = c.gates, W = c.waves, pop = c.pop, bandMid = c.bandMid, bandIdx = c.bandIdx;
+  let len = c.len, G = c.gates;
+  const v = c.v, W = c.waves, pop = c.pop, bandMid = c.bandMid, bandIdx = c.bandIdx;
   const cc = LEVELS.curve;
   const g = { L: c.L, v, pop, bandIdx, bandMid };
 
@@ -2039,6 +2181,12 @@ function* buildAttemptSteps(L, seed, c, rng) {
   const spacing = G > 1 ? (lastArrival - firstArrival) / (G - 1) : 0;
   const specs = [];
   for (let i = 0; i < G; i++) specs.push(newSpec(i, Math.max(0, Math.round(firstArrival + i * spacing - SPAWN_DIST))));
+  const nToll = tollPlan(c);                                 // 1.7 TOLL
+  if (nToll) {
+    for (const gp of [TOLL.extend[0], TOLL.extend[0] + TOLL.extend[1]]) specs.push(newSpec(specs.length, Math.round(lastArrival + gp - SPAWN_DIST)));
+    len += TOLL.extend[0] + TOLL.extend[1]; G = specs.length;
+    specs[G - 1].toll = 2; specs[G - 2].toll = 1;
+  }
 
   // --- waves: every type makes contact waveAfterGateM past its gate's arrival (W = G − 1 below L10 leaves the last gate
   // to the run-up); faster types spawn later through ev.lag so runners / crawlers arrive with the walkers (QA LVL-4b)
@@ -2146,7 +2294,7 @@ function* buildAttemptSteps(L, seed, c, rng) {
   }
   const rangeLo = cc.pickupRange[0] * len, rangeHi = Math.min(cc.pickupRange[1] * len, runupAt - PICKUP_CLEAR_M);
   const inRange = [];
-  for (let i = 1; i < G; i++) if (specs[i].arrival >= rangeLo && specs[i].arrival <= rangeHi) inRange.push(i);
+  for (let i = 1; i < G; i++) if (specs[i].arrival >= rangeLo && specs[i].arrival <= rangeHi && !specs[i].toll) inRange.push(i);
   let nLane = P_ITEMPLUS.w[bandIdx] > 0 ? Math.round(items.length * PICKUPS.gateShare) : 0;
   nLane = Math.min(nLane, inRange.length);
   const laneSlots = rng.shuffle(inRange.slice()).slice(0, nLane).sort((a, b) => a - b);
@@ -2228,6 +2376,14 @@ function* buildAttemptSteps(L, seed, c, rng) {
   const hooks = {
     gate(m, E) {
       const s = m.spec;
+      if (s.toll) {                                          // 1.7: placeholders, sized after the build
+        const n = TOLL.maxValue, lanes = [{ op: 'max', value: n, cap: 10 * n, step: 1 }, { op: '-', value: n, flipCap: n }];
+        s.kind = 'pair'; s.pat = 'toll'; s.rolled = true;
+        s.side = rng.next() < 0.5 ? 1 : 0;
+        m.ev = { at: s.at, type: 'gates', layout: 'pair', lanes: s.side ? [lanes[1], lanes[0]] : lanes, toll: s.toll };
+        notePacing(gx, s);
+        return;
+      }
       const target = gateTarget(m, E, c.eBoss);
       gx.tol = gainTolerance(m.gatesLeft);
       gx.last = m.gatesLeft === 1;
@@ -2332,6 +2488,7 @@ function* buildAttemptSteps(L, seed, c, rng) {
   events.push(runupEv);
   events.push(bossEv);
   events.sort((a, b) => a.at - b.at);                      // stable (QA LVL-25: the boss hint fires from boss:fight, no row)
+  const tollInfo = nToll ? yield* tollSize(events, c, len, rng, p, seed) : null;
 
   // the declared line IS the re-simulated design line of the finished events (validator parity)
   const trace = simulate(buildMoments(events, v), p, 'greedy', null);
@@ -2340,6 +2497,7 @@ function* buildAttemptSteps(L, seed, c, rng) {
     expected: trace.samples, events,
   };
   if (c.run) script.run = c.run;                             // r8: a run phase carries its options (validateLevel rebuilds runCurve)
+  if (tollInfo) Object.defineProperty(script, 'toll', { value: tollInfo, enumerable: false });
   return script;
 }
 
@@ -2355,7 +2513,8 @@ function attemptScore(res, c) {
     const ex = res.fixedExcessSum !== undefined ? res.fixedExcessSum : (res.fixedExcess !== undefined ? res.fixedExcess : res.noSteerFinal / c.eBoss - res.fixedLimit);
     nsx = ex * (fxs.penaltyPerExcess || 10) + (res.fixedWinCount !== undefined ? res.fixedWinCount : (res.fixedWin ? 1 : 0)) * (fxs.winPenalty || 0);
   }
-  return res.errors.length * 100 + res.warnings.length * 0.05 + (res.weakLow ? 1 : 0) + (res.noSteerHigh ? NO_STEER_PENALTY + nsx : 0) + Math.abs(Math.log(ratio));
+  return res.errors.length * 100 + res.warnings.length * 0.05 + (res.weakLow ? 1 : 0) + (res.noSteerHigh ? NO_STEER_PENALTY + nsx : 0) + Math.abs(Math.log(ratio))
+    + (res.weakEx > 0 ? res.weakEx * fxs.penaltyPerExcess : 0) + (res.weakWin ? fxs.winPenalty : 0);
 }
 
 /** r8v2 (B2): mirrors a pair / triple gate event in place — lanes reversed, guards follow (values never change). */
@@ -2569,11 +2728,11 @@ function* attemptSteps(Ln, seedU, c, check) {
       modeFail = cr.value !== true;
     }
     // QA LVL-27: a weak-shooter line under CAUTIOUS_FLOOR costs an attempt more than a plain warning (attemptScore)
-    const score = attemptScore(res, c) + (modeFail ? MODE_FAIL_PENALTY : 0);
-    if (best === null || score < best.score) best = { script, score, ok: res.ok, noSteerHigh: !!res.noSteerHigh, weakLow: !!res.weakLow, fixedWin: !!res.fixedWin, modeFail };
+    const score = attemptScore(res, c) + (modeFail ? MODE_FAIL_PENALTY : 0) + (script.toll ? script.toll.score : 0), dead = !!(script.toll && script.toll.dead);
+    if (best === null || score < best.score) best = { script, score, ok: res.ok, noSteerHigh: !!res.noSteerHigh, weakLow: !!(res.weakLow || res.weakEx > 0 || res.weakWin) || dead, fixedWin: !!res.fixedWin, modeFail, dead };
     if (!res.ok && excessOnly(res) && (bestFix === null || score < bestFix.score)) bestFix = { script, score };
     let done = false;
-    if (res.ok && res.warnings.length === 0) done = true;
+    if (res.ok && res.warnings.length === 0 && !best.dead) done = true;
     else if (res.ok && !(best.noSteerHigh) && !(best.weakLow) && k >= GEN_ATTEMPTS / 4 - 1) done = true;   // a valid script with warnings: a few more tries for a clean one (round-3: more while the no-steer line is too high; round 5: or the weak line is under CAUTIOUS_FLOOR)
     else if (fxs && fxs.shops && best.ok && !best.fixedWin && !best.weakLow && k >= (fxs.softStopAt > 0 ? fxs.softStopAt : GEN_ATTEMPTS) - 1) done = true;   // r8v2: a soft excess gets softStopAt attempts
     k++;
@@ -3313,6 +3472,7 @@ export function laneLabel(lane) {
     case 'x': return `x${lane.value} (step ${lane.step}, cap x${lane.cap})`;
     case '/': return `÷${lane.value} (step ${lane.step})`;
     case 'item': return `item ${lane.item}`;
+    case 'max': return `MAX ${lane.value} (cap ${lane.cap})`;
     default: return `?${lane.op}`;
   }
 }
@@ -3371,11 +3531,15 @@ function validateHp(hp, units, tag, errors, warnings) {
   }
 }
 
-function validateLane(lane, tag, errors, warnings, authored) {
+function validateLane(lane, tag, errors, warnings, authored, mv) {
   if (!lane || typeof lane !== 'object') { errors.push(`${tag}: lane is not an object`); return; }
   const op = lane.op;
   if (op === 'item') {
     if (typeof lane.item !== 'string' || PICKUPS.items.indexOf(lane.item) === -1) errors.push(`${tag}: item lane has an unknown item '${lane.item}'`);
+    return;
+  }
+  if (op === 'max') {                                        // 1.7 TOLL
+    if (!(lane.value >= 1 && lane.cap >= lane.value && lane.step >= 1 && lane.value <= mv)) errors.push(`${tag}: MAX lane needs 1 <= value <= cap, value <= ${mv}, step >= 1`);
     return;
   }
   if (op !== '+' && op !== '-' && op !== 'x' && op !== '/') { errors.push(`${tag}: unknown op '${op}'`); return; }
@@ -3383,7 +3547,7 @@ function validateLane(lane, tag, errors, warnings, authored) {
   if (op === '+' || op === '-') {
     if (lane.value < 1) errors.push(`${tag}: ${op}${lane.value} value must be ≥ 1`);
     else if (lane.value < GEN.minValue && !authored) warnings.push(`${tag}: ${op}${lane.value} below minValue ${GEN.minValue}`);
-    if (lane.value > GEN.maxValue) errors.push(`${tag}: ${op}${lane.value} above maxValue ${GEN.maxValue}`);
+    if (lane.value > mv) errors.push(`${tag}: ${op}${lane.value} above maxValue ${mv}`);
   }
   if (op === '+') {
     if (!Number.isFinite(lane.cap)) errors.push(`${tag}: +${lane.value} lane has no cap (mandatory, D19)`);
@@ -3410,7 +3574,7 @@ function validateGatesEvent(ev, tag, errors, warnings, authored) {
   if (!Array.isArray(ev.lanes)) { errors.push(`${tag}: lanes missing`); return; }
   if (ev.lanes.length !== n) errors.push(`${tag}: layout '${ev.layout}' needs ${n} lanes, found ${ev.lanes.length}`);
   for (let i = 0; i < ev.lanes.length; i++) {
-    validateLane(ev.lanes[i], `${tag} lane ${i}`, errors, warnings, authored);   // QA LVL-34: authored values are the GDD's
+    validateLane(ev.lanes[i], `${tag} lane ${i}`, errors, warnings, authored, ev.toll ? TOLL.maxValue : GEN.maxValue);   // QA LVL-34: authored values are the GDD's
     const lane = ev.lanes[i];
     if (lane && lane.hintOnHit !== undefined && !HINTS[lane.hintOnHit]) errors.push(`${tag} lane ${i}: unknown hintOnHit '${lane.hintOnHit}'`);
     if (lane && lane.hintOnPass !== undefined && !(lane.hintOnPass && HINTS[lane.hintOnPass.id])) errors.push(`${tag} lane ${i}: unknown hintOnPass`);
@@ -3738,8 +3902,15 @@ function* validateSteps(script) {
       else warnings.push(msg);
       out.weakLow = true;
     }
-    if (greedy.final < GEN.evFraction * eBoss) {
-      errors.push(`Σ EV: the greedy line ends at ${Math.round(greedy.final)} < ${GEN.evFraction}·E_boss (${Math.round(GEN.evFraction * eBoss)})`);
+    const tl = tollPlan(c), evf = tl ? TOLL.evFraction : GEN.evFraction;   // 1.7 TOLL
+    if (tl) {
+      const cap = lerpTable(TOLL.weakCap, L);
+      out.weakEx = caut.final / eBoss - cap;
+      out.weakWin = bossOutcome(L, caut.final, eBoss, shopOf(expectedRanksOf(L)), c).win;
+      if (out.weakEx > 0 || out.weakWin) warnings.push(`weak-shooter line (0.3·H) ends at ${Math.round(caut.final / eBoss * 100)} % of E_boss (soft limit ${Math.round(cap * 100)} %${out.weakWin ? ', a model win' : ''})`);
+    }
+    if (greedy.final < evf * eBoss) {
+      errors.push(`Σ EV: the greedy line ends at ${Math.round(greedy.final)} < ${evf}·E_boss (${Math.round(evf * eBoss)})`);
     }
     // full-intake greedy lines (QA LVL-1): a perfect player who fills every gate's intake must not snowball
     out.maxLines = [];
@@ -3796,7 +3967,7 @@ function* validateSteps(script) {
     let left = 0, right = 0;
     for (let r = 0; r < design.rows.length; r++) {
       const row = design.rows[r];
-      if (row.kind !== 'gate' || !row.ev.lanes || row.ev.lanes.length < 2) continue;
+      if (row.kind !== 'gate' || !row.ev.lanes || row.ev.lanes.length < 2 || row.ev.toll) continue;
       chooseLane({ lanes: row.ev.lanes, guards: null }, row.eBefore, DESIGN_HITS * row.H, c.bandMid, 'face', _choice);
       // a tie at face value (x2 | +5 at E = 5) has no better half
       let second = -Infinity, bestFace = -Infinity;
