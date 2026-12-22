@@ -239,7 +239,7 @@ const PLATE_CEIL_OFF = 64;           // a cap this high leaves the scene untouch
 // InstancedMesh map and deoptimise every module's code that touches an InstancedMesh, see F64): damage numbers 40, plate
 // clamp 41 + plate 42 (above the world and the numbers), floaters 43 ("+N" / "−k" beside the label stay undimmed), label 44
 const ORDER_NUMBERS = 40, ORDER_PLATE_CLAMP = 41, ORDER_PLATE = 42, ORDER_FLOATERS = 43, ORDER_LABEL = 44;
-const PRIME_FRAMES = 900;            // _primeFeedback: simulated frames on the first title screen (15 s of fx time; see _primeMs)
+const PRIME_FRAMES = 270;            // prime(): simulated frames per call (ui's pre-paint queue calls it four times; 18 s of fx time; see _primeMs)
 const PRIME_WAVE = 45;               // … a spawn wave every 45 frames …
 const PRIME_TAIL = 120;              // … none in the last 2 s, so every finite effect (scorch 1.5 s) has aged out
 const LABEL_HIDE_S = 0.25;           // DATA-MISSING: JUICE.label.hideSeconds — label + plate fade out as the results / game-over panel opens (FX-11)
@@ -934,8 +934,7 @@ export class Fx {
     this.label = new CountLabel(this);
     this.label2 = new Label2();                          // 1.5.0: a mode's own world labels (fx draws them, _writeLabel2)
     this._inited = false;
-    this._priming = false;      // true only inside _primeFeedback (boot warm-up)
-    this._primed = false;       // the warm-up runs once, on the first 'title' state
+    this._priming = false;      // true only inside prime() (the JIT warm-up)
     this._primeMs = F64;
     this._cam = null;           // render.camera / render.size, cached by _camera()
     this._rsize = null;
@@ -1018,18 +1017,18 @@ export class Fx {
   }
 
   /**
-   * Type-feedback / JIT warm-up (round-2 QA FX-14), the analogue of render's shader warm-up, run once from _onState on the
-   * first 'title' state (every system exists then): PRIME_FRAMES simulated frames exercise every per-frame branch of
-   * fx's pools (particles of each kind incl. confetti, the three shatter modes, scorch, beam, every
-   * decal kind with fade-in / fade-out / free, floaters, tracked + untracked numbers, the label roll-up / flash / badge,
-   * shake, FOV kick, coin and icon flights) and ages them all out. Without it, the first boss death, first gate pass,
-   * first rocket … reaches a branch the optimised code has no feedback for and deoptimises it, and fx then runs for
-   * seconds in baseline code, where every double is boxed. Internal methods only (no events, haptics, audio or ui
-   * calls; the DOM flight sprites it moves are hidden again before the browser paints); the caller resets right after.
+   * Type-feedback / JIT warm-up (round-2 QA FX-14), the analogue of render's shader warm-up, before any gameplay: PRIME_FRAMES
+   * simulated frames exercise every per-frame branch of fx's pools (particles of each kind incl. confetti, the three shatter
+   * modes, scorch, beam, every decal kind with fade-in / fade-out / free, floaters, tracked + untracked numbers, the label
+   * roll-up / flash / badge, shake, FOV kick, coin and icon flights) and age them all out. Without it, the first boss death,
+   * first gate pass, first rocket … reaches a branch the optimised code has no feedback for and deoptimises it, and fx then
+   * runs for seconds in baseline code, where every double is boxed. 1.7.1 (P2): four calls from ui's pre-paint queue, behind the
+   * title (it was one block before it, 0.26 s at 4× CPU throttling), whose idle scene shows no fx of its own. Internal methods
+   * only (no events, haptics, audio or ui calls); synchronous and reset at its end, so nothing it spawned reaches a frame.
    */
-  _primeFeedback() {
+  prime() {
     const L = this.label;
-    const wasVisible = this._labelVisible;
+    const wasVisible = this._labelVisible, t0 = performance.now();
     this._priming = true;
     try {
       // PRIME_FRAMES simulated 60 Hz frames: a spawn wave every PRIME_WAVE frames, the rest ages everything out; the
@@ -1049,10 +1048,11 @@ export class Fx {
     } catch (err) { this._primeError = err; /* best effort: the warm-up never blocks boot (kept for the debug console) */ }
     this._priming = false;
     this._labelVisible = wasVisible;
-    this._trauma = 0; this._fovDur = 0; this._fovAmp = 0;
+    this.reset();
+    this._primeMs += performance.now() - t0;   // debug console: warm-up cost
   }
 
-  /** One _primeFeedback spawn wave (every pool, every branch); returns the lane-highlight decal id to remove later. */
+  /** One prime() spawn wave (every pool, every branch); returns the lane-highlight decal id to remove later. */
   _primeWave(f) {
     const L = this.label;
     for (let m = 0; m < 2; m++) { const pm = this._pm[m]; if (f === PRIME_WAVE) pm.next = this._pCap - 1; }   // ring wrap-around path
@@ -1424,7 +1424,6 @@ export class Fx {
     this._coinSprites = [];
     this._iconSprites = [];
     this._iconItem = [];
-    this._iconUrl = new Map();
     this._hudCoin = null;
     this._domOffX = F64; this._domOffY = F64;
     const CF = JUICE.caps.coinFlights, IF = JUICE.caps.iconFlights;
@@ -1463,7 +1462,6 @@ export class Fx {
       box.appendChild(el);
       this._coinSprites.push(new DomSprite(el, true));
     }
-    const tex = this.ctx.render && this.ctx.render.textures ? this.ctx.render.textures : null;
     for (let i = 0; i < IF; i++) {
       const el = doc.createElement('img');
       el.className = 'fx-icon';
@@ -1480,21 +1478,39 @@ export class Fx {
       this._iconSprites.push(new DomSprite(el, true));
       this._iconItem.push('');
     }
-    // icon data URLs drawn once now (TextureFactory caches them; no canvas work during play)
-    if (tex && typeof tex.iconDataURL === 'function') {
-      const items = PICKUPS.items;
-      for (let i = 0; i < items.length; i++) {
-        let url = '';
-        try { url = tex.iconDataURL(items[i], ICON_PX * 2) || ''; } catch (_) { url = ''; }
-        if (url) this._iconUrl.set(items[i], url);
-      }
-    }
     try {
       const app = this.ctx.app || null;
       const hud = app && typeof app.querySelector === 'function' ? app.querySelector('#coins .coin-icon') : doc.querySelector('#coins .coin-icon');
       if (hud) this._hudCoin = new DomSprite(hud, false);
     } catch (_) { this._hudCoin = null; }
     this._measureDom();
+  }
+
+  /** The flying icon's data URL (TextureFactory draws it once and keeps it). 1.7.1 (P2): ui's pre-paint queue asks for every item
+   *  behind the title, so there is still no canvas work during play; they were all drawn here, before the title. */
+  flightIcon(item) {
+    const tex = this.ctx.render ? this.ctx.render.textures : null;
+    return tex ? tex.iconDataURL(item, ICON_PX * 2) : '';
+  }
+
+  /** 1.7.1 (P2), ui's pre-paint queue: a coin, the item icons and the coin pill's icon mid-punch stand still for its frames, so
+   *  their first raster is not in a run; k < 0 takes them down. k 0 to 3: the next sizes of the icons' flight (0.48 to 1.08 in 16
+   *  steps: the blur of their shadow has a shader per range of sizes, and the ranges depend on the screen). The pill's icon out of
+   *  square, with equal corner radii: in play its box comes out 1 px wider than high whenever the wallet's digits move it by part
+   *  of a pixel, and that needs a shader too (a 75 ms frame in 1.7.0, a few seconds into most levels). */
+  sampleFlights(k) {
+    const c = this._coinSprites[0], h = this._hudCoin, I = this._iconSprites, on = k >= 0;
+    if (!c || !h) return;
+    if (on) { c.show(); c.move(60, 120, 1, 1); } else c.hide();
+    for (let i = 0; i < I.length; i++) {
+      if (!on) { I[i].hide(); continue; }
+      const id = PICKUPS.items[i];
+      if (this._iconItem[i] !== id) { this._iconItem[i] = id; I[i].el.src = this.flightIcon(id); }
+      I[i].show(); I[i].move(60 + 60 * i, 180, 0.48 + 0.04 * (4 * k + i), 1);
+    }
+    h.move(0, 0, on ? JUICE.coinFlight.punch : 1, 1);
+    h.el.style.width = on ? 'calc(26 * var(--u) + 2px)' : '';
+    h.el.style.borderRadius = on ? '9px' : '';
   }
 
   /** Container offset inside #app (flight coordinates are app-space CSS px). Event-time only (resize). */
@@ -2763,7 +2779,7 @@ export class Fx {
   /** J12: the item icon rises PICKUPS.iconRise metres, then flies to the HUD pill (DOM sprite). */
   iconFlight(item, x, y, z) {
     if (!this._inited || this._iconSprites.length === 0) return;
-    const url = this._iconUrl.get(item);
+    const url = this.flightIcon(item);
     if (!url) return;
     const N = this._ifAlive.length;
     let slot = -1, oldest = 0, oldestBorn = Infinity;
@@ -3095,15 +3111,6 @@ export class Fx {
   // ---- lifecycle -------------------------------------------------------------------------------
   _onState(p) {
     const to = p ? p.to : null;
-    // JIT / type-feedback warm-up once every system exists (the first title screen), before any gameplay; synchronous,
-    // so reset() hides everything it spawned before the frame renders
-    if (to === 'title' && !this._primed) {
-      this._primed = true;
-      const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
-      this._primeFeedback();
-      this.reset();
-      this._primeMs = (typeof performance !== 'undefined' ? performance.now() : 0) - t0;   // debug console: warm-up cost
-    }
     if (this._labelStateOk(to)) { this._labelVisible = true; this._labelHideT = -1; return; }
     if ((to === 'complete' || to === 'gameover') && this._labelVisible) {
       if (this._labelHideT < 0) this._labelHideT = 0;   // fade over LABEL_HIDE_S, then hidden (update)

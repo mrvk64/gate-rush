@@ -25,7 +25,8 @@
 //     tintT         recolour progress after a type change, 0 → 1 over GATE_RULES.minus.recolor (0.4 s):
 //                   shaders show grey (zero) for tintT < 0.5, then lerp grey → typeIdx's colour; 0 = no recolour
 //                   running (plain typeIdx colour). Written > 0 only while a recolour runs.
-//     maxed         0 / 1 → frame colour lerps to gold (GATE_RULES.colors.max).
+//     maxed         0 / 1 → frame colour lerps to gold (GATE_RULES.colors.max); −1 on a 4-digit toll (1.7.1: the chevrons
+//                   lose their inner arms, which would cross its outer digits).
 //     emissiveBoost FAR_EMISSIVE (0.35) before the armed line, 1.0 armed / locked, + the hit flash (see iPanel.flash,
 //                   ≤ HIT_FLASH_CAP 0.45), + the flip flash (FLIP_FLASH_PEAK 1.5 → 1) during the 0.25 s flip, + (round 7,
 //                   pulseEvent) GATE_RULES.fx.attnGain·(0.5 + 0.5·sin(attnRadPerS·t)) while a held lesson hint points at the event.
@@ -38,6 +39,7 @@
 //                   + 8 when maxed → gold MAX pill + gold rim; the "MAX" letters are 3 glyph quads gates places
 //                   GATE_RULES.glyph.icon tall, centred at bottom + h + GATE_RULES.glyph.badgeLift (above the
 //                   frame's top bar), Z_BADGE in front of the panel; the pill is centred at the same height.
+//                   1.7.1: on a toll, which never maxes, + 8 = a 4-digit value → the dark plate spans the panel.
 //     stripeMix     1 = hazard stripes (current type minus / div); during a recolour away from a negative type
 //                   it fades 1 → 0 over the first half; 0 otherwise.
 //     flash         hit flash: GATE_RULES.fx.emissiveFlash·(1 − age / GATE_RULES.panel.hitFlash) / (1 + recent / 4),
@@ -1733,6 +1735,7 @@ export class Gates {
       const passed = state === ST_PASSED;
       const maxed = this._maxed[g] === 1;
       if (this._textDirty[g]) this._rebuildText(g);
+      const wide = op === OP_MAX && this._textCount[g] > 3;         // 1.7.1: a 4-digit TOLL (a toll never maxes)
 
       // recolour after a type change (red flip, ÷ ladder): u ∈ (0, 1) while running, else 0
       const ru = (t - this._rampStart[g]) / recolor;
@@ -1759,7 +1762,7 @@ export class Gates {
       const fo = nF * 4;
       iFrame[fo] = cur;
       iFrame[fo + 1] = u;
-      iFrame[fo + 2] = maxed ? 1 : 0;
+      iFrame[fo + 2] = maxed ? 1 : wide ? -1 : 0;
       iFrame[fo + 3] = FAR_EMISSIVE + armedM * litI + hitFlash + flipFlash + attn;
 
       // ---- glow quad (behind the panel): current tint, faded by the fog like the panel it backs ----
@@ -1820,7 +1823,7 @@ export class Gates {
         + (op === OP_MULT || op === OP_WALL ? 1 : 0) * (hits + add >= NEED[0] - EPS ? 1 : 0)
         + (op === OP_DIV && this._flipped[g] === 0 ? 1 : 0) * (hits + add >= divGoal - EPS ? 1 : 0));
       const pillN = op === OP_MAX ? 3 : 0;
-      iPanel[po] = tintIdx + (maxed ? MAX_FLAG : 0) + (pillN > 0 ? PILL_FLAG : 0);
+      iPanel[po] = tintIdx + (maxed || wide ? MAX_FLAG : 0) + (pillN > 0 ? PILL_FLAG : 0);
       iPanel[po + 1] = stripe;
       iPanel[po + 2] = flash;
       iPanel[po + 3] = ring + (reachI > 0 ? REACH_FLAG : 0);

@@ -6,15 +6,16 @@ For each ctx system: every member that OTHER files access (directly or via alias
 
 - `addTrauma()` — boss.js:1080, boss.js:1536, boss.js:1864, hold.js:1055, hold.js:1262 (+2)
 - `addTrauma` — boss.js:1080, boss.js:1536, boss.js:1864, hold.js:1055, hold.js:1262 (+2)
-- `coinsInFlight` — ui.js:4043
-- `decal()` — boss.js:1548, escort.js:411, gates.js:1382, zombies.js:1598, zombies.js:1730
-- `decal` — boss.js:1547, escort.js:410, gates.js:1378
+- `coinsInFlight` — ui.js:4075
+- `decal()` — boss.js:1548, escort.js:411, gates.js:1384, zombies.js:1598, zombies.js:1730
+- `decal` — boss.js:1547, escort.js:410, gates.js:1380
 - `decalProgress()` — boss.js:1301, boss.js:1637, boss.js:1807, escort.js:208, zombies.js:1612 (+1)
 - `decalProgress` — boss.js:1301, boss.js:1636, boss.js:1807
 - `emit()` — boss.js:902, boss.js:990, boss.js:1153, boss.js:1537, boss.js:1863 (+10)
 - `emit` — boss.js:902, boss.js:990, boss.js:1153, boss.js:1537, boss.js:1863 (+3)
 - `flash()` — weapons.js:1798
 - `flash` — weapons.js:1798
+- `flightIcon()` — ui.js:1945
 - `fovKick()` — weapons.js:1744
 - `fovKick` — weapons.js:1744
 - `getFovKick()` — render.js:3301
@@ -22,30 +23,32 @@ For each ctx system: every member that OTHER files access (directly or via alias
 - `getShake()` — render.js:3295
 - `getShake` — render.js:3293
 - `haptic()` — escort.js:346
-- `hasPos` — gates.js:1702
-- `label` — escort.js:637, gates.js:1700, squad.js:433, ui.js:4228
+- `hasPos` — gates.js:1704
+- `label` — escort.js:637, gates.js:1702, squad.js:433, ui.js:4260
 - `label2` — chase.js:91, chase.js:396, escort.js:140, escort.js:630
 - `label2.hide()` — chase.js:91, chase.js:397, escort.js:140, escort.js:634
 - `label2.set()` — chase.js:401, chase.js:402, escort.js:633
-- `labelMesh` — ui.js:4231
-- `moveDecal()` — escort.js:208, gates.js:1309, zombies.js:1613
-- `moveDecal` — gates.js:1308
+- `labelMesh` — ui.js:4263
+- `moveDecal()` — escort.js:208, gates.js:1311, zombies.js:1613
+- `moveDecal` — gates.js:1310
 - `particleCount` — engine.js:2288
-- `plateH` — gates.js:1714
+- `plateH` — gates.js:1716
+- `prime()` — ui.js:1946
 - `removeDecal()` — boss.js:1553, boss.js:1565, boss.js:1664, boss.js:1677, boss.js:1840 (+10)
 - `removeDecal` — boss.js:1553, boss.js:1565, boss.js:1664, boss.js:1677, boss.js:1840 (+4)
 - `ribbon()` — chase.js:90, chase.js:408
 - `ribbon` — chase.js:90, chase.js:405
+- `sampleFlights()` — ui.js:2012, ui.js:2020, ui.js:2026, ui.js:2107
 - `setWorldPos()` — squad.js:703, squad.js:704
-- `slowmo()` — boss.js:1079, hold.js:1288, level.js:3047, ui.js:4433
-- `slowmo` — boss.js:1079, hold.js:1286, ui.js:4430
+- `slowmo()` — boss.js:1079, hold.js:1288, level.js:3071, ui.js:4465
+- `slowmo` — boss.js:1079, hold.js:1286, ui.js:4462
 - `update()` — engine.js:1765
 - `vignette()` — boss.js:1590, boss.js:1910
 - `vignette` — boss.js:1590, boss.js:1910
-- `width` — gates.js:1702, gates.js:1713
-- `x` — gates.js:1708
-- `y` — gates.js:1708
-- `z` — gates.js:1708
+- `width` — gates.js:1704, gates.js:1715
+- `x` — gates.js:1710
+- `y` — gates.js:1710
+- `z` — gates.js:1710
 
 ## ctx.render (owner js/render.js)
 
@@ -57,38 +60,37 @@ For each ctx system: every member that OTHER files access (directly or via alias
 - `begin` — crowd.js:851
 - `blobShadowSlot()` — boss.js:2105, squad.js:687, squad.js:694, squad.js:697, troops.js:1017 (+5)
 - `blobShadowSlot` — boss.js:2104, squad.js:434, troops.js:1010, zombies.js:325, zombies.js:552
-- `bloomBase` — fx.js:3009
+- `bloomBase` — fx.js:3025
 - `callStats` — engine.js:2260
-- `camera` — crowd.js:955, environment.js:1921, fx.js:1735, fx.js:2114, gates.js:2005 (+5)
+- `camera` — crowd.js:955, environment.js:1921, fx.js:1751, fx.js:2130, gates.js:2008 (+5)
 - `camera.position` — environment.js:1922
-- `cancelDolly()` — boss.js:780, level.js:1364
+- `cancelDolly()` — boss.js:780, level.js:1388
 - `cancelDolly` — boss.js:780
 - `composer` — night.js:616
 - `depthFor()` — environment.js:1787
 - `depthFor` — environment.js:1785
-- `dirty` — engine.js:1806, engine.js:1807, engine.js:1811, night.js:407, ui.js:2291 (+1)
+- `dirty` — engine.js:1806, engine.js:1807, engine.js:1811, night.js:407, ui.js:2322 (+1)
 - `dollyTo()` — boss.js:744
 - `dollyTo` — boss.js:741
-- `dollying` — ui.js:4130, ui.js:4312
+- `dollying` — ui.js:4162, ui.js:4344
 - `draw()` — engine.js:1528, engine.js:1799, engine.js:1807, engine.js:1815
 - `draw` — engine.js:1526, engine.js:1532
 - `end()` — crowd.js:940
 - `end` — crowd.js:940
-- `env` — level.js:1369, level.js:1454, level.js:2283
-- `env.setFog()` — level.js:1369, level.js:2283
-- `env.setLevel()` — level.js:1454
+- `env` — level.js:1393, level.js:1478, level.js:2307
+- `env.setFog()` — level.js:1393, level.js:2307
+- `env.setLevel()` — level.js:1478
 - `far` — environment.js:1577, environment.js:1581, environment.js:1719
-- `gameOverCamera()` — fx.js:3131, fx.js:3144, level.js:1367
-- `gameOverCamera` — fx.js:3131, fx.js:3144
-- `glyphUV()` — gates.js:528
-- `glyphUV` — gates.js:526
+- `gameOverCamera()` — fx.js:3138, fx.js:3151, level.js:1391
+- `gameOverCamera` — fx.js:3138, fx.js:3151
+- `glyphUV()` — gates.js:530
+- `glyphUV` — gates.js:528
 - `gpu` — engine.js:2419
 - `h` — engine.js:963, engine.js:1503, engine.js:1507
-- `iconDataURL()` — fx.js:1488
-- `iconDataURL` — fx.js:1484
-- `idleCamera()` — level.js:1245, level.js:1368
-- `init()` — main.js:371
-- `init` — ui.js:5889
+- `iconDataURL()` — fx.js:1493
+- `idleCamera()` — level.js:1269, level.js:1392
+- `init()` — main.js:360
+- `init` — ui.js:5933
 - `lights` — boss.js:252, crowd.js:1234, weapons.js:1031, weapons.js:1937
 - `lights.bossCore` — boss.js:252
 - `lights.laser` — weapons.js:1028, weapons.js:1031, weapons.js:1937
@@ -120,52 +122,52 @@ For each ctx system: every member that OTHER files access (directly or via alias
 - `renderer` — chase.js:73, crowd.js:434, engine.js:1871, engine.js:1960, escort.js:119 (+1)
 - `renderer.getContext()` — night.js:618
 - `renderer.info` — engine.js:1871, engine.js:1872, engine.js:1960
-- `resize()` — engine.js:1524, ui.js:2300
+- `resize()` — engine.js:1524, ui.js:2331
 - `resize` — engine.js:1523, engine.js:1524
 - `scene` — boss.js:251, chase.js:73, chase.js:107, crowd.js:434, crowd.js:456 (+30)
 - `scene.add()` — environment.js:1801, escort.js:788, hold.js:1724, obstacles.js:88
 - `scene.fog` — environment.js:1573, environment.js:1636, environment.js:1714, environment.js:1881, environment.js:1941 (+2)
 - `scene.remove()` — crowd.js:580, escort.js:148, hold.js:389, obstacles.js:198
 - `scene.traverse()` — night.js:401
-- `setBloomStrength()` — fx.js:1605, fx.js:3014, fx.js:3019, level.js:1365
-- `setBloomStrength` — fx.js:1605, fx.js:3014, fx.js:3019
-- `setDesaturate()` — fx.js:2989, fx.js:2992, level.js:1366
-- `setDesaturate` — fx.js:2992
-- `setDistrict()` — level.js:1258
-- `setDistrict` — level.js:1258
-- `setNight()` — level.js:1259
-- `setNight` — level.js:1259
+- `setBloomStrength()` — fx.js:1621, fx.js:3030, fx.js:3035, level.js:1389
+- `setBloomStrength` — fx.js:1621, fx.js:3030, fx.js:3035
+- `setDesaturate()` — fx.js:3005, fx.js:3008, level.js:1390
+- `setDesaturate` — fx.js:3008
+- `setDistrict()` — level.js:1282
+- `setDistrict` — level.js:1282
+- `setNight()` — level.js:1283
+- `setNight` — level.js:1283
 - `setRenderScale()` — engine.js:2210, hold.js:1841
 - `setRenderScale` — engine.js:2209, engine.js:2210, hold.js:1839
 - `setRig()` — chase.js:113, chase.js:243, crowd.js:1358, hold.js:442
 - `setRig` — chase.js:113, chase.js:243, hold.js:442
 - `size` — engine.js:962, engine.js:1501, engine.js:1536, engine.js:1546, engine.js:2277 (+7)
 - `size.dpr` — engine.js:1537, engine.js:2277, engine.js:2417
-- `size.h` — engine.js:1537, engine.js:2602, fx.js:2116, night.js:618
+- `size.h` — engine.js:1537, engine.js:2602, fx.js:2132, night.js:618
 - `size.portrait` — engine.js:1546
-- `size.w` — engine.js:1537, engine.js:2602, fx.js:2116
+- `size.w` — engine.js:1537, engine.js:2602, fx.js:2132
 - `spitHold()` — crowd.js:899
 - `spitHold` — crowd.js:899
 - `spitZ` — crowd.js:854
-- `textures()` — materials.js:842
-- `textures` — environment.js:1317, fx.js:1134, fx.js:1466, fxmaterials.js:483, gates.js:520 (+5)
+- `textures()` — materials.js:850
+- `textures` — environment.js:1317, fx.js:1134, fx.js:1492, fxmaterials.js:483, gates.js:522 (+5)
 - `textures.glow` — weapons.js:539
-- `textures.iconDataURL()` — ui.js:5906
-- `textures.iconUV()` — gates.js:1570, gates.js:1595
+- `textures.iconDataURL()` — ui.js:5950
+- `textures.iconUV()` — gates.js:1572, gates.js:1597
 - `textures.muzzle` — weapons.js:557
 - `titleBlend` — environment.js:1919
-- `uniforms` — boss.js:1939, fx.js:960, fx.js:1123, hold.js:1716, pickups.js:207 (+2)
-- `uniforms.uTime` — boss.js:1939, fx.js:960, fxmaterials.js:454, hold.js:1716, materials.js:788 (+7)
+- `uniforms` — boss.js:1939, fx.js:959, fx.js:1123, hold.js:1716, pickups.js:207 (+2)
+- `uniforms.uTime` — boss.js:1939, fx.js:959, fxmaterials.js:454, hold.js:1716, materials.js:796 (+7)
 - `update()` — engine.js:1783
-- `update` — fx.js:1715, fx.js:2920, fx.js:2972
+- `update` — fx.js:1731, fx.js:2936, fx.js:2988
 - `value` — squad.js:967, squad.js:1218
 - `variantForLevel()` — night.js:682
-- `w` — engine.js:1503, engine.js:1507, fx.js:2759, fx.js:2906
+- `w` — engine.js:1503, engine.js:1507, fx.js:2775, fx.js:2922
 - `wallZ` — crowd.js:852
 - `warmup()` — engine.js:1617
 - `warmup` — engine.js:1616, engine.js:1617, engine.js:1624
-- `worldToScreen()` — chase.js:365, escort.js:553, fx.js:2716, fx.js:2798, fx.js:2859 (+3)
-- `worldToScreen` — chase.js:365, escort.js:553, escort.js:638, fx.js:2714, fx.js:2796 (+4)
+- `worldToScreen()` — chase.js:365, escort.js:553, fx.js:2732, fx.js:2814, fx.js:2875 (+3)
+- `worldToScreen` — chase.js:365, escort.js:553, escort.js:638, fx.js:2730, fx.js:2812 (+4)
 
 ## ctx.models (owner js/models.js)
 
@@ -177,12 +179,12 @@ For each ctx system: every member that OTHER files access (directly or via alias
 - `geo()` — environment.js:2069
 - `geo` — boss.js:586, boss.js:608, crowd.js:1294, environment.js:2073, fx.js:1356 (+4)
 - `geo.car` — boss.js:608
-- `geo.gateFrame` — gates.js:678
+- `geo.gateFrame` — gates.js:680
 - `geo.glob` — boss.js:586, zombies.js:419
 - `geo.shard` — fx.js:1356
 - `geo.walker` — crowd.js:1294
 - `id` — render.js:2190
-- `init()` — main.js:381
+- `init()` — main.js:370
 - `makeCharacterMaterial()` — squad.js:424
 - `makeCharacterMaterial` — squad.js:423
 - `muzzle` — weapons.js:551
@@ -195,40 +197,44 @@ For each ctx system: every member that OTHER files access (directly or via alias
 
 ## ctx.ui (owner js/ui.js)
 
-- `coinIconScreenPos()` — fx.js:2756
-- `coinIconScreenPos` — fx.js:2756
+- `coinIconScreenPos()` — fx.js:2772
+- `coinIconScreenPos` — fx.js:2772
 - `debugPanel` — engine.js:2315
-- `flash()` — fx.js:2958, fx.js:2959
-- `flash` — fx.js:2954, fx.js:2957
-- `hideBoot()` — main.js:455
-- `init()` — main.js:355
-- `powerupIconScreenPos()` — fx.js:2903
-- `powerupIconScreenPos` — fx.js:2903
+- `dropPrewarm()` — level.js:880
+- `flash()` — fx.js:2974, fx.js:2975
+- `flash` — fx.js:2970, fx.js:2973
+- `hideBoot()` — main.js:449
+- `init()` — main.js:344
+- `powerupIconScreenPos()` — fx.js:2919
+- `powerupIconScreenPos` — fx.js:2919
+- `prepareRun()` — level.js:972
+- `prewarm()` — main.js:429
 - `refit()` — render.js:2226
 - `refit` — render.js:2225
-- `setBootCaption()` — main.js:177
-- `setBootCaption` — main.js:176
-- `setBootProgress()` — main.js:170, render.js:3545
-- `setBootProgress` — main.js:169, main.js:363, main.js:365, main.js:373, render.js:3544
+- `runReady` — level.js:880, level.js:972
+- `setBootCaption()` — main.js:176
+- `setBootCaption` — main.js:175
+- `setBootProgress()` — main.js:169, render.js:3545
+- `setBootProgress` — main.js:168, main.js:352, main.js:354, main.js:362, render.js:3544
 - `setDebugText()` — engine.js:2314
 - `setDebugText` — engine.js:2249
-- `showError()` — engine.js:825, engine.js:1696, main.js:101
-- `showError` — engine.js:823, engine.js:1695, main.js:100
+- `showError()` — engine.js:825, engine.js:1696, main.js:100
+- `showError` — engine.js:823, engine.js:1695, main.js:99
 - `showOverlay()` — engine.js:1562
 - `showOverlay` — engine.js:1561
 - `update()` — engine.js:1788
-- `vignette()` — fx.js:2969
-- `vignette` — fx.js:2969
+- `vignette()` — fx.js:2985
+- `vignette` — fx.js:2985
 
 ## ctx.audio (owner js/audio.js)
 
-- `duck()` — engine.js:2457, engine.js:2475, level.js:1371
+- `duck()` — engine.js:2457, engine.js:2475, level.js:1395
 - `duck` — engine.js:2456, engine.js:2474
-- `init()` — main.js:390
+- `init()` — main.js:379
 - `needsGesture` — engine.js:1975
-- `play()` — fx.js:2363, ui.js:4378, ui.js:5272
-- `play` — fx.js:2361, ui.js:4378, ui.js:5271
-- `setMusic()` — level.js:1246
+- `play()` — fx.js:2379, ui.js:4410, ui.js:5308
+- `play` — fx.js:2377, ui.js:4410, ui.js:5307
+- `setMusic()` — level.js:1270
 - `update()` — engine.js:1792
 
 ## ctx.weapons (owner js/weapons.js)
@@ -236,16 +242,16 @@ For each ctx system: every member that OTHER files access (directly or via alias
 - `addTarget()` — crowd.js:459
 - `addTarget` — crowd.js:459
 - `damageMult` — troops.js:911
-- `gear` — audio.js:1515, pickups.js:474, ui.js:4583
+- `gear` — audio.js:1515, pickups.js:474, ui.js:4615
 - `invulnerable` — crowd.js:1353
 - `liveBullets` — engine.js:2285
-- `pauseTimers()` — boss.js:359, boss.js:740, boss.js:767, level.js:1372
+- `pauseTimers()` — boss.js:359, boss.js:740, boss.js:767, level.js:1396
 - `pauseTimers` — boss.js:359, boss.js:740, boss.js:767
 - `removeTarget()` — crowd.js:569
 - `removeTarget` — crowd.js:569
 - `render()` — engine.js:1776
-- `requestFire()` — ui.js:6071
-- `requestFire` — ui.js:6071
+- `requestFire()` — ui.js:6115
+- `requestFire` — ui.js:6115
 - `roadSpeed` — crowd.js:1352, crowd.js:1353
 - `setPolicy()` — crowd.js:1359, hold.js:444
 - `setPolicy` — hold.js:444
@@ -261,35 +267,35 @@ For each ctx system: every member that OTHER files access (directly or via alias
 - `step()` — engine.js:1848
 - `storeWeapon()` — pickups.js:466
 - `storeWeapon` — pickups.js:466
-- `storedCount` — hold.js:500, hold.js:1580, level.js:2880, ui.js:5952
-- `storedId()` — ui.js:5954
-- `storedId` — ui.js:5950
+- `storedCount` — hold.js:500, hold.js:1580, level.js:2904, ui.js:5996
+- `storedId()` — ui.js:5998
+- `storedId` — ui.js:5994
 - `targetAt()` — troops.js:642
 - `targetCount` — troops.js:641
-- `weapon` — chase.js:176, hold.js:500, ui.js:4582, ui.js:5953
-- `weaponTimeLeft` — audio.js:1513, ui.js:4582, ui.js:5955
+- `weapon` — chase.js:176, hold.js:500, ui.js:4614, ui.js:5997
+- `weaponTimeLeft` — audio.js:1513, ui.js:4614, ui.js:5999
 
 ## ctx.gates (owner js/gates.js)
 
-- `activeEvent` — level.js:3343, weapons.js:1533, weapons.js:1719
+- `activeEvent` — level.js:3367, weapons.js:1533, weapons.js:1719
 - `applyHit()` — weapons.js:1551, weapons.js:1718, weapons.js:1729, weapons.js:1849
 - `hitTestSeg()` — weapons.js:1504, weapons.js:1847
 - `hitTestSegment()` — weapons.js:1505, weapons.js:1847
 - `liveEvents()` — chase.js:225, night.js:515
-- `pulseEvent()` — ui.js:4421
+- `pulseEvent()` — ui.js:4453
 - `render()` — engine.js:1774
 - `reset()` — crowd.js:1355, level.js:690
 - `reset` — level.js:690
 - `setGlyphScale()` — chase.js:112
 - `setGlyphScale` — chase.js:112
-- `spawnEvent()` — level.js:1854, level.js:2025
-- `step()` — engine.js:1852, level.js:1857
+- `spawnEvent()` — level.js:1878, level.js:2049
+- `step()` — engine.js:1852, level.js:1881
 
 ## ctx.pickups (owner js/pickups.js)
 
-- `grantItem()` — gates.js:1449
-- `grantItem` — gates.js:1449
-- `hasClosedCrateAhead()` — level.js:1625, level.js:1939
+- `grantItem()` — gates.js:1451
+- `grantItem` — gates.js:1451
+- `hasClosedCrateAhead()` — level.js:1649, level.js:1963
 - `hit()` — weapons.js:1553, weapons.js:1735
 - `hitTestSeg()` — weapons.js:1510
 - `hitTestSegment()` — weapons.js:1511
@@ -298,64 +304,65 @@ For each ctx system: every member that OTHER files access (directly or via alias
 - `reset` — level.js:691
 - `setMagnet()` — weapons.js:956, weapons.js:987
 - `setMagnet` — weapons.js:956, weapons.js:987
-- `spawnCoinLine()` — level.js:2251
-- `spawnCrate()` — level.js:2243
+- `spawnCoinLine()` — level.js:2275
+- `spawnCrate()` — level.js:2267
 - `step()` — engine.js:1853
 
 ## ctx.save (owner js/save.js)
 
-- `addCoins()` — level.js:3202, level.js:3269, level.js:3314
-- `addStats()` — level.js:3206, level.js:3271, level.js:3316
-- `data` — audio.js:640, level.js:1164, level.js:1222, level.js:1442, level.js:2838 (+4)
-- `data.coins` — level.js:2838, ui.js:2272, ui.js:2273, ui.js:2860
-- `data.endless` — level.js:3309
-- `data.highestUnlocked` — level.js:1164, level.js:1222, night.js:680
-- `data.levels` — level.js:1442
+- `addCoins()` — level.js:3226, level.js:3293, level.js:3338
+- `addStats()` — level.js:3230, level.js:3295, level.js:3340
+- `data` — audio.js:640, level.js:1187, level.js:1246, level.js:1466, level.js:2862 (+4)
+- `data.coins` — level.js:2862, ui.js:2303, ui.js:2304, ui.js:2891
+- `data.endless` — level.js:3333
+- `data.highestUnlocked` — level.js:1187, level.js:1246, night.js:680
+- `data.levels` — level.js:1466
 - `data.settings` — audio.js:640
-- `haptics` — fx.js:1513
-- `hardOf()` — level.js:1444, ui.js:4860
-- `hardOpen()` — ui.js:4664, ui.js:4792
-- `hintDone()` — level.js:750, level.js:795, level.js:2912, ui.js:2293, ui.js:2856 (+9)
-- `hintDone` — ui.js:3370, ui.js:3574, ui.js:3595, ui.js:3656, ui.js:3716 (+1)
+- `fresh` — main.js:428
+- `haptics` — fx.js:1529
+- `hardOf()` — level.js:1468, ui.js:4895
+- `hardOpen()` — ui.js:4696, ui.js:4827
+- `hintDone()` — level.js:750, level.js:795, level.js:2936, ui.js:2324, ui.js:2887 (+9)
+- `hintDone` — ui.js:3401, ui.js:3605, ui.js:3626, ui.js:3687, ui.js:3747 (+1)
 - `hints` — escort.js:567, hold.js:1469
-- `isReplay()` — level.js:1446
-- `load()` — main.js:345
-- `markHint()` — chase.js:381, escort.js:565, hold.js:1467, level.js:796, level.js:2962 (+1)
-- `markHint` — chase.js:381, escort.js:565, hold.js:1467, level.js:2962, ui.js:4201
-- `markOf()` — level.js:1445, ui.js:4861, ui.js:4881, ui.js:5138
-- `meetType()` — level.js:1448
-- `profile()` — main.js:350
-- `recordEndless()` — level.js:3315
-- `recordHard()` — level.js:3209
-- `recordLevel()` — level.js:3203
-- `recordModeRun()` — level.js:3204, level.js:3270
-- `reducedMotion` — fx.js:1514
-- `reset()` — main.js:347, ui.js:2589
-- `reset` — ui.js:2588
-- `setLastIncome()` — level.js:3205
-- `setSetting()` — ui.js:4873, ui.js:5634, ui.js:5638
-- `setSetting` — ui.js:5637
-- `setUpgrade()` — ui.js:5048
-- `settings` — audio.js:640, fx.js:1512, materials.js:816, night.js:461, render.js:3484 (+1)
-- `settings.hardMods` — ui.js:4866
-- `spend()` — ui.js:5046
-- `volatile` — ui.js:4653
+- `isReplay()` — level.js:1470
+- `load()` — main.js:334
+- `markHint()` — chase.js:381, escort.js:565, hold.js:1467, level.js:796, level.js:2986 (+1)
+- `markHint` — chase.js:381, escort.js:565, hold.js:1467, level.js:2986, ui.js:4233
+- `markOf()` — level.js:1469, ui.js:4896, ui.js:4916, ui.js:5174
+- `meetType()` — level.js:1472
+- `profile()` — main.js:339
+- `recordEndless()` — level.js:3339
+- `recordHard()` — level.js:3233
+- `recordLevel()` — level.js:3227
+- `recordModeRun()` — level.js:3228, level.js:3294
+- `reducedMotion` — fx.js:1530
+- `reset()` — main.js:336, ui.js:2620
+- `reset` — ui.js:2619
+- `setLastIncome()` — level.js:3229
+- `setSetting()` — ui.js:4908, ui.js:5678, ui.js:5682
+- `setSetting` — ui.js:5681
+- `setUpgrade()` — ui.js:5084
+- `settings` — audio.js:640, fx.js:1528, materials.js:824, night.js:461, render.js:3484 (+1)
+- `settings.hardMods` — ui.js:2061, ui.js:4901
+- `spend()` — ui.js:5082
+- `volatile` — ui.js:4685
 
 ## ctx.squad (owner js/squad.js)
 
-- `addSoldiers()` — level.js:3410, troops.js:747
-- `applyGate()` — gates.js:1454
-- `applyGate` — gates.js:1406, gates.js:1453
+- `addSoldiers()` — level.js:3434, troops.js:747
+- `applyGate()` — gates.js:1456
+- `applyGate` — gates.js:1408, gates.js:1455
 - `armor` — weapons.js:1144
 - `backZ` — chase.js:139
 - `centerZ` — boss.js:1263, pickups.js:596, troops.js:603, troops.js:611, troops.js:621 (+3)
-- `count` — boss.js:1495, boss.js:1509, chase.js:288, engine.js:2283, gates.js:1338 (+33)
+- `count` — boss.js:1495, boss.js:1509, chase.js:288, engine.js:2283, gates.js:1340 (+33)
 - `halfWidth` — boss.js:1653, troops.js:601
-- `intersectsCircle()` — boss.js:869, fx.js:3415, pickups.js:612, pickups.js:637, zombies.js:1633
-- `intersectsCircle` — boss.js:866, fx.js:3415, pickups.js:594, zombies.js:1631
+- `intersectsCircle()` — boss.js:869, fx.js:3422, pickups.js:612, pickups.js:637, zombies.js:1633
+- `intersectsCircle` — boss.js:866, fx.js:3422, pickups.js:594, zombies.js:1631
 - `invulnerable` — boss.js:1526, zombies.js:1432, zombies.js:1446, zombies.js:1756
-- `lockLane()` — gates.js:1318, gates.js:1358, gates.js:1494, gates.js:1525, gates.js:2037
-- `lockLane` — gates.js:1318, gates.js:1358, gates.js:1494, gates.js:1525, gates.js:2037
+- `lockLane()` — gates.js:1320, gates.js:1360, gates.js:1496, gates.js:1527, gates.js:2040
+- `lockLane` — gates.js:1320, gates.js:1360, gates.js:1496, gates.js:1527, gates.js:2040
 - `removeSoldiers()` — boss.js:1527, hold.js:1017, hold.js:1030, hold.js:1039, hold.js:1300 (+5)
 - `removeSoldiers` — boss.js:1526
 - `render()` — engine.js:1770
@@ -364,20 +371,20 @@ For each ctx system: every member that OTHER files access (directly or via alias
 - `setFireVisual()` — weapons.js:1367, weapons.js:1795
 - `setFormation()` — crowd.js:1357, hold.js:441
 - `setFormation` — hold.js:441
-- `setInvulnerable()` — boss.js:739, gates.js:1450, gates.js:1452, level.js:3020
-- `setInvulnerable` — boss.js:739, gates.js:1450, gates.js:1452
+- `setInvulnerable()` — boss.js:739, gates.js:1452, gates.js:1454, level.js:3044
+- `setInvulnerable` — boss.js:739, gates.js:1452, gates.js:1454
 - `shooterPosition()` — hold.js:800, weapons.js:1326, weapons.js:1769, weapons.js:1883
 - `slotWorld()` — troops.js:608
 - `slotWorld` — troops.js:574
-- `step()` — engine.js:1846, level.js:1856
-- `step` — level.js:1844
+- `step()` — engine.js:1846, level.js:1880
+- `step` — level.js:1868
 - `visible` — engine.js:2283, render.js:3197
 - `x` — boss.js:1262, boss.js:1335, boss.js:1436, boss.js:1481, boss.js:1654 (+14)
 
 ## ctx.zombies (owner js/zombies.js)
 
 - `alive` — engine.js:2284, troops.js:758, troops.js:887, troops.js:962, troops.js:964 (+1)
-- `aliveOfType()` — level.js:2157
+- `aliveOfType()` — level.js:2181
 - `attach()` — escort.js:302
 - `damage()` — troops.js:693, troops.js:791, weapons.js:1546
 - `damageInCircle()` — troops.js:510, weapons.js:1708
@@ -391,20 +398,20 @@ For each ctx system: every member that OTHER files access (directly or via alias
 - `hitTestSeg` — weapons.js:1152
 - `hitTestSegment()` — weapons.js:1485
 - `hpOf()` — troops.js:788
-- `killAll()` — crowd.js:1354, hold.js:440, level.js:689, level.js:1226, level.js:3021
+- `killAll()` — crowd.js:1354, hold.js:440, level.js:689, level.js:1250, level.js:3045
 - `killAll` — hold.js:440
 - `nearest()` — troops.js:763, troops.js:778, troops.js:890, weapons.js:1182
 - `nearest` — weapons.js:1182
 - `nearestOfType()` — troops.js:775, troops.js:776, troops.js:888
-- `position()` — fx.js:2000
-- `position` — fx.js:1998, fx.js:2180
+- `position()` — fx.js:2016
+- `position` — fx.js:2014, fx.js:2196
 - `render()` — engine.js:1771
 - `setBurning()` — troops.js:792
 - `setContactProvider()` — escort.js:172
 - `setContactProvider` — escort.js:172
-- `spawn()` — level.js:2081
-- `spawn` — level.js:1888
-- `spawnWave()` — boss.js:1042, boss.js:1053, level.js:1799, level.js:1837, level.js:2109 (+1)
+- `spawn()` — level.js:2105
+- `spawn` — level.js:1912
+- `spawnWave()` — boss.js:1042, boss.js:1053, level.js:1823, level.js:1861, level.js:2133 (+1)
 - `spawnWave` — boss.js:1037, boss.js:1047
 - `step()` — engine.js:1849
 - `typeOf()` — troops.js:787
@@ -445,7 +452,7 @@ For each ctx system: every member that OTHER files access (directly or via alias
 - `spawnBurst()` — hold.js:1343
 - `spd` — hold.js:938
 - `state` — hold.js:757, hold.js:890, hold.js:1612
-- `stats()` — ui.js:2562
+- `stats()` — ui.js:2593
 - `step()` — engine.js:1850
 - `t` — hold.js:625
 - `tm` — hold.js:980, hold.js:987, hold.js:1000, hold.js:1007, hold.js:1008 (+5)
@@ -473,13 +480,13 @@ For each ctx system: every member that OTHER files access (directly or via alias
 - `setHoldMode()` — hold.js:456
 - `setHoldMode` — hold.js:456
 - `shieldUp` — hold.js:1598
-- `spawn()` — hold.js:715, level.js:2388
+- `spawn()` — hold.js:715, level.js:2412
 - `spawn` — hold.js:708
 - `step()` — engine.js:1851
 - `unitAlive()` — hold.js:770, hold.js:1592, hold.js:1593, hold.js:1595
 - `unitX()` — hold.js:773, hold.js:808, hold.js:813, hold.js:1594, hold.js:1595
 - `unitZ()` — hold.js:771, hold.js:813, hold.js:1594, hold.js:1595
-- `valve` — level.js:2895
+- `valve` — level.js:2919
 - `x` — hold.js:1438
 - `z` — hold.js:1438
 
@@ -499,7 +506,7 @@ For each ctx system: every member that OTHER files access (directly or via alias
 
 ## ctx.hold (owner js/hold.js)
 
-- `active` — ui.js:5357, zombies.js:574
+- `active` — ui.js:5393, zombies.js:574
 - `max` — zombies.js:1343
 - `render()` — engine.js:1778
 - `step()` — engine.js:1854
@@ -514,23 +521,25 @@ For each ctx system: every member that OTHER files access (directly or via alias
 - `idleStep()` — engine.js:1731
 - `idleStep` — engine.js:1731
 - `level` — boss.js:652, night.js:415, troops.js:523, zombies.js:1701
-- `phase` — gates.js:1340, pickups.js:368, weapons.js:897
-- `prepareFor()` — main.js:448
-- `quitToTitle()` — engine.js:1454, main.js:450, ui.js:5520
+- `phase` — gates.js:1342, pickups.js:368, weapons.js:897
+- `prepareFor()` — main.js:442
+- `quitToTitle()` — engine.js:1454, main.js:444, ui.js:5556
 - `quitToTitle` — engine.js:1454
-- `requestRestart()` — ui.js:5560, ui.js:5567
-- `requestRestart` — ui.js:5566
-- `requestStart()` — ui.js:5556
-- `requestStart` — ui.js:5555
-- `restart()` — ui.js:5566
+- `requestEndless()` — ui.js:5601
+- `requestRestart()` — ui.js:5604, ui.js:5611
+- `requestRestart` — ui.js:5610
+- `requestStart()` — ui.js:5592
+- `requestStart` — ui.js:5591
+- `restart()` — ui.js:5610
 - `script` — hold.js:398
 - `script.events` — hold.js:399
 - `script.roadSpeed` — hold.js:402
-- `setHard()` — ui.js:5554
-- `showHint()` — chase.js:377, escort.js:562, gates.js:1088, hold.js:1461, night.js:696
-- `showHint` — chase.js:375, escort.js:560, gates.js:1088, hold.js:1459
-- `start()` — main.js:449, ui.js:5555
-- `startEndless()` — main.js:444, ui.js:5511, ui.js:5539
+- `setHard()` — ui.js:5590
+- `showHint()` — chase.js:377, escort.js:562, gates.js:1090, hold.js:1461, night.js:696
+- `showHint` — chase.js:375, escort.js:560, gates.js:1090, hold.js:1459
+- `start()` — main.js:443, ui.js:5591
+- `startEndless()` — main.js:438
+- `starting` — ui.js:1895
 - `step()` — engine.js:1845
 - `step` — crowd.js:561, crowd.js:1352
 - `stopRoad()` — hold.js:435
@@ -540,24 +549,24 @@ For each ctx system: every member that OTHER files access (directly or via alias
 
 ## ctx.engine (owner js/engine.js)
 
-- `armBackGuard()` — main.js:464
-- `armBackGuard` — main.js:463
-- `freezeQuality()` — boss.js:737, hold.js:490, level.js:1487
+- `armBackGuard()` — main.js:458
+- `armBackGuard` — main.js:457
+- `freezeQuality()` — boss.js:737, hold.js:490, level.js:1511
 - `freezeQuality` — boss.js:737, hold.js:490
-- `init()` — main.js:397
-- `inputIdleS()` — ui.js:4209
-- `inputIdleS` — ui.js:4209
-- `lockInput()` — boss.js:358, boss.js:736, boss.js:766, level.js:1345
+- `init()` — main.js:386
+- `inputIdleS()` — ui.js:4241
+- `inputIdleS` — ui.js:4241
+- `lockInput()` — boss.js:358, boss.js:736, boss.js:766, level.js:1369
 - `lockInput` — boss.js:358, boss.js:736, boss.js:766
-- `pause()` — ui.js:3949
-- `resetLevelClock()` — level.js:1346
-- `resetSteering()` — level.js:1347
-- `resume()` — level.js:1343, ui.js:5406
+- `pause()` — ui.js:3980
+- `resetLevelClock()` — level.js:1370
+- `resetSteering()` — level.js:1371
+- `resume()` — level.js:1367, ui.js:5442
 - `setInputMode()` — hold.js:443
 - `setInputMode` — hold.js:443
-- `setTimeScale()` — fx.js:2951, level.js:1344
-- `setTimeScale` — fx.js:2947
-- `start()` — main.js:458
+- `setTimeScale()` — fx.js:2967, level.js:1368
+- `setTimeScale` — fx.js:2963
+- `start()` — main.js:452
 
 ## ctx.events
 
@@ -566,35 +575,35 @@ For each ctx system: every member that OTHER files access (directly or via alias
 - `off()` — crowd.js:577, render.js:3623
 - `off` — crowd.js:577, render.js:3622
 - `on()` — chase.js:50, chase.js:51, chase.js:52, chase.js:53, crowd.js:421 (+55)
-- `on` — environment.js:1528, fx.js:3043, squad.js:445
+- `on` — environment.js:1528, fx.js:3059, squad.js:445
 - `onListenerError` — engine.js:599, engine.js:706
 
 ## ctx.state
 
-- `current` — engine.js:1316, engine.js:1560, engine.js:1607, engine.js:1749, engine.js:1759 (+11)
-- `data` — ui.js:5582
+- `current` — engine.js:1316, engine.js:1560, engine.js:1607, engine.js:1749, engine.js:1759 (+12)
+- `data` — ui.js:5626
 - `is()` — audio.js:1511, crowd.js:1184, crowd.js:1212, engine.js:959, engine.js:1062 (+30)
-- `is` — ui.js:4431, ui.js:5739, ui.js:6036, ui.js:6068, weapons.js:1110 (+1)
-- `prev` — ui.js:5586
-- `set()` — engine.js:2454, engine.js:2472, level.js:1244, level.js:1488, level.js:3232 (+3)
+- `is` — ui.js:4463, ui.js:5783, ui.js:6080, ui.js:6112, weapons.js:1110 (+1)
+- `prev` — ui.js:5630
+- `set()` — engine.js:2454, engine.js:2472, level.js:1268, level.js:1512, level.js:3256 (+3)
 
 ## ctx.input
 
 - `action` — hold.js:1185
-- `activityM` — engine.js:1844, level.js:1400
+- `activityM` — engine.js:1844, level.js:1424
 - `aimTargetX` — engine.js:1839, engine.js:1842, engine.js:1931, hold.js:666, hold.js:1189 (+1)
 - `aimX` — engine.js:1838, engine.js:1840, hold.js:727, hold.js:808, hold.js:835 (+6)
 - `gamepadX` — engine.js:1930, engine.js:1942, engine.js:1943
-- `hasSteered` — engine.js:1942, ui.js:4167, ui.js:4182, ui.js:4397
+- `hasSteered` — engine.js:1942, ui.js:4199, ui.js:4214, ui.js:4429
 - `keyLeft` — engine.js:1083, engine.js:1925
 - `keyRight` — engine.js:1089, engine.js:1926
 - `locked` — engine.js:1918
 - `pointerDown` — engine.js:967
 - `steerDx` — engine.js:1931, engine.js:1944, engine.js:1949
-- `style` — ui.js:5104
-- `style.setProperty()` — ui.js:5106
-- `tap` — ui.js:3945
-- `tap.seq` — ui.js:3945
+- `style` — ui.js:5140
+- `style.setProperty()` — ui.js:5142
+- `tap` — ui.js:3976
+- `tap.seq` — ui.js:3976
 - `targetX` — engine.js:1842, engine.js:1934, engine.js:1944, escort.js:168, escort.js:248 (+3)
 - `targetX.toFixed()` — engine.js:2289
 
@@ -602,15 +611,15 @@ For each ctx system: every member that OTHER files access (directly or via alias
 
 - `bossActive` — boss.js:377, boss.js:711, boss.js:801, boss.js:1078, boss.js:1165 (+14)
 - `bossX` — boss.js:377, boss.js:711, boss.js:1234, boss.js:1786, fx.js:175 (+8)
-- `bossZ` — boss.js:377, boss.js:711, boss.js:1234, boss.js:1786, fx.js:1697 (+7)
-- `despawnZ` — boss.js:1711, chase.js:110, chase.js:147, gates.js:1249, level.js:1361 (+4)
+- `bossZ` — boss.js:377, boss.js:711, boss.js:1234, boss.js:1786, fx.js:1713 (+7)
+- `despawnZ` — boss.js:1711, chase.js:110, chase.js:147, gates.js:1251, level.js:1385 (+4)
 - `distance` — chase.js:146, chase.js:291, chase.js:307, chase.js:308, chase.js:326 (+48)
-- `invulnerable` — level.js:1357, squad.js:496
+- `invulnerable` — level.js:1381, squad.js:496
 - `roadSpeed` — boss.js:1151, boss.js:1178, chase.js:146, escort.js:608, escort.js:671 (+37)
-- `roadSpeedBase` — level.js:1350, level.js:1559, level.js:1690, level.js:1691, level.js:1692 (+7)
-- `squadCount` — boss.js:1495, level.js:1356, render.js:3197, squad.js:496
-- `squadDepth` — fx.js:3224, gates.js:1291, gates.js:1653, level.js:1355, render.js:3207 (+1)
-- `squadHalfWidth` — boss.js:1653, level.js:1354, night.js:464, squad.js:496, weapons.js:1184
+- `roadSpeedBase` — level.js:1374, level.js:1583, level.js:1714, level.js:1715, level.js:1716 (+7)
+- `squadCount` — boss.js:1495, level.js:1380, render.js:3197, squad.js:496
+- `squadDepth` — fx.js:3231, gates.js:1293, gates.js:1655, level.js:1379, render.js:3207 (+1)
+- `squadHalfWidth` — boss.js:1653, level.js:1378, night.js:464, squad.js:496, weapons.js:1184
 - `squadX` — boss.js:860, boss.js:1232, boss.js:1262, boss.js:1335, boss.js:1436 (+13)
 - `squadX.toFixed()` — engine.js:2289
 
@@ -618,138 +627,138 @@ For each ctx system: every member that OTHER files access (directly or via alias
 
 - `alpha` — engine.js:1722, engine.js:1736, engine.js:1739, engine.js:1769, night.js:543 (+2)
 - `dt` — boss.js:1937, engine.js:1714, engine.js:1728, engine.js:1765, engine.js:1783 (+6)
-- `elapsed` — chase.js:399, chase.js:407, crowd.js:741, engine.js:1911, fx.js:1653 (+22)
+- `elapsed` — chase.js:399, chase.js:407, crowd.js:741, engine.js:1911, fx.js:1669 (+22)
 - `frame` — engine.js:1977, engine.js:2279, engine.js:2415, environment.js:1896, environment.js:1900 (+5)
-- `levelTime` — engine.js:1914, night.js:707, ui.js:955, ui.js:2972, ui.js:3208
-- `now` — engine.js:1877, engine.js:1963, engine.js:1978, engine.js:2203, fx.js:3029
+- `levelTime` — engine.js:1914, night.js:707, ui.js:956, ui.js:3003, ui.js:3239
+- `now` — engine.js:1877, engine.js:1963, engine.js:1978, engine.js:2203, fx.js:3045
 - `refreshMs` — engine.js:2069
 - `refreshMs.toFixed()` — engine.js:2268
-- `scale` — engine.js:1910, fx.js:2950, level.js:1588
+- `scale` — engine.js:1910, fx.js:2966, level.js:1612
 - `scale.toFixed()` — engine.js:2279
-- `slowmoLeft` — engine.js:1902, engine.js:1903, engine.js:1904, engine.js:1905, fx.js:2950
+- `slowmoLeft` — engine.js:1902, engine.js:1903, engine.js:1904, engine.js:1905, fx.js:2966
 - `step` — boss.js:2132
-- `theatre()` — boss.js:152, gates.js:412, render.js:250
-- `theatre` — engine.js:1899, engine.js:2089, environment.js:1892, gates.js:476, gates.js:830 (+2)
+- `theatre()` — boss.js:152, gates.js:414, render.js:250
+- `theatre` — engine.js:1899, engine.js:2089, environment.js:1892, gates.js:478, gates.js:832 (+2)
 - `unscaledDt` — engine.js:1765, engine.js:1788, engine.js:1792, engine.js:1884, engine.js:1966 (+4)
 
 ## ctx.quality
 
 - `auto` — engine.js:737, engine.js:740, engine.js:744, engine.js:2089, engine.js:2238 (+3)
-- `bloom` — gates.js:1655
+- `bloom` — gates.js:1657
 - `dpr` — engine.js:722, engine.js:2277, engine.js:2417, render.js:1801, render.js:2273
-- `fogFar` — gates.js:1656
+- `fogFar` — gates.js:1658
 - `frozenUntil` — engine.js:730, engine.js:2089
 - `initialTier` — engine.js:2416
 - `maxAutoTier` — engine.js:729, engine.js:2130, engine.js:2276, engine.js:2416
 - `params` — engine.js:728, engine.js:738, engine.js:1805, engine.js:2236, environment.js:1318 (+22)
 - `params.bloom` — weapons.js:2198
 - `params.blur` — engine.js:1805
-- `params.fogFar` — level.js:1386, render.js:1983, render.js:3047
-- `params.propDensity` — level.js:1391
+- `params.fogFar` — level.js:1410, render.js:1983, render.js:3047
+- `params.propDensity` — level.js:1415
 - `params.shadows` — squad.js:664
 - `params.vmax` — squad.js:435, squad.js:497
 - `renderScale` — engine.js:723, engine.js:731, engine.js:744, engine.js:2141, engine.js:2197 (+7)
 - `renderScale.toFixed()` — engine.js:2278
 - `shadows` — zombies.js:323, zombies.js:551
-- `software` — chase.js:116, chase.js:245, crowd.js:605, crowd.js:1265, engine.js:732 (+9)
+- `software` — chase.js:116, chase.js:245, crowd.js:605, crowd.js:1265, engine.js:732 (+10)
 - `tier` — chase.js:116, chase.js:245, crowd.js:605, engine.js:727, engine.js:728 (+11)
 - `vmax` — squad.js:632
 
 ## ctx.run
 
-- `assist` — level.js:3412
-- `assistK` — level.js:1452
-- `bossHpScale` — level.js:2355
-- `bossSeconds` — level.js:3004, level.js:3005
-- `bossStartTime` — level.js:2867, level.js:3003, level.js:3004
-- `bossTtkBand` — level.js:2353
-- `breakdown` — level.js:2821, level.js:2831, level.js:2836, level.js:3212
-- `chunks` — level.js:1734, level.js:3318
-- `coins` — level.js:2831, level.js:2835, level.js:2838, level.js:2839, level.js:3200 (+2)
-- `countAtBoss` — level.js:2392, level.js:2393
-- `distance` — level.js:1585
-- `eBoss` — level.js:1694
-- `elapsed` — level.js:1586, level.js:2867, level.js:3004, level.js:3153
-- `finalVsBase.push()` — level.js:2735
-- `gatesFlipped` — level.js:2717, level.js:3199, level.js:3266
-- `gatesMaxed` — level.js:2711
-- `gatesPassed` — level.js:2726, level.js:3153
-- `hintsShown` — level.js:752, level.js:2912
-- `hintsShown.indexOf()` — level.js:753, level.js:2912
+- `assist` — level.js:3436
+- `assistK` — level.js:1476
+- `bossHpScale` — level.js:2379
+- `bossSeconds` — level.js:3028, level.js:3029
+- `bossStartTime` — level.js:2891, level.js:3027, level.js:3028
+- `bossTtkBand` — level.js:2377
+- `breakdown` — level.js:2845, level.js:2855, level.js:2860, level.js:3236
+- `chunks` — level.js:1758, level.js:3342
+- `coins` — level.js:2855, level.js:2859, level.js:2862, level.js:2863, level.js:3224 (+2)
+- `countAtBoss` — level.js:2416, level.js:2417
+- `distance` — level.js:1609
+- `eBoss` — level.js:1718
+- `elapsed` — level.js:1610, level.js:2891, level.js:3028, level.js:3177
+- `finalVsBase.push()` — level.js:2759
+- `gatesFlipped` — level.js:2741, level.js:3223, level.js:3290
+- `gatesMaxed` — level.js:2735
+- `gatesPassed` — level.js:2750, level.js:3177
+- `hintsShown` — level.js:752, level.js:2936
+- `hintsShown.indexOf()` — level.js:753, level.js:2936
 - `hintsShown.push()` — level.js:754
-- `hitsPerGate` — level.js:2628
-- `hitsPerGate.push()` — level.js:2632
-- `killCoins` — level.js:2778, level.js:2788, level.js:3198, level.js:3266
-- `kills` — level.js:2767, level.js:2787, level.js:3153, level.js:3204, level.js:3270
-- `killsByType` — level.js:2768
-- `kits` — hold.js:448, level.js:2791, level.js:2795
-- `length` — level.js:1733, squad.js:984
-- `level` — level.js:1688
-- `lostPerWave.push()` — level.js:2233, level.js:3110
-- `lostToRed` — level.js:2728, level.js:3199, level.js:3267
-- `miniBossKills` — level.js:3008
-- `newBest` — level.js:3312
-- `peakSquad` — level.js:3054, level.js:3198, level.js:3266
-- `phase` — level.js:617, level.js:1522
-- `redCapped` — level.js:2009
-- `replay` — level.js:2814, level.js:3217
-- `roadSpeedBase` — level.js:1691
-- `rubberEvents` — level.js:1979
-- `score` — level.js:1712, level.js:2751, level.js:2769, level.js:3009, level.js:3198 (+5)
-- `soldiersLost` — level.js:3029
-- `stars` — level.js:3184
-- `streakMult` — level.js:1709, level.js:1712, level.js:2751, level.js:2769, level.js:3009 (+1)
-- `streakSeconds` — level.js:1706, level.js:1707, level.js:1708, level.js:3031
-- `survivors` — level.js:3019, level.js:3176
-- `waveHz` — level.js:2231
+- `hitsPerGate` — level.js:2652
+- `hitsPerGate.push()` — level.js:2656
+- `killCoins` — level.js:2802, level.js:2812, level.js:3222, level.js:3290
+- `kills` — level.js:2791, level.js:2811, level.js:3177, level.js:3228, level.js:3294
+- `killsByType` — level.js:2792
+- `kits` — hold.js:448, level.js:2815, level.js:2819
+- `length` — level.js:1757, squad.js:984
+- `level` — level.js:1712
+- `lostPerWave.push()` — level.js:2257, level.js:3134
+- `lostToRed` — level.js:2752, level.js:3223, level.js:3291
+- `miniBossKills` — level.js:3032
+- `newBest` — level.js:3336
+- `peakSquad` — level.js:3078, level.js:3222, level.js:3290
+- `phase` — level.js:617, level.js:1546
+- `redCapped` — level.js:2033
+- `replay` — level.js:2838, level.js:3241
+- `roadSpeedBase` — level.js:1715
+- `rubberEvents` — level.js:2003
+- `score` — level.js:1736, level.js:2775, level.js:2793, level.js:3033, level.js:3222 (+5)
+- `soldiersLost` — level.js:3053
+- `stars` — level.js:3208
+- `streakMult` — level.js:1733, level.js:1736, level.js:2775, level.js:2793, level.js:3033 (+1)
+- `streakSeconds` — level.js:1730, level.js:1731, level.js:1732, level.js:3055
+- `survivors` — level.js:3043, level.js:3200
+- `waveHz` — level.js:2255
 
 ## ctx.profile
 
-- `bossDamage` — boss.js:923, hold.js:470, hold.js:711, level.js:2453, level.js:2473 (+2)
-- `coinMult` — level.js:2811
+- `bossDamage` — boss.js:923, hold.js:470, hold.js:711, level.js:2477, level.js:2497 (+2)
+- `coinMult` — level.js:2835
 - `damage()` — troops.js:587, weapons.js:1016
-- `damage` — chase.js:175, hold.js:469, level.js:2181, level.js:2453, level.js:2473 (+6)
+- `damage` — chase.js:175, hold.js:469, level.js:2205, level.js:2477, level.js:2497 (+6)
 - `fireRate()` — weapons.js:1022
-- `fireRate` — chase.js:175, hold.js:469, hold.js:782, level.js:1977, level.js:2181 (+7)
+- `fireRate` — chase.js:175, hold.js:469, hold.js:782, level.js:2001, level.js:2205 (+7)
 - `hitTestSeg` — weapons.js:1155
 - `startSquad` — squad.js:500
 
 ## ctx.config
 
-- `debug` — engine.js:584, level.js:863, render.js:1825, ui.js:1034, ui.js:2553
-- `endless` — main.js:444
-- `isArtifact` — engine.js:1304, main.js:331, ui.js:1734, ui.js:3741
-- `level` — main.js:445, main.js:448, main.js:449
+- `debug` — engine.js:584, level.js:885, render.js:1825, ui.js:1035, ui.js:2584
+- `endless` — main.js:427, main.js:438
+- `isArtifact` — engine.js:1304, main.js:320, ui.js:1737, ui.js:3772
+- `level` — main.js:427, main.js:439, main.js:442, main.js:443
 - `nomusic` — audio.js:645
 - `quality` — engine.js:715, render.js:1788
-- `reset` — main.js:346
-- `seed` — level.js:1192, main.js:444, main.js:447
-- `type` — level.js:863
+- `reset` — main.js:335
+- `seed` — level.js:1216, main.js:438, main.js:441
+- `type` — level.js:885
 
 ## ctx.debug
 
 - `calls` — engine.js:1961
 - `dropped` — boss.js:1599, crowd.js:840, engine.js:2291, fx.js:600, fx.js:602 (+7)
-- `enabled()` — level.js:3057
+- `enabled()` — level.js:3081
 - `enabled` — boss.js:1599, crowd.js:1348, engine.js:821, engine.js:1965, escort.js:575 (+3)
 - `histograms` — engine.js:62, engine.js:2298
-- `holdShiftM` — level.js:1790
+- `holdShiftM` — level.js:1814
 - `jsMs` — engine.js:594, engine.js:1957, engine.js:2254
 - `laserBeams` — engine.js:2287, weapons.js:1107
-- `levelGenHits` — level.js:1111
-- `levelGenMisses` — level.js:1112
-- `levelGenMs` — engine.js:595, level.js:1110
+- `levelGenHits` — level.js:1134
+- `levelGenMisses` — level.js:1135
+- `levelGenMs` — engine.js:595, level.js:1133
 - `shotsPerSec` — engine.js:2287, weapons.js:1103
 
 ## ctx.rng
 
-- `fork()` — level.js:37, level.js:39, level.js:1432, level.js:1433, main.js:33 (+1)
-- `range()` — boss.js:1401, boss.js:1619, boss.js:1620, level.js:2079, zombies.js:598 (+11)
+- `fork()` — level.js:37, level.js:39, level.js:1456, level.js:1457, main.js:33 (+1)
+- `range()` — boss.js:1401, boss.js:1619, boss.js:1620, level.js:2103, zombies.js:598 (+11)
 
 ## ctx.rngFx
 
-- `next()` — fx.js:1752, zombies.js:622, zombies.js:623, zombies.js:624
-- `next` — fx.js:1752
+- `next()` — fx.js:1768, zombies.js:622, zombies.js:623, zombies.js:624
+- `next` — fx.js:1768
 - `range()` — boss.js:1148, boss.js:1152, boss.js:1613, boss.js:1689, boss.js:1700 (+10)
 
 ## ctx.rngShot

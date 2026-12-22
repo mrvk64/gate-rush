@@ -1,0 +1,75 @@
+GATE RUSH 1.7.1 - PACKAGE P1: LIGHTER DOWNLOAD (PLAN-1.7.1, section P1)
+=====================================================================================================================
+Branch r12/P1 from a49acc4 (1.7.0). Evidence: E:/ClaudeWork/gate-rush/evidence/r12/build/P1/. Tests: harness r12/P1/.
+The game is the same: in js/ and css/ only the VERSION line of js/main.js changed.
+
+WHAT IS BUILT
+  1. dist/ is no longer a copy of the sources. tools/package.js ships js/*.js, css/game.css and sw.js without comments and
+     indentation (tools/lib/strip.cjs, new). Line numbers stay, so an error report still names the source line. Every build
+     proves each script is the same program (equal syntax trees, literals by their source text, same lines) with the parser
+     inside Node. If the proof fails, or this Node has no such parser, the build stops and dist/ stays as it was. Line 1 of
+     each of these files is the copyright notice, with the version of js/main.js.
+  2. package.js --lint measures what players download: caps 2,100,000 B raw / 600,000 B gzip of shipped js, the source size
+     printed beside it. New size-log rows say "shipped"; against an older row it prints no change figure, and --allow fails.
+  3. three.module.min.js instead of three.module.js (the same r170 release). check-imports also checks every name the game
+     and the three/addons files import against it; build-artifact stops when index.html and sw.js name different library files.
+  4. sw.js v13. The install asks with cache: 'no-cache' (a 304 for what the page has just loaded) instead of 'reload'. From the
+     old CDN cache it keeps only what this build uses. The library files are mandatory, like the game files: if one cannot be
+     stored the install fails, both new caches go, the old worker keeps serving the old build and the browser tries again
+     later. The fonts stay best effort. The rest of the worker is v12's.
+
+NUMBERS (1.7.0 -> 1.7.1; a server that answers like GitHub Pages, three.js and the fonts from their real hosts, bytes counted on
+the wire)
+  New player, until the game is installed      2,810,059 -> 1,201,630 B (-57 %; medians of 2, alternating)
+    the page itself (game files)               1,084,143 ->   608,938
+    the worker's install (game files)          1,384,755 ->   311,628   (8 of 43 answers with a body, 35 "not modified")
+    three.js and its addons                      267,038 ->   206,853
+    fonts                                         74,123 ->    74,212
+  An update, game files                        1,384,755 ->   905,766 B (-35 %; 1.7.0's figure is its install above, the same files)
+    this one also fetches the new library file                139,950 B, once
+  First visit, from the page's html to the last script (emulated phone network; medians, builds alternating)
+    slow 4G, 1.6 Mbit/s (CPU 4x slower, 3 runs)     7.8 s ->   5.0 s
+    fast 4G, 9 Mbit/s   (CPU 4x slower, 6 runs)    2.24 s ->  2.27 s   no difference
+    fast 4G, 9 Mbit/s   (CPU 1x, 3 runs)           2.26 s ->  2.08 s   the runs overlap: no clear difference
+  Title on fast 4G, CPU 4x slower (2 runs)         12.2 s ->  12.8 s on the first visit, 6.9 s -> 6.4 s on the next start
+    The first-visit gap is not the build's: from the last script to the title both take 7.5 to 7.6 s, the six runs above show the
+    same download time, and the html alone (the same file but for two URLs) arrives anywhere from 1.6 to 3.4 s after the launch.
+    The next-start gap is two runs each and may be chance. So P1 saves data, and time on slow links; on a fast link the title
+    waits for work, which is P2's part. The test server speaks HTTP/1.1 (six files at a time); HTTP/2, as on GitHub Pages, was
+    not timed.
+  js/ gzip 9 per file                          1,004,785 ->   558,351 (raw 3,212,538 -> 1,932,952; caps 600,000 / 2,100,000)
+  css/game.css gzip 9                             51,988 ->    24,854
+  three.js build gzip 9                          265,698 ->   171,608
+
+CHECKED
+  package --check, --lint, check-imports, check-save, check-codex OK. Two builds are byte-identical. Six kinds of bad input each
+  stop the build before dist/ is touched (static/stops.txt). distproof.cjs, a separate program, finds the same 589,542 tokens on
+  the same lines and the same trees in the 32 scripts.
+  Css in Chrome: the same 909 rules and 64 media blocks with the same cssText in the same order. The first version shortened the
+  blanks inside 52 long values and failed this; they now stay as written (+31 B gzip).
+  Errors thrown in js/save.js (line 602) and js/ui.js (line 3897) are reported with those source lines.
+  New player: installs, starts offline, plays offline. 1.7.0 player with the L56 save: the pill, one tap, 1.7.1, the save
+  byte-equal, only the v13 caches, the old library gone, offline start and play. jsDelivr blocked during the update: 1.7.0 keeps
+  working online and offline, nothing waits, and the next launch after the block finds the update. Google Fonts blocked: the
+  worker installs all the same. The library files jsDelivr sent are byte-equal to node_modules/three, which the checks read.
+  smoke --scenario all on the built dist/: CLEAN; the artifact shell boots CLEAN.
+  Run digest at High on the shipped files (dist/ and the min library, nothing else): IDENTICAL to digest-170.json, 384 rows.
+  The new-player, blocked, no-fonts and error-line runs used the build before the css change; everything else the final one.
+
+FOR WHOEVER BUILDS dist/ NEXT
+  - Players run dist/, not js/: run smoke.js with --root dist. The old r11 distcheck.mjs expects dist/ = the sources; use harness
+    r12/P1/distproof.cjs (node --expose-internals distproof.cjs <repo root>).
+  - Once dist/ is built as v13, another change to a shipped file is refused under v13. Until the release is out, delete dist/ and
+    build again; after it, bump VERSION.
+  - A comment-only change to a source gives the same build stamp, so it is no new release.
+  - On a busy PC the digest's first endless row (4242|passive) can differ: the same counts, chunk times 0.03 s off. It happened here
+    once. The harness takes over the clock at a real moment, so that run can start in another step phase. At equal starting clocks
+    1.7.0 and this build play the same run (harness r12/P1/firstrow.mjs); playing the endless part again gave IDENTICAL.
+
+LEFT, NOT DONE HERE
+  - The six icons are now 283 KB of every install: make-icons.js writes them without PNG row filters. The same pixels would take
+    157 KB (measured, -127 KB).
+  - Dropping the blanks inside code lines too would save another 21 KB gzip of js; left out, because the plan asks for comments
+    and indentation only and the files stay readable this way.
+  - The font files are stored on the second online start, as in 1.7.0: whoever goes offline straight after the first visit sees the
+    fallback font until the next online start.

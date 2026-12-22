@@ -328,6 +328,7 @@ export class SaveStore {
     this.ctx = ctx;
     this._data = defaultSave(nowMs());           // usable before load() (stub harnesses, early reads)
     this._loaded = false;
+    this._fresh = false;
     this._dirty = false;
     this._timer = null;
     this._volatile = !!storage.volatile;
@@ -381,6 +382,7 @@ export class SaveStore {
     }
     this._data = data;
     this._loaded = true;
+    this._fresh = fresh;
     this._volatile = this._volatile || !!storage.volatile;
     this._bind();
     this._syncProfile();
@@ -419,6 +421,9 @@ export class SaveStore {
 
   /** Whether load() has run. */
   get loaded() { return this._loaded; }
+
+  /** 1.7.1: load() found no save, so this is the first start on this device (main's boot step 9c). */
+  get fresh() { return this._fresh; }
 
   // -------------------------------------------------------------------------------------------
   // Derived profile

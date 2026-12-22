@@ -22,8 +22,9 @@
 // showError, flash, vignette, showHint, hideHint, coinIconScreenPos, powerupIconScreenPos, debugPanel,
 // setDebugText, confirmReset, showOverlay, hideOverlay, update, init, dispose. Extra (documented in the
 // report): punchCoinIcon() for fx's J19 icon punch; round 2: setBootCaption(i) (UI-29, boot step captions)
-// and prewarm(): Promise (UI-19, lays out + paints every first-use screen behind #scr-boot; main awaits it
-// before hideBoot — hideBoot also runs it, holding the boot screen, when main did not).
+// and prewarm(): Promise (UI-19, lays out + paints every first-use screen before it is needed). 1.7.1 (P2): it is a queue that
+// update() works off behind the title and the menus; runReady / prepareRun() let level.js hold a start for the run's part,
+// dropPrewarm() ends it at a direct level.start().
 //
 // r8 (P7): the level types' UI (tile badges and the D21 ring, the briefing, per-type results, the enrage clock) and the HUD KIT,
 // a mode's generic HUD driven only by events (hud:* in, ui:anchorTap / ui:action out). ?typesPreview=1 draws those views with
@@ -187,18 +188,20 @@ const PROG_BAR_PX = 220;                                // GDD §14 progress bar
 const LEVEL_WINDOW = 30;                                // UI-24: tiles shown past LEVELS.count (a window ending at the highest unlocked level)
 // UI-29 fallback until main calls setBootCaption: main's PROGRESS boundaries of the real boot steps
 // (page < renderFrom, textures < renderTo, models < models, audio < audio, engine + systems < warmFrom, shader warm-up <
-// warmTo, UI prewarm ≥ warmTo); round 3: follows main.js's re-weighted PROGRESS (main calls setBootCaption itself today)
-const BOOT_STEP_AT = [0.05, 0.22, 0.255, 0.29, 0.42, 0.70];
-// UI-19 boot prewarm pacing (round-3 boot polish; rendering / scheduling quantities, not tuning): JS-only steps share
-// a frame up to this many ms; a shown surface stays displayed this many frames (commit → raster → activation done);
-// a frame waits for rAF or this many ms (hidden tab); the steps report this share of the prewarm's progress, the
-// retire frames the rest; a step that shows a surface weighs this many JS-only steps in that progress (measured at 4×
-// CPU throttling: a surface frame ≈ 120–220 ms of style / layout / paint, an icon or bitmap encode ≈ 10–30 ms)
+// warmTo, UI prewarm ≥ warmTo); follows main.js's PROGRESS weights (main calls setBootCaption itself today)
+const BOOT_STEP_AT = [0.05, 0.30, 0.39, 0.43, 0.63, 0.90];
+// UI-19 pre-paint pacing (rendering / scheduling quantities, not tuning): JS-only steps share a frame up to this many ms, at full
+// speed / behind a title nobody waits on; a shown surface stays displayed this many frames (commit → raster → activation done),
+// 1.7.1 (P2): after this many with its animations held half way (with fewer, a GPU busy with new shaders skips some of them).
+// Behind the title a surface comes this many frames after the last one, so clean frames lie between them, and the first one this
+// many after the title; a frame behind the boot screen waits for rAF or this many ms (hidden tab)
 const PREWARM_BUDGET_MS = 12;
+const PREWARM_IDLE_MS = 4;
 const PREWARM_SHOW_FRAMES = 3;
+const PREWARM_HOLD_FRAMES = 6;
+const PREWARM_GAP_FRAMES = 7;
+const PREWARM_LEAD_FRAMES = 20;
 const PREWARM_FALLBACK_MS = 100;
-const PREWARM_STEPS_SHARE = 0.9;
-const PREWARM_SHOW_WEIGHT = 8;
 const CANVAS_CPU = Object.freeze({ willReadFrequently: true });   // 2D context option: CPU-backed canvas (no GPU read-back on encode)
 const SHIELD_GAP_PX = 8;                                // DATA-MISSING: JUICE.ui.shieldGapPx — shield pill sits this far right of the count (GDD §8.2 / §14)
 const EDGE_PX = [12, 8, 16, 8];                         // safe-area floors (top, right, bottom, left) of css --safe-* (ARCH §10.2) for clamps
@@ -638,11 +641,12 @@ export class UI {
     this._bootPct = -1;              // integer percent last written to #boot-bar aria-valuenow
     this._bootStep = -1;
     this._bootCaptionSet = false;    // main drives the captions (setBootCaption) → the fraction fallback stops
-    this._prewarmP = null;           // UI-19 prewarm promise (once)
-    this._prewarmDone = false;
-    this._bootHold = false;          // the boot screen stays up until the prewarm finished
+    this._pq = null;                 // UI-19, 1.7.1 (P2): the pre-paint queue while it has work left (_prewarmSteps)
+    this.runReady = true;            // … false until everything a run shows for the first time has been painted once
+    this._runWait = null;            // … { promise, done }: a start waits for runReady (prepareRun)
+    this._prewarmAnims = [];         // … the samples' animations (cancelled by _prewarmRestore)
+    this._bootHold = false;          // the boot screen stays up until a prewarm behind it finished
     this._bootHideReq = false;       // hideBoot() ran while the prewarm was still holding
-    this._prewarmAnim = null;        // the prewarmed pill's pop animation (cancelled when the prewarm ends)
     // round 6: HUD FIRE button (stored weapons). Model read from weapons each frame (storedCount / storedId / weapon /
     // weaponTimeLeft — a handful of getters); the DOM is written only when a shown value changes
     this._fireShown = false;         // #btn-fire displayed (a weapon stored or running)
@@ -660,9 +664,6 @@ export class UI {
     this._gpSeen = false;            // a gamepad connected: poll its A button while the FIRE button shows
     this._gpOk = true;
     this._gpA = false;
-    this._prewarmStarAnim = null;    // round 3: the prewarmed results star's slam animation (cancelled when the prewarm ends)
-    this._prewarmDbAnim = null;      // round 5: the prewarmed district banner's animation
-    this._prewarmBossAnims = [];     // round 5 integration: the prewarmed boss chrome's animations (bar, letterbox, name card)
     this._startingBtn = null;        // round 5 integration: the menu button whose requestStart waits for its script (.starting)
     this._hudVisible = false;
     this._lastCompleteEndless = false;
@@ -1034,7 +1035,7 @@ export class UI {
     if (el.debug) el.debug.hidden = !(this.ctx.config && this.ctx.config.debug);
     this._fsAvailable = this._probeFullscreen();
     // r7 (layout:3): the SETTINGS Fullscreen row exists only where the title icon does (never in the artifact shell, on
-    // iPhone Safari or in a display-mode: fullscreen PWA) — set now, so the boot prewarm lays SETTINGS out as it will show
+    // iPhone Safari or in a display-mode: fullscreen PWA) — set now, so the prewarm lays SETTINGS out as it will show
     if (el.rowFullscreen && el.rowFullscreen.hidden === this._fsAvailable) el.rowFullscreen.hidden = !this._fsAvailable;
     try {
       const rs = doc.documentElement.style;
@@ -1054,6 +1055,8 @@ export class UI {
     this._swInit();
     this.showScreen('boot');
     this.refit();
+    this._pq = this._prewarmSteps();
+    this.runReady = false;
     return this;
   }
 
@@ -1799,181 +1802,172 @@ export class UI {
     node.textContent = steps[i];
   }
 
-  /** Boot step 10: the boot screen leaves when the first state screen is applied (next update), never earlier —
-   *  and never before the UI-19 prewarm finished (run here, holding the boot screen, if main did not await it). */
+  /** Boot step 10: the boot screen leaves when the first state screen is applied (next update), never earlier — and not
+   *  before a prewarm() behind it has finished. */
   hideBoot() {
     this.setBootProgress(1);
     this._setupIcons();
-    if (!this._prewarmDone) {
-      this._bootHideReq = true;
-      this.prewarm();
-      return;
-    }
-    this._bootHiding = true;
+    if (this._pq) this._pq.last = this._pq.frame + PREWARM_LEAD_FRAMES - PREWARM_GAP_FRAMES;
+    if (this._bootHold) this._bootHideReq = true; else this._bootHiding = true;
   }
 
   /**
-   * UI-19 / UI-21 / UI-23: lays out and paints every first-use DOM surface behind #scr-boot so their first raster
-   * (Skia shaders, glyphs, images), layout and the canvas encodes happen during boot instead of on their first
-   * appearance: results (stars, title, chips with sample content), game over, endless results, levels (the grid is
-   * built here), shop (card icons drawn here), settings, pause, the HUD with the boss bar, name card, letterbox, hint
-   * and a power-up pill. Elements get .prewarm (css: displayed, opacity 0.01, no pointer events) — their `hidden`
-   * attributes are never touched, so a concurrent showScreen stays authoritative.
+   * UI-19 / UI-21 / UI-23: every first-use DOM surface is laid out and painted once before a player meets it, so its first
+   * raster (Skia shaders, glyphs, images), its layout and the canvas encodes never land in play. A surface gets .prewarm
+   * (css: displayed at opacity 0.003 — at most 1/255 of a channel, but rastered — and no taps) and `inert` (no focus, no
+   * screen reader) for PREWARM_SHOW_FRAMES frames; `hidden` attributes are never touched, so showScreen stays authoritative.
    *
-   * Round-3 boot polish (VIS-17 / CORE-9): the work runs as a list of steps (_prewarmSteps), one animation frame at a
-   * time — JS-only steps (icon encodes, bitmaps) batch up to PREWARM_BUDGET_MS per frame, and a step that shows a
-   * surface ends its frame — and each surface stays displayed for PREWARM_SHOW_FRAMES frames (its commit has been
-   * rastered and activated by then) before its .prewarm comes off. Doing it all in one frame froze the boot bar for
-   * ≈ 0.6 s at 4× CPU throttling (≈ 0.26 s of JS, then style / layout / paint of every surface at once) and queued
-   * ≈ 0.5 s of GPU raster behind it. Each frame waits for rAF or PREWARM_FALLBACK_MS (hidden / throttled tab), so
-   * the prewarm always ends. `onProgress(t)` (optional, 0..1, monotonic) after each frame's work. Idempotent: a later
-   * call returns the same promise.
+   * 1.7.1 (P2), title first: the queue (_prewarmSteps, made by init) is worked off by update() behind the title and the menus
+   * (_prewarmIdle). prewarm() is for the starts that paint it behind the boot screen instead, which then stays up: the run
+   * part, or (`all`) everything. onProgress(t) gets 0..1. A later call joins the running one.
    */
-  prewarm(onProgress) {
-    if (this._prewarmP) return this._prewarmP;
-    const el = this._el;
-    if (!el || !this._doc) { this._prewarmDone = true; this._prewarmP = Promise.resolve(); return this._prewarmP; }
+  prewarm(all, onProgress) {
+    const q = this._pq;
+    if (!q) return Promise.resolve();
+    if (all) q.all = true;
+    if (onProgress) q.onProgress = onProgress;
+    if (q.boot) return q.boot;
     this._bootHold = true;
-    const steps = this._prewarmSteps();   // [run, weight] pairs, flattened
-    let total = 0;
-    for (let i = 1; i < steps.length; i += 2) total += steps[i];
-    this._prewarmP = new Promise((resolve) => {
-      const shown = [];                   // [node, frame it was shown in] pairs, retired after PREWARM_SHOW_FRAMES
-      let next = 0, frame = 0, seq = 0, done = false, workDone = 0;
-      const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : null;
-      const report = (t) => { if (typeof onProgress === 'function') { try { onProgress(t); } catch (_) { /* cosmetic */ } } };
-      const finish = () => {
-        if (done) return;
-        done = true;
-        for (let i = 0; i < shown.length; i += 2) { try { shown[i].classList.remove('prewarm'); } catch (_) { /* ignore */ } }
-        shown.length = 0;
-        this._prewarmRestore();
-        this._prewarmDone = true;
-        this._bootHold = false;
-        if (this._bootHideReq) { this._bootHideReq = false; this._bootHiding = true; }
-        report(1);
-        resolve();
-      };
-      const schedule = (fn) => {
-        const my = ++seq;
-        const run = () => { if (my === seq && !done) fn(); };
-        try { if (raf) raf(run); } catch (_) { /* the timeout below runs it */ }
-        try { setTimeout(run, PREWARM_FALLBACK_MS); } catch (_) { run(); }
+    q.boot = new Promise((resolve) => {
+      let seq = 0;
+      // a boot frame: rAF, or PREWARM_FALLBACK_MS in a hidden / throttled tab, so the boot always ends
+      const next = () => {
+        const my = ++seq, run = () => { if (my === seq) { seq++; tick(); } };
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+        setTimeout(run, PREWARM_FALLBACK_MS);
       };
       const tick = () => {
-        frame++;
-        // retire the surfaces shown PREWARM_SHOW_FRAMES frames ago (pairs stay in show order); a node a later step
-        // showed again (the #hud parent of both HUD steps) keeps .prewarm until its last entry retires
-        while (shown.length > 0 && frame - shown[1] >= PREWARM_SHOW_FRAMES) {
-          const n = shown[0];
-          let again = false;
-          for (let i = 2; i < shown.length; i += 2) if (shown[i] === n) { again = true; break; }
-          if (!again) { try { n.classList.remove('prewarm'); } catch (_) { /* ignore */ } }
-          shown.splice(0, 2);
-        }
-        if (next < steps.length) {
-          const t0 = this._realNow();
-          do {
-            let nodes = null;
-            try { nodes = steps[next](); } catch (_) { nodes = null; }
-            workDone += steps[next + 1];
-            next += 2;
-            if (nodes) {
-              for (let i = 0; i < nodes.length; i++) {
-                const n = nodes[i];
-                if (!n) continue;
-                try { n.classList.add('prewarm'); shown.push(n, frame); } catch (_) { /* ignore */ }
-              }
-              break;                      // one surface per frame: its style / layout / paint / raster are this frame's
-            }
-          } while (next < steps.length && (this._realNow() - t0) * 1000 < PREWARM_BUDGET_MS);
-          report(PREWARM_STEPS_SHARE * (total > 0 ? workDone / total : 1));
-        } else if (shown.length === 0) {
-          finish();
-          return;
-        }
-        schedule(tick);
+        if (this._pq === q) this._prewarmFrame(q, PREWARM_BUDGET_MS, 1);
+        if (q.onProgress) q.onProgress(q.next / (q.all ? q.steps.length : q.runEnd));
+        if (this._pq === q && (q.all || !this.runReady)) { next(); return; }
+        this._bootHold = false;
+        if (this._bootHideReq) { this._bootHideReq = false; this._bootHiding = true; }
+        resolve();
       };
-      schedule(tick);
+      next();
     });
-    return this._prewarmP;
+    return q.boot;
+  }
+
+  /** One frame of the queue: surfaces shown PREWARM_SHOW_FRAMES frames ago go; then steps run, JS-only ones for `ms`, one
+   *  surface at most and that `gap` frames after the last. The run part ends when its last surface has gone (_prewarmRestore).
+   *  A surface with animations first shows them half way for PREWARM_HOLD_FRAMES (or until the next surface, at full speed). */
+  _prewarmFrame(q, ms, gap) {
+    const shown = q.shown;                          // [node, frame] pairs in show order
+    q.frame++;
+    while (shown.length > 0 && q.frame - shown[1] >= PREWARM_SHOW_FRAMES) {
+      const n = shown.splice(0, 2)[0];
+      if (shown.indexOf(n) < 0) this._prePaint(n, false);   // else a later step showed it again (the #hud parent)
+    }
+    if (q.frame === q.last) this._prewarmStill();
+    const end = this.runReady ? q.steps.length : q.runEnd;
+    if (q.next === end) {
+      if (shown.length > 0) return;
+      if (this.runReady) this._pq = null; else this._prewarmRestore();
+      return;
+    }
+    if (gap > 0 && q.frame < q.last + gap) return;
+    const t0 = this._realNow();
+    do {
+      let nodes = null;
+      this._prewarmStill();
+      try { nodes = q.steps[q.next](); } catch (_) { nodes = null; }   // cosmetic: that surface then rasters on its first show
+      q.next++;
+      if (!nodes) continue;
+      q.last = q.frame + (this._prewarmAnims.length > 0 ? PREWARM_HOLD_FRAMES : 0);
+      for (const n of nodes) if (n) { this._prePaint(n, true); shown.push(n, q.last); }
+      return;
+    } while (q.next < end && (this._realNow() - t0) * 1000 < ms);
+  }
+
+  _prePaint(node, on) { node.classList.toggle('prewarm', on); node.inert = on; }
+
+  _prewarmStill() {
+    for (const a of this._prewarmAnims) this._cancelAnim(a);
+    this._prewarmAnims.length = 0;
+  }
+
+  /** update(): the queue behind the title and the menus. Clean frames lie between its surfaces; while a start waits (prepareRun)
+   *  the run part goes at full speed, from the frame after the one that paints the spinner. In a run it rests, and while a
+   *  start only waits for its level (what is left of the menus goes on at the next menu). */
+  _prewarmIdle() {
+    const q = this._pq, st = this.ctx.state.current;
+    if ((st !== 'title' && st !== 'levels' && st !== 'shop') || (this.runReady && this.ctx.level.starting)) this._prewarmHide(q);
+    else if (this.runReady || !this._runWait) this._prewarmFrame(q, PREWARM_IDLE_MS, PREWARM_GAP_FRAMES);
+    else if (q.spin) q.spin = false;
+    else this._prewarmFrame(q, PREWARM_BUDGET_MS, 0);
+  }
+
+  _prewarmHide(q) {
+    for (let i = 0; i < q.shown.length; i += 2) this._prePaint(q.shown[i], false);
+    q.shown.length = 0;
+  }
+
+  /** level._partsReady: a Promise of runReady; from here on the queue hurries. */
+  prepareRun() {
+    if (this.runReady) return Promise.resolve();
+    if (!this._runWait) {
+      const w = this._runWait = { promise: null, done: null };
+      w.promise = new Promise((resolve) => { w.done = resolve; });
+      this._pq.spin = true;
+    }
+    return this._runWait.promise;
+  }
+
+  /** A direct level.start() (tools) before runReady: the rest of the queue goes, and its samples before the run writes the HUD. */
+  dropPrewarm() {
+    const q = this._pq;
+    if (!q) return;
+    this._prewarmHide(q);
+    this._pq = null;
+    if (!this.runReady) this._prewarmRestore();
   }
 
   /**
-   * The prewarm's work list (round 3) as flattened [run, weight] pairs: each run() returns null (JS only) or the
-   * surfaces it filled with sample content, which the runner shows for PREWARM_SHOW_FRAMES frames; the weight is its
-   * share of the reported progress (1, or PREWARM_SHOW_WEIGHT for a surface). The result bitmaps come first (their
-   * toBlob encodes finish off-thread while the icons encode), the results screen right after them (UI-19's worst
-   * first show), then the other screens, the title and the HUD last. Boot only (allocates the step closures).
+   * The pre-paint queue: each step does JS only (null) or fills a surface and returns its nodes, which _prewarmFrame then
+   * shows. Steps [0, runEnd) are the run part — what a run and its results show for the first time, filled with samples that
+   * _prewarmRestore takes down —, the rest are the menus, filled from the save like a real open (nothing to restore). Boot
+   * only (allocates the step closures).
    */
   _prewarmSteps() {
-    const el = this._el;
-    const S = this._screens;
-    const W = PREWARM_SHOW_WEIGHT;
-    const steps = [];
-    for (let k = 0; k < 3; k++) steps.push(() => { this._buildResultBitmap(k); return null; }, 1);
-    steps.push(() => { if (this._htmlDirty) this._applyHtmlClasses(); this._setupIcons(); return null; }, 1);   // html.blur (High tier) too
-    // UI-23: every item icon the pills / shield / coin pill can use is encoded once at boot (no toDataURL in play)
-    const ids = RENDER.icons && RENDER.icons.ofItem ? Object.keys(RENDER.icons.ofItem) : [];
-    for (let i = 0; i < ids.length; i++) { const id = ids[i]; steps.push(() => { this._iconUrl(id); return null; }, 1); }
-    // round 6: the FIRE button's larger pictograms (one per weapon), encoded at boot too
-    for (let i = 0; i < FIRE_WEAPON_IDS.length; i++) { const id = FIRE_WEAPON_IDS[i]; steps.push(() => { this._fireIconUrl(id); return null; }, 1); }
-    // r8 (P7): the 1.4.0 icon row (hud:action, hud:pill)
-    const row2 = RENDER.icons && RENDER.icons.row2 ? RENDER.icons.row2 : [];
-    for (let i = 0; i < row2.length; i++) { const id = row2[i]; steps.push(() => { this._iconUrl(id); return null; }, 1); }
-    steps.push(() => {
-      const c = this._cmp;
-      // one earned + two empty stars: both star images get rastered. Round 7 (r7): a four-digit "Earned +1,340" (the comma),
-      // the split ★ / Survivors chips and the survivors line with its ★★ / ★★★ thresholds, as the real results lay out
-      c.level = 1; c.stars = 1; c.coins = 1340; c.survivors = 20; c.eBoss = 140; c.kills = 120; c.gates = 60; c.piles = 30; c.boss = 40; c.bonus = 20;
-      c.bonusStars = 15; c.bonusSurv = 5; c.split = true;
-      c.typeKey = 'horde'; c.eTarget = 140; c.metric = 20; c.modeKills = 11642; c.bonusMode = 10; c.score = 48210;   // r8 (P7): as a Horde clear
-      this._cmpFresh = false;
-      this._enterComplete();
-      this._cmpAnimating = false;
-      // round 3: the earned star also runs the J17 slam (KF_STAR, from 3× scale) — the first real reveal composites and
-      // rasters the star layer at that scale, a 60–70 ms frame at 4× CPU throttling right after the results appear
-      const st = el.stars;
-      if (st && st.length > 0) this._prewarmStarAnim = this._animate(st[0], KF_STAR, T_STAR);
-      return [S.complete];
-    }, W);
-    // r7: a generated level's game over (L2), so its "New road each retry" note rasters too (_prewarmRestore resets it)
-    // r8 (P7): with the coaching line
-    steps.push(() => { this._fail.level = 2; this._fail.coinsKept = 1234; this._fail.counted = false; this._fillGameover(); return [S.gameover]; }, W);
-    steps.push(() => { this._fillEndless(); return [S.endless]; }, W);
-    steps.push(() => { this._fillLevels(false); return [S.levels]; }, W);
-    for (let i = 0; i < UPGRADE_IDS.length; i++) { const id = UPGRADE_IDS[i]; steps.push(() => { this._drawCardIcon(id); return null; }, 1); }
-    steps.push(() => { this._fillShop(); return [S.shop]; }, W);
-    steps.push(() => { this._syncSettings(); return [S.settings]; }, W);
-    steps.push(() => { this._fillPauseControls(); return [S.pause]; }, W);   // r7: with its controls line
-    steps.push(() => { this._briefKey = 'horde'; this._fillBrief(); return [S.brief]; }, W);   // r8 (P7)
-    // r7 (teaching:5): the FIELD GUIDE — every row built and filled (its first open rasters 50 rows, icons and the fallback
-    // glyphs ★ ← → that the game fonts lack), each row drawn met so every icon / gate chip rasters now; _prewarmRestore
-    // resets the rows, so the first real open fills them from the save
-    steps.push(() => { this._buildGuide(); this._prewarmGuideRows(); return [S.guide]; }, W);
-    // round 3: the title (the logo's six drop-shadow filters, the PLAY ring) is the first screen after boot — warm its
-    // raster too. Sample caption / coins only: _fillTitle() would spend the one-time volatile-save caption
-    steps.push(() => {
-      if (el.titleCaption) el.titleCaption.textContent = STRINGS.title.caption(1, 2, starNeed(eBossOf(1), 3, 1));   // r7: with the ★★★ goal
-      if (el.titleCoinsValue) el.titleCoinsValue.textContent = fmtCoins(12345);   // r7: full numbers with a comma (_prewarmRestore re-syncs the pill)
-      return [S.title];
-    }, W);
-    // the HUD in two surfaces (both keep their #hud parent displayed): the boss chrome, then hint / shield / pill —
-    // the whole HUD in one frame was the prewarm's heaviest raster (≈ 0.3 s on a loaded host at 4×)
+    const el = this._el, S = this._screens, steps = [];
+    const js = (fn) => { steps.push(() => { fn(); return null; }); };
+    // an animation stands half way: most start transparent, and a GPU that is busy with a new shader skips the frames after that
+    const anim = (node, kf, t) => { const a = this._animate(node, kf, t); if (a) { a.currentTime = t.duration / 2; a.playbackRate = 1e-3; } this._prewarmAnims.push(a); };
+    const bar = el.bossbar, C = this._bossColors;
+    // the result bitmaps first: their toBlob encodes finish off-thread meanwhile
+    for (let k = 0; k < 3; k++) js(() => this._buildResultBitmap(k));
+    js(() => { if (this._htmlDirty) this._applyHtmlClasses(); this._setupIcons(); });   // html.blur (High tier) too
+    steps.push(() => (S.title.hidden ? [S.title] : null));   // 1.7.1: behind the boot screen the title's own first raster too
+    // UI-23: every pictogram of the pills, the 1.4.0 row and (round 6, larger) the FIRE button is encoded here, none in play
+    for (const id of Object.keys(RENDER.icons.ofItem).concat(RENDER.icons.row2)) js(() => this._iconUrl(id));
+    for (const id of FIRE_WEAPON_IDS) js(() => this._fireIconUrl(id));
+    for (const id of PICKUPS.items) js(() => this.ctx.fx.flightIcon(id));
+    for (let k = 0; k < 4; k++) js(() => this.ctx.fx.prime());
+    // the HUD in several surfaces (each keeps its #hud parent displayed): the whole HUD in one frame was the heaviest raster
     steps.push(() => {
       if (el.bnName) el.bnName.textContent = STRINGS.boss.label;
       if (el.ncName) el.ncName.textContent = STRINGS.boss.label;
       // round 5 integration (r5-perf-audio needsOtherGroup 2): the boss chrome's own entry animations run here once too — the
       // bar's slide-down, the two letterbox bars and the name card's pop-in — like the pill and the banner below, so the
-      // boss arrival frame is not their first animation / composite (cancelled by _prewarmRestore)
-      const a = this._prewarmBossAnims;
-      a.push(this._animate(el.bossbar, KF_SLIDE_DOWN, T_BOSS_IN), this._animate(el.letterbox, KF_LB_TOP, T_LETTERBOX),
-        this._animate(el.letterboxBottom, KF_LB_BOTTOM, T_LETTERBOX), this._animate(el.namecard, KF_POP_IN, T_NAMECARD));
+      // boss arrival frame is not their first animation / composite
+      anim(bar, KF_SLIDE_DOWN, T_BOSS_IN); anim(el.letterbox, KF_LB_TOP, T_LETTERBOX);
+      anim(el.letterboxBottom, KF_LB_BOTTOM, T_LETTERBOX); anim(el.namecard, KF_POP_IN, T_NAMECARD);
       this._setClock(1);                            // r8 (P7): the enrage clock, red
       if (el.bossClock) { el.bossClock.textContent = this._secs[4]; el.bossClock.classList.add('warn'); }
-      return [el.hud, el.bossbar, el.namecard, el.letterbox, el.letterboxBottom];
-    }, W);
-    steps.push(() => this._prewarmHudKit(), W);   // r8 (P7)
+      return [el.hud, bar, el.namecard, el.letterbox, el.letterboxBottom];
+    });
+    // 1.7.1: the phase changes as they look in play ("PHASE 2" in the name's place, the flash, the rage pulse)
+    for (const n of [2, 3]) steps.push(() => {
+      el.bnPhase.textContent = STRINGS.boss.phase(n); el.bnPhase.hidden = false;
+      bar.classList.remove('phase2'); bar.classList.add('phase' + n, 'phase-flash');
+      el.bossFill.style.background = n === 2 ? C.p2 : C.p3;
+      el.bossFill.style.transform = this._txFill[Math.round((n === 2 ? BOSS_P2 : BOSS_P3) * PCT_STEPS) - 1];
+      if (n === 3) anim(el.bossFill, KF_BOSS_RAGE, T_RAGE);
+      el.flash.style.opacity = this._opa[OPA_STEPS >> 1];
+      return [el.hud, bar];
+    });
+    steps.push(() => this._prewarmHudKit());        // r8 (P7)
     steps.push(() => {
       if (el.hintText) el.hintText.textContent = HINTS.shoot || '';
       if (el.hintHand) el.hintHand.hidden = false;
@@ -1986,10 +1980,10 @@ export class UI {
         pu.ring.style.background = rings[RING_STEPS >> 1];
         pu.time.textContent = this._secs[9];
         // the first real pill pops in with KF_POP_IN: that transform / opacity animation composites the pill on a
-        // layer of its own, with the ring's mask and the icon's drop-shadow. Run the same animation here, behind the
-        // boot screen, or that first raster / composite is a ≈ 48 ms GPU flush at the first pickup (round-2 release
-        // verification: desktop and artifact shells; a static prewarm does not cover the animated path)
-        this._prewarmAnim = this._animate(pu.root, KF_POP_IN, T_NAMECARD);
+        // layer of its own, with the ring's mask and the icon's drop-shadow. Run the same animation here, or that first
+        // raster / composite is a ≈ 48 ms GPU flush at the first pickup (round-2 release verification: desktop and
+        // artifact shells; a static prewarm does not cover the animated path)
+        anim(pu.root, KF_POP_IN, T_NAMECARD);
       }
       // round 5: the district banner (a composited pill with an accent rule) runs its real animation here too. Round 7 (r7,
       // explain:4): as the big "NEW DISTRICT" card with the longest name (its kicker line, the larger text), so neither
@@ -2000,36 +1994,85 @@ export class UI {
         for (let i = 1; i < DISTRICTS.length; i++) if (DISTRICTS[i].name.length > longest.name.length) longest = DISTRICTS[i];
         if (el.dbText) el.dbText.textContent = longest.name;
         if (el.dbKicker && STRINGS.district) { el.dbKicker.textContent = STRINGS.district.kicker(longest.index); el.dbKicker.hidden = false; }
-        try { db.classList.add('db-new'); } catch (_) { /* cosmetic */ }
-        try { db.style.setProperty('--db-accent', hexCss(DISTRICTS[0].accent)); db.style.setProperty('--db-glow', rgbaCss(DISTRICTS[0].accent, DB_GLOW_ALPHA)); } catch (_) { /* cosmetic */ }
-        if (typeof db.animate === 'function') { try { this._prewarmDbAnim = db.animate(KF_DB_NEW, T_DB_NEW); } catch (_) { this._prewarmDbAnim = null; } }
+        db.classList.add('db-new');
+        db.style.setProperty('--db-accent', hexCss(DISTRICTS[0].accent)); db.style.setProperty('--db-glow', rgbaCss(DISTRICTS[0].accent, DB_GLOW_ALPHA));
+        anim(db, KF_DB_NEW, T_DB_NEW);
       }
       // r7 (teaching:5): the NEW card (pill, accent rule, a pictogram) with a long sample; r7 (teaching:0 D): the hint's rim
-      if (el.newcard) { this._prewarmNewCard(); }
-      if (el.hint) { try { el.hint.setAttribute('data-tone', 'warn'); } catch (_) { /* cosmetic */ } }
+      if (el.newcard) this._prewarmNewCard();
+      if (el.hint) el.hint.setAttribute('data-tone', 'warn');
       // round 6: the FIRE button (ring mask, disc, pictogram, badge and its ready pulse) rasters here, not at the first pickup
       if (el.btnFire) {
         this._applyIcon(el.fireIcon, this._fireIconUrl(WEAPONS.rocket.id));
         if (el.fireRing) el.fireRing.style.background = this._ringStrings(WEAPONS.rocket.id)[RING_STEPS];
         if (el.fireBadge) { el.fireBadge.textContent = STRINGS.fire.badge(2); el.fireBadge.hidden = false; }
-        try { el.btnFire.classList.add('ready'); } catch (_) { /* cosmetic */ }
+        el.btnFire.classList.add('ready');
+        anim(el.btnFire, KF_POP_IN, T_NAMECARD);
       }
+      this.ctx.fx.sampleFlights(0);                // 1.7.1: up until _prewarmRestore; the surfaces above show the plain coin pill
       return [el.hud, el.hint, el.shield, pu ? pu.root : null, db, el.btnFire, el.newcard];
-    }, W);
-    return steps;
+    });
+    // 1.7.1: the first bite's red rim; the FIRE button while its weapon runs: at rest, then as its icon fades (css transition: the
+    // icon is a layer of its own then, its grey filter needs other shaders), without and with the punch of the weapon's start
+    steps.push(() => {
+      el.vignette.style.opacity = this._opa[OPA_STEPS >> 1];
+      el.btnFire.classList.replace('ready', 'busy');
+      this.ctx.fx.sampleFlights(1);
+      return [el.hud, el.btnFire];
+    });
+    for (const k of [2, 3]) steps.push(() => {
+      anim(el.fireIcon, KF_BOSS_RAGE, T_RAGE);
+      if (k === 3) anim(el.btnFire, KF_PUNCH, T_PUNCH);
+      this.ctx.fx.sampleFlights(k);
+      return [el.hud, el.btnFire];
+    });
+    steps.push(() => { this._briefKey = 'horde'; this._fillBrief(); return [S.brief]; });   // r8 (P7)
+    steps.push(() => {
+      const c = this._cmp;
+      // one earned + two empty stars: both star images get rastered. Round 7 (r7): a four-digit "Earned +1,340" (the comma),
+      // the split ★ / Survivors chips and the survivors line with its ★★ / ★★★ thresholds, as the real results lay out
+      c.level = 1; c.stars = 1; c.coins = 1340; c.survivors = 20; c.eBoss = 140; c.kills = 120; c.gates = 60; c.piles = 30; c.boss = 40; c.bonus = 20;
+      c.bonusStars = 15; c.bonusSurv = 5; c.split = true;
+      c.typeKey = 'horde'; c.eTarget = 140; c.metric = 20; c.modeKills = 11642; c.bonusMode = 10; c.score = 48210;   // r8 (P7): as a Horde clear
+      this._cmpFresh = false;
+      this._enterComplete();
+      this._cmpAnimating = false;
+      // round 3: the earned star also runs the J17 slam (KF_STAR, from 3× scale) — the first real reveal composites and
+      // rasters the star layer at that scale, a 60–70 ms frame at 4× CPU throttling right after the results appear
+      anim(el.stars[0], KF_STAR, T_STAR);
+      return [S.complete];
+    });
+    // r7: a generated level's game over (L2), so its "New road each retry" note rasters too (_prewarmRestore resets it)
+    // r8 (P7): with the coaching line
+    steps.push(() => { this._fail.level = 2; this._fail.coinsKept = 1234; this._fail.counted = false; this._fillGameover(); return [S.gameover]; });
+    steps.push(() => { this._fillEndless(); return [S.endless]; });
+    const runEnd = steps.length;
+
+    // the menus, filled a frame before they are painted; one the player has open needs neither. LEVELS and the guide are only
+    // filled: hundreds of elements stop the title for 0.3 s at 4× CPU, and their first opening gains 0.03 and 0.1 s of it
+    const fill = (id, fn) => js(() => { if (S[id].hidden) fn(); });
+    const menu = (id, fn) => { fill(id, fn); steps.push(() => (S[id].hidden ? [S[id]] : null)); };
+    for (const id of UPGRADE_IDS) js(() => this._drawCardIcon(id));
+    menu('shop', () => this._fillShop());
+    fill('levels', () => this._fillLevels(false));
+    menu('settings', () => this._syncSettings());
+    menu('pause', () => this._fillPauseControls());   // r7: with its controls line
+    fill('guide', () => this._fillGuide(false));      // r7 (teaching:5): the FIELD GUIDE
+    if (this._hardUnlocked()) menu('hard', () => { this._hardL = this._highestUnlocked(); this._hardMods = this.ctx.save.settings.hardMods; this._fillHard(); });
+    return { steps, runEnd, next: 0, frame: 0, last: 0, spin: false, shown: [], all: false, boot: null, onProgress: null };
   }
 
-  /** r8 (P7): the HUD kit in one boot surface through its own writers (_prewarmRestore takes it down the same way). */
+  /** r8 (P7): the HUD kit in one surface through its own writers (_prewarmRestore takes it down the same way). */
   _prewarmHudKit() {
     const w = this._appW, y = this._appH * 0.7, T = 'NO KITS';
     this._onHudProgress({ variant: 'segments', segments: 3, filled: 1, endIcon: 'barricade', label: '' });
     this._hcText = '1,240';
     this._onHudAnchors({ n: 3, list: [{ id: 0, x: w * 0.25, y, state: 'repair', label: T }, { id: 1, x: w * 0.5, y, state: 'gap', label: T }, { id: 2, x: w * 0.75, y, state: 'nokits', label: T }] });
     Object.assign(this._ac, { on: true, icon: 'kit', label: T, badge: 3 });
-    Object.assign(this._hb, { text: T, kicker: T, seconds: 1 });
+    Object.assign(this._hb, { text: T, kicker: T, seconds: 9 });
     this._hbReq = true;
-    this._onHudPill({ id: 'l', text: T, x: w / 2, y, seconds: 1 });
-    this._syncHudProgress(); this._syncCounter(); this._syncAnchors(); this._syncAction(); this._updateHudBanner(0); this._updateHudLabels(0);
+    this._onHudPill({ id: 'l', text: T, x: w / 2, y, seconds: 9 });
+    this._syncHudProgress(); this._syncCounter(); this._syncAnchors(); this._syncAction(); this._updateHudBanner(this._tclock); this._updateHudLabels(this._tclock);
     return [this._el.hud];
   }
 
@@ -2045,33 +2088,23 @@ export class UI {
     try { el.newcard.style.setProperty('--ncd-accent', this._codexAccent(id)); } catch (_) { /* cosmetic */ }
   }
 
-  /** r7 (teaching:5): every guide row drawn as met (its icon / chip / face / skull rasters at boot); reset afterwards. */
-  _prewarmGuideRows() {
-    const rows = this._guideRows;
-    if (!rows) return;
-    const E = STRINGS.codex.entries;
-    for (let i = 0; i < GUIDE_IDS.length; i++) {
-      const id = GUIDE_IDS[i];
-      const r = rows[id];
-      if (!r) continue;
-      r.name.textContent = this._codexName(E[id]);
-      r.line.textContent = this._codexLine(E[id]);
-      this._fillCodexIcon(r.icon, id);
-      r.tag.hidden = i % 4 !== 0;                   // a few NEW tags rastered too
-      r.state = '';                                 // the first real fill rewrites every row
-    }
-  }
-
-  /** Undo the sample content that a later show would not overwrite by itself. */
+  /** The run part is over (painted, or dropped): its samples go, as far as the real show would not overwrite them by itself, and
+   *  a waiting start may go on. Runs once, before any run. */
   _prewarmRestore() {
     const el = this._el;
     this._cmp.stars = 0; this._cmp.coins = 0;
-    // round 7 (r7): the sample results / game-over fields, and the title pill's sample text (the wallet rewrites every pill)
+    // round 7 (r7): the sample results / game-over fields
     this._cmp.eBoss = 0; this._cmp.bonusStars = 0; this._cmp.bonusSurv = 0; this._cmp.split = false;
     Object.assign(this._cmp, { typeKey: 'standard', eTarget: 0, metric: 0, modeKills: 0, bonusMode: 0, score: 0 });   // r8 (P7)
     this._fail.level = 1; this._fail.coinsKept = 0; this._fail.counted = true;
-    this._coinShown = -1;
     if (el.bnName) el.bnName.textContent = this._bossName;
+    // 1.7.1: the phase samples, the red rim, the flash
+    el.bnPhase.hidden = true;
+    el.bossbar.classList.remove('phase2', 'phase3', 'phase-flash');
+    el.bossFill.style.background = el.bossFill.style.transform = '';
+    this._bossColor = '';
+    el.flash.style.opacity = el.vignette.style.opacity = this._opa[0];
+    this.ctx.fx.sampleFlights(-1);
     if (el.hintText) el.hintText.textContent = '';
     if (el.shieldValue) el.shieldValue.textContent = '';
     this._platesShown = -1;
@@ -2080,25 +2113,22 @@ export class UI {
     this._puSec[0] = -1;
     // round 6: the sample FIRE button content is rewritten by the first real show
     this._fireId = ''; this._fireRingId = ''; this._fireRing = -1; this._fireCount = -1; this._fireBusy = -1;
-    if (this._el.btnFire) { try { this._el.btnFire.classList.remove('ready'); } catch (_) { /* cosmetic */ } }
-    if (this._prewarmAnim) { this._cancelAnim(this._prewarmAnim); this._prewarmAnim = null; }
-    if (this._prewarmStarAnim) { this._cancelAnim(this._prewarmStarAnim); this._prewarmStarAnim = null; }
-    if (this._prewarmDbAnim) { this._cancelAnim(this._prewarmDbAnim); this._prewarmDbAnim = null; }
-    for (let i = 0; i < this._prewarmBossAnims.length; i++) this._cancelAnim(this._prewarmBossAnims[i]);
-    this._prewarmBossAnims.length = 0;
+    if (el.btnFire) el.btnFire.classList.remove('ready', 'busy');
+    this._prewarmStill();
     this._dbShownLabel = '';                        // round 5: the sample banner text / accent are rewritten on the first real show
     this._dbShownAccent = -1;
-    // r7: the sample big-card variant, the NEW card, the hint's rim and the guide rows are rewritten by their first real show
+    // r7: the sample big-card variant, the NEW card and the hint's rim are rewritten by their first real show
     this._dbShownKicker = null;
     this._dbShownNew = true;                        // the banner holds .db-new now: the first real show toggles it as needed
-    if (el.hint) { try { el.hint.removeAttribute('data-tone'); } catch (_) { /* cosmetic */ } }
+    if (el.hint) el.hint.removeAttribute('data-tone');
     this._hintTone = '';
     if (el.ncdIcon) el.ncdIcon.dataset.id = '';
-    if (this._guideRows) { for (const id in this._guideRows) { const r = this._guideRows[id]; r.state = ''; r.tag.hidden = true; } }
     // r8 (P7): the enrage clock and the HUD kit samples
     this._setClock(0);
     this._hkSegs = 0; this._hkEnd = 'skull'; this._hcText = ''; this._anN = 0; this._ac.on = false;
     this._syncHudProgress(); this._syncCounter(); this._syncAnchors(); this._syncAction(); this._hideHudBanner(); this._updateHudLabels(1e9);
+    this.runReady = true;
+    if (this._runWait) this._runWait.done();
   }
 
   /**
@@ -2108,7 +2138,7 @@ export class UI {
    *   --star-empty / --star-on   the result stars — vector stars (clip-path, then SVG) still cost 40–100 ms of GPU
    *                raster on the first results screen; a PNG costs a ~2 ms decode.
    * Without canvas the css fallbacks (glow / SVG stars) stay. Round 3: one bitmap per call (k = 0 sunburst, 1 empty
-   * star, 2 earned star), so the boot prewarm spreads them over its frames; each is built once.
+   * star, 2 earned star), so the prewarm spreads them over its frames; each is built once.
    */
   _buildResultBitmap(k) {
     const bit = 1 << k;
@@ -2214,6 +2244,7 @@ export class UI {
       let under = false;
       if (!vis && overlay && sid === base && sid !== 'pause' && sid !== 'boot') { vis = true; under = true; }
       if (!vis && sid === 'boot' && this._bootHold) vis = true;     // UI-19: the boot screen covers the prewarm
+      if (vis && node.inert) this._prePaint(node, false);           // 1.7.1: opened in the frames of its own pre-paint
       if (node.hidden === vis) node.hidden = !vis;
       // round-3 polish: the screen under the settings overlay hides its content (css .screen.under)
       try { if (node.classList.contains('under') !== under) node.classList.toggle('under', under); } catch (_) { /* ignore */ }
@@ -3645,13 +3676,13 @@ export class UI {
 
   /** Fills the guide (built once): each row's state — met (its icon, name and line), NEW (met, not read), or locked
    *  ("???" — "MEET IT ON LEVEL n" until it is met or its level is reached; rows without an unlock level are open). Writes
-   *  a row only when its state changed. `show`: a real open (not the boot prewarm) — remembers the met ids (read on close)
+   *  a row only when its state changed. `show`: a real open (not the prewarm) — remembers the met ids (read on close)
    *  and scrolls the first NEW row into view at the start of the next update. */
   _fillGuide(show) {
     this._buildGuide();
     const rows = this._guideRows;
     if (!rows) return;
-    this._codexMigrate();
+    if (show) this._codexMigrate();
     const save = this.ctx.save;
     const done = (k) => !!(save && typeof save.hintDone === 'function' && save.hintDone(k));
     const hl = this._highestUnlocked();
@@ -3991,6 +4022,7 @@ export class UI {
 
     if (this._cmpAnimating && this._current === 'complete') this._updateComplete(rdt);
     if (this._confirmArmed && now >= this._confirmUntil) this._disarmReset();
+    if (this._pq !== null && !this._bootHold) this._prewarmIdle();   // 1.7.1 (P2)
     this._inUpdate = false;
   }
 
@@ -4679,7 +4711,7 @@ export class UI {
    * LEVELS.endlessUnlock, and a pool of LEVEL_WINDOW tiles for the looped campaign past LEVELS.count) and
    * updated in place on every open: classes, labels, stars, the CSS-drawn milestone skull. Past LEVELS.count only
    * the LEVEL_WINDOW levels ending at the highest unlocked one are shown, so any save opens LEVELS in one frame.
-   * `show` (a real open, not the boot prewarm) queues the scroll-to-current read for the next update.
+   * `show` (a real open, not the prewarm) queues the scroll-to-current read for the next update.
    */
   _fillLevels(show) {
     const grid = this._el.levelGrid;
@@ -4695,6 +4727,9 @@ export class UI {
     this._hardMode = this._hardMode && hon;
     hb.hidden = !hon;
     hb.setAttribute('aria-pressed', this._hardMode);
+    let hn = 0, hi = 0;                              // 1.7.1: the HARD view counts the tiles' marks (HARD clears) and the IRON ones
+    if (this._hardMode) for (const n in d.levels) { const mk = this._markOf(+n); if (mk) { hn++; if (mk.iron) hi++; } }
+    hb.lastChild.textContent = this._hardMode ? STRINGS.hard.view(hn, hi) : 'HARD';
     grid.classList.toggle('hard-on', this._hardMode);
     for (let i = 0; i < base; i++) if (this._setTile(tiles[i], i + 1, hl, d)) rings++;
     const from = Math.max(base + 1, hl - LEVEL_WINDOW + 1);
@@ -4880,10 +4915,11 @@ export class UI {
     el.hardKicker.textContent = STRINGS.hud.level(n);
     el.hardMark.lastChild.textContent = STRINGS.hard.pay(this.ctx.save.markOf(m), hardPay(m));
     const base = levelTypeOf(n, null, this._typesOn).base;
-    c[0].lastChild.textContent = STRINGS.hard.glass(base);   // release check: GLASS is x1.5 claws on chase, x1.25 grab rings on escort
-    c[2].lastChild.textContent = STRINGS.hard.thick(Math.round((hardHp(n, base) - 1) * 100));
+    // release check: GLASS is x1.5 claws on chase, x1.25 grab rings on escort; 1.7.1: every chip's copy comes from data.js
+    const line = [STRINGS.hard.glass(base), STRINGS.hard.tight, STRINGS.hard.thick(Math.round((hardHp(n, base) - 1) * 100)), STRINGS.hard.fuse];
     for (let i = 0; i < c.length; i++) {
       const ok = (all >> i) & 1, on = ok && (m >> i) & 1;
+      c[i].children[1].textContent = HARD.mods[i]; c[i].lastChild.textContent = line[i];
       c[i].disabled = !ok;                           // css: "No boss here"
       c[i].setAttribute('aria-pressed', !!on);
       c[i].classList.toggle('on', !!on);
@@ -4904,7 +4940,7 @@ export class UI {
     this._refreshCards(coins);
   }
 
-  /** One shop card's procedural icon (canvas + PNG encode), once per session — the boot prewarm encodes them one
+  /** One shop card's procedural icon (canvas + PNG encode), once per session — the prewarm encodes them one
    *  per step before the shop surface is shown (round 3), the first _fillShop draws any still missing. */
   _drawCardIcon(id) {
     const c = this._cards ? this._cards[id] : null;
@@ -5508,7 +5544,7 @@ export class UI {
       case 'btn-gameover-shop': if (state) state.set('shop'); return;
       case 'btn-levels': if (state) state.set('levels'); return;
       case 'btn-endless':
-      case 'btn-endless-retry': if (level) level.startEndless(); return;
+      case 'btn-endless-retry': this._startEndless(btn); return;
       case 'btn-fullscreen': this._toggleFullscreen(); return;
       case 'btn-resume': if (engine) engine.resume(); return;
       case 'btn-restart':
@@ -5536,7 +5572,7 @@ export class UI {
       if (n >= 1) { if (this._hardMode) this._openHard(n); else this._startLevel(n, btn); }
       return;
     }
-    if (ds.endless !== undefined) { if (level) level.startEndless(); return; }
+    if (ds.endless !== undefined) { this._startEndless(btn); return; }
     if (btn.classList.contains('buy')) { this._buy(ds.id, btn); return; }
     const seg = btn.parentNode;
     if (seg && seg.classList && seg.classList.contains('seg')) this._segPick(seg, btn);
@@ -5555,6 +5591,14 @@ export class UI {
     if (typeof level.requestStart !== 'function') { level.start(n); return; }
     if (level.requestStart(n)) return;
     this._markStarting(btn);
+  }
+
+  /** 1.7.1 (P2): ENDLESS waits like a level while the title still pre-paints what its run shows. */
+  _startEndless(btn) {
+    const level = this.ctx.level;
+    if (!level) return;
+    this._clearStarting();
+    if (!level.requestEndless()) this._markStarting(btn);
   }
 
   /** Round 5 integration: RETRY / REPLAY / RESTART through level.requestRestart (same rule as restart(), no synchronous

@@ -1,134 +1,134 @@
-// js/fxmaterials.js — GATE RUSH: the two fx ShaderMaterials (GPU particles, instanced ground decals).
-//
-// Owner: the fx engineer (render split, lead decision). js/materials.js (MaterialLibrary) delegates
-// `particle(variant)` → makeParticleMaterial(ctx, variant) and `decal()` → makeDecalMaterial(ctx) and caches
-// the results; js/fx.js is the only writer of the per-instance attributes documented below. Nothing in this
-// file touches document / window / navigator, and nothing runs at import time except building the GLSL
-// strings and the frozen colour table.
-//
-// Contract: docs/ARCHITECTURE.md §6.3 (MaterialLibrary.particle / decal), §6.12 (Fx ownership), §9.1 / §9.2
-// (meshes, per-instance data), §9.4 (HDR / tone mapping: additive fx colours are linear HDR and bloom on
-// High / Medium; on Low they are toneMapped:false so they clip to white like every other HDR material),
-// §14 (rules). Colours come from data.js PALETTE (sRGB hex → linear through THREE.Color).
-//
-// ---------------------------------------------------------------------------------------------------
-// PARTICLES — makeParticleMaterial(ctx, 'add' | 'norm')   (aliases: 'additive' / 'normal'; default 'add')
-//   Geometry: PlaneGeometry(1, 1) (position.xy ∈ ±0.5, uv) on an InstancedMesh at the identity transform;
-//   the instance matrices are ignored (all positions are world-space attributes).
-//   Per-instance attributes (InstancedBufferAttribute, written ONCE per spawned particle by fx.emit):
-//     p0    vec3  spawn position (m, world)
-//     v0    vec3  initial velocity (m/s) — subject to the kind's linear drag
-//     pLife vec4  (birth = uTime seconds at spawn, life s, size m, colorIdx into FX_COLORS)
-//     pKind vec4  (kind 0..10, gravity m/s² along +y (negative = falls), seed 0..1, carry m/s along +z)
-//                 `carry` is the road scroll the particle rides with (NOT damped by drag), so debris left on
-//                 the road keeps moving with the road while its own velocity dies out.
-//   Vertex shader: t = uTime − birth; u = t / life; t < 0 or u ≥ 1 → the quad is collapsed outside the clip
-//   volume (no fragments). Position p = p0 + v0·(1 − e^(−k·t))/k + (0, ½·g·t², carry·t) (k = per-kind drag),
-//   ground kinds clamp y ≥ 4 cm, confetti flutters. Camera-facing billboard in view space (modelViewMatrix
-//   basis): sparks / gold are stretched along their projected velocity, shards / confetti / smoke / dust /
-//   flame / muzzle rotate by seed, everything else is a round sprite. Size and alpha over life and the HDR
-//   brightness curve are per kind (table in PARTICLE_VERT).
-//   Fragment: soft disc from textures.particle (alpha), noisy puff from textures.smoke (smoke, dust, flame),
-//   soft square (shard, confetti), four-point star (coinSparkle); colour = uColors[colorIdx] × brightness;
-//   linear fog (additive: fades to black, normal: mixes to the fog colour).
-//   Kinds (PARTICLE_KIND): 0 spark, 1 blood, 2 muzzle, 3 smoke, 4 gold, 5 shard, 6 confetti, 7 dust, 8 flame,
-//   9 splash, 10 coinSparkle. The fx mesh split (ARCH §6.12): additive = spark / muzzle / gold /
-//   flame / coinSparkle; normal = blood / smoke / splash / shard / dust / confetti (LDR paper, VIS-6).
-//
-// DECALS — makeDecalMaterial(ctx)   (additive, depthWrite false, polygon offset, fog)
-//   Geometry: PlaneGeometry(1, 1) on an InstancedMesh; instance matrix = translation (x, 0, z) only.
-//   Per-instance attributes:
-//     iDecal  vec4  (kind 0 ring / 1 arc / 2 lane / 3 splat / 4 xband / 5 swipe, progress 0..1, size m, colorIdx)
-//                   size = DIAMETER for ring / arc / splat / swipe, stripe WIDTH for lane / xband
-//     iDecalB vec4  (fade 0..1 (fade-in / fade-out envelope written by fx), age s, seed 0..1, unused)
-//   Shapes (all procedural, one program): ring = telegraph / gauge (pulsing outline, radial fill growing with
-//   progress, clockwise angular gauge from the far point); arc = spit landing marker (rotating dashed circle whose
-//   every other dash is the hazard orange-red PALETTE.fx.hazard, faint disc filling with progress, a diagonal x —
-//   round 7: it read as a heal pad with an upright +); lane = lane highlight stripe from DECAL_LANE_Z[0] to
-//   DECAL_LANE_Z[1] metres along +z from the origin (toward the squad) with bright rails and chevrons flowing
-//   toward the squad; splat = irregular blob seeded by `seed`, fading as progress → 1; xband = hazard-striped
-//   band (width = size) from DECAL_BAND_Z[0] to DECAL_BAND_Z[1] around the origin, pulsing; swipe (round 7) = the
-//   brute's frontal crescent toward +z (JUICE.telegraph: inner edge, half-angle; outer edge = the quad), bright
-//   rim, fill sweeping outward with progress, claw arcs flowing toward the squad, strobe at progress 1.
-//   fx.js draws this material in two meshes (round 7): `fx.decals` depth-tested (lane highlight, splats, the
-//   shield gauge, the stomp ring) and `fx.decalsTop`, a clone with depthTest off for the telegraphs that sit on
-//   the formation (slam ring, charge stripe, car band, acid marks, brute swipe), so a big squad never hides them —
-//   same shaders, same program.
-// ---------------------------------------------------------------------------------------------------
+/* Gate Rush 1.7.1 (c) 2026 mrvk64. All rights reserved. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 import { ShaderMaterial, Color, AdditiveBlending, NormalBlending, DoubleSide } from 'three';
 import { WORLD, PALETTE, JUICE } from './data.js';
 
-// ---------------------------------------------------------------------------------------------------
-// Shared FX colour table (index = colorIdx attribute of particles AND decals). Order is part of the
-// contract with fx.js (and mirrors the table render.js used before the split).
-// ---------------------------------------------------------------------------------------------------
-export const FX_COLORS = Object.freeze([
-  PALETTE.fx.spark, PALETTE.fx.muzzle, PALETTE.fx.gold, PALETTE.fx.blue, PALETTE.fx.acid, PALETTE.fx.armor,       // 0–5
-  PALETTE.fx.flame, PALETTE.fx.smoke, PALETTE.fx.dust, PALETTE.fx.white, PALETTE.fx.laser, PALETTE.fx.rail,       // 6–11
-  PALETTE.fx.rocket, PALETTE.fx.splash, PALETTE.blood,                                                            // 12–14
-  PALETTE.fx.confetti[0], PALETTE.fx.confetti[1], PALETTE.fx.confetti[2], PALETTE.fx.confetti[3], PALETTE.fx.confetti[4], PALETTE.fx.confetti[5],   // 15–20
-  PALETTE.flash.red, PALETTE.gate.plus.tint, PALETTE.gate.mult.tint, PALETTE.gate.minus.tint, PALETTE.gate.div.tint,   // 21–25
-  PALETTE.gate.zero.tint, PALETTE.gate.item.tint, PALETTE.gate.max, PALETTE.boss.shield, PALETTE.ui.success, PALETTE.ui.danger,   // 26–31
-  PALETTE.fx.brute,                                                                                                                // 32 (round 7)
-]);
-const NFX = FX_COLORS.length;   // 33
 
-/** Named indices into FX_COLORS (fx.js uses these instead of literals). */
+
+
+
+export const FX_COLORS = Object.freeze([
+PALETTE.fx.spark, PALETTE.fx.muzzle, PALETTE.fx.gold, PALETTE.fx.blue, PALETTE.fx.acid, PALETTE.fx.armor,
+PALETTE.fx.flame, PALETTE.fx.smoke, PALETTE.fx.dust, PALETTE.fx.white, PALETTE.fx.laser, PALETTE.fx.rail,
+PALETTE.fx.rocket, PALETTE.fx.splash, PALETTE.blood,
+PALETTE.fx.confetti[0], PALETTE.fx.confetti[1], PALETTE.fx.confetti[2], PALETTE.fx.confetti[3], PALETTE.fx.confetti[4], PALETTE.fx.confetti[5],
+PALETTE.flash.red, PALETTE.gate.plus.tint, PALETTE.gate.mult.tint, PALETTE.gate.minus.tint, PALETTE.gate.div.tint,
+PALETTE.gate.zero.tint, PALETTE.gate.item.tint, PALETTE.gate.max, PALETTE.boss.shield, PALETTE.ui.success, PALETTE.ui.danger,
+PALETTE.fx.brute,
+]);
+const NFX = FX_COLORS.length;
+
+
 export const FX_COLOR = Object.freeze({
-  spark: 0, muzzle: 1, gold: 2, blue: 3, acid: 4, armor: 5, flame: 6, smoke: 7, dust: 8, white: 9, laser: 10, rail: 11,
-  rocket: 12, splash: 13, blood: 14, confetti0: 15, confettiCount: PALETTE.fx.confetti.length,
-  red: 21, plus: 22, mult: 23, minus: 24, div: 25, zero: 26, item: 27, max: 28, shield: 29, success: 30, danger: 31,
-  brute: 32,
+spark: 0, muzzle: 1, gold: 2, blue: 3, acid: 4, armor: 5, flame: 6, smoke: 7, dust: 8, white: 9, laser: 10, rail: 11,
+rocket: 12, splash: 13, blood: 14, confetti0: 15, confettiCount: PALETTE.fx.confetti.length,
+red: 21, plus: 22, mult: 23, minus: 24, div: 25, zero: 26, item: 27, max: 28, shield: 29, success: 30, danger: 31,
+brute: 32,
 });
 
-/**
- * Index of a hex colour in FX_COLORS: exact match first, else the nearest entry by RGB distance.
- * Not for hot loops (called once per burst / decal request).
- */
+
+
+
+
 export function fxColorIndex(hex) {
-  const h = hex >>> 0;
-  for (let i = 0; i < NFX; i++) if (FX_COLORS[i] === h) return i;
-  const r = (h >> 16) & 255, g = (h >> 8) & 255, b = h & 255;
-  let best = 0, bestD = Infinity;
-  for (let i = 0; i < NFX; i++) {
-    const c = FX_COLORS[i];
-    const dr = ((c >> 16) & 255) - r, dg = ((c >> 8) & 255) - g, db = (c & 255) - b;
-    const d = dr * dr + dg * dg + db * db;
-    if (d < bestD) { bestD = d; best = i; }
-  }
-  return best;
+const h = hex >>> 0;
+for (let i = 0; i < NFX; i++) if (FX_COLORS[i] === h) return i;
+const r = (h >> 16) & 255, g = (h >> 8) & 255, b = h & 255;
+let best = 0, bestD = Infinity;
+for (let i = 0; i < NFX; i++) {
+const c = FX_COLORS[i];
+const dr = ((c >> 16) & 255) - r, dg = ((c >> 8) & 255) - g, db = (c & 255) - b;
+const d = dr * dr + dg * dg + db * db;
+if (d < bestD) { bestD = d; best = i; }
+}
+return best;
 }
 
-/** Particle kinds (pKind.x). */
+
 export const PARTICLE_KIND = Object.freeze({
-  spark: 0, blood: 1, muzzle: 2, smoke: 3, gold: 4, shard: 5, confetti: 6, dust: 7, flame: 8, splash: 9, coinSparkle: 10,
+spark: 0, blood: 1, muzzle: 2, smoke: 3, gold: 4, shard: 5, confetti: 6, dust: 7, flame: 8, splash: 9, coinSparkle: 10,
 });
-/** Additive (true) vs normal (false) mesh per kind index (ARCH §6.12 split; dust rides the normal mesh). */
-// Confetti (6) rides the NORMAL mesh (VIS-6): 200 additive HDR flakes under the boss-death bloom pulse whited out
-// the screen; as tone-mapped paper (bright ≤ 0.8 below) it reads as confetti and leaves the collapsing rig visible.
+
+
+
 export const PARTICLE_ADDITIVE = Object.freeze([true, false, true, false, true, false, false, false, true, false, true]);
-/** Decal kinds (iDecal.x). Round 7: 5 swipe = the brute's own frontal telegraph arc (JUICE.telegraph). */
+
 export const DECAL_KIND = Object.freeze({ ring: 0, arc: 1, lane: 2, splat: 3, xband: 4, swipe: 5 });
-/** Attribute names and item sizes (fx.js builds the InstancedBufferAttributes from these). */
+
 export const PARTICLE_ATTRS = Object.freeze({ p0: 3, v0: 3, pLife: 4, pKind: 4 });
 export const DECAL_ATTRS = Object.freeze({ iDecal: 4, iDecalB: 4 });
 
-// Stripe extents along +z relative to the decal origin (m). Lane: from 2 m behind the gate to the squad
-// region (|WORLD.laneDecalZ| + 4 m), so the stripe always reaches under the squad while the gate approaches
-// from z = laneDecalZ; x-band (Juggernaut car): centred on the formation centre, longer toward the boss.
-const DECAL_LANE_Z = [-2, -WORLD.laneDecalZ + 4];   // DATA-MISSING: JUICE.decals.laneZ (stripe extent behind / ahead of the origin, m)
-const DECAL_BAND_Z = [-10, 6];                      // DATA-MISSING: JUICE.decals.bandZ (x-band extent around the origin, m)
-const DECAL_Y = 0.03;                               // DATA-MISSING: JUICE.decals.y (lift above the road plane, m)
-const DECAL_GAIN = 1.5;                             // DATA-MISSING: JUICE.decals.hdrGain (additive HDR gain so telegraphs bloom)
-// Round 7 (r7 brute look): the brute's swipe arc in unit-disc terms — inner edge (fraction of the outer radius = the quad's half
-// size, JUICE.telegraph.bruteReachM) and half-angle (rad) around the +z direction (toward the squad)
+
+
+
+const DECAL_LANE_Z = [-2, -WORLD.laneDecalZ + 4];
+const DECAL_BAND_Z = [-10, 6];
+const DECAL_Y = 0.03;
+const DECAL_GAIN = 1.5;
+
+
 const SWIPE_INNER = JUICE.telegraph.bruteInnerM / JUICE.telegraph.bruteReachM;
 const SWIPE_HALF_RAD = JUICE.telegraph.bruteArcHalfDeg * Math.PI / 180;
 
-// ---------------------------------------------------------------------------------------------------
-// GLSL
-// ---------------------------------------------------------------------------------------------------
-const FOG_DECL = /* glsl */`
+
+
+
+const FOG_DECL = `
   uniform vec3 fogColor; uniform float fogNear; uniform float fogFar; uniform float fogDensity;
   float grFogFactor(float depth) {
     #ifdef FOG_EXP2
@@ -139,7 +139,7 @@ const FOG_DECL = /* glsl */`
   }
 `;
 
-const PARTICLE_VERT = /* glsl */`
+const PARTICLE_VERT = `
   attribute vec3 p0;
   attribute vec3 v0;
   attribute vec4 pLife;      // birth, life, size, colorIdx
@@ -229,7 +229,7 @@ const PARTICLE_VERT = /* glsl */`
   }
 `;
 
-const PARTICLE_FRAG = /* glsl */`
+const PARTICLE_FRAG = `
   uniform sampler2D uMap;      // textures.particle (soft disc in alpha)
   uniform sampler2D uSmoke;    // textures.smoke (soft blob × noise in alpha)
   uniform vec2 uHasMaps;       // (particle map present, smoke map present)
@@ -274,7 +274,7 @@ const PARTICLE_FRAG = /* glsl */`
   }
 `;
 
-const DECAL_VERT = /* glsl */`
+const DECAL_VERT = `
   attribute vec4 iDecal;       // kind, progress, size, colorIdx
   attribute vec4 iDecalB;      // fade, age, seed, -
   uniform vec3 uColors[${NFX}];
@@ -321,7 +321,7 @@ const DECAL_VERT = /* glsl */`
   }
 `;
 
-const DECAL_FRAG = /* glsl */`
+const DECAL_FRAG = `
   uniform float uTime;
   uniform float uGain;
   uniform vec3 uHazard;        // round 7: PALETTE.fx.hazard (linear) — the acid mark's orange-red rim dashes
@@ -436,114 +436,114 @@ const DECAL_FRAG = /* glsl */`
   }
 `;
 
-// ---------------------------------------------------------------------------------------------------
-// Construction helpers (construction time only)
-// ---------------------------------------------------------------------------------------------------
+
+
+
 const _c = new Color();
 
-/** FX_COLORS → linear Float32Array(NFX·3) for the `vec3 uColors[NFX]` uniform. */
+
 function linearColorTable() {
-  const out = new Float32Array(NFX * 3);
-  for (let i = 0; i < NFX; i++) {
-    _c.setHex(FX_COLORS[i]);
-    out[i * 3] = _c.r; out[i * 3 + 1] = _c.g; out[i * 3 + 2] = _c.b;
-  }
-  return out;
+const out = new Float32Array(NFX * 3);
+for (let i = 0; i < NFX; i++) {
+_c.setHex(FX_COLORS[i]);
+out[i * 3] = _c.r; out[i * 3 + 1] = _c.g; out[i * 3 + 2] = _c.b;
+}
+return out;
 }
 
-/** The shared uTime uniform object (=== ctx.render.uniforms.uTime), or a private one in a stub harness. */
+
 function sharedTime(ctx) {
-  const r = ctx && ctx.render;
-  if (r && r.uniforms && r.uniforms.uTime) return r.uniforms.uTime;
-  return { value: 0 };
+const r = ctx && ctx.render;
+if (r && r.uniforms && r.uniforms.uTime) return r.uniforms.uTime;
+return { value: 0 };
 }
 
-/** Linear fog uniforms (refreshed by three when material.fog is true and the scene has fog). */
+
 function fogUniforms() {
-  return {
-    fogColor: { value: new Color(PALETTE.fog) },
-    fogNear: { value: WORLD.fog.near },
-    fogFar: { value: WORLD.fog.far },
-    fogDensity: { value: 0.00025 },   // only read under FOG_EXP2 (the game uses linear Fog)
-  };
+return {
+fogColor: { value: new Color(PALETTE.fog) },
+fogNear: { value: WORLD.fog.near },
+fogFar: { value: WORLD.fog.far },
+fogDensity: { value: 0.00025 },
+};
 }
 
-// ---------------------------------------------------------------------------------------------------
-// Factories
-// ---------------------------------------------------------------------------------------------------
 
-/**
- * GPU particle material (see the header for the attribute contract).
- * @param {object} ctx   game context (reads ctx.render.uniforms.uTime, ctx.render.textures.particle / smoke)
- * @param {'add'|'additive'|'norm'|'normal'} [variant='add']
- * @returns {ShaderMaterial}
- */
+
+
+
+
+
+
+
+
+
 export function makeParticleMaterial(ctx, variant) {
-  const additive = !(variant === 'norm' || variant === 'normal');
-  const tex = ctx && ctx.render && ctx.render.textures ? ctx.render.textures : null;
-  const map = tex && tex.particle ? tex.particle : null;
-  const smoke = tex && tex.smoke ? tex.smoke : null;
-  const uniforms = Object.assign(fogUniforms(), {
-    uColors: { value: linearColorTable() },
-    uHasMaps: { value: [map ? 1 : 0, smoke ? 1 : 0] },
-  });
-  // shared objects assigned after construction of the plain values so nothing is deep-cloned
-  uniforms.uTime = sharedTime(ctx);
-  uniforms.uMap = { value: map };
-  uniforms.uSmoke = { value: smoke };
-  const m = new ShaderMaterial({
-    name: additive ? 'gr.fx.particles.add' : 'gr.fx.particles.norm',
-    vertexShader: PARTICLE_VERT,
-    fragmentShader: PARTICLE_FRAG,
-    uniforms,
-    defines: additive ? { GR_ADDITIVE: 1 } : {},
-    transparent: true,
-    depthWrite: false,
-    depthTest: true,
-    blending: additive ? AdditiveBlending : NormalBlending,
-    side: DoubleSide,
-    // camera-facing quads: one pass (three's DoubleSide + transparent two-pass path re-resolves the program twice a frame, QA FX-2)
-    forceSinglePass: true,
-    fog: true,
-    // additive colours are linear HDR (bloom on High/Medium, clip on Low like every HDR material, ARCH §9.4);
-    // the normal variant (blood, smoke, dust …) goes through the scene's ACES like lit surfaces
-    toneMapped: !additive,
-  });
-  return m;
+const additive = !(variant === 'norm' || variant === 'normal');
+const tex = ctx && ctx.render && ctx.render.textures ? ctx.render.textures : null;
+const map = tex && tex.particle ? tex.particle : null;
+const smoke = tex && tex.smoke ? tex.smoke : null;
+const uniforms = Object.assign(fogUniforms(), {
+uColors: { value: linearColorTable() },
+uHasMaps: { value: [map ? 1 : 0, smoke ? 1 : 0] },
+});
+
+uniforms.uTime = sharedTime(ctx);
+uniforms.uMap = { value: map };
+uniforms.uSmoke = { value: smoke };
+const m = new ShaderMaterial({
+name: additive ? 'gr.fx.particles.add' : 'gr.fx.particles.norm',
+vertexShader: PARTICLE_VERT,
+fragmentShader: PARTICLE_FRAG,
+uniforms,
+defines: additive ? { GR_ADDITIVE: 1 } : {},
+transparent: true,
+depthWrite: false,
+depthTest: true,
+blending: additive ? AdditiveBlending : NormalBlending,
+side: DoubleSide,
+
+forceSinglePass: true,
+fog: true,
+
+
+toneMapped: !additive,
+});
+return m;
 }
 
-/**
- * Instanced ground-decal material (see the header for the attribute contract).
- * @param {object} ctx game context (reads ctx.render.uniforms.uTime)
- * @returns {ShaderMaterial}
- */
+
+
+
+
+
 export function makeDecalMaterial(ctx) {
-  const uniforms = Object.assign(fogUniforms(), {
-    uColors: { value: linearColorTable() },
-    uLaneZ: { value: [DECAL_LANE_Z[0], DECAL_LANE_Z[1]] },
-    uBandZ: { value: [DECAL_BAND_Z[0], DECAL_BAND_Z[1]] },
-    uLift: { value: DECAL_Y },
-    uGain: { value: DECAL_GAIN },
-    uHazard: { value: new Color(PALETTE.fx.hazard) },          // Color(hex) = linear working space (like uColors)
-    uSwipe: { value: [SWIPE_INNER, SWIPE_HALF_RAD] },
-  });
-  uniforms.uTime = sharedTime(ctx);
-  const m = new ShaderMaterial({
-    name: 'gr.fx.decals',
-    vertexShader: DECAL_VERT,
-    fragmentShader: DECAL_FRAG,
-    uniforms,
-    transparent: true,
-    depthWrite: false,
-    depthTest: true,
-    blending: AdditiveBlending,
-    side: DoubleSide,
-    forceSinglePass: true,   // flat ground quads: one pass, no back/front double draw (QA FX-2)
-    fog: true,
-    toneMapped: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
-  });
-  return m;
+const uniforms = Object.assign(fogUniforms(), {
+uColors: { value: linearColorTable() },
+uLaneZ: { value: [DECAL_LANE_Z[0], DECAL_LANE_Z[1]] },
+uBandZ: { value: [DECAL_BAND_Z[0], DECAL_BAND_Z[1]] },
+uLift: { value: DECAL_Y },
+uGain: { value: DECAL_GAIN },
+uHazard: { value: new Color(PALETTE.fx.hazard) },
+uSwipe: { value: [SWIPE_INNER, SWIPE_HALF_RAD] },
+});
+uniforms.uTime = sharedTime(ctx);
+const m = new ShaderMaterial({
+name: 'gr.fx.decals',
+vertexShader: DECAL_VERT,
+fragmentShader: DECAL_FRAG,
+uniforms,
+transparent: true,
+depthWrite: false,
+depthTest: true,
+blending: AdditiveBlending,
+side: DoubleSide,
+forceSinglePass: true,
+fog: true,
+toneMapped: false,
+polygonOffset: true,
+polygonOffsetFactor: -2,
+polygonOffsetUnits: -2,
+});
+return m;
 }

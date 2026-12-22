@@ -21,7 +21,7 @@
  *     above it); the non-interactive tutorial hint pill is exempt (round-2 QA UI-18, GDD §14).
  *   • Steady-state HUD updates are compositor-only (round-2 QA UI-22): the progress fill, marker and boss fill move
  *     with transforms, looping decorations animate transform / opacity on promoted layers, HUD blocks are
- *     layout-contained; first-use surfaces are laid out and painted behind #scr-boot by ui.prewarm() (UI-19).
+ *     layout-contained; first-use surfaces are laid out and painted once behind the title by ui.prewarm()'s queue (UI-19).
  */
 
 /* =============================================================================================
@@ -3756,8 +3756,9 @@ html.left-handed #hud.fire-on.action-on { --hint-l: calc(var(--mirror-l) + var(-
   #complete-kicker:not([hidden]) ~ #complete-title { margin-top: var(--fs-h3); }
 }
 #complete-line { margin-top: calc(-4 * var(--u)); color: #FFFFFF; font-variant-numeric: tabular-nums; }
-/* 1.7: the escort line ("Delivered 10 of 20 — lost 10", about 12.3 em) stays one line on a portrait phone, Large text too */
-@media (orientation: portrait) { #complete-line.long { font-size: min(var(--fs-h2), 7.4vw); } }
+/* 1.7: the escort line ("Delivered 10 of 20 — lost 10", about 12.3 em) stays one line on a portrait phone, Large text too;
+   1.7.1: without the web font too (Arial Black, its usual stand-in, is a quarter wider; Impact and the condensed sans are not) */
+@media (orientation: portrait) { #complete-line.long { font-size: min(var(--fs-h2), 7.4vw); font-family: "Lilita One", Impact, sans-serif-condensed, sans-serif; } }
 /* the separator of a list that may wrap (_fillParts): a plain space drawn as a dot; ending a line it collapses, and the dot with it */
 .part-gap {
   word-spacing: 0.62em;
@@ -3891,16 +3892,18 @@ html.reduced-motion #btn-fire.ready::after { animation: none; opacity: 0.7; tran
   #btn-play::after, #hint-hand::after, .tile.current::after { display: none; }
 }
 
-/* UI-19 boot prewarm: ui.prewarm() adds .prewarm to first-use surfaces behind #scr-boot (z 50) so their first layout /
-   paint / raster happens during boot — round 3: one surface per frame, each displayed for 3 frames, so no boot frame
-   lays out and rasters all of them at once. Their `hidden` attributes are untouched; these rules out-rank
+/* UI-19 prewarm: ui.prewarm()'s queue adds .prewarm to a first-use surface for 3 frames, so its first layout / paint / raster
+   happens before a player meets it. 1.7.1 (P2): over the live title and menus, so an opacity that cannot move a pixel by more
+   than 1/255 (Skia still draws it: an alpha that rounds to 0 is skipped, 0.003 does not) and no taps, on the surface or on
+   anything in it (ui sets `inert` too). Their `hidden` attributes are untouched; these rules out-rank
    `[hidden] { display: none !important }` by specificity. */
 .screen.prewarm[hidden] { display: flex !important; }
 #hud.prewarm[hidden], #bossbar.prewarm[hidden], #letterbox.prewarm[hidden], #letterbox-bottom.prewarm[hidden] { display: block !important; }
 #hint.prewarm[hidden], #namecard.prewarm[hidden], #district-banner.prewarm[hidden], #newcard.prewarm[hidden] { display: flex !important; }
 #shield.prewarm[hidden], #powerups > .pu.prewarm[hidden] { display: inline-flex !important; }
 #btn-fire.prewarm[hidden] { display: block !important; }
-.screen.prewarm { opacity: 0.01 !important; visibility: visible !important; pointer-events: none !important; }
+.screen.prewarm { opacity: 0.003 !important; visibility: visible !important; animation: none !important; }
+.prewarm, .prewarm * { pointer-events: none !important; }
 
 /* short viewports (landscape phones, small artifact panes): tighter title stack */
 @media (max-height: 640px) {

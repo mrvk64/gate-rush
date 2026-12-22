@@ -811,6 +811,7 @@ export class LevelRunner {
    */
   start(level, seed) {
     this._cancelRequest();                                // round 5: a direct start wins over a pending menu request
+    this._dropPrewarm();
     this._commitPending();                                // QA LVL-19: a won / lost run left during its theatre
     level = Math.max(1, Math.floor(Number(level) || 1));
     const type = this._typeOf(level);                     // r8 (P1T)
@@ -844,10 +845,22 @@ export class LevelRunner {
     const scripted = this._hasScript(L, key, type);
     if (scripted && this._partsReady(type)) { this.start(L, s); return true; }
     if (!scripted) this._jobFor(key, L, s, type.base, true);   // keeps a partial idle generation's attempts
+    return this._request(L, s, type, key);
+  }
+
+  /** 1.7.1 (P2): the menus' ENDLESS: startEndless(seed) at once (true), or like requestStart once its parts are ready (false). */
+  requestEndless(seed) {
+    this._cancelRequest();
+    if (this._partsReady(STANDARD_TYPE)) { this.startEndless(seed); return true; }
+    return this._request(0, seed, STANDARD_TYPE, '');
+  }
+
+  /** Opens a menu request (L 0: an endless run, which has no script to wait for). */
+  _request(L, seed, type, key) {
     this._reqOn = true;
     this._reqKey = key;
     this._reqLevel = L;
-    this._reqSeed = s;
+    this._reqSeed = seed;
     this._reqType = type;
     this._reqTries = 0;
     this._reqState = this.ctx.state ? this.ctx.state.current : '';
@@ -856,6 +869,15 @@ export class LevelRunner {
     this._scheduleRequest();
     return false;
   }
+
+  /** The request's wait is over: its run. */
+  _startRequested() {
+    this._reqOn = false;
+    if (this._reqLevel > 0) this.start(this._reqLevel, this._reqSeed); else this.startEndless(this._reqSeed);
+  }
+
+  /** 1.7.1 (P2): a direct start ends ui's pre-paint queue first (its samples must be gone before the run writes the HUD). */
+  _dropPrewarm() { const u = this.ctx.ui; if (u && u.runReady === false) u.dropPrewarm(); }
 
   /** r8 (P1T): level L's type (?type= only with ?debug=1). */
   _typeOf(L) {
@@ -942,10 +964,12 @@ export class LevelRunner {
     tick();
   }
 
-  /** r8 (D8): `type`'s programs (render's night variant, PREP_OF's systems) are compiled; `parts` gets the prepare() of the rest. */
+  /** r8 (D8): `type`'s programs (render's night variant, PREP_OF's systems) are compiled, and (1.7.1, P2) ui has pre-painted what a
+   *  run shows; `parts` gets the prepare() of the rest. */
   _partsReady(type, parts) {
-    const ctx = this.ctx, r = ctx.render;
+    const ctx = this.ctx, r = ctx.render, u = ctx.ui;
     let ok = true;
+    if (u && u.runReady === false) { ok = false; if (parts) parts.push(u.prepareRun()); }
     if (r && typeof r.programsReady === 'function') {
       const v = typeof r.variantForLevel === 'function' ? r.variantForLevel(type.night) : type.night;
       if (!r.programsReady(v)) { ok = false; if (parts && typeof r.preparePrograms === 'function') parts.push(r.preparePrograms(v)); }
@@ -966,7 +990,7 @@ export class LevelRunner {
   /** Round 5 integration: restart() for the menus (RETRY / REPLAY / RESTART) through requestStart — the same level and seed
    *  rule (a RETRY after a failure rerolls the seed, round-3 QA LVL-21), without a synchronous generation. */
   requestRestart() {
-    if (this._endless) { this.startEndless(this._seed); return true; }
+    if (this._endless) return this.requestEndless(this._seed);
     return this.requestStart(this._level, this._fails(this._level) ? undefined : this._seed);
   }
 
@@ -983,7 +1007,7 @@ export class LevelRunner {
     const timer = !!(g && typeof g.setTimeout === 'function');
     if (raf && (hidden || !timer)) { this._reqRaf = true; this._reqHandle = g.requestAnimationFrame(this._reqTick); }
     else if (timer) { this._reqRaf = false; this._reqHandle = g.setTimeout(this._reqTick, 0); }
-    else { this._reqOn = false; this.start(this._reqLevel, this._reqSeed); }   // no scheduler (node harness): synchronous
+    else this._startRequested();                          // no scheduler (node harness): synchronous
   }
 
   _cancelRequest() {
@@ -1011,7 +1035,7 @@ export class LevelRunner {
     if (hidden && typeof globalThis !== 'undefined' && typeof globalThis.requestAnimationFrame === 'function') { this._scheduleRequest(true); return; }
     const key = this._reqKey;
     const t0 = perfNow();
-    let ready = this._hasScript(this._reqLevel, key, this._reqType);
+    let ready = this._reqLevel === 0 || this._hasScript(this._reqLevel, key, this._reqType);
     let stepMs = 0;                                       // r8v2: the predicted step cost
     while (!ready) {
       const job = this._prefetchQueue.length > 0 ? this._prefetchQueue[0] : null;
@@ -1035,8 +1059,7 @@ export class LevelRunner {
       this._scheduleRequest();
       return;
     }
-    this._reqOn = false;
-    this.start(this._reqLevel, this._reqSeed);
+    this._startRequested();
   }
 
   // -------------------------------------------------------------------------------------------
@@ -1185,6 +1208,7 @@ export class LevelRunner {
   /** Endless run: the same list with the endless pseudo-script seeded from generateChunk(1, seed, 0). */
   startEndless(seed) {
     this._cancelRequest();                                // round 5: a pending menu start is dropped
+    this._dropPrewarm();
     this._commitPending();                                // QA LVL-19
     const cfg = this.ctx.config;
     let runSeed;

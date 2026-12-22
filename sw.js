@@ -7,11 +7,14 @@
 // cache). A release reaches players like this:
 //
 //   • install   the new worker (new VERSION) pre-caches the WHOLE PRECACHE list into its own cache with
-//               cache: 'reload' (bypassing the HTTP cache). Every file is mandatory: one failed file fails the install,
-//               the old worker keeps serving the old build intact and the browser retries at its next update check.
-//               It does NOT skipWaiting: it waits while any page of the old build is open. The CDN cache (three.js
-//               r170, the Google Fonts CSS and font files) copies the previous version's entries forward and fetches
-//               only what is missing (best effort), so the new worker is offline-ready the moment it takes over.
+//               cache: 'no-cache' (1.7.1; 'reload' before): a conditional request, so a file the page has just loaded is
+//               not downloaded again (304, no body), and never a stale one (the host's ETags change with every deploy).
+//               The CDN cache (three.js r170, the Google Fonts CSS and font files) copies the previous version's entries
+//               that this build still uses and fetches only what is missing. Every game file and every library file is
+//               mandatory (the library since 1.7.1; the fonts are best effort): one failed file fails the install, the
+//               old worker keeps serving the old build intact and the browser retries at its next update check. So a new
+//               worker is offline-ready the moment it takes over. It does NOT skipWaiting: it waits while any page of
+//               the old build is open.
 //   • takeover  (a) the next launch after every old page closed — the browser activates the waiting worker before it
 //               serves the new navigation; or (b) the title's "Update — tap to reload" pill (js/ui.js): the page
 //               posts { type: 'SKIP_WAITING' }, this worker activates and claims the page, and the page reloads on
@@ -52,9 +55,11 @@
 //            chase SURGE! pill; 31 modules). v10 shipped in the 1.5.0 dist/.
 //   v11 → v12: release 1.7.0 (round 11: the BOSS TOLL, two toll gate pairs before the boss on RUN / NIGHT levels from L16;
 //            31 modules). v11 shipped in the 1.6.0 dist/.
+//   v12 → v13: release 1.7.1 (round 12: files without comments, the smaller three.js build, an install that downloads nothing
+//            twice; 31 modules). v12 shipped in the 1.7.0 dist/.
 'use strict';
 
-const VERSION = 'v12';
+const VERSION = 'v13';
 const APP_CACHE = 'gaterush-' + VERSION;          // §15.4 cache names gaterush-<VERSION> / gaterush-cdn-<VERSION>
 const CDN_CACHE = 'gaterush-cdn-' + VERSION;
 const CACHE_PREFIX = 'gaterush-';
@@ -102,12 +107,12 @@ const PRECACHE = [
   './js/night.js',
 ];
 
-// The three.js r170 files the game imports through the import map (three + the addons and their own
-// relative imports). Warmed into the CDN cache at install so a second launch works fully offline even
-// if the first one was interrupted; failures are ignored (the runtime stale-while-revalidate covers them).
+// The three.js r170 files the game imports through the import map (three + the addons and their own relative imports;
+// tools/build-artifact.js checks that index.html names the same ones) and the fonts stylesheet. Stored in the CDN cache at
+// install: the library files are mandatory, the stylesheet is best effort.
 const THREE_ROOT = 'https://cdn.jsdelivr.net/npm/three@0.170.0/';
 const CDN_PRECACHE = [
-  THREE_ROOT + 'build/three.module.js',
+  THREE_ROOT + 'build/three.module.min.js',
   THREE_ROOT + 'examples/jsm/postprocessing/EffectComposer.js',
   THREE_ROOT + 'examples/jsm/postprocessing/RenderPass.js',
   THREE_ROOT + 'examples/jsm/postprocessing/UnrealBloomPass.js',
@@ -122,8 +127,13 @@ const CDN_PRECACHE = [
   'https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap',
 ];
 
+const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 // Hosts served stale-while-revalidate (§15.4).
-const SWR_HOSTS = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
+const SWR_HOSTS = ['cdn.jsdelivr.net'].concat(FONT_HOSTS);
+
+const isLibrary = (url) => url.indexOf(THREE_ROOT) === 0;
+/** A CDN entry this build uses: its own list, or a font file (the fonts stylesheet names those). */
+const usesCdn = (url) => CDN_PRECACHE.indexOf(url) !== -1 || FONT_HOSTS.indexOf(new URL(url).hostname) !== -1;
 
 // Absolute URLs of the precached files (origin + pathname), resolved against this worker's location (= the scope).
 const PRECACHE_URLS = new Set();
@@ -139,56 +149,61 @@ const NAV_MATCH_OPTS = { ignoreSearch: true, ignoreVary: true };
 // install
 // ---------------------------------------------------------------------------------------------
 
-/**
- * Adds one URL to a cache, bypassing the HTTP cache so a release never pre-caches a stale file.
- * Resolves to true on success; never rejects.
- */
+/** Fetches one URL into a cache. Resolves to true once it is stored, to false on any failure; never rejects. */
 function addOne(cache, url, init) {
   let request;
   try { request = new Request(url, init); } catch (_) { return Promise.resolve(false); }
   return fetch(request)
     .then((response) => {
-      // opaque responses (status 0) are acceptable for cross-origin warm-up only
+      // opaque responses (status 0) are acceptable for cross-origin warm-up only (the library is fetched with cors: never opaque)
       if (!response || (!response.ok && response.type !== 'opaque')) return false;
       return cache.put(url, response).then(() => true);
     })
     .catch(() => false);
 }
 
-self.addEventListener('install', (event) => {
-  event.waitUntil((async () => {
-    const app = await caches.open(APP_CACHE);
-    const results = await Promise.all(PRECACHE.map((url) => addOne(app, url, { cache: 'reload' })));
-    // the build is one set: a worker that could not store every file must not take over (the old one keeps serving its
-    // complete build; the browser retries the install at its next update check)
-    const failed = [];
-    for (let i = 0; i < results.length; i++) if (!results[i]) failed.push(PRECACHE[i]);
-    if (failed.length) {
-      try { await caches.delete(APP_CACHE); } catch (_) { /* ignore */ }
-      throw new Error('gate-rush sw: precache incomplete (' + failed.join(', ') + ')');
-    }
+/**
+ * Fills the CDN cache and resolves to the library files that could not be stored. The previous version's entries that this
+ * build still uses are carried forward (three is pinned to one release and the fonts are immutable URLs), so the install does
+ * not wait on the network for files the player already has (activate deletes the old CDN cache). The rest is fetched.
+ */
+async function storeCdn(cdn) {
+  const have = new Set();
+  const keys = await caches.keys();
+  for (let k = 0; k < keys.length; k++) {
+    if (keys[k] === CDN_CACHE || keys[k].indexOf(CACHE_PREFIX + 'cdn-') !== 0) continue;
     try {
-      const cdn = await caches.open(CDN_CACHE);
-      // carry the previous version's CDN entries forward (three is pinned to one release and the fonts are immutable
-      // URLs): the new worker is offline-ready the moment it takes over (activate deletes the old CDN cache), and the
-      // install does not wait on jsdelivr for files the player already has
-      const have = new Set();
-      const keys = await caches.keys();
-      for (let k = 0; k < keys.length; k++) {
-        if (keys[k] === CDN_CACHE || keys[k].indexOf(CACHE_PREFIX + 'cdn-') !== 0) continue;
-        const old = await caches.open(keys[k]);
-        const reqs = await old.keys();
-        for (let i = 0; i < reqs.length; i++) {
-          if (have.has(reqs[i].url)) continue;
-          const hit = await old.match(reqs[i]);
-          if (hit) { await cdn.put(reqs[i], hit); have.add(reqs[i].url); }
-        }
+      const old = await caches.open(keys[k]);
+      const reqs = await old.keys();
+      for (let i = 0; i < reqs.length; i++) {
+        const url = reqs[i].url;
+        if (have.has(url) || !usesCdn(url)) continue;
+        const hit = await old.match(reqs[i]);
+        if (hit && (hit.ok || !isLibrary(url))) { await cdn.put(reqs[i], hit); have.add(url); }
       }
-      const missing = CDN_PRECACHE.filter((url) => !have.has(url));
-      await Promise.all(missing.map((url) => addOne(cdn, url, { mode: 'cors', credentials: 'omit' })));
-    } catch (_) { /* warm-up is best effort */ }
-    // no skipWaiting(): a waiting worker takes over at the next launch, or when the page asks (SKIP_WAITING)
-  })());
+    } catch (_) { /* an unreadable old cache: what is missing comes from the network */ }
+  }
+  const missing = CDN_PRECACHE.filter((url) => !have.has(url));
+  const stored = await Promise.all(missing.map((url) => addOne(cdn, url, { mode: 'cors', credentials: 'omit' })));
+  return missing.filter((url, i) => !stored[i] && isLibrary(url));
+}
+
+async function storeBuild() {
+  const app = await caches.open(APP_CACHE);
+  const stored = await Promise.all(PRECACHE.map((url) => addOne(app, url, { cache: 'no-cache' })));
+  let failed = PRECACHE.filter((url, i) => !stored[i]);
+  if (!failed.length) failed = await storeCdn(await caches.open(CDN_CACHE));
+  if (failed.length) throw new Error('gate-rush sw: precache incomplete (' + failed.join(', ') + ')');
+}
+
+self.addEventListener('install', (event) => {
+  // the build is one set: a worker that could not store every game and library file must not take over (the old one keeps
+  // serving its complete build; the browser retries the install at its next update check)
+  event.waitUntil(storeBuild().catch(async (err) => {
+    try { await Promise.all([caches.delete(APP_CACHE), caches.delete(CDN_CACHE)]); } catch (_) { /* ignore */ }
+    throw err;
+  }));
+  // no skipWaiting(): a waiting worker takes over at the next launch, or when the page asks (SKIP_WAITING)
 });
 
 // Build identity (r5b). The page asks a waiting worker (and its own controller at boot) which build it holds:

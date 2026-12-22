@@ -12,7 +12,8 @@
 //
 // Also parses sw.js's PRECACHE list and fails if any js/*.js file is missing
 // from it (§15.4), and (1.4.0) fails if index.html's modulepreload list misses one (both shells preload the
-// whole module graph; a stale preload only warns). Zero dependencies, node ≥ 18.
+// whole module graph; a stale preload only warns). 1.7.1: fails too when index.html and sw.js's CDN_PRECACHE
+// name different library files. Zero dependencies, node ≥ 18.
 //
 // Usage: node tools/build-artifact.js [--in index.html] [--out artifact.html]
 //                                     [--sw sw.js] [--js js] [--no-sw-check] [--quiet]
@@ -240,6 +241,23 @@ function checkModulePreloads(preloads, opts) {
   if (!opts.quiet) process.stdout.write(`build-artifact: modulepreload covers all ${jsFiles.length} files in ${jsDirName}/\n`);
 }
 
+/**
+ * 1.7.1: index.html (import map, modulepreload) and sw.js's CDN_PRECACHE name the same library files. The worker stores exactly
+ * its list, and its install fails without one of them: a file only the page names would be missing offline.
+ */
+function checkLibrary(html, opts) {
+  if (!opts.swCheck) return;
+  const sw = fs.readFileSync(opts.sw, 'utf8');
+  const root = (/\bTHREE_ROOT\s*=\s*'([^']+)'/.exec(sw) || [])[1];
+  const stored = new Set([...sw.matchAll(/\bTHREE_ROOT\s*\+\s*'([^']+)'/g)].map((m) => root + m[1]));
+  const loaded = new Set(html.match(/https:\/\/cdn\.jsdelivr\.net\/[^"'\s]+\.js/g) || []);
+  const pageOnly = [...loaded].filter((u) => !stored.has(u)), workerOnly = [...stored].filter((u) => !loaded.has(u));
+  if (pageOnly.length || workerOnly.length) {
+    fail(`index.html and sw.js CDN_PRECACHE name different library files (page only: ${pageOnly.join(', ') || 'none'}; worker only: ${workerOnly.join(', ') || 'none'})`);
+  }
+  if (!opts.quiet) process.stdout.write(`build-artifact: sw.js stores the ${stored.size} library files index.html loads\n`);
+}
+
 // ---------------------------------------------------------------------------
 // Output sanity (the artifact shell is injected into a host skeleton)
 // ---------------------------------------------------------------------------
@@ -315,6 +333,7 @@ function main() {
 
   checkServiceWorker(opts);
   checkModulePreloads(preloads, opts);
+  checkLibrary(html, opts);
 
   fs.writeFileSync(opts.out, out, 'utf8');
   if (!opts.quiet) {

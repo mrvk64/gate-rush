@@ -3017,6 +3017,7 @@ export const HARD_TEXT = deepFreeze({
     hard: {
       pay: (k, x) => `${k}${ESC_NB}· PAY${ESC_NB}×${x.toFixed(2)}`, newMark: `${ESC_NB}· NEW${ESC_NB}MARK`, chip: (p) => `HARD +${p}%`, thick: (p) => `Zombies ${p} % tougher`, glass: (b) => b === 'chase' ? `Claws bite ${HARD.claw}× harder` : b === 'escort' ? `Grabs fill ${HARD.ring}× faster` : `Hazards hit ${HARD.kill}× harder`,
       shop: `Rank 10 is the standard from L${HARD.unlock}. HARD levels leave a mark and pay more.`,
+      tight: `+ gates fill to ${HARD.fill}× (not ${GATE_RULES.plus.capMult}×)`, fuse: `Boss enrages ${HARD.fuseS} s sooner`, view: (n, k) => `HARD ${n} · IRON ${k}`,   // 1.7.1
     },
   },
 });

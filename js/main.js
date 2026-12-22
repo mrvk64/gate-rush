@@ -28,20 +28,20 @@ import { ChaseSystem } from './chase.js';
 import { EscortSystem } from './escort.js';     // 1.5.0 (P3)
 import { LevelRunner } from './level.js';
 
-const VERSION = '1.7.0';            // ARCHITECTURE §3 ctx.version (= package.json version; round-11 release 1.7.0, sw.js v12)
+const VERSION = '1.7.1';            // ARCHITECTURE §3 ctx.version (= package.json version; round-12 release 1.7.1, sw.js v13)
 const RNG_BOOT_SEED = 1;            // §4.1 step 1: boot RNG for the title idle scene
 const RNG_FX_FORK = 7;              // §3: ctx.rngFx = ctx.rng.fork(7) — cosmetics never perturb gameplay
 const MAX_LEVEL_PARAM = 999;        // ?level= sanity cap (the campaign loops beyond LEVELS.count, §6.16)
 
 // Boot-bar progress ranges (fractions of the whole boot, §4.1 "steps 5–11 call ui.setBootProgress").
 // CORE-9 / round-3 boot polish: weighted by each step's measured share of the boot (first bar → title) at 4× CPU
-// throttling, 390 × 844 @ 2.75 (docs/build/r3-boot-polish.md): render.init (textures, materials, environment) ≈ 17 %,
-// models ≈ 3.5 %, audio ≈ 3.5 %, engine < 1 %, the gameplay systems ≈ 12 %, the chunked shader warm-up (render.warmup,
-// VIS-2 / VIS-17) ≈ 29 %, the frame-by-frame UI first-raster prewarm (ui.prewarm, UI-19) ≈ 27 %, the first scene ≈ 4 %.
-// render.init / render.warmup / ui.prewarm report 0..1 from inside their step, so the bar moves with the work.
+// throttling. 1.7.1 (P2), title first: render.init (textures, materials, environment) ≈ 28 %, models ≈ 10 %, audio ≈ 4 %,
+// engine < 1 %, the gameplay systems ≈ 22 %, the chunked shader warm-up (render.warmup, VIS-2 / VIS-17) ≈ 30 %, the first scene
+// ≈ 6 %; [warmTo, prewarmTo] is for the starts that still pre-paint behind the boot screen (ui.prewarm, UI-19), the others
+// step over it. render.init / render.warmup / ui.prewarm report 0..1 from inside their step, so the bar moves with the work.
 const PROGRESS = Object.freeze({
-  uiReady: 0.04, renderFrom: 0.05, renderTo: 0.22, models: 0.255, audio: 0.29, engine: 0.30, systemsTo: 0.42,
-  warmFrom: 0.42, warmTo: 0.70, prewarmTo: 0.96, done: 1,
+  uiReady: 0.04, renderFrom: 0.05, renderTo: 0.30, models: 0.39, audio: 0.43, engine: 0.44, systemsTo: 0.63,
+  warmFrom: 0.63, warmTo: 0.90, prewarmTo: 0.98, done: 1,
 });
 // STRINGS.boot.steps indices (UI-29: one caption per real boot step, set by main through ui.setBootCaption; `ui` is
 // the round-3 caption of the UI prewarm — an older data.js without it keeps showing the shaders caption)
@@ -51,9 +51,8 @@ const WARMUP_TIMEOUT_MS = 8000;     // boot never waits longer than this on the 
 const WARMUP_TICK_MS = 100;         // boot-bar creep interval while the warm-up runs
 const WARMUP_CREEP = 0.15;          // fraction of the remaining creep range the bar advances per tick (asymptotic)
 const WARMUP_CREEP_AHEAD = 0.25;    // with render.warmup(onProgress) reporting, the creep stays within this share of the warm-up range above the last report
-// boot never waits longer than this on ui.prewarm() (UI-19); round 3: the prewarm paints one surface per frame now
-// (≈ 0.9 s unthrottled at DPR 2.75 — GPU raster bound —, ≈ 1.1 s at 4×), and ui holds the boot screen until it ends
-// even past this cap (hideBoot)
+// a boot that pre-paints behind the boot screen (step 9c) never waits longer than this on ui.prewarm() (UI-19); ui holds the boot
+// screen until it ends even past this cap (hideBoot)
 const PREWARM_TIMEOUT_MS = 5000;
 // step 9: before the next system's init, yield a frame once this slice has run this long since the last paint (CORE-9:
 // no frozen bar; round 3: one 60 Hz frame instead of 40 ms, so the boss rigs never share a frozen task with the systems
@@ -276,22 +275,12 @@ async function warmRender(render) {
 }
 
 /**
- * Boot step 9c (CORE-9 ↔ UI-19): ui.prewarm(onProgress) lays out and paints every first-use DOM surface behind the
- * boot screen, one surface per frame (round 3: all of them in one frame was a 0.5–0.6 s frozen bar at 4× CPU
- * throttling, plus a GPU raster burst of the same size); awaited (capped) so its frames happen under the bar, and its
- * 0..1 reports map onto [warmTo, prewarmTo].
+ * Boot step 9c (CORE-9 ↔ UI-19): ui.prewarm(all, onProgress) paints the first-use DOM surfaces (the run's, or all) behind the boot
+ * screen, one per frame; awaited (capped) so its frames happen under the bar, its 0..1 reports map onto [warmTo, prewarmTo].
  */
-async function prewarmUi(ui) {
-  if (!ui || typeof ui.prewarm !== 'function') return;
+async function prewarmUi(ui, all) {
   const span = PROGRESS.prewarmTo - PROGRESS.warmTo;
-  const onProgress = (t) => {
-    const u = Number.isFinite(t) ? Math.min(1, Math.max(0, t)) : 0;
-    progress(PROGRESS.warmTo + span * u);
-  };
-  let p = null;
-  try { p = ui.prewarm(onProgress); } catch (err) { warnOnce('boot.prewarm', 'ui prewarm failed: ' + errorMessage(err)); p = null; }
-  if (p && typeof p.then === 'function') await capped(p, PREWARM_TIMEOUT_MS, null);
-  progress(PROGRESS.prewarmTo);
+  await capped(ui.prewarm(all, (t) => progress(PROGRESS.warmTo + span * t)), PREWARM_TIMEOUT_MS, null);
 }
 
 /** The world state object (§3 ctx.world): created once here, fields overwritten in place by their owners. */
@@ -431,12 +420,17 @@ export async function boot() {
   await yieldFrame();
 
   // 9b. shader warm-up while the boot screen is still up, so the first frame after hideBoot stays short
+  // 9c. 1.7.1 (P2), title first: the first raster / layout of the first-use DOM surfaces (UI-19) runs behind the title (ui.update).
+  // Behind the boot screen only: all of it on a start that has no title and on software GL (a title frame takes 0.3–2 s there);
+  // the run's part on the first start ever, along with the warm-up, which mostly waits for the driver then: no shader is in the
+  // browser's cache yet, and each surface's first compile would freeze the title for up to 0.4 s
+  const all = ctx.config.endless || ctx.config.level !== null || ctx.quality.software;
+  const behind = all || ctx.save.fresh;
+  if (behind && !all) ctx.ui.prewarm();
   await warmRender(ctx.render);
   caption(STEP.ui);
   await yieldFrame();   // round 3: the warm-up's last draw (a rAF callback) and the prewarm's first surface never share a frame
-
-  // 9c. first raster / layout of every first-use DOM surface, still behind the boot screen (UI-19)
-  await prewarmUi(ctx.ui);
+  if (behind) await prewarmUi(ctx.ui, all);
 
   // 10. expose + first scene, still under the boot screen (round 3: the title idle setup / level start runs in a task
   // of its own — ≈ 0.2 s at 4× — instead of after hideBoot in the same frozen frame as the prewarm's end)

@@ -11,13 +11,18 @@
 //                                           log's newest row (the r8-140 head; every merge appends one); --allow <KB>
 //                                           (1 KB = 1000 B) then FAILs when js/ raw grew by more (D46 allowances).
 //                                           1.5.0: FAILs too when js/ is over JS_CAP (the owner's download caps).
+//                                           1.7.1: every figure is of the SHIPPED copies; the source size is printed beside.
 // Upload the dist/ folder to any static host with HTTPS (Netlify Drop, GitHub Pages, Cloudflare Pages, Vercel …).
+//
+// 1.7.1: dist/ ships js/*.js, css/*.css and sw.js without comments and indentation (the repo keeps the sources as they are).
+// tools/lib/strip.cjs, started here in its own node, writes the copies and proves each script is the same program with the same
+// line numbers; on any difference, or when this Node has no parser for the proof, the build stops before dist/ is touched.
 //
 // Round 5 (r5-ui-sw needsOtherGroup 4) — the release rule is enforced here: sw.js v4 serves every precached file
 // cache-first from its own `gaterush-<VERSION>` cache, so a release whose sw.js is byte-identical never reaches an
 // installed player, and a changed build under an UNCHANGED VERSION would install into the cache the running build still
-// serves from. dist/sw.js therefore ends with a `// build <sha-256>` stamp of every shipped file (sw.js without its stamp
-// included), and the build stops — before dist/ is touched — when the previous dist/sw.js has the same VERSION and a
+// serves from. dist/sw.js therefore ends with a `// build <sha-256>` stamp of every shipped file's bytes (sw.js without its
+// stamp included), and the build stops — before dist/ is touched — when the previous dist/sw.js has the same VERSION and a
 // different stamp: bump VERSION in sw.js (or delete dist/ when the previous build never shipped).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -28,12 +33,30 @@ import zlib from 'node:zlib';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
-/** 1.5.0 (owner default Q1, PLAN §3): the js/ download caps --lint enforces (1.4.0: 3,000,000 / 945,000, in the docs only). */
-const JS_CAP = { raw: 3220000, gzip: 1005000 };
+/** The js/ download caps --lint enforces: 1.7.1, on the shipped copies (1.5.0: 3,220,000 / 1,005,000, on the sources). */
+const JS_CAP = { raw: 2100000, gzip: 600000 };
+const VERSION_RE = /\bconst\s+VERSION\s*=\s*['"]([^'"]+)['"]/;   // js/main.js (the game version) and sw.js (the worker's)
+const gzip9 = (b) => zlib.gzipSync(b, { level: 9 }).length;
 
 if (process.argv.includes('--lint')) process.exit(lint());
 
-/** --lint: the PRECACHE / modulepreload lists against js/, and the js/ raw / gzip bytes. Returns the exit code. */
+/**
+ * The shipped text of source files (js/*.js, css/*.css, sw.js): { file: text }. Line 1 carries the notice, with the version of
+ * js/main.js. Ends the process when a copy cannot be proven the same program: nothing unproven is ever written.
+ */
+function shipped(files) {
+  const app = VERSION_RE.exec(fs.readFileSync(path.join(ROOT, 'js/main.js'), 'utf8'));
+  if (!app) { console.error("package: js/main.js has no line const VERSION = '…', which the notice of every shipped file names. dist/ is unchanged."); process.exit(1); }
+  const args = ['--expose-internals', path.join(ROOT, 'tools/lib/strip.cjs'), ROOT, `/* Gate Rush ${app[1]} (c) 2026 mrvk64. All rights reserved. */`, ...files];
+  try {
+    return JSON.parse(execFileSync(process.execPath, args, { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'inherit'] }));
+  } catch (e) {
+    console.error(`package: no shipped copies (tools/lib/strip.cjs: ${typeof e.status === 'number' ? 'exit code ' + e.status : e.message}). dist/ is unchanged.`);
+    process.exit(1);
+  }
+}
+
+/** --lint: the PRECACHE / modulepreload lists against js/, and the raw / gzip bytes js/ ships. Returns the exit code. */
 function lint() {
   const js = fs.readdirSync(path.join(ROOT, 'js')).filter((f) => f.endsWith('.js')).sort();
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
@@ -47,21 +70,30 @@ function lint() {
     if (missing.length) problems.push(`${name} is missing ${missing.join(', ')}`);
     if (stale.length) problems.push(`${name} lists files not in js/: ${stale.join(', ')}`);
   }
-  let raw = 0, gz = 0;
+  const text = shipped(js.map((f) => `js/${f}`));
+  let raw = 0, gz = 0, srcRaw = 0, srcGz = 0;
   const bufs = [];
-  for (const f of js) { const b = fs.readFileSync(path.join(ROOT, 'js', f)); bufs.push(b); raw += b.length; gz += zlib.gzipSync(b, { level: 9 }).length; }
-  const cat = zlib.gzipSync(Buffer.concat(bufs), { level: 9 }).length;
+  for (const f of js) {
+    const b = Buffer.from(text[`js/${f}`]), src = fs.readFileSync(path.join(ROOT, 'js', f));
+    bufs.push(b); raw += b.length; gz += gzip9(b); srcRaw += src.length; srcGz += gzip9(src);
+  }
+  const cat = gzip9(Buffer.concat(bufs));
   const n = (v) => v.toLocaleString('en-US');
   console.log(`package --lint: ${js.length} js files; PRECACHE ${js.filter((f) => precached.has(f)).length}/${js.length}, modulepreload ${js.filter((f) => preloaded.has(f)).length}/${js.length}`);
-  console.log(`package --lint: js/ raw ${n(raw)} B, gzip ${n(gz)} B (zlib 9 per file; concatenated ${n(cat)} B); caps ${n(JS_CAP.raw)} / ${n(JS_CAP.gzip)}`);
+  console.log(`package --lint: js/ as shipped: raw ${n(raw)} B, gzip ${n(gz)} B (zlib 9 per file; concatenated ${n(cat)} B); caps ${n(JS_CAP.raw)} / ${n(JS_CAP.gzip)}`);
+  console.log(`package --lint: js/ sources, with comments and indentation: raw ${n(srcRaw)} B, gzip ${n(srcGz)} B`);
   if (raw > JS_CAP.raw) problems.push(`js/ raw ${n(raw)} B is over the ${n(JS_CAP.raw)} B cap`);
   if (gz > JS_CAP.gzip) problems.push(`js/ gzip ${n(gz)} B is over the ${n(JS_CAP.gzip)} B cap`);
   const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : null; };
   const logFile = arg('--size-log'), allow = arg('--allow'), ref = logFile || arg('--vs');
   const rows = ref && fs.existsSync(ref) ? fs.readFileSync(ref, 'utf8').split('\n').filter((l) => /\| raw \d+ \| gzip \d+/.test(l)) : [];
   let delta = '';
-  if (rows.length) {
-    const last = rows[rows.length - 1], sg = (v) => (v >= 0 ? '+' : '') + n(v);
+  const last = rows[rows.length - 1];
+  if (last && !last.includes('| shipped |')) {   // a row from before 1.7.1
+    console.log(`package --lint: no change figure: the newest row of ${ref} (${last.split(' | ')[1]}) holds source sizes, rows since 1.7.1 the shipped ones`);
+    if (allow) problems.push('--allow needs a newest row with shipped sizes: append one with --size-log');
+  } else if (last) {
+    const sg = (v) => (v >= 0 ? '+' : '') + n(v);
     const dr = raw - Number(/raw (\d+)/.exec(last)[1]), dg = gz - Number(/gzip (\d+)/.exec(last)[1]);
     delta = `raw ${sg(dr)} gzip ${sg(dg)} vs ${last.split(' | ')[1]}`;
     if (allow) {
@@ -75,7 +107,7 @@ function lint() {
     let rev = '?';
     try { rev = execFileSync('git', ['-C', ROOT, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { rev = '?'; }
     const label = arg('--label') || rev;
-    fs.appendFileSync(logFile, `${new Date().toISOString().slice(0, 16).replace('T', ' ')} | ${label} | ${rev} | ${js.length} files | raw ${raw} | gzip ${gz} | concat-gzip ${cat}${delta ? ' | ' + delta : ''}\n`);
+    fs.appendFileSync(logFile, `${new Date().toISOString().slice(0, 16).replace('T', ' ')} | ${label} | ${rev} | ${js.length} files | raw ${raw} | gzip ${gz} | concat-gzip ${cat} | shipped | sources ${srcRaw} / ${srcGz}${delta ? ' | ' + delta : ''}\n`);
     console.log(`package --lint: size row appended to ${logFile}`);
   }
   for (const p of problems) console.error('package --lint: ' + p);
@@ -86,24 +118,22 @@ function lint() {
 // Rebuild artifact.html from index.html first so both shells match.
 execFileSync(process.execPath, [path.join(ROOT, 'tools/build-artifact.js')], { stdio: 'inherit', cwd: ROOT });
 
-// the shipped file list (dist/ mirrors it) and its build stamp
+// the shipped file list (dist/ mirrors it), the bytes of each file and their build stamp
 const SHIP = ['index.html', 'artifact.html', 'manifest.webmanifest', 'sw.js'];
 for (const dir of ['css', 'js', 'icons']) {
   for (const f of fs.readdirSync(path.join(ROOT, dir)).sort()) {
     if (fs.statSync(path.join(ROOT, dir, f)).isFile()) SHIP.push(`${dir}/${f}`);
   }
 }
-const STAMP_RE = /\n\/\/ build [0-9a-f]{64}\n?$/;
-const swVersion = (src) => (/\bconst\s+VERSION\s*=\s*['"]([^'"]+)['"]/.exec(src) || [])[1] || null;
+const text = shipped(SHIP.filter((f) => /\.(js|css)$/.test(f)));
+const body = new Map(SHIP.map((rel) => [rel, rel in text ? Buffer.from(text[rel]) : fs.readFileSync(path.join(ROOT, rel))]));
+const swVersion = (src) => (VERSION_RE.exec(src) || [])[1] || null;
 const hash = crypto.createHash('sha256');
-for (const rel of SHIP) {
-  let buf = fs.readFileSync(path.join(ROOT, rel));
-  if (rel === 'sw.js') buf = Buffer.from(String(buf).replace(STAMP_RE, '\n'));
-  hash.update(rel + '\0').update(buf).update('\0');
-}
+for (const [rel, buf] of body) hash.update(rel + '\0').update(buf).update('\0');
 const BUILD = hash.digest('hex');
-const swSrc = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-const VERSION = swVersion(swSrc);
+const VERSION = swVersion(text['sw.js']);
+// the build stamp ends dist/sw.js (its bytes change with any shipped file, so the browser installs the new worker)
+body.set('sw.js', Buffer.from(text['sw.js'].replace(/\n*$/, '\n') + `// build ${BUILD}\n`));
 let prevSw = null;
 try { prevSw = fs.readFileSync(path.join(DIST, 'sw.js'), 'utf8'); } catch { prevSw = null; }
 if (prevSw) {
@@ -119,23 +149,12 @@ if (prevSw) {
 fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(DIST, { recursive: true });
 
-const copy = (rel) => {
-  const src = path.join(ROOT, rel);
+let bytes = 0;
+for (const [rel, buf] of body) {
   const dst = path.join(DIST, rel);
   fs.mkdirSync(path.dirname(dst), { recursive: true });
-  fs.copyFileSync(src, dst);
-  return fs.statSync(dst).size;
-};
-
-let bytes = 0;
-const files = [];
-for (const rel of SHIP) { bytes += copy(rel); files.push(rel); }
-// the build stamp ends dist/sw.js (its bytes change with any shipped file, so the browser installs the new worker)
-{
-  const dst = path.join(DIST, 'sw.js');
-  const stamped = String(fs.readFileSync(dst, 'utf8')).replace(STAMP_RE, '\n').replace(/\n*$/, '\n') + `// build ${BUILD}\n`;
-  fs.writeFileSync(dst, stamped);
-  bytes += stamped.length - fs.statSync(path.join(ROOT, 'sw.js')).size;
+  fs.writeFileSync(dst, buf);
+  bytes += buf.length;
 }
 
 if (process.argv.includes('--check')) {
@@ -144,14 +163,13 @@ if (process.argv.includes('--check')) {
   // below used to include the three repeated './index.html' fallbacks)
   const listed = [...new Set([...sw.matchAll(/["'](\.\/[^"']+)["']/g)].map((m) => m[1].replace(/^\.\//, '')).filter((p) => p && !p.endsWith('/')))];
   const missing = listed.filter((p) => !fs.existsSync(path.join(DIST, p)));
-  const jsFiles = files.filter((f) => f.startsWith('js/'));
+  const jsFiles = SHIP.filter((f) => f.startsWith('js/'));
   const notCached = jsFiles.filter((f) => !listed.includes(f));
   if (missing.length || notCached.length) {
     console.error('sw.js precache problems:', { missing, notCached });
     process.exit(1);
   }
-  const version = (/\bconst\s+VERSION\s*=\s*['"]([^'"]+)['"]/.exec(sw) || [])[1] || '?';
-  console.log(`sw.js precache OK (${listed.length} files, all present in dist/; every js/ file listed; cache version ${version}; build ${BUILD.slice(0, 12)})`);
+  console.log(`sw.js precache OK (${listed.length} files, all present in dist/; every js/ file listed; cache version ${VERSION}; build ${BUILD.slice(0, 12)})`);
 }
 
-console.log(`dist/ ready: ${files.length} files, ${(bytes / 1024).toFixed(0)} KB`);
+console.log(`dist/ ready: ${SHIP.length} files, ${(bytes / 1024).toFixed(0)} KB; js/, css/ and sw.js without comments and indentation (${Object.keys(text).length} files, every script proven the same program)`);

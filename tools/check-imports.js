@@ -4,7 +4,8 @@
 // For every js/*.js file it collects the export names and every import statement, then verifies:
 //   (a) every relative import path exists;
 //   (b) every named import exists in the target module's exports (star re-exports followed);
-//   (c) every named import from 'three' exists in node_modules/three/build/three.module.js;
+//   (c) every named import from 'three' exists in node_modules/three/build/three.module.js and, 1.7.1, in three.module.min.js
+//       (the build the game loads); the second also for the three/addons files the game reaches;
 //   (d) every 'three/addons/<path>' import maps to node_modules/three/examples/jsm/<path> and the
 //       named import exists there (re-exports followed, e.g. Addons.js);
 //   (e) dependency rule §1: a module may import only three, three/addons/*, ./util.js, ./data.js,
@@ -30,6 +31,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const THREE_BUILD = path.join(ROOT, 'node_modules', 'three', 'build', 'three.module.js');
+const THREE_MIN = path.join(ROOT, 'node_modules', 'three', 'build', 'three.module.min.js');   // the import map's build (index.html)
 const THREE_JSM = path.join(ROOT, 'node_modules', 'three', 'examples', 'jsm');
 
 // Dependency rule (§1): what a gameplay module may import.
@@ -373,6 +375,34 @@ function exportCount(absPath) {
   return info ? info.exports.names.size : 0;
 }
 
+/** The names the min build exports: one `export{a as Name,…}` list at its end (its code is one line, so no scan like the others). */
+let minNames = null;
+function minExports() {
+  if (minNames) return minNames;
+  minNames = new Set();
+  let code = '';
+  try { code = fs.readFileSync(THREE_MIN, 'utf8'); } catch (_) { return minNames; }
+  const m = /\bexport\{([^{}]*)\};?\s*$/.exec(code);
+  for (const e of m ? parseNameList(m[1]) : []) if (!e.malformed) minNames.add(e.local);
+  return minNames;
+}
+
+/** 1.7.1: the three/addons files the game reaches (their own relative imports followed) import only names the min build exports. */
+function checkAddons(roots) {
+  const seen = new Set(), queue = [...roots];
+  while (queue.length) {
+    const abs = queue.pop(), info = seen.has(abs) ? null : loadModule(abs);
+    seen.add(abs);
+    if (!info) continue;                                       // a missing file is an error at its importer already
+    for (const imp of collectImports(info.code)) {
+      const target = resolveSpec(imp.spec, abs);
+      if (imp.spec !== 'three') { if (target) queue.push(target); continue; }
+      for (const e of imp.names) if (!minExports().has(e.imported)) err(rel(abs), imp.line, `named import '${e.imported}' is not exported by three.module.min.js, the build the game loads`);
+    }
+  }
+  return seen.size;
+}
+
 // ---------------------------------------------------------------------------
 // Per-file checks
 // ---------------------------------------------------------------------------
@@ -435,6 +465,8 @@ function checkFile(absPath, projectFiles) {
       if (!hasExport(target, e.imported)) {
         const label = kind === 'three' ? 'three (r170 three.module.js)' : `'${spec}'`;
         err(where, imp.line, `named import '${e.imported}' is not exported by ${label}`);
+      } else if (kind === 'three' && !minExports().has(e.imported)) {
+        err(where, imp.line, `named import '${e.imported}' is not exported by three.module.min.js, the build the game loads`);
       }
     }
     if (imp.defaultName && !hasExport(target, 'default')) {
@@ -562,9 +594,11 @@ function main() {
   if (!fs.existsSync(THREE_BUILD)) {
     err('node_modules', 0, `three.module.js not found at ${rel(THREE_BUILD)} — run npm install (three@0.170.0)`);
   }
+  if (!minExports().size) err('node_modules', 0, `no export list read from ${rel(THREE_MIN)} — run npm install (three@0.170.0)`);
 
   const summaries = [];
   const graph = new Map();
+  const addons = new Set();
   for (const abs of files) {
     const res = checkFile(abs, files);
     if (!res) continue;
@@ -572,9 +606,11 @@ function main() {
     const edges = [];
     for (const imp of res.imports) {
       if (imp.spec.startsWith('./') || imp.spec.startsWith('../')) edges.push(path.resolve(path.dirname(abs), imp.spec));
+      else if (imp.spec.startsWith('three/addons/')) addons.add(resolveSpec(imp.spec, abs));
     }
     graph.set(abs, edges);
   }
+  const addonFiles = checkAddons(addons);
   for (const cycle of findCycles(graph)) {
     warnAt(rel(cycle[0]), 0, `import cycle: ${cycle.map((p) => path.basename(p)).join(' → ')} (dependency rule §1 requires an acyclic graph)`);
   }
@@ -584,7 +620,7 @@ function main() {
   const totalImports = summaries.reduce((s, x) => s + x.imports, 0);
   const width = Math.max(8, ...summaries.map((s) => s.file.length));
   process.stdout.write(`check-imports: ${summaries.length} file(s) in ${rel(opts.js)}/, ${totalExports} exports, ${totalImports} imports, ` +
-    `three exports known: ${exportCount(THREE_BUILD)}\n`);
+    `three exports known: ${exportCount(THREE_BUILD)} (min build ${minExports().size}; ${addonFiles} three/addons files reached)\n`);
   for (const s of summaries) {
     const uniq = [...new Set(s.specs)];
     const shown = opts.verbose || uniq.length <= 8 ? uniq.join(', ') : uniq.slice(0, 8).join(', ') + ` … (+${uniq.length - 8})`;

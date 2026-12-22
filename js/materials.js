@@ -22,6 +22,7 @@
 //                            places there) + gold rim. The type also picks the outline (rounded top: plus / mult /
 //                            zero; square: minus / div; pentagon top: item) and the chevron mark under the frame
 //                            bar (^ plus, ^^ mult, v minus, vv div); div stripes run the other diagonal (GDD §4.1).
+//                            1.7.1: +8 on a toll (which never maxes) = a 4-digit value, the plate spans the panel.
 //                   stripeMix: hazard stripes (top / bottom bands + faint body stripes), 0 = none;
 //                   flash: 0..1 hit flash (brightens the type's own tint, also pulses the MAX pill);
 //                          above 1 (to 1.5) adds the white flip flash on top;
@@ -39,9 +40,10 @@
 //
 //   gateFrame()  (gates.frames InstancedMesh; geometry = models.geo.gateFrame: posts, feet, chevrons, bar)
 //     iFrame vec4 = (typeIdx 0..5 as above, tintT 0..1 flip-recolour progress (0 = none),
-//                    maxed 0..1 (lerp to gold GATE_RULES.colors.max), emissiveBoost ≥ 0 (far 0.35, armed 1,
-//                    + hit flash)). Negative types (minus / div) get hazard stripes on posts and bar and
-//                    their chevron wedges are rotated 180° (down-chevrons, GDD §4.1 four-way encoding).
+//                    maxed 0..1 (lerp to gold GATE_RULES.colors.max; 1.7.1: −1 = a 4-digit toll, the chevrons'
+//                    inner arms end at the post), emissiveBoost ≥ 0 (far 0.35, armed 1, + hit flash)).
+//                    Negative types (minus / div) get hazard stripes on posts and bar and their chevron wedges
+//                    are rotated 180° (down-chevrons, GDD §4.1 four-way encoding).
 //
 //   glyph(billboard = false)  (gates.glyphs, fx floaters / numbers / count label) — see glyph() below.
 //     iGlyph vec4 (u0, v0, u1, v1) atlas rect from TextureFactory.glyphUV; iPopTime float (uTime seconds
@@ -140,6 +142,7 @@ const PLATE_DROP = 0.0;               // plate centre below the panel centre (×
 const PLATE_HALF_W = 0.84;            // plate half width (× panel half width; the ring gauge runs outside it)
 const PLATE_HALF_H = 0.52;            // plate half height (× panel half height; ≈ the 1.7 m glyph block's ink + outline)
 const PLATE_RADIUS_M = 0.25;          // plate corner radius
+const PLATE_WIDE_W = 0.97;            // 1.7.1: the half width under a 4-digit TOLL (rim to rim); the ring gauge passes behind it
 const PLATE_DARKEN = 0.45;            // mix toward PALETTE.glyph.outline inside the plate
 // minimum plate opacity (0 = panel opacity unchanged). Round-5 art review: 0 → 0.6. Near the armed line the panel is only
 // ≈ 0.38–0.5 opaque, so the road and the additive glow quad behind it showed through the plate: at the 36 px point
@@ -371,6 +374,8 @@ const PANEL_FRAG = /* glsl */`
     float pf = step(15.5, code);
     float maxed = step(7.5, code - 16.0 * pf);
     int ti = int(clamp(floor(code - 16.0 * pf - 8.0 * maxed + 0.5), 0.0, 7.0));
+    float wide = pf * maxed;                                     // 1.7.1: a 4-digit TOLL (tolls never max)
+    maxed -= wide;
     vec3 tint = uTints[ti];
     float stripeMix = clamp(vPanel.y, 0.0, 1.0);
     float flash = clamp(vPanel.z, 0.0, 1.5);
@@ -423,7 +428,7 @@ const PANEL_FRAG = /* glsl */`
     alpha = farA;
 
     // ---- dark rounded backing plate under the glyph block (VIS-12); drawn before the ring / chevrons / rim ----
-    float plateD = grRoundBox(vP - vec2(0.0, -uPlate.x * 2.0 * uHalf.y), vec2(uPlate.y * vHalfW, uPlate.z * uHalf.y), uPlate.w);
+    float plateD = grRoundBox(vP - vec2(0.0, -uPlate.x * 2.0 * uHalf.y), vec2(mix(uPlate.y, ${glf(PLATE_WIDE_W)}, wide) * vHalfW, uPlate.z * uHalf.y), uPlate.w);
     float plate = (1.0 - smoothstep(0.0, aa, plateD)) * inside;
 
     // ---- hazard stripes (negative types): bands at the top / bottom edge + faint body stripes;
@@ -456,8 +461,9 @@ const PANEL_FRAG = /* glsl */`
       vec2 rb = vec2(vHalfW - uRing.x, uHalf.y - uRing.x - 0.5 * uRing.z);
       float dR = grPanelSd(vP + vec2(0.0, 0.5 * uRing.z), rb, ti);
       float rd = abs(dR) - uRing.y;                               // distance to the gauge band
-      float trackMask = (1.0 - smoothstep(-aa, aa, rd - 0.012)) * inside;
-      float bandMask = (1.0 - smoothstep(-aa, aa, rd)) * inside;
+      float rIn = inside * (1.0 - wide * plate);
+      float trackMask = (1.0 - smoothstep(-aa, aa, rd - 0.012)) * rIn;
+      float bandMask = (1.0 - smoothstep(-aa, aa, rd)) * rIn;
       float a01 = fract(atan(vP.x, vP.y + 0.5 * uRing.z) / 6.2831853);   // 0 at the top centre, clockwise
       float af = min(fwidth(a01), 0.01) + 0.0005;
       float filled = ring >= 0.999 ? 1.0 : (1.0 - smoothstep(ring - af, ring + af, a01)) * step(0.0005, ring);
@@ -479,7 +485,7 @@ const PANEL_FRAG = /* glsl */`
       alpha = mix(alpha, 1.0, bandMask * filled);
       // bright head at the progress end
       float dh = abs(a01 - ring);
-      float head = exp(-dh * 70.0) * (1.0 - full) * step(0.0005, ring) * (1.0 - smoothstep(-aa, aa, rd - 0.03)) * inside;
+      float head = exp(-dh * 70.0) * (1.0 - full) * step(0.0005, ring) * (1.0 - smoothstep(-aa, aa, rd - 0.03)) * rIn;
       head *= 1.0 + reach * (0.6 + 0.4 * sin(uTime * 10.0 * uMotion));   // round 7: a reaching gauge's head pulses
       col += vec3(1.0) * head * 1.2;
       alpha = max(alpha, head);
@@ -739,6 +745,8 @@ const FRAME_VERT_POSITION = /* glsl */`
     transformed.x = 2.0 * grCx - position.x;
     transformed.y = 2.0 * grCy - position.y;
   }
+  // 1.7.1: a 4-digit TOLL's chevrons end at the post, off its outer digits
+  if (grChev > 0.5 && iFrame.z < -0.5) transformed.x = sign(position.x) * max(abs(position.x), uGrPostX - 0.05);
 `;
 const FRAME_FRAG_PARS = /* glsl */`
   uniform vec3 uGrCols[8];     // frame colours per type (GATE_RULES.colors[*].frame, linear)

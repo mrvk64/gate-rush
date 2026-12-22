@@ -1,0 +1,63 @@
+GATE RUSH 1.7.1 - P4 SMALL EXTRAS: HARD PROGRESS IN LEVELS, THE PLATE BEHIND A 4-DIGIT MAX, HARD SHEET COPY, ESCORT LINE
+(package note; docs/build/r12/P4-SMALL-EXTRAS.txt)
+=====================================================================================================================
+PLAN-1.7.1 section "P4". Branch r12/P4 on a49acc4 (1.7.0). No level, balance, economy or save change; no new shader program.
+Evidence: E:/ClaudeWork/gate-rush/evidence/r12/build/P4/ (PROGRESS.txt lists every file). Harness: harness/r12/P4/ (new files).
+
+WHAT CHANGED
+1 LEVELS, HARD view (js/ui.js _fillLevels, js/data.js HARD_TEXT view). While the HARD view is on, its toggle reads
+  "HARD n . IRON k": n = the levels that wear a HARD mark, k = those whose mark is IRON, counted with the tiles' own rule
+  (_markOf) over the whole save, so levels that are scrolled away count too. Off, it reads "HARD" as before. Why the toggle
+  and not a new line: it is already there for a player with HARD, hidden for one without, keeps its 44 px height, and so the
+  grid cannot move.
+2 The dark plate behind a 4-digit MAX (js/gates.js render, js/materials.js gatePanel + gateFrame). The plate was 84 % of the
+  panel's half width; four digits are as wide as the panel, so the outer two sat past it on the pale panel and the ring gauge.
+  - gates.js sets a flag while a TOLL's MAX has more than 3 digits (read after the text is rebuilt, so 999 -> 1000 under fire
+    changes plate and digits in the same frame): + 8 in iPanel.x (the MAX flag, which a toll never uses) and -1 in iFrame.z.
+  - panel shader: with the flag the plate is 97 % of the half width (PLATE_WIDE_W; its rounded ends just inside the posts) and
+    the ring gauge passes behind it. Without it every term is the old one.
+  - frame shader: with the flag the chevrons end at the post. Their white inner arms reach 0.3 m into the panel: on the pale
+    panel they hardly showed, on the wider dark plate they touched the first and last digit (read on the crops; variants with
+    the digits in front of the chevrons and without any chevrons were drawn on the same frame, this one reads cleanest).
+3 The HARD sheet (index.html #hard-chips, js/ui.js _fillHard, js/data.js HARD_TEXT tight / fuse). The four chips take their
+  names from HARD.mods and their lines from data.js with the live values; index.html keeps the empty chips. Same words.
+4 The escort results line (css/game.css #complete-line.long, portrait). If the web font cannot load, the line falls back to
+  Impact (Windows, macOS) or the condensed system sans (Android) instead of Arial Black, which is a quarter wider and wrapped.
+  With the web font the first family is the same one.
+
+NUMBERS (1.7.0 = r12build/now/dist; "before" and "after" of the plate are two draws of the SAME frozen frame)
+- Plate, L56 (MAX 1120, day), L78 (1150, NIGHT) and L50 (960 -> 1000 under fire) at 360x640 and 412x915, at first sight
+  (about 70 m), at the armed line and after hits: in every "after" crop the white of all four digits sits on the plate and no
+  chevron crosses a digit; the red lane beside it is unchanged (plate/ab-*-sheet.png). On the frame that shows 1000 the plate
+  is already the wide one. While hits make the digits pop (x1.28 for 0.12 s, as in 1.7.0) the dark outline of the last digit
+  touches the post for a moment.
+- Every other gate: 348 whole frames over L31, L46, L50, L56 and L78 drawn with both shader pairs, 0 differ by a single pixel
+  (same/same.json). Render attributes of the 8 older gate types identical to 1.7.0 (r11/P2/unit.mjs).
+- Cost, median ms per draw old / new: 360x640 1.13 / 1.17, 1.17 / 1.14, 1.10 / 1.10; 412x915 1.32 / 1.31, 1.15 / 1.17,
+  1.03 / 1.02 (L56, L78, L50; alternating blocks): no measurable cost. Shader programs 59 in both builds at every moment, 0
+  compiled on the frame the fourth digit appears (progs/progs.json).
+- LEVELS and the HARD sheet: 118 checks, 0 FAIL at 360x640, 412x915, 320x568, 640x360 and 915x412, normal and Large text
+  (menus/): the count equals the marks on the tiles (12 / 3, 0 / 0, 130 / 130), one line, inside the screen (360 px, Large
+  text: 84 to 276 px), heading, legends, grid and BACK where 1.7.0 has them. A player without HARD sees no button and no text.
+  Every chip's name, line, state and box on L10-L60 as in 1.7.0.
+- Escort line, 144 layouts (320 to 412 px wide, two heights, both text sizes, real number pairs): web font on, 0 px change;
+  web font off, wrapped before 134, after 0 (line/line.json).
+- smoke --scenario all: CLEAN (smoke/report.json). check-imports, check-save, check-codex OK.
+- Run digest against digest-170.json: IDENTICAL, 384 of 384 rows (digest2/compare.log). An earlier run, on a loaded PC, had
+  383 of 384: the very first run of that session (L1 seed 1001 passive) ended with 218 survivors instead of 219. Cause
+  (harness/r12/P4/first.mjs, logs/first.log): the harness takes the clock over from the running title; when the title averages
+  60 ms a frame and the start gap passes one step (16.7 ms), the first frame runs 4 steps instead of 3. 1.7.0 itself plays
+  the same 218 run under those two values, and the two builds agree at every setting tried. Not a game change.
+
+WHAT IS LEFT
+- Escort line on a device whose fallback is a plain wide sans (neither Impact nor a condensed face, for example a phone
+  without them that could not load the web font): a two-digit "lost" number still wraps at 320 px or with Large text, 24 of
+  144 layouts, as in 1.7.0. Android's condensed face could not be tried on this PC.
+- Under heavy fire the hit flash (unchanged) pales the whole panel, the plate with it: there the digits are carried by their
+  dark outline.
+
+FOR THE MERGE
+- index.html #hard-chips is empty until ui.js _fillHard runs: anything that paints the HARD sheet ahead of time fills it first.
+- A 4-digit TOLL writes iPanel.x = 28 and iFrame.z = -1, so the row "TOLL MAX lanes 4 + 16 = 20" of r11/P2/unit.mjs now fails
+  by design (28 is the new value for four digits; up to three digits stay 20).
+- Regenerate artifact.html (tools/build-artifact.js) and docs/build/CALLSITES.md (tools/callsites.js) after the merge.
