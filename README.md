@@ -4,7 +4,7 @@ The zombie gate-runner from the mobile ads, built as the real game. Your squad m
 
 It runs in any modern phone or desktop browser and installs to the home screen like an app. Everything you see and hear in a level is generated in code: the 3D models, textures, effects and sound. There are no model or audio files to download, and the only pictures are the app icons and six small portraits of the game's own bosses for the Field Guide.
 
-This is version 1.8.0.
+This is version 1.8.1.
 
 ## What's in the game
 

@@ -61,9 +61,11 @@
 //            in the 1.7.1 dist/.
 //   v14 → v15: release 1.8.0 (round 13: six sculpted bosses that act, green goo, flying soldiers, new zombie bodies; 40 modules).
 //            v14 shipped in the 1.7.2 dist/.
+//   v15 → v16: release 1.8.1 (round 14: a game kept in memory looks for a new version when the player comes back to it; 40 modules).
+//            v15 shipped in the 1.8.0 dist/.
 'use strict';
 
-const VERSION = 'v15';
+const VERSION = 'v16';
 const APP_CACHE = 'gaterush-' + VERSION;          // §15.4 cache names gaterush-<VERSION> / gaterush-cdn-<VERSION>
 const CDN_CACHE = 'gaterush-cdn-' + VERSION;
 const CACHE_PREFIX = 'gaterush-';

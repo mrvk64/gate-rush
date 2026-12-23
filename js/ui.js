@@ -293,8 +293,10 @@ const TILE_TINT_ALPHA = 0.16;                                        // DATA-MIS
 
 // round 5: consistent-build service worker (sw.js v4, ARCH §15.4): the waiting worker is announced by the title's
 // "Update ready" pill; a tap posts SKIP_WAITING and the page reloads on controllerchange (index shell only).
-const SW_CHECK_S = 1800;                                              // DATA-MISSING: JUICE.ui.swUpdateCheckS — registration.update() at the first title, then at most every 30 min
-const SW_FIRST_CHECK_MS = 2500;                                       // DATA-MISSING: JUICE.ui.swFirstCheckMs — the launch's first update check, this long after the title shows
+const SW_CHECK_MS = 1800000;                                          // DATA-MISSING: JUICE.ui.swUpdateCheckMs — registration.update() at the first title, then at most every 30 min
+const SW_RETURN_MS = 600000;                                          // DATA-MISSING: JUICE.ui.swReturnCheckMs — r14: also when the player comes back to the page, at most every 10 min
+const SW_RETRY_MS = 60000;                                            // DATA-MISSING: JUICE.ui.swRetryMs — r14: after a check that failed (offline) the next may follow this soon
+const SW_FIRST_CHECK_MS = 2500;                                       // DATA-MISSING: JUICE.ui.swFirstCheckMs — the launch's first update check, this long after the title shows; r14: one after a return, this long after it
 const SW_RELOAD_FALLBACK_MS = 4000;                                   // DATA-MISSING: JUICE.ui.swReloadFallbackMs — reload anyway if no controllerchange arrives
 const SW_SKIP_MSG = Object.freeze({ type: 'SKIP_WAITING' });           // sw.js message contract
 // r5b: the pill shows only when the waiting worker's build differs from the page's own: sw.js answers GET_BUILD (on a
@@ -1027,9 +1029,9 @@ export class UI {
     this._swShown = false;
     this._swDirty = false;
     this._swReloading = false;
-    this._swCheckedAt = 0.5; this._swCheckedAt = -SW_CHECK_S;   // _clock seconds of the last registration.update(): the first title checks at once
+    this._swCheckedAt = 0.5; this._swCheckedAt = 0;   // Date.now() of the last registration.update() (0: none yet in this launch)
+    this._swFailed = false;          // r14: that one failed (offline)
     this._swCheckTimer = 0;          // pending registration.update() timer
-    this._swFirstDone = false;       // the launch's first (delayed) update check ran
     // r5b: which build this page runs, and which build an update candidate holds (GET_BUILD, sw.js)
     this._swPageSw = '';             // the sw VERSION whose cache served this page ('' = unknown: no controller, or the v3 worker)
     this._swPageKnown = false;       // the boot-time question to the page's controller is settled (answer or timeout)
@@ -1040,6 +1042,11 @@ export class UI {
     this._swAskPort = [null, null];  // per _swAsk slot: the open MessagePort
     this._swAskGen = [0, 0];         // per _swAsk slot: generation (a newer question drops the older answer)
     this._onSwCheck = () => this._swCheckNow();
+    // r14: the player comes back to the page: visibilitychange, or pageshow out of the back/forward cache (persisted; false at a page load)
+    // Leaving drops a check that has not run: on waking its overdue timer would fire before `visible` (no network yet) and use up the return's own check.
+    this._onSwReturn = (e) => {
+      if (this._doc.hidden) { clearTimeout(this._swCheckTimer); this._swCheckTimer = 0; } else if (e.persisted !== false) this._swMaybeCheck(true);
+    };
     this._onSwController = () => this._swControllerChanged();
     this._onSwUpdateFound = () => { const r = this._swReg; if (r && r.installing) this._swTrack(r.installing); };
   }
@@ -3825,6 +3832,8 @@ export class UI {
     if (ctl) this._swAsk(SW_ASK_PAGE, ctl, (info) => this._swPageBuild(info));
     else this._swPageKnown = true;
     this._listen(sw, 'controllerchange', this._onSwController, false);
+    this._listen(this._doc, 'visibilitychange', this._onSwReturn, false);
+    this._listen(window, 'pageshow', this._onSwReturn, false);
     // index.html registers the worker before this module runs; on a first visit the registration may still be
     // pending, then `ready` resolves once it is active (a first install has nothing to update anyway)
     try { sw.getRegistration().then((reg) => { if (reg) this._swWatch(reg); else sw.ready.then((r) => this._swWatch(r), NOOP); }, NOOP); } catch (_) { /* ignore */ }
@@ -3846,6 +3855,7 @@ export class UI {
     const onState = () => {
       let st = '';
       try { st = worker.state; } catch (_) { st = ''; }
+      if (st === 'redundant') this._swFailed = true;   // r14: its download broke off: that check does not count (once an update is known nothing asks any more)
       if (st !== 'installed') return;
       let active = null;
       try { active = this._swReg ? this._swReg.active : null; } catch (_) { active = null; }
@@ -3960,22 +3970,28 @@ export class UI {
   }
 
   /** On entering the title: ask the browser to re-check sw.js — at the first title of a launch (Chrome defers its own
-   *  post-navigation check until the controlling worker idles, ≈ 1 min in the r5 test), then at most every SW_CHECK_S so a
-   *  long session learns of a release too. One sw.js request; the install runs in the background. */
-  _swMaybeCheck() {
-    if (!this._swReg || this._swUpdate || this._swCheckTimer || this._clock - this._swCheckedAt < SW_CHECK_S) return;
-    this._swCheckedAt = this._clock;
+   *  post-navigation check until the controlling worker idles, ≈ 1 min in the r5 test), then at most every SW_CHECK_MS so a
+   *  long session learns of a release too. One sw.js request; the install runs in the background.
+   *  r14: also when the player comes back to the page (`returned`), at most every SW_RETURN_MS: a phone keeps the game in
+   *  memory for days without a navigation, and a title that still shows is not entered again. Ages are wall-clock time (_clock
+   *  stands still while the page is away). A clock that was set back (ago < 0) holds nothing up, a check that failed holds the
+   *  next one up for SW_RETRY_MS only. */
+  _swMaybeCheck(returned) {
+    const ago = Date.now() - this._swCheckedAt, gap = this._swFailed ? SW_RETRY_MS : returned ? SW_RETURN_MS : SW_CHECK_MS;
+    if (!this._swReg || this._swUpdate || this._swCheckTimer || (ago >= 0 && ago < gap)) return;
     // the launch's first check waits SW_FIRST_CHECK_MS: index.html's register() job for the same script can still be
-    // queued, and an update() folded into it may not byte-check sw.js (one r5 run waited 52 s for the browser's own check)
-    try { this._swCheckTimer = setTimeout(this._onSwCheck, this._swFirstDone ? 0 : SW_FIRST_CHECK_MS); } catch (_) { this._swCheckNow(); }
+    // queued, and an update() folded into it may not byte-check sw.js (one r5 run waited 52 s for the browser's own check);
+    // one after a return waits too: a phone that wakes up often has no network yet
+    try { this._swCheckTimer = setTimeout(this._onSwCheck, returned || !this._swCheckedAt ? SW_FIRST_CHECK_MS : 0); } catch (_) { this._swCheckNow(); }
   }
 
   _swCheckNow() {
     this._swCheckTimer = 0;
-    this._swFirstDone = true;
     const reg = this._swReg;
     if (!reg || this._swUpdate) return;
-    try { const p = reg.update(); if (p && typeof p.then === 'function') p.then(NOOP, NOOP); } catch (_) { /* offline / unsupported */ }
+    this._swCheckedAt = Date.now();
+    this._swFailed = false;
+    try { const p = reg.update(); if (p && typeof p.then === 'function') p.then(NOOP, () => { this._swFailed = true; }); } catch (_) { /* unsupported */ }
   }
 
   // -------------------------------------------------------------------------------------------
@@ -4741,7 +4757,7 @@ export class UI {
     if (tscr) { try { tscr.classList.toggle('has-fs', this._fsAvailable); } catch (_) { /* ignore */ } }
     this._syncFullscreenButton();
     if (el.version) el.version.textContent = STRINGS.title.version(this.ctx.version || '');
-    this._swMaybeCheck();                           // round 5: a long session learns of a release on its next title
+    this._swMaybeCheck(false);                      // round 5: a long session learns of a release on its next title
   }
 
   /**

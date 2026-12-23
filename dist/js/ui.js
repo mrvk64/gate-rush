@@ -1,4 +1,4 @@
-/* Gate Rush 1.8.0 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.8.1 (c) 2026 mrvk64. All rights reserved. */
 
 
 
@@ -293,7 +293,9 @@ const TILE_TINT_ALPHA=0.16;
 
 
 
-const SW_CHECK_S=1800;
+const SW_CHECK_MS=1800000;
+const SW_RETURN_MS=600000;
+const SW_RETRY_MS=60000;
 const SW_FIRST_CHECK_MS=2500;
 const SW_RELOAD_FALLBACK_MS=4000;
 const SW_SKIP_MSG=Object.freeze({type:'SKIP_WAITING'});
@@ -1027,9 +1029,9 @@ this._swUpdate=false;
 this._swShown=false;
 this._swDirty=false;
 this._swReloading=false;
-this._swCheckedAt=0.5;this._swCheckedAt=-SW_CHECK_S;
+this._swCheckedAt=0.5;this._swCheckedAt=0;
+this._swFailed=false;
 this._swCheckTimer=0;
-this._swFirstDone=false;
 
 this._swPageSw='';
 this._swPageKnown=false;
@@ -1040,6 +1042,11 @@ this._swAskTimer=[0,0];
 this._swAskPort=[null,null];
 this._swAskGen=[0,0];
 this._onSwCheck=()=>this._swCheckNow();
+
+
+this._onSwReturn=(e)=>{
+if(this._doc.hidden){clearTimeout(this._swCheckTimer);this._swCheckTimer=0;}else if(e.persisted!==false)this._swMaybeCheck(true);
+};
 this._onSwController=()=>this._swControllerChanged();
 this._onSwUpdateFound=()=>{const r=this._swReg;if(r&&r.installing)this._swTrack(r.installing);};
 }
@@ -3825,6 +3832,8 @@ this._swHadController=!!ctl;
 if(ctl)this._swAsk(SW_ASK_PAGE,ctl,(info)=>this._swPageBuild(info));
 else this._swPageKnown=true;
 this._listen(sw,'controllerchange',this._onSwController,false);
+this._listen(this._doc,'visibilitychange',this._onSwReturn,false);
+this._listen(window,'pageshow',this._onSwReturn,false);
 
 
 try{sw.getRegistration().then((reg)=>{if(reg)this._swWatch(reg);else sw.ready.then((r)=>this._swWatch(r),NOOP);},NOOP);}catch(_){}
@@ -3846,6 +3855,7 @@ if(!worker)return;
 const onState=()=>{
 let st='';
 try{st=worker.state;}catch(_){st='';}
+if(st==='redundant')this._swFailed=true;
 if(st!=='installed')return;
 let active=null;
 try{active=this._swReg?this._swReg.active:null;}catch(_){active=null;}
@@ -3962,20 +3972,26 @@ if(title){try{title.classList.toggle('has-update',on);}catch(_){}}
 
 
 
-_swMaybeCheck(){
-if(!this._swReg||this._swUpdate||this._swCheckTimer||this._clock-this._swCheckedAt<SW_CHECK_S)return;
-this._swCheckedAt=this._clock;
 
 
-try{this._swCheckTimer=setTimeout(this._onSwCheck,this._swFirstDone?0:SW_FIRST_CHECK_MS);}catch(_){this._swCheckNow();}
+
+
+_swMaybeCheck(returned){
+const ago=Date.now()-this._swCheckedAt,gap=this._swFailed?SW_RETRY_MS:returned?SW_RETURN_MS:SW_CHECK_MS;
+if(!this._swReg||this._swUpdate||this._swCheckTimer||(ago>=0&&ago<gap))return;
+
+
+
+try{this._swCheckTimer=setTimeout(this._onSwCheck,returned||!this._swCheckedAt?SW_FIRST_CHECK_MS:0);}catch(_){this._swCheckNow();}
 }
 
 _swCheckNow(){
 this._swCheckTimer=0;
-this._swFirstDone=true;
 const reg=this._swReg;
 if(!reg||this._swUpdate)return;
-try{const p=reg.update();if(p&&typeof p.then==='function')p.then(NOOP,NOOP);}catch(_){}
+this._swCheckedAt=Date.now();
+this._swFailed=false;
+try{const p=reg.update();if(p&&typeof p.then==='function')p.then(NOOP,()=>{this._swFailed=true;});}catch(_){}
 }
 
 
@@ -4741,7 +4757,7 @@ const tscr=this._screens?this._screens.title:null;
 if(tscr){try{tscr.classList.toggle('has-fs',this._fsAvailable);}catch(_){}}
 this._syncFullscreenButton();
 if(el.version)el.version.textContent=STRINGS.title.version(this.ctx.version||'');
-this._swMaybeCheck();
+this._swMaybeCheck(false);
 }
 
 

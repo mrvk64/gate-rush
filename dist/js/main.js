@@ -1,4 +1,4 @@
-/* Gate Rush 1.8.0 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.8.1 (c) 2026 mrvk64. All rights reserved. */
 
 
 
@@ -28,7 +28,7 @@ import{ChaseSystem}from'./chase.js';
 import{EscortSystem}from'./escort.js';
 import{LevelRunner}from'./level.js';
 
-const VERSION='1.8.0';
+const VERSION='1.8.1';
 const RNG_BOOT_SEED=1;
 const RNG_FX_FORK=7;
 const MAX_LEVEL_PARAM=999;

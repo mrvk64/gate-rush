@@ -1,4 +1,4 @@
-/* Gate Rush 1.8.0 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.8.1 (c) 2026 mrvk64. All rights reserved. */
 import{Sculpt}from'./bosskit.js';
 import{mats,foot,SKIN,PALE,MUSCLE,BONE,CLOTH,DARK,GOO,RUST,STEEL,THREAD}from'./bossforms.js';
 import{C,MARKS}from'./bossacts.js';
