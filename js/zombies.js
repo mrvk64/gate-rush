@@ -29,12 +29,12 @@
 // Hot paths (step / render / every query) allocate nothing: typed arrays sized once in init() at the
 // High-tier capacity (§14 rule 3), module-level scratch objects, no closures, no array literals.
 import {
-  InstancedMesh, InstancedBufferAttribute, DynamicDrawUsage, PlaneGeometry, IcosahedronGeometry,
-  MeshStandardMaterial, Color,
+  InstancedMesh, InstancedBufferAttribute, DynamicDrawUsage, PlaneGeometry,
+  MeshStandardMaterial, MeshBasicMaterial, Color,
 } from 'three';
 import { clamp, warnOnce } from './util.js';
 import { WORLD, ZOMBIES, WAVE_PATTERNS, ECONOMY, TROOPS, FIRE, PALETTE, RENDER, JUICE } from './data.js';
-import { CharacterInstances } from './models.js';
+import { CharacterInstances, BALL_AT, writeBall } from './models.js';
 
 // ---------------------------------------------------------------------------------------------
 // Type tables (built once at module load from data.js — never a literal tuning number below)
@@ -111,9 +111,8 @@ const ROAD_HALF = WORLD.roadWidth / 2;
 /** Blob-shadow slot base for zombies (RENDER.blobShadow.slots.zombies = 300). */
 const BLOB_BASE = RENDER.blobShadow.slots.zombies;
 
-/** Glob pool (ZOMBIES.common.globPool = 32) and radius (globRadius = 0.25). */
+/** Glob pool (ZOMBIES.common.globPool = 32). */
 const GLOB_CAP = ZOMBIES.common.globPool;
-const GLOB_RADIUS = ZOMBIES.common.globRadius;
 
 /** The contact test only runs once a zombie can touch the formation (front row z = 0, AABB inflated by r). */
 const CONTACT_Z = -MAX_RADIUS;
@@ -144,14 +143,10 @@ const FLANK_JITTER = WAVE_PATTERNS.flank.jitter;            // x jitter inside a
 const COIN_Y_FRAC = ZOMBIES.common.coinYFraction;              // coin:pickup y = height · 0.6 (the coin pops from the torso) (data key; wired round-2 cross-group)
 const STAGGER_PITCH = ZOMBIES.brute.stagger.pitch;           // rad backward recoil at the stagger peak (data key; wired round-2 cross-group)
 const YAW_RATE = ZOMBIES.common.yawRate;                 // 1/s lerpExp of the facing toward the velocity direction (data key; wired round-2 cross-group)
-const GLOB_SPIN = ZOMBIES.common.globSpin;                // rad/s cosmetic tumble of a glob (data key; wired round-2 cross-group)
-const GLOB_EMISSIVE = ZOMBIES.common.globEmissive;            // emissiveIntensity of the acid glob material (data key; wired round-2 cross-group)
-const GLOB_ROUGHNESS = ZOMBIES.common.globRoughness;          // (data key; wired round-2 cross-group)
 const ANIM_SPEED_LUNGE = ZOMBIES.crawler.lunge.animSpeed;         // limb-swing multiplier (iAnim.y) while lunging (data key; wired round-2 cross-group)
 const ANIM_SPEED_CHARGE = ZOMBIES.brute.charge.animSpeed;        // limb-swing multiplier while charging (data key; wired round-2 cross-group)
 const HIT_Y_FRAC = ZOMBIES.common.hitYFraction;               // AOE / query impact height = height · 0.5 (data key; wired round-2 cross-group)
 const SQUAD_VX_SMOOTH = ZOMBIES.spitter.spit.leadSmoothing;           // 1/s lerpExp of the squad lateral-velocity estimate used to lead the spit (data key; wired round-2 cross-group)
-const GLOB_TUMBLE_RATIO = ZOMBIES.common.globTumbleRatio;        // second tumble axis rate as a fraction of GLOB_SPIN (data key; wired round-2 cross-group)
 const CLEAR_HIT_TIME = -1000;        // iAnim.z sentinel far in the past so a fresh instance never flashes (not a tuning value)
 const HIT_FLASH_RETRIGGER = ZOMBIES.common.hitFlashRetrigger;   // s between two shader hit flashes of one zombie
 const BRUTE_CONTACT_HOMING = ZOMBIES.brute.contactHoming;       // m/s x-homing toward squad x while a brute is in contact
@@ -301,7 +296,7 @@ export class Zombies {
     this._alive = 0; this._aliveByType = null;
     this._hpGeo = null; this._hpAttr = null; this._hpMesh = null; this._hpMatDisposable = false;
     this._hpMatRange = null; this._hpAttrRange = null; this._globMatRange = null;   // persistent updateRanges entries
-    this._globGeo = null; this._globGeoOwned = false; this._globMat = null; this._globMesh = null;
+    this._globMesh = null;
     this._gActive = null; this._gX0 = null; this._gY0 = null; this._gZ0 = null; this._gTx = null; this._gTz = null;
     this._gT = null; this._gDur = null; this._gKills = null; this._gDecal = null; this._gPreview = null; this._gOwner = null; this._gCount = 0;
     this._t = 0; this._prevSquadX = 0; this._squadVx = 0; this._dt = WORLD.step; this._road = 0; this._sx = 0; this._scz = 0;
@@ -398,7 +393,7 @@ export class Zombies {
     }
     if (!hpMat) {
       // Fallback only when the render library lacks hpBar() (stub harness); the real material is render's.
-      hpMat = new MeshStandardMaterial({ color: PALETTE.ui.success, emissive: PALETTE.ui.success, emissiveIntensity: GLOB_EMISSIVE });
+      hpMat = new MeshStandardMaterial({ color: PALETTE.ui.success, emissive: PALETTE.ui.success });
       this._hpMatDisposable = true;
     }
     this._hpMesh = new InstancedMesh(this._hpGeo, hpMat, ZOMBIES.common.hpBarPool);
@@ -416,18 +411,7 @@ export class Zombies {
     tagRange(this._hpAttr, this._hpAttrRange);
 
     // --- spit globs -------------------------------------------------------------------------
-    const geoGlob = ctx.models && ctx.models.geo ? ctx.models.geo.glob : null;
-    if (geoGlob) {
-      this._globGeo = geoGlob;
-    } else {
-      this._globGeo = new IcosahedronGeometry(GLOB_RADIUS, 0);   // ARCH §6.7 "IcosahedronGeometry(0.25, 0)"
-      this._globGeoOwned = true;
-    }
-    this._globMat = new MeshStandardMaterial({
-      color: PALETTE.fx.acid, emissive: PALETTE.fx.acid, emissiveIntensity: GLOB_EMISSIVE,
-      roughness: GLOB_ROUGHNESS, metalness: PALETTE.material.skin.metalness,
-    });
-    this._globMesh = new InstancedMesh(this._globGeo, this._globMat, GLOB_CAP);
+    this._globMesh = new InstancedMesh(ctx.models.geo.glob, new MeshBasicMaterial({ vertexColors: true }), GLOB_CAP);
     this._globMesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this._globMesh.frustumCulled = false;
     // QA ENE-15: tiny in-flight globs cast no shadow (the arc-preview decal shows the landing); casting through three's
@@ -527,10 +511,9 @@ export class Zombies {
     if (this._hpGeo) this._hpGeo.dispose();
     if (this._globMesh) {
       if (scene) scene.remove(this._globMesh);
+      this._globMesh.material.dispose();
       this._globMesh.dispose();
     }
-    if (this._globMat) this._globMat.dispose();
-    if (this._globGeoOwned && this._globGeo) this._globGeo.dispose();
   }
 
   /** Builds the onMove(from, to) callback of one pool (created once in init, allocation-free at call). */
@@ -874,8 +857,7 @@ export class Zombies {
     this._hitTime[slot] = this._t;
     const inst = this._inst[t];
     const i = this._slotToInst[slot];
-    // 60 ms white flash (ZOMBIES.common.hitFlash) in the shader, at most once per hitFlashRetrigger s: under sustained
-    // fire a zombie blinks and keeps its colours instead of rendering as a white silhouette
+    // 60 ms flash (ZOMBIES.common.hitFlash) in the shader, at most once per hitFlashRetrigger s: under sustained fire a zombie blinks
     if (this._t - this._flashT[slot] >= HIT_FLASH_RETRIGGER) {
       this._flashT[slot] = this._t;
       inst.setHit(i, ctx.render.uniforms.uTime.value);
@@ -1008,12 +990,6 @@ export class Zombies {
     if (slot < 0) return;
     const until = this._t + seconds;
     if (until > this._burnUntil[slot]) this._burnUntil[slot] = until;
-  }
-
-  /** True while the zombie is burning (so a bullet tester can show the bonus; the bonus itself is applied here). */
-  isBurning(id) {
-    const slot = this._aliveSlot(id);
-    return slot >= 0 && this._burnUntil[slot] > this._t;
   }
 
   /** Highest-HP alive zombie in front of the squad (z < 0): the sniper's target. out = { id, x, y, z, hp }. */
@@ -1775,8 +1751,8 @@ export class Zombies {
 
   /**
    * Writes every instance matrix (extrapolated by alpha), HP bars, globs and Low-tier blob shadows.
-   * QA ENE-16: the matrices, HP-bar TRS, glob tumble and death state are written straight into the typed arrays here
-   * (CharacterInstances.writeMatrix with roll 0 / scale 1, writeTRS, writeTumble, ease.outBack and setDeath inlined;
+   * QA ENE-16: the matrices, HP-bar TRS and death state are written straight into the typed arrays here
+   * (CharacterInstances.writeMatrix with roll 0 / scale 1, writeTRS, ease.outBack and setDeath inlined;
    * CharacterInstances.commit documents that owners may write instanceMatrix directly) — no double crosses a call,
    * so the per-frame render boxes nothing. Only the Low-tier blob discs still pass doubles to render.blobShadowSlot.
    */
@@ -1864,26 +1840,15 @@ export class Zombies {
     commitAttr(this._hpMesh.instanceMatrix, nBars, this._hpMatRange);
     commitAttr(this._hpAttr, nBars, this._hpAttrRange);
 
-    // globs: lobbed arc from the mouth to the target, tumbling (= writeTumble: T · Ry(ay) · Rx(ax), inlined)
+    // globs: lobbed arc from the mouth to the target
     let n = 0;
     if (this._gCount > 0) {
-      const gm = this._globMesh.instanceMatrix.array;
       for (let g = 0; g < GLOB_CAP; g++) {
         if (!this._gActive[g]) continue;
-        const tcur = this._gT[g] + adt;
-        let u = tcur / this._gDur[g];
-        if (u < 0) u = 0; else if (u > 1) u = 1;
-        const x = this._gX0[g] + (this._gTx[g] - this._gX0[g]) * u;
-        const z = this._gZ0[g] + (this._gTz[g] - this._gZ0[g]) * u;
-        const y = this._gY0[g] * (1 - u) + 4 * SPIT_ARC_HEIGHT * u * (1 - u);
-        const ay = GLOB_SPIN * tcur, ax = GLOB_SPIN * GLOB_TUMBLE_RATIO * tcur;
-        const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
-        const o = n * 16;
-        gm[o] = cy;           gm[o + 1] = 0;   gm[o + 2] = -sy;       gm[o + 3] = 0;
-        gm[o + 4] = sy * sx;  gm[o + 5] = cx;  gm[o + 6] = cy * sx;   gm[o + 7] = 0;
-        gm[o + 8] = sy * cx;  gm[o + 9] = -sx; gm[o + 10] = cy * cx;  gm[o + 11] = 0;
-        gm[o + 12] = x;       gm[o + 13] = y;  gm[o + 14] = z;        gm[o + 15] = 1;
-        n++;
+        const T = this._gDur[g], u = Math.min(1, (this._gT[g] + adt) / T), x0 = this._gX0[g], y0 = this._gY0[g], z0 = this._gZ0[g], up = 4 * SPIT_ARC_HEIGHT;
+        BALL_AT[0] = x0 + (this._gTx[g] - x0) * u; BALL_AT[1] = (y0 + up * u) * (1 - u); BALL_AT[2] = z0 + (this._gTz[g] - z0) * u;
+        BALL_AT[3] = (this._gTx[g] - x0) / T; BALL_AT[4] = (up * (1 - 2 * u) - y0) / T; BALL_AT[5] = (this._gTz[g] - z0) / T; BALL_AT[6] = 1;
+        writeBall(this._globMesh.instanceMatrix.array, n++ * 16);
       }
     }
     this._globMesh.count = n;

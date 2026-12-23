@@ -60,7 +60,7 @@ export class EscortSystem {
     this._tx = 0.5; this._tx = 0; this._t = 0.5; this._t = 0; this._hudAcc = 0.5; this._hudAcc = 0; this._v = 0.5; this._v = 1;
     // the follow window (_stepFollow): truck x, end (m, < 0 closed), travel, last target x, decided?, next change
     this._fwX = 0.5; this._fwEnd = 0.5; this._fwTravel = 0.5; this._fwPrevX = 0.5; this._fwOk = false; this._fwNext = 0;
-    this._lossAt = 0.5; this._slide = 0.5; this._slide = 0;
+    this._lossAt = 0.5; this._slide = 0.5; this._slide = 0; this._side = 0;
   }
 
   /** Per-run tables, the providers (objects made once: no per-call closures), listeners. No GPU work (prepare() builds the meshes). */
@@ -103,7 +103,7 @@ export class EscortSystem {
     this._cpDone = false; this._gauntletOn = false; this._changeI = 0; this._hornI = -1; this._blink = 0;
     this._climbSeen = false; this._laneSeen = false; this._plateSeen = false; this._bruteSeen = false;
     this._deliverT = -1; this._deliverN = 0; this._popT = 0; this._lastBadge = -1; this._lastDisabled = false;
-    this._fwEnd = -1; this._fwNext = 0; this._tally = 0; this._lossN = 0; this._lossAt = -9; this._slide = 0;
+    this._fwEnd = -1; this._fwNext = 0; this._tally = 0; this._lossN = 0; this._lossAt = -9; this._slide = 0; this._side = 0;
     this._occ.fill(-1); this._grabT.fill(0); this._plateHp.fill(0); this._figT.fill(-1);
     this._removeRings();
   }
@@ -633,14 +633,20 @@ export class EscortSystem {
         fx.label2.set(EH.slot, n, '', n <= EH.lowAt || low || a < 0.3 ? EH.low : EH.color, a < 0.35 ? EH.px * (1.4 - a * 8 / 7) : EH.px, tx, EH.y, ZC - 1.6, 0);
       } else fx.label2.hide(EH.slot);
     }
-    // 1.6.0: the squad's label slides clear of the tailgate (6 px), outward
+    // 1.6.0: the squad's label slides clear of the tailgate (6 px). 1.8.0: it stays in the picture (6 px, + 2 for the camera, which moves on
+    // after this) and keeps its side as long as it fits there; where it fits on neither, it takes the wider one and overlaps the truck's edge
     const lb = fx && fx.label, r = ctx.render;
     if (!run || !lb || !lb.hasPos || !r || !r.worldToScreen) return;
-    const lx = sx(r, lb.x, lb.y, lb.z), hw = lb.width * 0.5 / lb.mPerPx + 6;
+    const lx = sx(r, lb.x, lb.y, lb.z), hw = lb.width * 0.5 / lb.mPerPx + 6, lo = hw + 2, hi = r.size.w - lo;
     const l = sx(r, tx - ET.halfW - 0.3, 1, ZR) - hw, rr = sx(r, tx + ET.halfW + 0.3, 1, ZR) + hw;
-    let s = this._slide;
-    const want = lx > l && lx < rr ? ((s * s > 0.25 ? s > 0 : lb.x > tx || (lb.x === tx && tx < 0)) ? rr : l) - lx : 0;
-    this._slide = s += (want - s) * Math.min(1, (ctx.time ? ctx.time.dt : 0.017) / 0.15);
+    const roomL = l - lo, roomR = hi - rr;           // px to spare beside the truck, < 0: it does not fit there
+    let q = this._side || (lb.x > tx || (lb.x === tx && tx < 0) ? 1 : -1), s = this._slide;
+    if (lx < l && roomL > 0) q = -1; else if (lx > rr && roomR > 0) q = 1;
+    if (q > 0 ? roomR < 0 && roomL > roomR + 10 : roomL < 0 && roomR > roomL + 10) q = -q;
+    this._side = q;
+    const want = clamp(q > 0 ? Math.max(lx, rr) : Math.min(lx, l), lo, hi) - lx;
+    s += (want - s) * Math.min(1, (ctx.time ? ctx.time.dt : 0.017) / 0.15);
+    this._slide = s = clamp(lx + s, lo, hi) - lx;
     if (s * s > 0.25) lb.setWorldPos(lb.x + s * lb.mPerPx, lb.y, lb.z);
   }
 

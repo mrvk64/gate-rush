@@ -16,9 +16,9 @@
 //   damageInCircle / Line / Cone, nearest, nearestOfType, highestHp, densestCell; crawlers stay under the bullets to hitZ.
 // RENDERING (only what is drawn varies, CROWD.tiers): one RGBA32F data texture (2 texels per drawn unit, 64 KB a tick) read by
 //   texelFetch and extrapolated; nearest first up to the governed cap, living units ≤ 1 − dyingReserve of it (A13(b)). LOD0
-//   the run walker reshaped per type (High casts through a customDepthMaterial), LOD1 a 64-tri body, LOD2 an impostor; the
-//   last xfade LOD0 slots share texels with LOD1 at complementary Bayer coverage. Lights every frame, view fill, scalar
-//   palette uniforms with a select, HDR eyes only near the wall, body ≤ bodyMax, flash cool-down, crumple. Carpet (its front
+//   and LOD1 each type's own body in two levels (1.8.0: models.js zombieFaces, its quads out of a second small texture; High casts
+//   LOD0 through a customDepthMaterial), LOD2 an impostor; the last xfade LOD0 slots share texels with LOD1 at complementary Bayer
+//   coverage. Lights every frame, view fill, HDR eyes only near the wall, body ≤ bodyMax, flash cool-down, crumple. Carpet (its front
 //   meets the farthest drawn unit when the cap binds), gore ring, pierce streaks. 7 programs on High (6 elsewhere) compile in
 //   prepare() via render.addWarmable, never at boot; a tier change never reallocates.
 // GOVERNOR: reference = median frame interval of the last refS s before the hold, never below the engine's frame target (a
@@ -32,7 +32,8 @@ import {
   NearestFilter, DoubleSide, PerspectiveCamera,
 } from 'three';
 import { Rng, warnOnce } from './util.js';
-import { CROWD, ZOMBIES, FIRE } from './data.js';
+import { CROWD, ZOMBIES, FIRE, PALETTE } from './data.js';
+import { zombieFaces, ZOMBIE_COLORS, GLSL_BITE } from './models.js';
 
 const F = CROWD.field, G = CROWD.grid, ST = CROWD.steer, GOV = CROWD.governor, RD = CROWD.render;
 const GCOLS = G.x1 - G.x0, GROWS = G.z1 - G.z0, NCELLS = GCOLS * GROWS, CAP = CROWD.slots, QCAP = CROWD.queueCap;
@@ -70,145 +71,98 @@ const P_GOV = { cap: 0, living: 0, floor: 0, ref: 0.5 };
 const _c = new Color(), _v = new Vector3();
 
 // ------------------------------------------------------------------------------------------------ geometry (prepare only)
-/** Box faces (bit f: axis f >> 1, + when f is even) into B, rotated about X by rot at rp; part / pivot / material. */
-function pushBox(B, w, h, d, cx, cy, cz, faces, part, piv, mat, rot, rp) {
-  const hs = [w / 2, h / 2, d / 2], c = Math.cos(rot || 0), s = Math.sin(rot || 0), p = [0, 0, 0], n = [0, 0, 0];
-  for (let f = 0; f < 6; f++) {
-    if (!(faces & (1 << f))) continue;
-    const ax = f >> 1, sg = f & 1 ? -1 : 1, u = (ax + 1) % 3, v = (ax + 2) % 3, base = B.pos.length / 3;
-    n[0] = n[1] = n[2] = 0; n[ax] = sg;
-    for (let k = 0; k < 4; k++) {
-      p[ax] = sg * hs[ax]; p[u] = (k === 1 || k === 2 ? sg : -sg) * hs[u]; p[v] = (k > 1 ? 1 : -1) * hs[v];
-      let y = p[1] + cy, z = p[2] + cz;
-      if (rot) { const dy = y - rp[1], dz = z - rp[2]; y = rp[1] + c * dy - s * dz; z = rp[2] + s * dy + c * dz; }
-      B.pos.push(p[0] + cx, y, z); B.nrm.push(n[0], c * n[1] - s * n[2], s * n[1] + c * n[2]); B.piv.push(piv[0], piv[1], piv[2], part); B.mat.push(mat);
-    }
-    B.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
-  }
+// The bodies are quads in a texture: row type × 2 + (0 LOD0, 1 LOD1), a texel per vertex = x, y, z (m) and part + 8 × (colour + 1) + 128 ×
+// normal (5 bits an axis); an unused quad is all 0. Part = models.js PART (6 = the ground disc), colour = ZOMBIE_COLORS' index.
+const DISC = 14;
+const q5 = (v) => Math.round((v + 1) * 15.5);
+/** The faces of a type's body a hold ever shows (no camera looks up at a unit), the ground disc (contact shadow) first. */
+function unitFaces(type, lod) {
+  const r = ZOMBIES[type].radius * 0.8, up = new Vector3(0, 1, 0), d = (i) => new Vector3(Math.cos(i * Math.PI / 3) * r, 0.012, -Math.sin(i * Math.PI / 3) * r * 0.83);
+  return (lod > 1 ? [[0, 1.5, 3, 4.5]] : [[0, 1, 2, 3], [0, 3, 4, 5]]).map((q) => ({ v: q.map(d), n: up, part: 6, c: DISC }))
+    .concat(zombieFaces(type, lod).filter((f) => f.n.y > -0.7 || f.part === 3 || f.part === 4));
 }
-/** The ground disc (part 9, material 4: the contact shadow of every unit that casts no shadow) and the finished geometry. */
-function finish(B) {
-  const base = B.pos.length / 3;
-  for (let i = 0; i <= 8; i++) {
-    const a = ((i - 1) / 8) * Math.PI * 2;
-    B.pos.push(i ? Math.cos(a) * 0.36 : 0, 0.012, i ? Math.sin(a) * 0.3 : 0); B.nrm.push(0, 1, 0); B.piv.push(0, 0, 0, 9); B.mat.push(4);
-    if (i) B.idx.push(base, base + 1 + (i % 8), base + i);
-  }
-  const g = new InstancedBufferGeometry();
-  g.setAttribute('position', new BufferAttribute(new Float32Array(B.pos), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(B.nrm), 3));
-  g.setAttribute('aPiv', new BufferAttribute(new Float32Array(B.piv), 4)); g.setAttribute('aMat', new BufferAttribute(new Float32Array(B.mat), 1));
-  g.setIndex(new BufferAttribute(new Uint16Array(B.idx), 1));
+/** { tex, quads: how many the largest body of LOD0 and of LOD1 has, piv: the joint of type × 8 + part, flat }. */
+function bodyTexture() {
+  const F = TYPES.flatMap((t) => [unitFaces(t, 1), unitFaces(t, 2)]), quads = [0, 1].map((l) => Math.max(...F.map((f, r) => (r & 1) === l && f.length)));
+  const piv = new Float32Array(NT * 24), W = quads[0] * 4, D = new Float32Array(W * F.length * 4), tex = new DataTexture(D, W, F.length, RGBAFormat, FloatType);   // (nearest, no mipmaps)
+  F.forEach((faces, r) => faces.forEach((f, q) => {
+    if (f.pivot) f.pivot.toArray(piv, ((r >> 1) * 8 + f.part) * 3);
+    for (let k = 0; k < 4; k++) { const p = f.v[k] || f.v[2]; D.set([p.x, p.y, p.z, f.part + 8 * (f.c + 1) + 128 * (q5(f.n.x) + 32 * q5(f.n.y) + 1024 * q5(f.n.z))], (r * W + q * 4 + k) * 4); }
+  }));
+  tex.needsUpdate = true;
+  return { tex, quads, piv };
+}
+/** K copies of n quads (one instance draws K units): position = (vertex number, 0, copy). */
+function quadCopies(n, K) {
+  const nv = n * 4, P = new Float32Array(nv * K * 3), I = new Uint16Array(n * K * 6), Q = [0, 1, 2, 0, 2, 3], g = new InstancedBufferGeometry();
+  for (let v = 0; v < nv * K; v++) { P[v * 3] = v % nv; P[v * 3 + 2] = v / nv | 0; }
+  for (let i = 0; i < I.length; i++) I[i] = (i / 6 | 0) * 4 + Q[i % 6];
+  g.setAttribute('position', new BufferAttribute(P, 3)); g.setIndex(new BufferAttribute(I, 1)); g.instanceCount = 0;
   return g;
 }
-// Both LODs share one layout: aPiv = (limb pivot, part), aMat = 0 skin, 1 shirt, 2 pants / hair, 3 eye, 4 disc. No face points
-// down: the hold camera never sees one (−16 % of LOD0's vertices).
-/** LOD1: the 64-tri walker body facing −Z like the class models (legs 1/2, torso 0, arms 3/4, head 5 + eyes, disc 9). */
-function buildBody() {
-  const B = { pos: [], nrm: [], piv: [], mat: [], idx: [] }, leg = 0.72, tH = 0.52, hunch = -0.3, arm = 0.58;
-  for (let s = -1; s <= 1; s += 2) pushBox(B, 0.15, leg, 0.17, s * 0.11, leg / 2, 0, 51, s < 0 ? 1 : 2, [s * 0.11, leg, 0], 2);
-  pushBox(B, 0.36, tH, 0.24, 0, leg + tH / 2, 0, 55, 0, [0, leg, 0], 1, hunch, [0, leg, 0]);
-  const ch = Math.cos(hunch), sh = Math.sin(hunch), shY = leg + (tH - 0.05) * ch, shZ = (tH - 0.05) * sh;
-  for (let s = -1; s <= 1; s += 2) pushBox(B, 0.11, arm, 0.11, s * 0.235, shY - arm / 2, shZ, 51, s < 0 ? 3 : 4, [s * 0.235, shY, shZ], 0);
-  const ny = leg + tH * ch, nz = tH * sh, hy = ny + 0.14, hz = nz - 0.03;
-  pushBox(B, 0.22, 0.24, 0.24, 0, hy, hz, 55, 5, [0, ny, nz], 0);
-  for (let s = -1; s <= 1; s += 2) pushBox(B, 0.055, 0.04, 0.001, s * 0.055, hy + 0.03, hz - 0.122, 32, 5, [0, ny, nz], 3);
-  return finish(B);
-}
-/** LOD0's source: the run walker's class geometry in that layout (the material from its vertex colour and piece tag), its
- *  down-facing triangles dropped and the vertices compacted; userData.hip = the legs' pivot height. */
-function lod0Source(src) {
-  const A = src.attributes, P = A.position.array, N = A.normal.array, C = A.color.array, PT = A.aPart.array, PV = A.aPivot.array, si = src.index.array;
-  const B = { pos: [], nrm: [], piv: [], mat: [], idx: [] }, map = new Int32Array(A.position.count).fill(-1);
-  let hip = 0.79;
-  for (let t = 0; t < si.length; t += 3) {
-    if (N[si[t] * 3 + 1] < -0.9 && N[si[t + 1] * 3 + 1] < -0.9 && N[si[t + 2] * 3 + 1] < -0.9) continue;
-    for (let k = 0; k < 3; k++) {
-      const v = si[t + k];
-      if (map[v] < 0) {
-        const part = PT[v], q = Math.floor(part + 0.01);
-        map[v] = B.pos.length / 3;
-        if (q === 1) hip = PV[v * 3 + 1];
-        B.pos.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]); B.nrm.push(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]);
-        B.piv.push(PV[v * 3], PV[v * 3 + 1], PV[v * 3 + 2], q);
-        B.mat.push(part - q > 0.25 ? 3 : (C[v * 3 + 1] > 0.15 ? 0 : ((q > 0.5 && q < 2.5) || q > 4.5 ? 2 : 1)));
-      }
-      B.idx.push(map[v]);
-    }
-  }
-  const g = finish(B);
-  g.userData.hip = hip;
-  return g;
-}
-/** K copies of a geometry in one buffer, aCopy = the copy index (one instance draws K units). */
-function mergeK(src, K, names) {
-  const nv = src.attributes.position.count, g = new InstancedBufferGeometry(), si = src.index.array, ni = si.length;
-  for (const name of names) {
-    const a = src.attributes[name], it = a.itemSize, out = new Float32Array(nv * it * K);
-    for (let k = 0; k < K; k++) out.set(a.array.subarray(0, nv * it), k * nv * it);
-    g.setAttribute(name, new BufferAttribute(out, it));
-  }
-  const cp = new Float32Array(nv * K), idx = nv * K > 65535 ? new Uint32Array(ni * K) : new Uint16Array(ni * K);
-  for (let k = 0; k < K; k++) { cp.fill(k, k * nv, (k + 1) * nv); for (let i = 0; i < ni; i++) idx[k * ni + i] = si[i] + k * nv; }
-  g.setAttribute('aCopy', new BufferAttribute(cp, 1)); g.setIndex(new BufferAttribute(idx, 1)); g.instanceCount = 0;
-  return g;
-}
+// The colours (ZOMBIE_COLORS' index) of the impostor's legs, torso, arms and head, boxes of CROWD.units' far proportions
+const FAR_COLORS = { walker: [2, 1, 0, 0], runner: [0, 1, 0, 1], crawler: [2, 1, 0, 0], brute: [0, 0, 0, 0], spitter: [2, 10, 0, 0] };
 
 // ------------------------------------------------------------------------------------------------ shaders
 // look = variant (2 bits) | gait << 2 (4) | bright << 6 (4) | type << 10 (3) | fade << 13 (4: 15 = all LOD0, 0 = all LOD1).
-// Model space faces −Z (class models): + swing = forward; per type uG (gait Hz × 2, leg, arm), uP (arm rest, bob, crawler
-// pitch, lift), uS (scale xyz).
+// Model space faces −Z (class models): + swing = forward; per type uG (gait Hz × 2, leg, arm), uP (arm rest, bob, jaw, arms raised at the
+// wall), uPiv (joint per part).
+//   grDecode  the two texels; uGait 1.5.0 (block mode: a sprint)
+//   grPose    limb swing (arms raised while blocked at the wall), the head's sway and roll and the jaw (as the run's zombies), bob, crumple
+//             (upright normal)
+//   grPlace   faces its velocity, biased toward the wall so a blocked unit never spins: yaw = atan(vx, vz + uFace) + π (no trig; uFace 0.6,
+//             1.5.0 block mode −4: the chase horde faces the squad ahead of it, −Z)
+//   grShade   darker toward the ground: the feet stand in the crowd's own shade, the faces stay clear
+//   grPal     m = colour + 1: 1 skin, 2 cloth (uShirt: four shirts, the runner's four hoods), 3 pants, 4 pale skin, 5 eyes (per type),
+//             6 and on common ones (11 the spitter's acid), 15 the ground disc
 const uni = (type, names) => names.split(' ').map((n) => `uniform ${type} ${n};`).join(' ');
 const DECODE = /* glsl */`
-attribute float aCopy;
-uniform highp sampler2D uData;
-${uni('int', 'uBase uN uNoDisc')} ${uni('float', 'uTime uSince uDeathS uFlash uBodyMax uSac uHip uFace uGait')} ${uni('vec4', 'uEyeZ')} ${uni('vec2', 'uEyeK')}
-${uni('vec3', 'uSunDir uSunCol uSky uGround uFill uEye uSk0 uSk1 uSk2 uSk3 uSh0 uSh1 uSh2 uSh3 uPa0 uPa1 uPa2 uPa3 uRunSk uRunSh uBruSk uBruCl uSpiSk uSpiSac')}
-${uni('vec4', 'uG0 uG1 uG2 uG3 uG4 uP0 uP1 uP2 uP3 uP4 uS0 uS1 uS2 uS3 uS4')}
+uniform highp sampler2D uData; uniform highp sampler2D uBody;
+${uni('int', 'uBase uN uNoDisc')} ${uni('float', 'uTime uSince uDeathS uFlash uBodyMax uSac uFace uGait uEyeHdr')} ${uni('vec4', 'uEyeZ uChomp')} ${uni('vec2', 'uEyeK')}
+${uni('vec3', 'uSunDir uSunCol uSky uGround uFill uSkin[4] uShirt[8] uHair[4] uPiv[40] uPal[31]')} ${uni('vec4', 'uG[5] uP[5]')}
 vec4 iPos; vec4 iDat; vec2 grXZ; float grDeath; float grBright; float grFade; float grW; float grFlash; float grK; float grBlock;
-int grVar; int grType; vec4 grG; vec4 grP; vec4 grS;
+int grVar; int grType; vec4 grG; vec4 grP;
 bool grFetch() {
-  int i = gl_InstanceID * GR_K + int(aCopy);
+  int i = gl_InstanceID * GR_K + int(position.z);
   if (i >= uN) return false;
   int t = (uBase + i) * 2;
   iPos = texelFetch(uData, ivec2(t & 1023, t >> 10), 0); iDat = texelFetch(uData, ivec2((t + 1) & 1023, (t + 1) >> 10), 0);
   return true;
 }
-vec3 grSel4(int v, vec3 a, vec3 b, vec3 c, vec3 d) { return v < 1 ? a : (v < 2 ? b : (v < 3 ? c : d)); }
-vec4 grSel5(int v, vec4 a, vec4 b, vec4 c, vec4 d, vec4 e) { return v < 1 ? a : (v < 2 ? b : (v < 3 ? c : (v < 4 ? d : e))); }
 void grDecode() {
   vec2 vel = iPos.zw;
   grXZ = iPos.xy + vel * uSince;
   grDeath = iDat.z >= 0.0 ? clamp((uTime - iDat.z) / uDeathS, 0.0, 1.0) : 0.0;
   int L = int(iDat.y + 0.5);
   grVar = L & 3; grType = (L >> 10) & 7; grBright = 0.82 + 0.024 * float((L >> 6) & 15); grFade = float((L >> 13) & 15) / 15.0;
-  grG = grSel5(grType, uG0, uG1, uG2, uG3, uG4); grP = grSel5(grType, uP0, uP1, uP2, uP3, uP4); grS = grSel5(grType, uS0, uS1, uS2, uS3, uS4);
+  grG = uG[grType]; grP = uP[grType];
   grW = (uTime * mix(grG.x, grG.y, float((L >> 2) & 15) / 15.0) + iDat.x) * 6.2831853;
   float spd = length(vel);
-  grK = 0.55 + 0.45 * clamp((spd + uGait) / 3.0, 0.0, 1.0); grBlock = 1.0 - clamp(spd / 1.5, 0.0, 1.0);   // 1.5.0: uGait (block mode: a sprint)
+  grK = 0.55 + 0.45 * clamp((spd + uGait) / 3.0, 0.0, 1.0); grBlock = 1.0 - clamp(spd / 1.5, 0.0, 1.0);
   grFlash = iDat.z >= 0.0 ? 0.0 : clamp(1.0 - (uTime - iDat.w) * 16.0, 0.0, 1.0);
 }
 vec3 grRotX(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x, c * v.y - s * v.z, s * v.y + c * v.z); }
-// limb swing, arms raised while blocked at the wall, bob, type scale, crawler pitch about the hip, crumple (upright normal)
-void grPose(float p, vec3 piv, inout vec3 q, inout vec3 n) {
-  float sw = sin(grW), a = 0.0;
-  if (p > 0.5 && p < 2.5) a = (p < 1.5 ? 1.0 : -1.0) * grG.z * sw * grK;
-  else if (p > 2.5 && p < 4.5) a = grP.x + 0.5 * grBlock + (p < 3.5 ? -1.0 : 1.0) * grG.w * sw * grK;
-  else if (p > 4.5 && p < 7.5) a = 0.06 * sin(2.0 * grW) * grK;
-  if (a != 0.0) { q = piv + grRotX(q - piv, a); n = grRotX(n, a); }
-  if (p < 8.5) {
-    if (p < 0.5 || p > 2.5) q.y += grP.y * abs(sw) * grK;
-    q *= grS.xyz; n = normalize(n / grS.xyz);
-    if (grP.z > 0.0) { vec3 h = vec3(0.0, uHip * grS.y, 0.0); q = h + grRotX(q - h, -grP.z); n = grRotX(n, -grP.z); q.y -= grP.w; }
-  } else q.xz *= grS.xz;
+${GLSL_BITE}
+void grPose(int p, inout vec3 q, inout vec3 n) {
+  float sw = sin(grW), a = 0.0, s = p == 1 || p == 4 ? 1.0 : -1.0;
+  if (p == 1 || p == 2) a = s * grG.z * sw * grK;
+  else if (p == 3 || p == 4) a = grP.x + grP.w * grBlock + s * grG.w * sw * grK;
+  else if (p == 5 || p == 7) a = 0.06 * sin(2.0 * grW) * grK;
+  if (p == 7) a -= grP.z * (grDeath > 0.0 ? 0.9 : mix(grBite(uTime * uChomp.x + iDat.x), grBite(uTime * uChomp.y + iDat.x), smoothstep(uChomp.z, uChomp.w, grXZ.y)));
+  if (p > 0 && p != 6) {
+    vec3 h = uPiv[grType * 8 + p];
+    q = grRotX(q - h, a); n = grRotX(n, a);
+    if (p > 4) { float r = grP.z * (1.2 * fract(iDat.x * 19.7) - 0.6 + 0.25 * sw * grK), c = cos(r), d = sin(r); mat2 m = mat2(c, d, -d, c); q.xy = m * q.xy; n.xy = m * n.xy; }
+    q += h;
+  }
+  if (p < 1 || p > 2 && p != 6) q.y += grP.y * abs(sw) * grK;
   float d = grDeath;
   if (d > 0.0) {
     float tp = min(d * 1.7, 1.0);
-    if (p < 8.5) { q = grRotX(q, 0.45 * tp); q.y *= 1.0 - 0.7 * tp; } else q.xz *= 1.0 - d;
+    if (p != 6) { q = grRotX(q, 0.45 * tp); q.y *= 1.0 - 0.7 * tp; } else q.xz *= 1.0 - d;
     q.y -= max(d - 0.55, 0.0) * 0.9;
   }
 }
-// faces its velocity, biased toward the wall so a blocked unit never spins: yaw = atan(vx, vz + uFace) + π (no trig; uFace 0.6, 1.5.0
-// block mode −4: the chase horde faces the squad ahead of it, −Z)
 void grPlace(vec3 q, vec3 n, out vec3 wp, out vec3 wn) {
   vec2 f = normalize(vec2(iPos.z, iPos.w + uFace));
   float cy = -f.y, sy = -f.x;
@@ -216,47 +170,44 @@ void grPlace(vec3 q, vec3 n, out vec3 wp, out vec3 wn) {
 }
 float grEyeK(float z) { return mix(mix(uEyeK.y, uEyeK.x, smoothstep(uEyeZ.z, uEyeZ.y, z)), 1.0, smoothstep(uEyeZ.y, uEyeZ.x, z)); }
 vec3 grIrr(vec3 n) { return uSunCol * max(dot(n, uSunDir), 0.0) + mix(uGround, uSky, n.y * 0.5 + 0.5); }
-// m: 0 skin, 1 shirt, 2 pants / hair, 3 eye, 4 ground disc
 vec3 grPal(int m) {
-  if (grType == 3) return m == 0 ? uBruSk : uBruCl;
-  if (grType == 4 && m < 2) return m == 0 ? uSpiSk : uSpiSac;
-  if (grType == 1 && m < 2) return m == 0 ? uRunSk : uRunSh;
-  return m == 0 ? grSel4(grVar, uSk0, uSk1, uSk2, uSk3) : (m == 1 ? grSel4(grVar, uSh0, uSh1, uSh2, uSh3) : grSel4(grVar, uPa0, uPa1, uPa2, uPa3));
+  vec3 c = uPal[m < 6 ? grType * 5 + m - 1 : m + 19];
+  return m == 1 || m == 4 ? c * uSkin[grVar] : (m == 6 ? uHair[grVar] : (m == 2 && grType < 3 ? uShirt[grVar + (grType == 1 ? 4 : 0)] : c));
 }
 vec3 grShade(int m, vec3 wn, vec3 wp) {
-  if (m == 4) return vec3(0.008);
-  if (m == 3) return uEye * grEyeK(grXZ.y) * (1.0 - grDeath);
-  vec3 base = grPal(m), col = base * grBright * (grIrr(wn) + uFill * max(dot(wn, normalize(cameraPosition - wp)), 0.0));
-  if (grType == 4 && m == 1) col += base * uSac * grEyeK(grXZ.y) * (1.0 - grDeath);
-  return min(mix(col, vec3(1.0), grFlash * uFlash) * (1.0 - grDeath * 0.45), vec3(uBodyMax));
+  if (m == 15) return vec3(0.008);
+  vec3 base = grPal(m);
+  float glow = grEyeK(grXZ.y) * (1.0 - grDeath);
+  if (m == 5) return base * uEyeHdr * glow;
+  vec3 col = base * grBright * min(0.5 + 0.42 * wp.y, 1.0) * (grIrr(wn) + uFill * max(dot(wn, normalize(cameraPosition - wp)), 0.0));
+  if (m == 11) col += base * uSac * glow;
+  return min((col + base * grFlash * uFlash) * (1.0 - grDeath * 0.45), vec3(uBodyMax));
 }
 float grDither(float f) { return grDeath > 0.7 ? min(f, 1.0 - (grDeath - 0.7) / 0.3) : f; }
 `;
 const COLLAPSE = 'gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;';
-const VERT_HEAD = `varying vec3 vCol; varying float vFade;
-#include <common>
-#include <fog_pars_vertex>
-${DECODE}`;
-const VERT_TAIL = `vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
+const VERT_TAIL = /* glsl */`vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
-const VERT = (lod1) => /* glsl */`attribute vec4 aPiv; attribute float aMat;
-${VERT_HEAD}
+// A body: an unused quad collapses, and a shadow caster's ground disc
+const VERT = /* glsl */`varying vec3 vCol; varying float vFade;
+#include <common>
+#include <fog_pars_vertex>
+${DECODE}
 void main() {
-#ifdef GR_DEPTH
-  if (aMat > 3.5 || !grFetch()) { ${COLLAPSE} }
-#else
-  if (aMat > 3.5 && gl_InstanceID * GR_K + int(aCopy) < uNoDisc || !grFetch()) { ${COLLAPSE} }   // casters: no disc
-#endif
+  if (!grFetch()) { ${COLLAPSE} }
   grDecode();
-  vec3 q = position, n = normal, wp, wn;
-  grPose(aPiv.w, aPiv.xyz, q, n); grPlace(q, n, wp, wn);
+  vec4 b = texelFetch(uBody, ivec2(int(position.x), grType * 2 + GR_LOD), 0);
+  int c = int(b.w), m = (c >> 3) & 15;
+  if (c == 0 || m == 15 && gl_InstanceID * GR_K + int(position.z) < uNoDisc) { ${COLLAPSE} }
+  vec3 q = b.xyz, n = normalize(vec3((c >> 7) & 31, (c >> 12) & 31, c >> 17) / 15.5 - 1.0), wp, wn;
+  grPose(c & 7, q, n); grPlace(q, n, wp, wn);
 #ifndef GR_DEPTH
-  vCol = grShade(int(aMat + 0.5), wn, wp); vFade = grDither(${lod1 ? '1.0 - grFade' : 'grFade'});
+  vCol = grShade(m, wn, wp); vFade = grDither(GR_LOD == 1 ? 1.0 - grFade : grFade);
 #endif
   ${VERT_TAIL}`;
-const FRAG_TAIL = `#include <tonemapping_fragment>
+const FRAG_TAIL = /* glsl */`#include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
 }`;
@@ -274,40 +225,37 @@ void main() {
 const DEPTH_FRAG = /* glsl */`#include <common>
 #include <packing>
 void main() { gl_FragColor = packDepthToRGBA(gl_FragCoord.z); }`;
-const IMP_VARY = 'varying vec2 vP; varying float vSw; varying vec3 vSkin; varying vec3 vShirt; varying vec3 vPants; varying vec3 vEye; varying float vTop;';
+// vP: x, y, leg swing, how much brighter a top is; vB: the far proportions; vC: legs, torso, arms, head, eyes
+const IMP_VARY = 'varying vec4 vP; flat varying vec4 vB; flat varying vec3 vC[5];';
 const IMP_VERT = /* glsl */`${IMP_VARY}
 #include <common>
 #include <fog_pars_vertex>
 ${DECODE}
+uniform vec4 uFar[5]; uniform vec4 uImp[5];
 void main() {
   if (!grFetch()) { ${COLLAPSE} }
   grDecode();
   vec3 camR = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0])), camF = normalize(vec3(viewMatrix[0][2], 0.0, viewMatrix[2][2]));
-  float d = grDeath, cr = grP.z > 0.0 ? 1.0 : 0.0, k = grBright * (1.0 - d * 0.6);
-  vec3 wp = vec3(grXZ.x, 0.0, grXZ.y) + camR * position.x * 0.76 * grS.x * (1.0 + 0.4 * cr);
-  wp.y = position.y * 1.8 * grS.y * (1.0 - 0.58 * cr) * (1.0 - 0.75 * min(d * 1.7, 1.0)) + abs(cos(grW)) * 0.05 - max(d - 0.5, 0.0);
-  vP = vec2(position.x * 0.76, position.y * 1.8); vSw = sin(grW);
-  vec3 irr = grIrr(camF), mx = vec3(uBodyMax);
-  vSkin = min(grPal(0) * k * irr, mx); vShirt = min(grPal(1) * k * irr, mx); vPants = min(grPal(2) * k * irr, mx);
-  vEye = uEye * grEyeK(grXZ.y) * (1.0 - d);
-  vTop = dot(grIrr(vec3(0.0, 1.0, 0.0)), vec3(0.333)) / max(dot(irr, vec3(0.333)), 1e-3);
+  float d = grDeath;
+  vB = uFar[grType];
+  vec2 o = vec2(position.x == 1.0 || position.x == 2.0 ? vB.z : -vB.z, position.x > 1.0 ? vB.w : 0.0);
+  vec3 wp = vec3(grXZ.x, 0.0, grXZ.y) + camR * o.x;
+  wp.y = o.y * (1.0 - 0.75 * min(d * 1.7, 1.0)) + abs(cos(grW)) * 0.05 - max(d - 0.5, 0.0);
+  vec3 irr = grIrr(camF);
+  for (int i = 0; i < 4; i++) vC[i] = grPal(int(uImp[grType][i]) + 1) * grBright * vec4(0.6, 0.85, 0.85, 1.0)[i] * (1.0 - d * 0.6) * irr;
+  vC[4] = grPal(5) * uEyeHdr * grEyeK(grXZ.y) * (1.0 - d);
+  vP = vec4(o, sin(grW) * 0.055, dot(grIrr(vec3(0.0, 1.0, 0.0)), vec3(0.333)) / max(dot(irr, vec3(0.333)), 1e-3));
   ${VERT_TAIL}`;
 const IMP_FRAG = /* glsl */`uniform float uBodyMax;
 ${IMP_VARY}
 #include <common>
 #include <fog_pars_fragment>
-float grBox(vec2 p, vec2 c, vec2 h) { vec2 q = abs(p - c) - h; return max(q.x, q.y); }
 void main() {
-  vec2 p = vP; float lL = max(vSw, 0.0) * 0.11, lR = max(-vSw, 0.0) * 0.11;
-  float legs = min(grBox(p, vec2(-0.11, 0.37 + lL * 0.5), vec2(0.075, 0.37 - lL * 0.5)), grBox(p, vec2(0.11, 0.37 + lR * 0.5), vec2(0.075, 0.37 - lR * 0.5)));
-  float torso = grBox(p, vec2(0.0, 0.96), vec2(0.19, 0.25)), arms = grBox(vec2(abs(p.x), p.y), vec2(0.235, 1.07 + vSw * 0.02), vec2(0.062, 0.12));
-  float head = grBox(p, vec2(0.0, 1.36), vec2(0.115, 0.125));
-  if (min(min(legs, torso), min(arms, head)) > 0.0) discard;
-  vec3 col = vPants;
-  if (torso <= 0.0) col = vShirt * (p.y > 1.18 ? vTop : 1.0);
-  if (arms <= 0.0) col = vSkin * (p.y > 1.15 ? vTop : 1.0);
-  if (head <= 0.0) col = vSkin * (p.y > 1.45 ? vTop : 1.0);
-  col = head <= 0.0 && grBox(vec2(abs(p.x), p.y), vec2(0.055, 1.39), vec2(0.03, 0.022)) <= 0.0 ? vEye : min(col, vec3(uBodyMax));
+  float x = abs(vP.x), y = vP.y, t = vB.w - y, s = vB.y - y, k = y / vB.y;
+  bool h = x < 0.18 && t < 0.44, b = x < vB.x && s > 0.0 && k > 0.5, a = x > vB.x && s > 0.0 && k > 0.6;
+  if (!(h || b || a || k < 0.55 && y > (vP.x < 0.0 ? vP.z : -vP.z) && x > vB.x * 0.15 && x < vB.x * 0.8)) discard;
+  vec3 col = min((h ? vC[3] : b ? vC[1] : a ? vC[2] : vC[0]) * ((h ? t : s) < 0.07 ? vP.w : 1.0), vec3(uBodyMax));
+  if (h && abs(x - 0.08) < 0.036 && abs(t - 0.22) < 0.045) col = vC[4];
   gl_FragColor = vec4(col, 1.0);
   ${FRAG_TAIL}`;
 const CARPET_VERT = /* glsl */`attribute float aRow;
@@ -324,20 +272,21 @@ void main() {
   vFade = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.94, 1.0, t));
   vBody = (uSunCol * max(uSunDir.z, 0.0) + mix(uGround, uSky, 0.5)) * vec3(0.36, 0.43, 0.32);
   ${VERT_TAIL}`;
+// grH: a hash without sin
 const CARPET_FRAG = /* glsl */`uniform float uTime; uniform float uDensity; uniform vec3 uEye; uniform float uEyeCarpet;
 varying vec2 vP; varying float vSeed; varying float vFade; varying vec3 vBody;
 #include <common>
 #include <fog_pars_fragment>
-float grH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }   // sin-free hash
+float grH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
   float cell = floor((vP.x + 64.0) / 0.56), h1 = grH(vec2(cell, vSeed)), h2 = grH(vec2(cell + 31.0, vSeed));
   if (grH(vec2(cell, vSeed + 9.0)) > uDensity * vFade) discard;
   float cx = (cell + 0.5) * 0.56 - 64.0 + (h1 - 0.5) * 0.22, sc = 0.86 + 0.28 * h2;
   vec2 q = vec2((vP.x - cx) / sc, (vP.y - abs(sin(uTime * 9.0 + h1 * 20.0)) * 0.05) / sc);
-  bool head = abs(q.x) < 0.11 && q.y > 1.24 && q.y < 1.5;
-  bool legs = abs(abs(q.x) - 0.1) < 0.07 && q.y < 0.74, arms = abs(abs(q.x) - 0.235) < 0.06 && q.y > 1.0 && q.y < 1.2;
-  if (!(legs || (abs(q.x) < 0.19 && q.y > 0.7 && q.y < 1.22) || arms || head)) discard;
-  vec3 col = head && abs(abs(q.x) - 0.055) < 0.03 && abs(q.y - 1.39) < 0.022 ? uEye * uEyeCarpet : vBody * (0.75 + 0.5 * h2);
+  bool head = abs(q.x) < 0.165 && q.y > 1.14 && q.y < 1.53;
+  bool legs = abs(abs(q.x) - 0.1) < 0.07 && q.y < 0.74, arms = abs(abs(q.x) - 0.24) < 0.06 && q.y > 0.8 && q.y < 1.14;
+  if (!(legs || (abs(q.x) < 0.2 && q.y > 0.6 && q.y < 1.15) || arms || head)) discard;
+  vec3 col = head && abs(abs(q.x) - 0.07) < 0.036 && abs(q.y - 1.34) < 0.03 ? uEye * uEyeCarpet : vBody * (0.75 + 0.5 * h2);
   gl_FragColor = vec4(col, 1.0);
   ${FRAG_TAIL}`;
 const TR_VERT = /* glsl */`attribute vec4 aA; attribute vec4 aB; uniform float uTime; uniform float uLen; varying float vA;
@@ -477,15 +426,24 @@ export class CrowdSystem {
     this.reset();
     const seed = (o.seed >>> 0) || 1;
     this._rng.reseed(seed); this._rngLook.reseed((seed ^ 0x9E3779B9) >>> 0);
-    this.coin = 0; this._rules = null; this.active = true; this._fled = false; this._block = true;
+    this.coin = 0; this._rules = null; this.active = true; this._fled = false;
     this._front = o.front; this._squeeze = 1; this._bDepth = o.depth > 0 ? o.depth : 30; this._bHalf = o.halfX > 0 ? o.halfX : 7;
     this._ref = this._refMedian(); this._ivEma = 0; this._lastNow = -1; this._slowT = 0; this._fastT = 0; this._floorT = 0; this._govCap = this._T.cap;
     if (!this._built && this.ctx.render && this.ctx.render.scene) this._build();
     if (this._group) this._group.visible = true;
-    if (this._cu) { this._cu.uFace.value = FACE_BLOCK; this._cu.uGait.value = GAIT_BLOCK; }
+    this._setBlock(true);
     this.setDrawBudget(o.budget);
     const n = Math.min(CAP, Math.max(this._budget, 1));
     for (let k = 0; k < n; k++) this._blockPlace(this._spawn(k % 3 === 2 ? 1 : 0, 0, 0, 0, 1), this._rngLook.next());
+  }
+
+  /** How the block looks: it runs, away from the camera, in the hoods made for that view (PALETTE.zombie.backs). */
+  _setBlock(on) {
+    const u = this._cu;
+    this._block = on;
+    if (!u) return;
+    u.uFace.value = on ? FACE_BLOCK : FACE_HOLD; u.uGait.value = on ? GAIT_BLOCK : 0;
+    PALETTE.zombie[on ? 'backs' : 'hoods'].forEach((h, i) => lin(h).toArray(u.uShirt.value, 12 + i * 3));
   }
 
   /** The front line z and the squeeze toward it (1; < 1 piles up on a barricade / the doors). */
@@ -562,7 +520,7 @@ export class CrowdSystem {
     this._demo = 0;
     if (!this.active && this.nLive === 0 && this._qN === 0) return;
     this.active = false; this._rules = null; this._qN = 0;
-    if (this._block) { this._block = false; if (this._cu) { this._cu.uFace.value = FACE_HOLD; this._cu.uGait.value = 0; } }
+    if (this._block) this._setBlock(false);
     this._clearPool();
     if (this._group) this._group.visible = false;
     const w = this.ctx.weapons, e = this.ctx.engine;
@@ -579,7 +537,7 @@ export class CrowdSystem {
     if (!g) return;
     if (r) { r.removeWarmable(g); if (r.scene) r.scene.remove(g); }
     g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
-    this._depth.dispose(); this._tex.dispose();
+    this._depth.dispose(); this._tex.dispose(); this._bodyTex.dispose();
     this._group = null; this._built = false; this._prep = null; this.programsReady = false;
   }
 
@@ -591,7 +549,7 @@ export class CrowdSystem {
     this._colFront.fill(-1e9); this._cc.fill(0); this._cs.fill(0);
     if (!this._built) return;
     this._commit(this._m0, 0, 0); this._commit(this._m1, 0, 0); this._commit(this._m2, 0, 0);
-    // the gore ring and the pierce streaks start empty: no blood or streak of the last attempt shows at the next dig-in
+    // the gore ring and the pierce streaks start empty: no goo or streak of the last attempt shows at the next dig-in
     const ga = this._goA.array, ta = this._trA.array;
     for (let k = 0; k < ga.length; k += 4) { ga[k + 1] = 500; ga[k + 2] = 0; }
     for (let k = 0; k < ta.length; k += 4) ta[k + 3] = -1e4;
@@ -887,7 +845,7 @@ export class CrowdSystem {
           }
           const vx = VX[i] + (dvx - VX[i]) * kAcc, vz = VZ[i] + (dvz - VZ[i]) * kAcc;
           let nx = x + vx * dt + PX[i] * sepK, nz = z + vz * dt + PZ[i] * sepK;
-          // halfAt and _inView written out: this function is past V8's inlining budget, and a call boxes its doubles (heap per step)
+          // halfAt and the view test written out: this function is past V8's inlining budget, and a call boxes its doubles (heap per step)
           const lim = (pass || nz >= F.throatZ ? F.wallHalf : (nz >= F.funnelZ ? F.wallHalf + (F.streetHalf - F.wallHalf) * (F.throatZ - nz) / (F.throatZ - F.funnelZ) : F.streetHalf)) - R;
           nx = nx > lim ? lim : (nx < -lim ? -lim : nx);
           VX[i] = vx; VZ[i] = vz; X[i] = nx; Z[i] = nz;
@@ -903,7 +861,7 @@ export class CrowdSystem {
         if (st[i] !== S_ALIVE) continue;
         const x = X[i], z = Z[i], cf = Math.floor(x - G.x0), col = cf < 0 ? 0 : (cf >= GCOLS ? GCOLS - 1 : cf);
         if (z > colF[col] && (t !== T_CRAWLER || z > HIT_Z)) colF[col] = z;
-        const xv = vm0 * x + vm8 * z + vmx, zv = vm2 * x + vm10 * z + vmz;
+        const xv = vm0 * x + vm8 * z + vmx, zv = vm2 * x + vm10 * z + vmz;   // in view: his middle (y 0.9) within the picture's width there + 1 m
         if (!(zv < 0 && (xv < 0 ? -xv : xv) <= -zv * tanH + 1)) { culled++; continue; }
         if (nl >= livCap) { und++; continue; }
         order[nl++] = i;
@@ -915,7 +873,7 @@ export class CrowdSystem {
     const dy = this._dying, ds = this._dying2, rc = this._dRow, o2 = this._order2;
     let nV = 0, nd = 0, a = 0, b = 0;
     rc.fill(0);
-    // _inView and rowOf written out, like pass 1 (a call boxes its doubles)
+    // the view test and rowOf written out, like pass 1 (a call boxes its doubles)
     for (let k = 0; k < this.nLive; k++) {
       const i = this.live[k];
       if (st[i] !== S_DYING) continue;
@@ -949,7 +907,7 @@ export class CrowdSystem {
   /** A climber / breacher at the squad line: the rule decides; without one it bites and dies. */
   _reach(i, rules) { if (rules && rules.onReach) rules.onReach(i); else this.kill(i, 'bite'); }
 
-  /** The render camera's view terms for _inView (a hold-rig stand-in without a renderer: node, tests). */
+  /** The render camera's terms for the view test (a hold-rig stand-in without a renderer: node, tests). */
   _view() {
     const r = this.ctx.render;
     let cam = r && r.camera;
@@ -963,12 +921,6 @@ export class CrowdSystem {
     const e = cam.matrixWorldInverse.elements;
     this._vm0 = e[0]; this._vm2 = e[2]; this._vm8 = e[8]; this._vm10 = e[10]; this._vmx = e[12] + e[4] * 0.9; this._vmz = e[14] + e[6] * 0.9;
     this._tanH = Math.tan(cam.fov * Math.PI / 360) * cam.aspect;
-  }
-
-  /** A unit's centre (y 0.9) is within the view's horizontal bounds (+ 1 m). */
-  _inView(x, z) {
-    const xv = this._vm0 * x + this._vm8 * z + this._vmx, zv = this._vm2 * x + this._vm10 * z + this._vmz;
-    return zv < 0 && (xv < 0 ? -xv : xv) <= -zv * this._tanH + 1;
   }
 
   /** LOD split by rank and band, the texels (LOD1 reuses the cross-fade band's texels), the draw ranges. */
@@ -1261,49 +1213,39 @@ export class CrowdSystem {
   // ---------------------------------------------------------------------------------------------- meshes (prepare)
   _build() {
     if (this._built) return;
-    const ctx = this.ctx, render = ctx.render, uTime = render.uniforms.uTime, P = CROWD.palette, E = CROWD.eye, [K0, K1, K2] = RD.K;
+    const ctx = this.ctx, render = ctx.render, uTime = render.uniforms.uTime, E = CROWD.eye, [K0, K1, K2] = RD.K;
     const soft = this._soft = !!(ctx.quality && ctx.quality.software);   // fixed for the session (render.init's detection)
     const tex = this._tex = new DataTexture(this._texData, TEX_W, TEX_ROWS, RGBAFormat, FloatType);
     tex.minFilter = NearestFilter; tex.magFilter = NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
     const cu = this._cu = UniformsUtils.merge([UniformsLib.fog, {
       uSince: { value: 0 }, uDeathS: { value: RD.deathS }, uFlash: { value: RD.flash }, uBodyMax: { value: RD.bodyMax }, uSac: { value: RD.sac },
       uSunDir: { value: new Vector3(0, 1, 0) }, uSunCol: { value: new Color(1, 1, 1) }, uSky: { value: new Color() }, uGround: { value: new Color() },
-      uFill: { value: new Color() }, uEye: { value: lin(E.color).multiplyScalar(E.hdr) }, uEyeZ: { value: new Vector4(E.nearZ, E.bandZ, E.farZ, 0) },
-      uEyeK: { value: new Vector2(E.band, E.far) }, uHip: { value: 0.79 }, uFace: { value: FACE_HOLD }, uGait: { value: 0 },
+      uFill: { value: new Color() }, uEyeHdr: { value: E.hdr }, uChomp: { value: new Vector4(...ZOMBIES.common.chomp) }, uEyeZ: { value: new Vector4(E.nearZ, E.bandZ, E.farZ, 0) },
+      uEyeK: { value: new Vector2(E.band, E.far) }, uFace: { value: FACE_HOLD }, uGait: { value: 0 },
     }]);
     cu.uTime = uTime; cu.uData = { value: tex };
-    for (let i = 0; i < 4; i++) {
-      cu['uSk' + i] = { value: lin(P.skin[i]) }; cu['uSh' + i] = { value: lin(P.shirt[i]) }; cu['uPa' + i] = { value: lin(P.pants[i]) };
-    }
-    cu.uRunSk = { value: lin(P.runner[0]) }; cu.uRunSh = { value: lin(P.runner[1]) }; cu.uBruSk = { value: lin(P.brute[0]) };
-    cu.uBruCl = { value: lin(P.brute[1]) }; cu.uSpiSk = { value: lin(P.spitter[0]) }; cu.uSpiSac = { value: lin(P.spitter[1]) };
-    for (let t = 0; t < NT; t++) {
-      const u = CROWD.units[TYPES[t]];
-      cu['uG' + t] = { value: new Vector4(u.gait[0], u.gait[1], u.leg, u.arm) };
-      cu['uP' + t] = { value: new Vector4(u.armRest, u.bob, u.pitch || 0, u.lift || 0) };
-      cu['uS' + t] = { value: new Vector4(u.scale[0], u.scale[1], u.scale[2], 0) };
-    }
+    const { tex: bodies, quads, piv } = bodyTexture(), Z = PALETTE.zombie, all = TYPES.map((t) => CROWD.units[t]);
+    const flat = (a) => ({ value: new Float32Array(a) }), rgb = (h) => lin(h).toArray();   // (three copies an array of vectors at every material switch)
+    cu.uBody = { value: this._bodyTex = bodies }; cu.uPiv = { value: piv };
+    cu.uG = flat(all.flatMap((u) => [...u.gait, u.leg, u.arm]));
+    cu.uP = flat(all.flatMap((u, i) => [u.armRest, u.bob, ZOMBIES[TYPES[i]].limb.uJaw, u.wall]));
+    cu.uPal = flat(TYPES.flatMap((t) => ZOMBIE_COLORS.slice(0, 5).map((c) => Z[t][c])).concat(ZOMBIE_COLORS.slice(5).map((c) => Z[c])).flatMap(rgb));
+    cu.uSkin = flat(CROWD.skins.flat()); cu.uShirt = flat(Z.shirts.concat(Z.hoods).flatMap(rgb)); cu.uHair = flat(Z.hairs.flatMap(rgb));
     const own = (base, extra) => { const u = {}; for (const k in base) u[k] = base[k]; return Object.assign(u, extra); };
-    const mat = (vs, fs, K, name, opts) => Object.assign(new ShaderMaterial(Object.assign({
-      uniforms: own(cu, { uBase: { value: 0 }, uN: { value: 0 }, uNoDisc: { value: 0 } }), vertexShader: vs, fragmentShader: fs, fog: true, defines: { GR_K: K },
-    }, opts)), { name });
+    const mat = (vs, fs, lod, opts) => Object.assign(new ShaderMaterial(Object.assign({
+      uniforms: own(cu, { uBase: { value: 0 }, uN: { value: 0 }, uNoDisc: { value: 0 } }), vertexShader: vs, fragmentShader: fs, fog: true, defines: { GR_K: RD.K[lod], GR_LOD: lod },
+    }, opts)), { name: 'crowd.lod' + lod });
     const mesh = (g, m, K) => { const o = new Mesh(g, m); o.frustumCulled = false; o.name = m.name; o.userData.K = K; o.visible = false; return o; };
     const group = this._group = new Group();
     group.name = 'crowd'; group.visible = this.active;
-    // LOD0: the run walker (+ disc), every type reshaped in the shader; the High casters' depth material shares its code
-    const wg = ctx.models && ctx.models.geo && ctx.models.geo.walker;
-    if (!wg) throw new Error('crowd: models.geo.walker missing (ModelLibrary.init first)');
-    const src = lod0Source(wg), names = ['position', 'normal', 'aPiv', 'aMat'];
-    cu.uHip.value = src.userData.hip;
-    this._m0 = mesh(mergeK(src, K0, names), mat(VERT(false), FRAG(false, soft), K0, 'crowd.lod0'), K0);
-    this._m1 = mesh(mergeK(buildBody(), K1, names), mat(VERT(true), FRAG(true, soft), K1, 'crowd.lod1'), K1);
-    const imp = new InstancedBufferGeometry();
-    imp.setAttribute('position', new BufferAttribute(new Float32Array([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0]), 3));
-    imp.setIndex(new BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1));
-    this._m2 = mesh(mergeK(imp, K2, ['position']), mat(IMP_VERT, IMP_FRAG, K2, 'crowd.lod2', { side: DoubleSide }), K2);
-    this._depthU = own(cu, { uBase: { value: 0 }, uN: { value: 0 } });
-    this._depth = this._m0.customDepthMaterial = new ShaderMaterial({ uniforms: this._depthU, vertexShader: VERT(false), fragmentShader: DEPTH_FRAG,
-      defines: { GR_K: K0, GR_DEPTH: 1 } });
+    // LOD0 and LOD1: the bodies; the High casters' depth material shares their code
+    this._m0 = mesh(quadCopies(quads[0], K0), mat(VERT, FRAG(false, soft), 0), K0);
+    this._m1 = mesh(quadCopies(quads[1], K1), mat(VERT, FRAG(true, soft), 1), K1);
+    this._m2 = mesh(quadCopies(1, K2), mat(IMP_VERT, IMP_FRAG, 2, { side: DoubleSide }), K2);
+    Object.assign(this._m2.material.uniforms, { uFar: flat(all.flatMap((u) => u.far)), uImp: flat(TYPES.flatMap((t) => FAR_COLORS[t])) });
+    this._depthU = own(cu, { uBase: { value: 0 }, uN: { value: 0 }, uNoDisc: { value: CAP } });
+    this._depth = this._m0.customDepthMaterial = new ShaderMaterial({ uniforms: this._depthU, vertexShader: VERT, fragmentShader: DEPTH_FRAG,
+      defines: { GR_K: K0, GR_LOD: 0, GR_DEPTH: 1 } });
     this._depth.name = 'crowd.lod0.depth';
     // carpet, pierce streaks, gore ring: instanced quads
     const quad = (y0, w, attrs, n) => {
@@ -1320,7 +1262,7 @@ export class CrowdSystem {
     for (let i = 0; i < rows; i++) ar[i] = i;
     const km = fx({ uFront: { value: C.front }, uBack: { value: C.back }, uSpeed: { value: C.speed }, uHalf: { value: C.half }, uRows: { value: rows },
       uDensity: { value: 0 }, uEyeCarpet: { value: E.carpet } }, CARPET_VERT, CARPET_FRAG, 'crowd.carpet', { side: DoubleSide });
-    Object.assign(km.uniforms, { uSunDir: cu.uSunDir, uSunCol: cu.uSunCol, uSky: cu.uSky, uGround: cu.uGround, uEye: cu.uEye });
+    Object.assign(km.uniforms, { uSunDir: cu.uSunDir, uSunCol: cu.uSunCol, uSky: cu.uSky, uGround: cu.uGround, uEye: { value: lin(Z.walker.eyes).multiplyScalar(E.hdr) } });
     this._carpet = mesh(quad(0.5, 2, { aRow: new InstancedBufferAttribute(ar, 1) }, rows), km, 1);
     const TR = CROWD.tracers, dyn = (n, s) => { const a = new InstancedBufferAttribute(new Float32Array(n * s), s); a.setUsage(DynamicDrawUsage); return a; };
     this._trA = dyn(TR.cap, 4); this._trB = dyn(TR.cap, 4); this._trNext = 0; this._trDirty = false;

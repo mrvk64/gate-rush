@@ -74,7 +74,6 @@ const RECYCLE_Z = WORLD.segmentRecycleZ;                              // +20: a 
 const RING_START = RECYCLE_Z - RING_LEN;                              // −160 (ARCH §2.1 "segment k covers z ∈ [−160 + 30k …]")
 const ROAD_HALF = WORLD.roadWidth / 2;                                // 4 m
 const ROAD_TEX_M = RENDER.road.textureM;                              // the road texture covers 8 × 15 m
-const PROP_KINDS = ['barricade', 'sandbags', 'car', 'building', 'tree', 'rubble', 'lamppost', 'smoke'];
 
 // ---------------------------------------------------------------------------------------------
 // DATA-MISSING constants (environment dressing; every value is a look/placement tunable)
@@ -1001,7 +1000,7 @@ void main() {
 // "from" snapshot toward the target into the preallocated current-state mirror and writes uniforms from it.
 // ---------------------------------------------------------------------------------------------
 
-const SLOTS = DISTRICT_RULES.slots;                                   // the 8 prop slots (= PROP_KINDS order)
+const SLOTS = DISTRICT_RULES.slots;                                   // the 8 prop slots
 const SLOT_N = SLOTS.length;
 const S_BARRICADE = SLOTS.indexOf('barricade'), S_SANDBAGS = SLOTS.indexOf('sandbags'), S_CAR = SLOTS.indexOf('car');
 const S_BUILDING = SLOTS.indexOf('building'), S_TREE = SLOTS.indexOf('tree'), S_RUBBLE = SLOTS.indexOf('rubble');

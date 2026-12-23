@@ -11,7 +11,6 @@ const ET = ESCORT.truck, EG = ESCORT_GEN, EC = EG.check;
 const S = -WORLD.spawnZ;                               // m from the horizon to the squad's front row
 const ZF = ET.rearZ - ET.length;                       // the truck's nose (z); a gate passes its rear at at + S + rearZ
 const CONTACT_M = S + ZF;                              // m a zombie walks (squad frame) from the horizon to the truck's nose
-const TYPES = ZOMBIES.common.types;
 const CV = LEAK_MODEL.coverage;
 const LINE_HALF = 1.5;                                 // zombies.js GUARD_LINE_HALF: a 'line' wave with x spreads ±this (WAVE_PATTERNS.line.guardHalfWidth)
 

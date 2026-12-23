@@ -190,7 +190,6 @@ const MK_HEX = [HM.ok, HM.warn, HM.bad, HM.lane, HM.crate], MC_BAD = 2, MC_LANE 
 // The barricade: one merged geometry of boxes, every piece tagged (section, break threshold, fallen twin, colour slot)
 // ---------------------------------------------------------------------------------------------
 const SLOT_PLANK = 0, SLOT_POST = 1, SLOT_SHEET = 2, SLOT_BAG = 3, SLOT_ACCENT = 4, SLOT_DEBRIS = 5, SLOT_STEP = 6, SLOT_CONCRETE = 7, SLOT_CRATE = 8, SLOT_CHUTE = 9, SLOT_GORE = 10;
-const LOOK_KEYS = ['plank', 'post', 'sheet', 'bag', 'accent', 'debris'];
 const CONCRETE = 0x8C8A84, CRATE_WOOD = 0x7A5A34, CHUTE = 0xE8E2D0, CHUTE_GORE = 0xF0762A;
 
 /** A growable box builder (prepare time only). */
@@ -1321,7 +1320,7 @@ export class HoldSystem {
     this._staggers++;
     P_STAG.x = x; P_STAG.z = z; P_STAG.staggers = this._staggers;
     this._emit('horde:stagger', P_STAG);
-    this._pill('stagger', STRINGS.hold.stagger, x, 5.2, z, 1.2);
+    this._pill('stagger', STRINGS.hold.stagger, x, 2.6, z, 1.2);   // 1.8.0: under the core; at 5.2 m it stood on his mouth
   }
 
   /** The enrage breaks section s at enrageBreak WP/s; true once it is down (the boss chews). */

@@ -473,7 +473,7 @@ Each item lists its uniforms. `D1` means the value that reproduces today's outpu
 - **Exposure:** `renderer.toneMappingExposure = _cur.exposure` (every tier).
 - **Bloom.**
   - `bloomBase = _cur.bloom.strength`; `bloomPass.radius = _cur.bloom.radius`. The threshold is never touched.
-  - `setBloomStrength(v)` keeps its API; a non-finite `v` now restores `bloomBase` (it restored `RENDER.bloom.strength` before). A finite `v` holds the strength for that frame (stamp `ctx.time.frame`).
+  - `setBloomStrength(v)` keeps its API; a non-finite `v` now restores `bloomBase` (it restored `RENDER.bloom.strength` before; 1.8.0: × the share `shareBloom()` leaves while a boss is on the road). A finite `v` holds the strength for that frame (stamp `ctx.time.frame`).
   - fx updates before render (ARCH §4.2 C before E), so on a fade frame render writes `bloomPass.strength = bloomBase` only when no hold is stamped for the frame: fx's boss-death pulse (§8.7) wins.
   - A snap (`seconds = 0`: level start, title) always resets the strength to the base, even when a finite value was held that frame (r5-render-core clarification 5): a run never starts with the previous run's pulse.
   - On a High ⇄ Medium pass rebuild, the new pass is created with `_cur`'s strength (or the held value) and radius.
@@ -564,7 +564,7 @@ These uniforms are new (each line's D1 value is in parentheses):
 
 - `setEyeGlow(v)`. Today's eye emissive comes from `PALETTE.zombie.eyesEmissive` (`uEyeEmissive`, models.js ≈ 1395).
 - It writes `v` to `uEyeEmissive` of the five zombie classes only (walker, runner, crawler, brute, spitter). The uniform drives every 0.5-tagged piece: eyes and the spitter's acid sacs. Soldier classes keep theirs.
-- **Bosses are not touched.** Their glow lives on per-rig `MeshBasicMaterial` clones whose colour boss.js rewrites every frame from `rig.glowBase` (rage pulse, sac breathing; boss.js ≈ 1691); a write from models would be overwritten the next frame. Boss eyes stay at `PALETTE.boss.eyesEmissive` in every district (a boss is close and large).
+- **Bosses are not touched.** 1.8.0: eyes, sacs and core of a boss are one mesh in a glow material of his own (`BossSkin`, bossrig.js); its colours are in the vertices and `SculptRig.mood()` writes its brightness every frame (rage pulse, sac breathing). At rest his eyes are as bright in every district (`BOSS_LOOK.mood.eyes`; a boss is close and large). What does follow the district is the light on him: a key light and a rim (`BOSS_LOOK.light`, by day and by night), packed with the district state in render.js and written to `uBossHero` / `uBossRim`.
 - It does uniform writes only, never a recompile.
 - D1: 1.5.
 
@@ -687,7 +687,7 @@ District = { id: 'sunset'|'overcast'|'night'|'toxic'|'ash'|'frozen', index, name
          skyline: { mix, dark, cols, lit, litDensity, litColor } },
   fog: { color, near, farScale, runupNear },
   sun: { color, intensity, offset[3], titleAzimuthDeg },  hemi: { sky, ground, intensity, title },
-  exposure, bloom: { strength, radius, threshold },  grade: { shadowTint, shadowMix, shadowLuma, highlightTint, highlightMix, highlightLuma, saturation, vignette: { strength, a, b } },
+  exposure, bloom: { strength, radius, threshold, pulse? },  grade: { shadowTint, shadowMix, shadowLuma, highlightTint, highlightMix, highlightLuma, saturation, vignette: { strength, a, b } },
   road: { asphalt, dash, edge, curb, roughness, puddles, puddleRoughness, pools: null | { color, intensity, radius[2] } },
   ground: { ground, shoulder, grass },
   building: { color, roofSnow, snowColor, litFraction, windowColor, windowEmissive, darkFraction, bounce },
@@ -767,7 +767,7 @@ css adds `#district-banner`, `.pu-on` placement and the reduced-motion variant. 
 
 ### 8.7 fx.js
 
-The boss-death bloom pulse (fx.js ≈ 1454, ≈ 2727) peaks at `render.bloomBase + (RENDER.bloom.deathPeak − RENDER.bloom.strength)` and returns to `render.bloomBase`; its per-frame `setBloomStrength(v)` holds the strength against a running fade (§6.1).
+The boss-death bloom pulse (fx.js ≈ 1454, ≈ 2727) peaks at `render.bloomBase + (RENDER.bloom.deathPeak − RENDER.bloom.strength)` (1.8.0: × the district's `bloom.pulse`, absent = 1; the toxic one's puddles take 0.4; × `RENDER.bloom.boss`) and returns to `render.bloomBase`; its per-frame `setBloomStrength(v)` holds the strength against a running fade (§6.1).
 
 ### 8.8 Call order
 

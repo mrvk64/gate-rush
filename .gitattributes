@@ -2,4 +2,5 @@
 # hash of the shipped bytes, so a CRLF checkout would change the build and trip the VERSION-bump rule.
 * text=auto eol=lf
 *.png binary
+*.webp binary
 *.zip binary

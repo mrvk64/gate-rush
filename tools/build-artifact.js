@@ -205,7 +205,8 @@ function checkServiceWorker(opts) {
   const entries = [];
   const strRe = /(["'`])((?:\\.|(?!\1)[^\\])*)\1/g;
   let s;
-  while ((s = strRe.exec(m[1])) !== null) entries.push(normalizePrecachePath(s[2]));
+  const list = m[1].replace(/\/\/.*$/gm, '');   // an apostrophe in a comment is no quote
+  while ((s = strRe.exec(list)) !== null) entries.push(normalizePrecachePath(s[2]));
   if (entries.length === 0) fail('sw.js PRECACHE list is empty');
   const set = new Set(entries);
 

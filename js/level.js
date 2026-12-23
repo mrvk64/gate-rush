@@ -26,7 +26,7 @@ import {
   starNeed,                                               // round 7 (r7, explain:0): the star thresholds the results print
   CODEX,                                                  // round 7 (r7, teaching:5): FIELD GUIDE entries met in play (_codexSeen)
   LEVEL_TYPES, HORDE_GEN, levelTypeOf, starThreeOf,       // r8 (P1T): level types
-  HARD, hardPay, hardHp,
+  HARD, hardPay, hardHp, BOSS_LOOK,
 } from './data.js';
 import { generateLevel, levelGenerator, generateChunk, solveWaveHp, gateDefaults, endlessGateGuard, eventWorstCase, leakCalib, endlessPressure, endlessParams, endlessDesignMult, endlessHpCap, endlessPoolReserve, profileExpOf, shopOf } from './levelgen.js';
 
@@ -1151,7 +1151,7 @@ export class LevelRunner {
   }
 
   _schedulePrefetch() {
-    if (this._prefetchPending || this._prefetchQueue.length === 0) return;
+    if (this._prefetchPending || (this._prefetchQueue.length === 0 && !(this.ctx.boss && this.ctx.boss.working))) return;
     this._prefetchPending = true;
     const run = (deadline) => { this._prefetchPending = false; this._runPrefetch(deadline); };
     const g = typeof globalThis !== 'undefined' ? globalThis : null;
@@ -1161,7 +1161,8 @@ export class LevelRunner {
   }
 
   /** Generation attempts for the queued scripts while the idle slot lasts (one attempt at least; levelgen's
-   *  levelGenerator keeps a partial generation across slots); never while a run is being played (menus / results). */
+   *  levelGenerator keeps a partial generation across slots); never while a run is being played (menus / results). 1.8.0: once the
+   *  scripts are done and ui has painted what a run shows, what is left of the slot goes to the boss that is sculpted next (boss.js). */
   _runPrefetch(deadline) {
     const st = this.ctx.state;
     if (st && (st.is('playing') || st.is('paused'))) { this._prefetchQueue.length = 0; return; }
@@ -1176,7 +1177,25 @@ export class LevelRunner {
       stepMs = this._stepJob(job, 'prefetch');
       if (job.done) this._prefetchQueue.shift();
     }
+    const b = this.ctx.boss, u = this.ctx.ui, idle = BOSS_LOOK.build.idleMs;
+    if (this._prefetchQueue.length === 0 && b && b.working && (!u || u.runReady !== false)) b.work(hasDeadline ? Math.min(idle, deadline.timeRemaining()) : idle / 2);
     this._schedulePrefetch();
+  }
+
+  /** 1.8.0: the boss of level L is sculpted next (boss.js); a run (`run`) drops what the menus had queued. Chases and escorts have none. */
+  _wantBoss(L, run) {
+    const b = this.ctx.boss;
+    if (b && b.want && HARD.noBoss.indexOf(this._typeOf(L).base) < 0) b.want(bossIdOf(L), run);
+  }
+
+  /** … in endless: the rotation's first boss at the start (null); a chunk with a mini-boss (its events) wants that one, then the next. */
+  _wantEndless(events) {
+    const b = this.ctx.boss, rot = BOSSES.endlessRotation;
+    if (!b || !b.want) return;
+    if (events === null) { b.want(rot[0], true); return; }
+    for (let i = 0; i < events.length; i++) {
+      if (events[i].type === 'boss') { b.want(rot[(rot.indexOf(events[i].archetype) + 1) % rot.length]); b.want(events[i].archetype); }
+    }
   }
 
   /** state:change → idle prefetch of the script the next tap most likely starts (QA LVL-18). */
@@ -1187,14 +1206,15 @@ export class LevelRunner {
     const highest = save && save.data ? Math.max(1, save.data.highestUnlocked | 0) : 1;
     switch (p.to) {
       case 'complete':
-        if (!this._endless && this._level > 0) this.prefetch(this._level + 1);
+        if (!this._endless && this._level > 0) { this.prefetch(this._level + 1); this._wantBoss(this._level + 1); }
         break;
       case 'gameover':
-        if (!this._endless && this._level > 0) this.prefetch(this._level, this._defaultSeed(this._level));   // RETRY (rerolled seed, round-3 QA LVL-21)
+        if (!this._endless && this._level > 0) { this.prefetch(this._level, this._defaultSeed(this._level)); this._wantBoss(this._level); }   // RETRY (rerolled seed, round-3 QA LVL-21)
         break;
       case 'title':
       case 'levels':
         this.prefetch(highest);
+        this._wantBoss(highest);
         if (!this._endless && this._level > 0) this.prefetch(this._level);
         // round 5 integration: the levels screen also queues every other unlocked level, nearest the frontier first, so a
         // tile tap is a memo hit (requestStart generates a miss in frame slices anyway); skipped / deduplicated by prefetch()
@@ -1203,6 +1223,7 @@ export class LevelRunner {
       default:
         break;
     }
+    this._schedulePrefetch();                              // 1.8.0: a boss may be left to sculpt
   }
 
   /** Endless run: the same list with the endless pseudo-script seeded from generateChunk(1, seed, 0). */
@@ -1505,7 +1526,7 @@ export class LevelRunner {
     // chunk arms it when appended, _appendChunk)
     this._bossWarmEv = null;
     this._bossWarmAt = -1;
-    if (!this._endless) this._armBossWarm(script.events, 0);
+    if (!this._endless) { this._armBossWarm(script.events, 0); this._wantBoss(this._level, true); } else this._wantEndless(null);
     this._setPhase('run');
 
     if (ctx.engine) ctx.engine.freezeQuality(QUALITY_TIERS.scaler.freezeLevelStart);
@@ -1598,7 +1619,7 @@ export class LevelRunner {
     // every other change eases exponentially
     if (this._roadTweenT >= 0) {
       this._roadTweenT += dt;
-      const dur = this._roadTweenDur;                    // r8: the boss's roadLerp or stopRoad / resumeRoad's
+      const dur = this._roadTweenDur;                    // r8: the boss's roadLerp or stopRoad's
       const u = this._roadTweenT >= dur ? 1 : this._roadTweenT / dur;
       w.roadSpeed = this._roadTweenFrom + (this._roadTweenTo - this._roadTweenFrom) * u;
       if (u >= 1) this._roadTweenT = -1;
@@ -1752,6 +1773,7 @@ export class LevelRunner {
     const list = this._script.events;
     for (let i = 0; i < events.length; i++) list.push(events[i]);
     if (this._bossWarmAt < 0) this._armBossWarm(events, 0);   // round 5: a mini-boss chunk arms the boss-path warm-up
+    this._wantEndless(events);
     this._chunkEnd += LEVELS.endless.chunk;
     this._script.length = this._chunkEnd;
     run.length = this._chunkEnd;
@@ -1919,17 +1941,12 @@ export class LevelRunner {
     P_BEGIN.event = null;
   }
 
-  /** r8 (P1T): a linear stop over `seconds`, or exactly at atDistance when it lies ahead; resumeRoad(seconds) undoes it. */
+  /** r8 (P1T): a linear stop over `seconds`, or exactly at atDistance when it lies ahead. */
   stopRoad(seconds, atDistance) {
     const w = this.ctx.world;
     const s = atDistance > w.distance && w.roadSpeed > 0 ? 2 * (atDistance - w.distance) / w.roadSpeed : seconds;
     this._roadTarget = 0;
     this._roadTween(0, s);
-  }
-
-  resumeRoad(seconds) {
-    this._roadTarget = this.ctx.world.roadSpeedBase;
-    this._roadTween(this._roadTarget, seconds);
   }
 
   /** A linear road-speed tween to `to` over `seconds` (step()). */

@@ -59,9 +59,11 @@
 //            twice; 31 modules). v12 shipped in the 1.7.0 dist/.
 //   v13 → v14: release 1.7.2 (round 13: a soldier on every place of the formation, on every quality tier; 31 modules). v13 shipped
 //            in the 1.7.1 dist/.
+//   v14 → v15: release 1.8.0 (round 13: six sculpted bosses that act, green goo, flying soldiers, new zombie bodies; 40 modules).
+//            v14 shipped in the 1.7.2 dist/.
 'use strict';
 
-const VERSION = 'v14';
+const VERSION = 'v15';
 const APP_CACHE = 'gaterush-' + VERSION;          // §15.4 cache names gaterush-<VERSION> / gaterush-cdn-<VERSION>
 const CDN_CACHE = 'gaterush-cdn-' + VERSION;
 const CACHE_PREFIX = 'gaterush-';
@@ -78,6 +80,8 @@ const PRECACHE = [
   './icons/icon-maskable-512.png',
   './icons/apple-touch-icon.png',
   './icons/favicon-32.png',
+  './icons/boss-hulk.webp', './icons/boss-spitterQueen.webp', './icons/boss-juggernaut.webp',   // 1.8.0: the portraits of the FIELD GUIDE
+  './icons/boss-colossus.webp', './icons/boss-hulkTwins.webp', './icons/boss-colossusPrime.webp',
   './js/main.js',
   './js/engine.js',
   './js/util.js',
@@ -93,6 +97,15 @@ const PRECACHE = [
   './js/troops.js',
   './js/zombies.js',
   './js/boss.js',
+  './js/bossrig.js',
+  './js/bossacts.js',
+  './js/bosskit.js',
+  './js/bossforms.js',
+  './js/form_queen.js',
+  './js/form_jugg.js',
+  './js/form_colossus.js',
+  './js/form_twins.js',
+  './js/form_prime.js',
   './js/gates.js',
   './js/pickups.js',
   './js/weapons.js',

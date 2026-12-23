@@ -195,29 +195,6 @@ function trimZero(str) {
   return str.endsWith('.0') ? str.slice(0, -2) : str;
 }
 
-// Integer hash → [0, 1) used by noise1 (deterministic, no state).
-function hashInt01(i) {
-  let h = Math.imul(i | 0, 0x27D4EB2D) ^ 0x165667B1;
-  h = Math.imul(h ^ (h >>> 15), 0x2C1B3C6D);
-  h = Math.imul(h ^ (h >>> 12), 0x297A2D39);
-  h ^= h >>> 15;
-  return (h >>> 0) / 4294967296;
-}
-
-/**
- * 1-D value noise in [−1, 1], C¹ continuous (smoothstep blend between lattice
- * values), deterministic for a given t. Used by the camera shake and prop
- * jitter; no RNG state involved.
- */
-export function noise1(t) {
-  const i = Math.floor(t);
-  const f = t - i;
-  const a = hashInt01(i) * 2 - 1;
-  const b = hashInt01(i + 1) * 2 - 1;
-  const u = f * f * (3 - 2 * f);
-  return a + (b - a) * u;
-}
-
 // ---------------------------------------------------------------------------
 // Hold math (1.4.0 HORDE) — shared by hold.js, holdgen.js and tools/holdsim.js;
 // the parameter objects are the data.HORDE_GEN tables
@@ -261,86 +238,6 @@ export function holdFocusRate(f, from) {
 }
 
 // ---------------------------------------------------------------------------
-// Pool — fixed-capacity, swap-remove, indexed object pool
-// ---------------------------------------------------------------------------
-
-/**
- * Fixed-capacity pool of objects created once by `factory(i)` (§14 rule 3).
- * The live set is the dense prefix [0, count); `free` swap-removes so
- * iteration order is not stable across frees. Each pooled object carries a
- * `_poolIndex` field maintained by the pool (do not write it).
- */
-export class Pool {
-  /**
-   * @param {number} capacity number of objects to create up front (never grows)
-   * @param {(index:number) => object} factory called once per slot at construction
-   */
-  constructor(capacity, factory) {
-    this._capacity = Math.max(0, capacity | 0);
-    this._items = new Array(this._capacity);
-    this._count = 0;
-    for (let i = 0; i < this._capacity; i++) {
-      const obj = factory(i);
-      obj._poolIndex = i;
-      this._items[i] = obj;
-    }
-  }
-
-  /** Live object count. */
-  get count() { return this._count; }
-
-  /** Total slots. */
-  get capacity() { return this._capacity; }
-
-  /** Live object at dense index i (0 ≤ i < count); undefined otherwise. */
-  at(i) { return i < this._count ? this._items[i] : undefined; }
-
-  /** Next free object, or null when the pool is exhausted. Allocation-free. */
-  alloc() {
-    if (this._count >= this._capacity) return null;
-    const obj = this._items[this._count];
-    obj._poolIndex = this._count;
-    this._count++;
-    return obj;
-  }
-
-  /**
-   * Returns obj to the free region by swapping it with the last live object.
-   * Returns false (and does nothing) when obj is not currently live.
-   */
-  free(obj) {
-    const i = obj._poolIndex;
-    if (i === undefined || i < 0 || i >= this._count || this._items[i] !== obj) return false;
-    const last = this._count - 1;
-    if (i !== last) {
-      const moved = this._items[last];
-      this._items[i] = moved;
-      moved._poolIndex = i;
-      this._items[last] = obj;
-      obj._poolIndex = last;
-    }
-    this._count = last;
-    return true;
-  }
-
-  /**
-   * Calls fn(obj, index) for every live object in dense order. Allocation-free.
-   * Freeing the current object inside fn is safe (the loop re-visits the index);
-   * freeing any other object is not.
-   */
-  forEach(fn) {
-    for (let i = 0; i < this._count; i++) {
-      const before = this._count;
-      fn(this._items[i], i);
-      if (this._count < before) i--;   // current slot now holds the swapped-in object
-    }
-  }
-
-  /** Marks every object free (objects are kept for reuse). */
-  clear() { this._count = 0; }
-}
-
-// ---------------------------------------------------------------------------
 // Shared THREE scratch objects (module-level; never retained across calls)
 // ---------------------------------------------------------------------------
 
@@ -372,19 +269,6 @@ function probeIOS() {
   }
 }
 
-function probeTouch() {
-  if (!HAS_WIN && !HAS_NAV) return false;
-  try {
-    if (HAS_NAV && (navigator.maxTouchPoints | 0) > 0) return true;
-    if (HAS_WIN && 'ontouchstart' in window) return true;
-    if (HAS_WIN && typeof window.matchMedia === 'function') {
-      const mq = window.matchMedia('(pointer: coarse)');
-      return !!(mq && mq.matches);
-    }
-  } catch (_) { /* a sandboxed frame may deny matchMedia */ }
-  return false;
-}
-
 function probeHaptics() {
   if (!HAS_NAV) return false;
   try {
@@ -396,8 +280,6 @@ function probeHaptics() {
 
 /** True on iPhone/iPod/iPad (including iPadOS masquerading as MacIntel). */
 export const isIOS = probeIOS();
-/** True when the device exposes a touch pointer. */
-export const isTouch = probeTouch();
 /** True when navigator.vibrate exists (iOS Safari never has it). */
 export const hasHaptics = probeHaptics();
 

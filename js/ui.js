@@ -20,8 +20,7 @@
 //
 // Methods other modules call (CALLSITES.md + §6.14): setBootProgress, hideBoot, showScreen, refit,
 // showError, flash, vignette, showHint, hideHint, coinIconScreenPos, powerupIconScreenPos, debugPanel,
-// setDebugText, confirmReset, showOverlay, hideOverlay, update, init, dispose. Extra (documented in the
-// report): punchCoinIcon() for fx's J19 icon punch; round 2: setBootCaption(i) (UI-29, boot step captions)
+// setDebugText, confirmReset, showOverlay, hideOverlay, update, init, dispose. Extra (round 2): setBootCaption(i) (UI-29, boot step captions)
 // and prewarm(): Promise (UI-19, lays out + paints every first-use screen before it is needed). 1.7.1 (P2): it is a queue that
 // update() works off behind the title and the menus; runReady / prepareRun() let level.js hold a start for the run's part,
 // dropPrewarm() ends it at a direct level.start().
@@ -45,9 +44,9 @@
 // module touches no browser global at import time.
 import { clamp, ease, fmtCoins, fmtCompact, storage, hasHaptics } from './util.js';
 import {
-  STRINGS, HINTS, JUICE, LEVELS, BOSSES, UPGRADES, upgradeCost, PALETTE, RENDER, WEAPONS, GEAR, PICKUPS, SQUAD,
+  STRINGS, HINTS, JUICE, LEVELS, BOSSES, ZOMBIES, UPGRADES, upgradeCost, PALETTE, RENDER, WEAPONS, GEAR, PICKUPS, SQUAD,
   DISTRICTS, DISTRICT_RULES, districtForLevel,
-  starNeed, eBossOf, isFinale,                                    // round 7 (r7, explain:0): star thresholds on the results / title captions
+  starNeed, isFinale,                                             // round 7 (r7, explain:0): star thresholds on the results / title captions
   CODEX, GATE_RULES,                                    // round 7 (r7, teaching:5): the FIELD GUIDE and its gate chips
   LEVEL_TYPES, levelTypeOf, eTargetOf, starThreeOf, nextLevelOfType, HORDE_GEN, NIGHT,   // r8 (P7)
   HARD, hardPay, hardHp,
@@ -91,8 +90,9 @@ const SEEN_K = Object.freeze(GUIDE_IDS.reduce((o, id) => { o[id] = 'seen:' + id;
 const READ_K = Object.freeze(GUIDE_IDS.reduce((o, id) => { o[id] = 'read:' + id; return o; }, {}));
 const CODEX_MIGRATED = 'codex:v1';
 // r7 (teaching:5): how each entry's icon is drawn (css .ci-*): an item pictogram (texture factory), a gate chip in the
-// gate's colours (GATE_RULES.colors) with its glyph, a key cap, a zombie face (PALETTE.zombie), the boss skull, or a small
-// drawing of a HUD part. Presentation only — the numbers in the copy come from data.js
+// gate's colours (GATE_RULES.colors) with its glyph, a key cap, a zombie's portrait (drawFace), a boss's (1.8.0: a picture in
+// icons/), the boss skull (ENRAGE, HARD), or a small drawing of a HUD part. Presentation only — the numbers in the copy come
+// from data.js
 const CODEX_ICON_DEFAULT = Object.freeze({ k: 'key', t: '?' });
 const CODEX_ICON = (() => {
   const o = {
@@ -100,7 +100,7 @@ const CODEX_ICON = (() => {
     'gate.plus': { k: 'gate', g: 'plus', t: '+5' }, 'gate.max': { k: 'gate', g: 'max', t: 'MAX' }, 'gate.minus': { k: 'gate', g: 'minus', t: '−8' },
     'gate.mult': { k: 'gate', g: 'mult', t: '×2' }, 'gate.div': { k: 'gate', g: 'div', t: '÷2' }, 'gate.zero': { k: 'gate', g: 'zero', t: '×1' },
     'gate.item': { k: 'gate', g: 'item', t: '' }, 'gate.single': { k: 'gate', g: 'minus', t: '−N', wide: true }, 'gate.toll': { k: 'gate', g: 'zero', t: 'MAX' },
-    'gate.guards': { k: 'zombie', z: 'walker', t: '' },
+    'gate.guards': { k: 'zombie', z: 'walker' },
     'pickup.crate': { k: 'crate' }, 'pickup.coins': { k: 'item', id: 'coins' }, coins: { k: 'item', id: 'coins' },
     'pickup.duplicate': { k: 'item', id: 'coins' },
     'hud.progress': { k: 'bar' }, 'hud.bossbar': { k: 'bossbar' }, 'hud.stars': { k: 'stars', t: '★★★' }, 'hud.fire': { k: 'fire', t: 'FIRE' },
@@ -113,7 +113,7 @@ const CODEX_ICON = (() => {
       if (o[id]) continue;
       if (sec.id === 'weapons' || sec.id === 'gear' || sec.id === 'troops') o[id] = { k: 'item' };
       else if (sec.id === 'zombies') o[id] = { k: 'zombie', z: id.slice(id.indexOf('.') + 1) };
-      else if (sec.id === 'bosses') o[id] = { k: 'boss' };
+      else if (sec.id === 'bosses') { const a = id.slice(5); o[id] = { k: 'boss', src: BOSSES.archetypes[a] ? `icons/boss-${a}.webp` : '' }; }
       else if (id.indexOf('type.') === 0) o[id] = { k: 'type', key: id.slice(5) };   // r8 (P7): the tile badge
       // r8 V1F (LOOKS-2): THE HOLD and NIGHT rows wear their type's badge — all 11 fell through to the "?" key cap
       else if (sec.id === 'hold') o[id] = { k: 'type', key: 'horde' };
@@ -184,7 +184,6 @@ const LABEL_ADV = RENDER.atlas.advance.digit;          // em advance per digit
 const HINT_LABEL_MARGIN = 12;                           // DATA-MISSING: JUICE.ui.hintLabelMarginPx — clearance kept between the hint and the count label
 const SHIFT_STEP_PX = 4;                                // hint sideways shift quantisation (string table, zero per-frame allocation)
 const SHIFT_STEPS = 512;                                // ± 512 × 4 px
-const PROG_BAR_PX = 220;                                // GDD §14 progress bar 220 design px (fallback width until the ResizeObserver reports it)
 const LEVEL_WINDOW = 30;                                // UI-24: tiles shown past LEVELS.count (a window ending at the highest unlocked level)
 // UI-29 fallback until main calls setBootCaption: main's PROGRESS boundaries of the real boot steps
 // (page < renderFrom, textures < renderTo, models < models, audio < audio, engine + systems < warmFrom, shader warm-up <
@@ -487,6 +486,44 @@ function drawIcon(px, draw) {
   }
 }
 
+/**
+ * 1.8.0: a zombie's portrait: the head of its own class body `geo` (models.js), so the FIELD GUIDE shows what comes down the road. View and
+ * light: RENDER.icons.face. A small depth buffer; an ink line where the depth jumps.
+ */
+function drawFace(geo, F, [turn, tilt, size, down, bite]) {
+  return drawIcon(F.px, (g) => {
+    const { position: P, normal: N, color: C, aPart: A, aPivot: J } = geo.attributes, I = geo.index.array, n = F.px, L = F.light, M = Math;
+    const img = g.createImageData(n, n), D = new Uint32Array(img.data.buffer), Z = new Float32Array(n * n).fill(-9), V = [], lo = [9, 9], hi = [-9, -9];
+    const rot = (a, b, t) => [a * M.cos(t) - b * M.sin(t), a * M.sin(t) + b * M.cos(t)];
+    // corner i (o = 1) or its normal (o = 0) as somebody in front sees it: right, up, toward him; the jaw (part 7) hangs open
+    const view = (a, i, o) => {
+      const Y = J.getY(i) * o, W = J.getZ(i) * o, [y, z] = rot(a.getY(i) - Y, a.getZ(i) - W, A.getX(i) < 7 ? 0 : -bite), [r, b] = rot(a.getX(i), z + W, turn);
+      return [-r, ...rot(y + Y, -b, tilt)];
+    };
+    for (let i = 0; i < P.count; i++) {
+      const v = V[i] = view(P, i, 1);
+      if (A.getX(i) >= 5) for (const k of [0, 1]) { lo[k] = M.min(lo[k], v[k]); hi[k] = M.max(hi[k], v[k]); }   // head and jaw: the picture's middle
+    }
+    const k = n / size, X = (v) => n / 2 + (v[0] - (lo[0] + hi[0]) / 2) * k, Y = (v) => n / 2 - (v[1] - (lo[1] + hi[1]) / 2 + down) * k;
+    for (let t = 0; t < I.length; t += 3) {
+      const i = I[t], a = V[i], b = V[I[t + 1]], c = V[I[t + 2]], m = view(N, i, 0);
+      const ax = X(a), ay = Y(a), bx = X(b), by = Y(b), cx = X(c), cy = Y(c), w = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+      const x0 = M.max(0, M.ceil(M.min(ax, bx, cx))), x1 = M.min(n - 1, M.max(ax, bx, cx)), y1 = M.min(n - 1, M.max(ay, by, cy));
+      if (m[2] <= 0 || x0 > x1) continue;
+      // the eyes shine by themselves; the body stays darker behind the head
+      const p = A.getX(i), s = p % 1 === 0.5 ? 1.2 : (L[0] + L[1] * M.max(0, L[2] * m[0] + L[3] * m[1] + L[4] * m[2])) * (p < 5 ? F.behind : 1);
+      const ink = [2, 1, 0].reduce((q, j) => q << 8 | 255 * M.min(1, C.getComponent(i, j) * s) ** 0.4545, 255);   // linear light to sRGB bytes
+      const du = (by - cy) / w, dv = (cy - ay) / w, dz = du * (a[2] - c[2]) + dv * (b[2] - c[2]);
+      for (let y = M.max(0, M.ceil(M.min(ay, by, cy))); y <= y1; y++) {
+        let u = ((bx - x0) * (cy - y) - (by - y) * (cx - x0)) / w, v = ((cx - x0) * (ay - y) - (cy - y) * (ax - x0)) / w, z = u * a[2] + v * b[2] + (1 - u - v) * c[2];
+        for (let o = y * n + x0, e = y * n + x1; o <= e; o++, u += du, v += dv, z += dz) if (u >= 0 && v >= 0 && u + v <= 1 && z > Z[o]) { Z[o] = z; D[o] = ink; }
+      }
+    }
+    for (let o = n; o < n * n - n; o++) { const q = Z[o] + F.ink; if (Z[o - 1] > q || Z[o + 1] > q || Z[o - n] > q || Z[o + n] > q) D[o] = 0xFF14100C; }
+    g.putImageData(img, 0, 0);
+  });
+}
+
 function roundRect(g, x, y, w, h, r) {
   g.beginPath();
   g.moveTo(x + r, y);
@@ -686,7 +723,6 @@ export class UI {
     // Fraction-holding fields below are created from 0.5 (or -0.5) and set to their start value on the same line
     // (round-2 cross-group, FX-14 item 2): a Double representation from the start, so the first fractional store in
     // play does not deprecate the UI map and deoptimise every reader (V8 --log-maps: 1 200+ UI deprecations per run).
-    this._progBarW = 0.5; this._progBarW = 0;              // #progress-bar width (ResizeObserver) — fallback PROG_BAR_PX × --ui
     this._progFrac = 0.5; this._progFrac = 0;
     this._progDirty = false;
     this._progIdx = -1;
@@ -764,6 +800,7 @@ export class UI {
     this._lbOn = false;
     this._lbShown = false;
     this._ncPending = false;
+    this._ncLow = false;
     this._ncUntil = 0.5; this._ncUntil = 0;
     this._ncShown = false;
 
@@ -2057,6 +2094,7 @@ export class UI {
     fill('levels', () => this._fillLevels(false));
     menu('settings', () => this._syncSettings());
     menu('pause', () => this._fillPauseControls());   // r7: with its controls line
+    for (const t of ZOMBIES.common.types) js(() => this._faceUrl(t));
     fill('guide', () => this._fillGuide(false));      // r7 (teaching:5): the FIELD GUIDE
     if (this._hardUnlocked()) menu('hard', () => { this._hardL = this._highestUnlocked(); this._hardMods = this.ctx.save.settings.hardMods; this._fillHard(); });
     return { steps, runEnd, next: 0, frame: 0, last: 0, spin: false, shown: [], all: false, boot: null, onProgress: null };
@@ -2645,11 +2683,6 @@ export class UI {
     el.overlayMsg.hidden = true;
   }
 
-  /** Extra (fx J19): 1.2× punch of the HUD coin icon when a flying coin lands. */
-  punchCoinIcon() {
-    if (this._el && this._el.coinIcon) this._animate(this._el.coinIcon, KF_PUNCH, T_PUNCH);
-  }
-
   // -------------------------------------------------------------------------------------------
   // Event stores (listeners only copy values and set dirty bits, §5)
   // -------------------------------------------------------------------------------------------
@@ -2966,6 +2999,7 @@ export class UI {
     if (p && typeof p.name === 'string' && p.name) this._bossName = p.name;
     this._lbOn = !this._bossHold;
     this._ncPending = true;
+    this._ncLow = !this._bossHold;                  // 1.8.0: he plays his entrance up close: the card stands in the lower third, out of his way
   }
 
   /** boss:dead. Round 7 (r7, perf-render:7, lead decision): the bars retract at boss:fight and come back for the death
@@ -3560,7 +3594,7 @@ export class UI {
 
   /**
    * Paints a codex icon box (the NEW card's, or a guide row's) for entry `id`: an item pictogram from the texture factory
-   * on a light disc; a gate chip in the gate's own colours with its glyph; a key cap; a zombie's face in its palette; the
+   * on a light disc; a gate chip in the gate's own colours with its glyph; a key cap; a zombie's or a boss's portrait; the
    * boss skull; or a small drawing of a HUD part. Class + inline custom properties + text, written when the id changes.
    */
   _fillCodexIcon(node, id) {
@@ -3582,9 +3616,12 @@ export class UI {
       if (ic.wide) cls += ' ci-wide';
       if (ic.t && ic.t.length > 2) cls += ' ci-long';
     } else if (ic.k === 'zombie') {
-      const z = PALETTE.zombie[ic.z] || PALETTE.zombie.walker;
-      try { st.setProperty('--ci-skin', hexCss(z.skin)); st.setProperty('--ci-eyes', hexCss(z.eyes)); } catch (_) { /* cosmetic */ }
-      if (ic.t) node.textContent = ic.t;
+      this._applyIcon(node, this._faceUrl(ic.z));
+    } else if (ic.src) {
+      // 1.8.0: a boss's portrait lies over the skull, which shows until (and unless) the picture is there. In a hidden screen
+      // the browser fetches nothing, so the prewarm loads no picture: the first opening of the guide does
+      cls += ' ci-face';
+      node.appendChild(this._doc.createElement('i')).style.backgroundImage = `url("${ic.src}")`;
     } else if (ic.k === 'type' && LEVEL_TYPES[ic.key]) {   // r8 (P7): the type's tile badge, large
       cls += ' ' + typeBadgeClass(ic.key, false);
       try { st.setProperty('--tt-color', hexCss(LEVEL_TYPES[ic.key].color)); } catch (_) { /* cosmetic */ }
@@ -4174,6 +4211,7 @@ export class UI {
     if (this._ncPending) {
       this._ncPending = false;
       this._fillNameCard();
+      if (el.namecard) el.namecard.classList.toggle('low', this._ncLow);
       if (el.namecard) { el.namecard.hidden = false; this._animate(el.namecard, KF_POP_IN, T_NAMECARD); }
       this._ncShown = true;
       this._ncUntil = now + this._nameCardSeconds();
@@ -5959,6 +5997,13 @@ export class UI {
     const css = url ? 'url("' + url + '")' : '';
     this._iconCache.set(id, css);
     return css;
+  }
+
+  /** 1.8.0: 'url("data:…")' of a zombie's portrait (cached; drawn at boot). */
+  _faceUrl(type) {
+    const id = 'zombie.' + type, F = RENDER.icons.face, geo = this.ctx.models ? this.ctx.models.geo[type] : null;
+    if (!this._iconCache.has(id) && geo) this._iconCache.set(id, 'url("' + drawFace(geo, F, F[type]) + '")');
+    return this._iconCache.get(id) || '';
   }
 
   /** Round 6: 'url("data:…")' of a weapon pictogram at FIRE_ICON_PX for the FIRE button (cached; encoded at boot). */

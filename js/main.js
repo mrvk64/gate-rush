@@ -28,7 +28,7 @@ import { ChaseSystem } from './chase.js';
 import { EscortSystem } from './escort.js';     // 1.5.0 (P3)
 import { LevelRunner } from './level.js';
 
-const VERSION = '1.7.2';            // ARCHITECTURE §3 ctx.version (= package.json version; round-13 release 1.7.2, sw.js v14)
+const VERSION = '1.8.0';            // ARCHITECTURE §3 ctx.version (= package.json version; round-13 release 1.8.0, sw.js v15)
 const RNG_BOOT_SEED = 1;            // §4.1 step 1: boot RNG for the title idle scene
 const RNG_FX_FORK = 7;              // §3: ctx.rngFx = ctx.rng.fork(7) — cosmetics never perturb gameplay
 const MAX_LEVEL_PARAM = 999;        // ?level= sanity cap (the campaign loops beyond LEVELS.count, §6.16)
@@ -61,12 +61,12 @@ const SYSTEMS_SLICE_MS = 16;
 // a system whose measured init (SYSTEMS, ms at 4×) is at least this long always starts a frame of its own
 const SYSTEMS_ALONE_MS = 100;
 // step 9 systems in the §4.1 contract order (level last: it reads every other system), each with its share of the
-// [engine, systemsTo] bar range = its measured init cost at 4× CPU throttling in ms (round-3 boot polish; boss rigs
-// dominate), so the bar no longer advances 1/9 per system whatever the work. Round-3 verify: a system may defer init
-// work into slices (`initSteps` left, `initStep()` runs one) that main runs one per frame after its init — the boss
-// rigs (≈ 45–60 ms each at 4×; 266 = the set) and the level generator's JIT warm-up (≈ 75 ms at 4×; level 1 → 76)
+// [engine, systemsTo] bar range = its measured init cost at 4× CPU throttling in ms (round-3 boot polish), so the
+// bar no longer advances 1/9 per system whatever the work. Round-3 verify: a system may defer init work into slices
+// (`initSteps` left, `initStep()` runs one) that main runs one per frame after its init — the boss rehearsal (1.8.0: 43 ms;
+// the bosses are sculpted after the boot, boss.js want / work) and the level generator's JIT warm-up (≈ 75 ms at 4×; level 1 → 76)
 const SYSTEMS = Object.freeze([
-  ['fx', Fx, 136], ['squad', Squad, 28], ['zombies', Zombies, 9], ['crowd', CrowdSystem, 10], ['boss', BossSystem, 266],
+  ['fx', Fx, 136], ['squad', Squad, 28], ['zombies', Zombies, 9], ['crowd', CrowdSystem, 10], ['boss', BossSystem, 43],
   ['gates', Gates, 33], ['pickups', Pickups, 16], ['weapons', Weapons, 8], ['troops', Troops, 13], ['hold', HoldSystem, 10],
   ['chase', ChaseSystem, 4], ['escort', EscortSystem, 4],   // 1.5.0: ctx.chase (P2), ctx.escort (P3)
   ['level', LevelRunner, 76],
@@ -405,7 +405,7 @@ export async function boot() {
     ctx[name] = sys;
     // round-3 verify: deferred init slices, one per painted frame, each advancing the bar by its share of the weight
     // (bounded by the count read here: a slice that fails to make progress cannot hold the boot — whatever is left
-    // is done on first use, e.g. boss.spawn builds rigs still queued)
+    // is done on first use)
     const steps = sys && sys.initSteps > 0 ? sys.initSteps : 0;
     for (let k = 0; k < steps && sys.initSteps > 0; k++) {
       await yieldFrame();

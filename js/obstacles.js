@@ -131,7 +131,6 @@ export class Obstacles {
   /** The gatehouse at world z, open; doorsShut() slams the doors. */
   showGatehouse(z) { this._gOn = true; this._gz = z; this._doorT = -1; this._dirty = true; }
   get gatehouseZ() { return this._gz; }
-  get gatehouseOn() { return this._gOn; }
   doorsShut() { if (this._doorT < 0) this._doorT = 0; }
 
   // wreck slot i for chase.js's hit test

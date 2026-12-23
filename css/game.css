@@ -80,21 +80,21 @@
   --level-locked: #2A3142;
   --level-current: #FFB02E;
   --progress-fill: #3BE57A;
-  --logo-a: #FFB02E;                         /* PALETTE.ui.logoGradient */
+  --logo-a: #FFB02E;                         /* the logo's gradient */
   --logo-b: #FF7A2F;
-  --dim: rgba(8, 12, 22, 0.72);              /* PALETTE.ui.pauseDim @ pauseDimAlpha */
+  --dim: rgba(8, 12, 22, 0.72);              /* PALETTE.ui.pauseDim at 72 % */
   --edge-hi: rgba(255, 255, 255, 0.12);
   --edge-lo: rgba(255, 255, 255, 0.06);
 
   /* shape / layout */
   --radius: 16px;
-  --thumb-zone: 180px;                       /* JUICE.ui.thumbZonePx */
+  --thumb-zone: 180px;                       /* the part of the screen the steering thumb covers */
   --letterbox: 8%;                           /* RENDER.letterboxPct */
   --hint-bottom: 28;                         /* JUICE.ui.hintBottomPx: hint pill bottom = safe-bottom + 28 design px (ui writes it) */
   --hint-maxw: 86%;                          /* JUICE.ui.hintMaxWidthPct (ui writes it) */
   --hint-alpha: 0.72;                        /* JUICE.ui.hintAlpha (ui writes it) */
-  --pause-blur: 6px;                         /* JUICE.ui.pauseBlurPx */
-  --logo-outline: 4px;                       /* JUICE.ui.logoOutlinePx */
+  --pause-blur: 6px;
+  --logo-outline: 4px;
 
   /* motion */
   --screen-fade: 160ms;                      /* JUICE.ui.screenFadeMs (ui.js also writes it inline) */
@@ -131,7 +131,7 @@
   --pill-h: max(32px, calc(36 * var(--u)));
 }
 
-html.large-text { --text-scale: 1.15; }      /* JUICE.ui.largeTextScale */
+html.large-text { --text-scale: 1.15; }
 
 /* =============================================================================================
    2. Base, layout and the pointer contract (§10.2 verbatim rules first)
@@ -349,7 +349,7 @@ h1.danger, .danger:not(.btn) { color: var(--danger); }
     drop-shadow(0 calc(-1 * var(--lo)) 0 var(--outline))
     drop-shadow(0 calc(6 * var(--u)) 0 #2A1404)
     drop-shadow(0 calc(10 * var(--u)) calc(12 * var(--u)) rgba(0, 0, 0, 0.5));
-  animation: logo-bob 2s ease-in-out infinite;    /* JUICE.ui.logoBobSeconds */
+  animation: logo-bob 2s ease-in-out infinite;
   will-change: transform;
 }
 @supports ((-webkit-background-clip: text) or (background-clip: text)) {
@@ -835,7 +835,7 @@ html.reduced-motion .btn.starting::after, html.reduced-motion #btn-play.starting
   position: absolute;
   top: 50%;
   left: 0;
-  width: 7px;                                /* JUICE.ui.progressTickPx 6 + outline */
+  width: 7px;                                /* 6 + outline */
   height: 7px;
   margin: -3.5px 0 0 -3.5px;
   border-radius: 1.5px;
@@ -1292,7 +1292,7 @@ html.reduced-motion .btn.starting::after, html.reduced-motion #btn-play.starting
   min-width: 0;
   font-family: var(--font-display);
   font-weight: 400;
-  /* JUICE.ui.hintTextPx band 20–22; r7 (teaching:0 D): never under 20 css px (the 0.85 --ui floor made it 17.85 px at
+  /* the band is 20–22 px; r7 (teaching:0 D): never under 20 css px (the 0.85 --ui floor made it 17.85 px at
      1024 × 594), 24 on wide landscape boxes (below) */
   font-size: max(calc(21px * var(--ui) * var(--text-scale)), 20px);
   line-height: 1.12;
@@ -1321,6 +1321,11 @@ html.reduced-motion .btn.starting::after, html.reduced-motion #btn-play.starting
   isolation: isolate;
   z-index: 3;
 }
+/* 1.8.0: a sculpted boss plays his entrance close up: the card stands in the lower third, on the bar with the squad's number, below him;
+   beside him where the window is wide; above a hint that is still up */
+#namecard.low { top: auto; bottom: calc(var(--letterbox) + 6 * var(--u)); padding-top: calc(7 * var(--u)); padding-bottom: calc(10 * var(--u)); }
+#hud:has(> #hint:not([hidden])) #namecard.low { bottom: calc(var(--letterbox) + 76 * var(--u)); }
+@media (min-aspect-ratio: 1/1) { #namecard.low { left: var(--safe-left); right: auto; max-width: 40%; bottom: calc(var(--letterbox) + 24 * var(--u)); } }
 #namecard::before {
   content: "";
   position: absolute;
@@ -2592,17 +2597,9 @@ input[type="checkbox"].toggle:checked::before { transform: translateX(calc(26 * 
   letter-spacing: 0.04em;
 }
 .ci-key.ci-long { font-size: max(9px, calc(10px * var(--ui))); letter-spacing: 0; padding: 0 2px; }   /* "SPACE" */
-.ci-zombie {                                 /* a zombie's head in its palette (PALETTE.zombie: skin, eye glow) */
-  --ci-skin: #7FA36B;
-  --ci-eyes: #FFE14D;
-  border-radius: 46% 46% 40% 40%;
-  background:
-    radial-gradient(circle at 34% 46%, var(--ci-eyes) 0 9%, rgba(0, 0, 0, 0) 11%),
-    radial-gradient(circle at 66% 46%, var(--ci-eyes) 0 9%, rgba(0, 0, 0, 0) 11%),
-    linear-gradient(180deg, rgba(0, 0, 0, 0) 64%, rgba(30, 10, 16, 0.75) 64% 70%, rgba(0, 0, 0, 0) 70%),
-    radial-gradient(circle at 50% 38%, rgba(255, 255, 255, 0.2), rgba(0, 0, 0, 0) 60%),
-    var(--ci-skin);
-  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.25), 0 0 0 2px rgba(11, 15, 26, 0.85);
+.ci-zombie {                                 /* a zombie's portrait (ui.js drawFace) on a dusk-blue tile */
+  background-color: #43506A;
+  box-shadow: inset 0 0 calc(9 * var(--u)) rgba(8, 12, 22, 0.6), 0 0 0 2px rgba(11, 15, 26, 0.85);
 }
 .ci-boss {                                   /* the boss skull (the level tiles' and the HUD's) */
   border-radius: 50%;
@@ -2631,6 +2628,20 @@ input[type="checkbox"].toggle:checked::before { transform: translateX(calc(26 * 
   height: 17%;
   border-radius: 0 0 2px 2px;
   background: repeating-linear-gradient(90deg, #FFFFFF 0 2px, #6B0F1C 2px 3px);
+}
+.ci-face {                                   /* 1.8.0: a boss's own portrait (icons/boss-*.webp) over his skull, on a tile like the zombies' */
+  isolation: isolate;
+  border-radius: calc(12 * var(--u));
+  background: radial-gradient(70% 73% at 50% 41%, #E84A54, #601024);   /* the picture's own backdrop: no seam round it */
+  box-shadow: 0 0 0 2px rgba(11, 15, 26, 0.85);
+}
+.ci-face > i {
+  position: absolute;
+  inset: 0;
+  z-index: 1;                                /* over the skull's jaw (::after) */
+  border-radius: inherit;
+  background: center / cover;
+  box-shadow: inset 0 0 calc(9 * var(--u)) rgba(8, 12, 22, 0.6);
 }
 .ci-crate {                                  /* a crate: wood box, olive lid, glowing orange seams (PALETTE.crate) */
   border-radius: calc(6 * var(--u));
@@ -3822,6 +3833,20 @@ html.left-handed #hud.fire-on.action-on { --hint-l: calc(var(--mirror-l) + var(-
 /* full width: between REPAIR and FIRE a portrait phone leaves it 128-178 px, and it stood 5-7 lines tall over the count */
 @media (orientation: portrait) {
   #hud.action-on #hint { left: 0; right: 0; bottom: 21%; max-width: calc(var(--hint-maxw) - var(--safe-left) - var(--safe-right)); }
+}
+/* 1.8.0: a wide hold and its boss. He is as tall as the picture (the camera steps back for him: RENDER.rigs.hold.landscape.boss), so the
+   middle keeps only his plate, at the very top, over his head; the progress bar, what is LEFT and the timer pills glide to the corner
+   beside the pause button. The way back waits until the results have covered it */
+@media (min-aspect-ratio: 6/5) and (min-width: 850px) and (min-height: 501px) {
+  #progress.segments, #progress.segments ~ #hud-counter, #progress.segments ~ #powerups { transition: translate 0.4s 3s; }
+  #hud.boss-on #progress.segments, #hud.boss-on #progress.segments ~ #hud-counter, #hud.boss-on #progress.segments ~ #powerups {
+    translate: calc(var(--safe-left) + var(--icon-btn) + 12px - 50vw + 50%);
+    transition-delay: 0s;
+  }
+  #hud.boss-on #progress.segments ~ #hud-counter { top: calc(var(--safe-top) + var(--icon-btn) + 8px + max(12px, calc(14 * var(--u))) + 8 * var(--u)); }
+  #hud.boss-on #progress.segments ~ #powerups { top: calc(var(--safe-top) + var(--icon-btn) + 32 * var(--u) + var(--counter-h)); }
+  #progress.segments ~ #bossbar { top: calc(var(--safe-top) + var(--fs-h3) + 12 * var(--u)); }
+  #hud.results #progress.segments { opacity: 0; }
 }
 /* */
 /* ==== r8 REGION NIGHT (P5) ==== */

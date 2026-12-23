@@ -17,6 +17,8 @@
 //       by nobody else); holdgen.js is pure and may import only ./util.js and ./data.js;
 //       1.5.0 (PLAN C12): levelgen.js may import ./chasegen.js and ./escortgen.js, chase.js ./chasegen.js (the shared gapStep);
 //       escortgen.js is imported only by levelgen.js; both generators are pure (./util.js and ./data.js only), like holdgen.js;
+//       1.8.0: boss.js may import ./bossrig.js, bossrig.js the sculpting kit and the forms (./bosskit.js, ./bossforms.js), a form the kit;
+//       boss.js, bossrig.js and a form ./bossacts.js (the bosses' acts, itself on data and util only: it is handed the forms' own acts);
 //   (f) Math.random outside util.js and console.log anywhere → ERRORS;
 //   (g) 1.4.0: a js/ import that resolves outside js/ (anything but three / three/addons) → ERROR, so runtime code can
 //       never reach tools/ (tools/holdsim.js is node-only).
@@ -52,6 +54,14 @@ const EXTRA_ALLOWED = {
   'render.js': new Set(['./materials.js', './environment.js', './engine.js', './night.js']),   // 1.4.0: night.js is render's
   'materials.js': new Set(['./fxmaterials.js', './environment.js']),
   'fx.js': new Set(['./fxmaterials.js']),
+  'boss.js': new Set(['./bossrig.js', './bossacts.js']),     // 1.8.0: the sculpted bosses and what they act
+  'bossrig.js': new Set(['./bossacts.js', './bosskit.js', './bossforms.js', './form_queen.js', './form_jugg.js', './form_colossus.js', './form_twins.js', './form_prime.js']),
+  'bossforms.js': new Set(['./bosskit.js', './bossacts.js']),
+  'form_queen.js': new Set(['./bosskit.js', './bossforms.js', './bossacts.js']),
+  'form_jugg.js': new Set(['./bosskit.js', './bossforms.js', './bossacts.js']),
+  'form_colossus.js': new Set(['./bosskit.js', './bossforms.js', './bossacts.js']),
+  'form_twins.js': new Set(['./bosskit.js', './bossforms.js', './bossacts.js']),
+  'form_prime.js': new Set(['./bosskit.js', './bossforms.js', './bossacts.js']),
 };
 // Modules that must stay free of THREE / DOM (importable from node tools).
 const PURE_MODULES = new Set(['data.js', 'levelgen.js', 'holdgen.js', 'chasegen.js', 'escortgen.js']);

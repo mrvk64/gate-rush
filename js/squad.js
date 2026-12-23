@@ -12,9 +12,9 @@
 //         ctx.state (complete / gameover coasting), ctx.run.length (squad:dead fraction).
 // Writes: ctx.world.squadX / squadHalfWidth / squadDepth / squadCount / invulnerable.
 // Emits:  squad:count, squad:spawn, squad:loss, squad:dead, squad:invuln, armor:change (§5.1).
-// Listens: gear:start / gear:end (gear.magnet), armor:change, level:start — ONLY to drive the soldier
-//          material's gear glows through models.setGearGlow (GDD §8.2 "helmet rings glow purple" /
-//          "blue shoulder glint"; CHR-2). The caps are read from ctx.quality every step, so a tier change
+// Listens: zombie:bite (1.8.0: a Brute throws the soldiers he has just killed); gear:start / gear:end (gear.magnet), armor:change,
+//          level:start — ONLY to drive the soldier material's gear glows through models.setGearGlow (GDD §8.2 "helmet rings
+//          glow purple" / "blue shoulder glint"; CHR-2). The caps are read from ctx.quality every step, so a tier change
 //          re-settles the formation within one step without a subscription.
 //
 // Data model (all pools allocated once in init(), §14 rule 3):
@@ -22,9 +22,10 @@
 //     (min z among the first n slots → the front row of an n-formation sits at z = 0),
 //     `_halfWidthAt[n]`, `_depthAt[n]`, `_zOrder` (slots by z ascending → front-most shooters).
 //   • soldier records 0..399 (one per rendered soldier, one CharacterInstances instance each):
-//     state FREE / ALIVE (in a slot) / DYING (toppling in world space, drifting with the road) /
+//     state FREE / ALIVE (in a slot) / DYING (toppling in world space, drifting with the road) / THROWN (1.8.0: hurled away by a blow) /
 //     DISSOLVE (gate loss: queued rim-inward, in step with the block, then shrinks + sinks);
 //     `_rx/_rz` formation-local position for ALIVE / DISSOLVE, world position for DYING.
+//     `_rThrow` holds the flight of a THROWN one (closed form: H_*), `_rFx/_rFz` where he is now;
 //   • `_slotRec[slot]` → record or −1; `_rPool[rec]` the model (0 detailed, 1 light), `_rInst[rec]` its instance in that
 //     pool and `_instRec[pool][inst]` → record (kept dense through onMove).
 //
@@ -48,8 +49,8 @@
 // instance; commit() uploads it) because CharacterInstances.writeMatrix has no roll parameter and
 // GDD §3.1 asks for a 6° roll into lateral movement. Characters face −Z with feet at y = 0 (models.js).
 
-import { SQUAD, WORLD, FIRE, GEAR, RENDER, QUALITY_TIERS, UPGRADES, CHASE } from './data.js';
-import { clamp, lerpExp, ease, warnOnce } from './util.js';
+import { SQUAD, WORLD, FIRE, GEAR, RENDER, QUALITY_TIERS, UPGRADES, CHASE, ZOMBIES } from './data.js';
+import { clamp, lerp, lerpExp, ease, warnOnce } from './util.js';
 import { CharacterInstances } from './models.js';
 
 // ---------------------------------------------------------------------------------------------
@@ -80,6 +81,15 @@ const REC_FREE = 0;
 const REC_ALIVE = 1;
 const REC_DYING = 2;
 const REC_DISSOLVE = 3;
+const REC_THROWN = 4;
+
+// 1.8.0 flight of a thrown soldier, H_COUNT numbers per record in _rThrow: velocity (m/s), seconds until he lands and until his bounce
+// ends, how far he leans and cartwheels until he lands (rad), height of his middle when he lies (m). The one who flies past the camera
+// (_throwPast): the way there (m) instead of a velocity, and an end before the landing
+const THROWN = SQUAD.thrown, PAST = THROWN.past;
+const H_VX = 0, H_VY = 1, H_VZ = 2, H_LAND = 3, H_END = 4, H_LEAN = 5, H_TURN = 6, H_Y = 7, H_COUNT = 8;
+const BODY_MID = 0.66, BODY_LIE = 0.14;         // height (m) of the middle of a soldier's body: standing, lying
+const TOPPLE_FRAC = SQUAD.death.topple / DEATH_TOTAL;   // death01 from which the shader sinks him
 
 // 1.7.2: place classes (_want; 0 = nobody is drawn there); the model of a class is pool class − 1
 const DETAILED = 1, LIGHT = 2;
@@ -96,12 +106,14 @@ const _edgeL = new Int32Array(CAP), _edgeR = new Int32Array(CAP);   // _syncWant
 // invulnerability left, committed lane x, render coast clock, next reconciliation time; 1.4.0: front-row z, firing step
 // (height now / from / to, back edge z), formation ease (start, seconds; 0 = none)
 const S_T = 0, S_X = 1, S_VX = 2, S_ROLL = 3, S_INV = 4, S_LANE_X = 5, S_COAST = 6, S_SETTLE_AT = 7;
-const S_AZ = 8, S_SY = 9, S_SY0 = 10, S_SY1 = 11, S_SZ = 12, S_FT0 = 13, S_FDUR = 14, S_COUNT = 15;
+// 1.8.0: when the next one may fly past the camera
+const S_AZ = 8, S_SY = 9, S_SY0 = 10, S_SY1 = 11, S_SZ = 12, S_FT0 = 13, S_FDUR = 14, S_PAST = 15, S_COUNT = 16;
 const _tmpFree = new Int32Array(REC);             // records step() frees after stepCore (CHR-13)
+const _flown = new Int32Array([0, 11]);           // 1.8.0: how many were thrown to the left / to the right (_throwRecord)
 
 const _evCount = { count: 0, prev: 0, delta: 0, reason: 'start' };
 const _evSpawn = { count: 0, x: -0, z: -0 };   // x / z seeded as Doubles (round-2 cross-group: these maps are shared with other modules' { count, x, z, … } payloads)
-const _evLoss = { count: 0, x: -0, z: -0, cause: 'bite' };
+const _evLoss = { count: 0, x: -0, z: -0, cause: 'bite', vx: -0, vy: -0, vz: -0, wait: -0 };   // 1.8.0: v = how he is thrown (m/s), vy 0 = he falls over; in `wait` s
 const _evDead = { distance: 0, fraction: 0 };
 const _evInvuln = { on: false };
 const _evArmor = { plates: 0, delta: 0 };
@@ -133,7 +145,7 @@ const STEP_SETTLE_DUE = 0x20000;                   //   a requested reconciliati
  * Returns the number written to freeOut | STEP_INVULN_ENDED | STEP_SETTLE_DUE; the caller applies those.
  */
 function stepCore(s, dt, targetX, laneLocked, roadSpeed, settlePending, L, count, frontOffset, halfWidthAt, depthAt, w,
-  list, n, rState, rSlot, rx, rz, rSpawnT, rDeathT, slotX, slotZ, freeOut, rFx, rFz) {
+  list, n, rState, rSlot, rx, rz, rSpawnT, rDeathT, slotX, slotZ, freeOut, rFx, rFz, rThrow) {
   const t = s[S_T] + dt;
   s[S_T] = t;
 
@@ -203,6 +215,10 @@ function stepCore(s, dt, targetX, laneLocked, roadSpeed, settlePending, L, count
     } else if (st === REC_DISSOLVE) {
       rz[rec] += (rFz[rec] - rz[rec]) * k;                    // 1.7.2: in step with the block until it is gone
       if (t >= rDeathT[rec] + DISSOLVE_SECONDS) freeOut[nFree++] = rec;
+    } else if (st === REC_THROWN) {                           // 1.8.0: the road takes him along from his landing on
+      const u = t - rDeathT[rec], h = rec * H_COUNT;
+      if (u >= rThrow[h + H_LAND]) rz[rec] += roadDz;
+      if (u >= rThrow[h + H_END] + THROWN.restS + SQUAD.death.sink) freeOut[nFree++] = rec;
     }
   }
 
@@ -221,8 +237,9 @@ function stepCore(s, dt, targetX, laneLocked, roadSpeed, settlePending, L, count
  * Ry(yaw)·Rx(pitch)·Rz(roll)·S, column-major, = Matrix4.compose of an 'YXZ' Euler (verified by docs/build/qa2/fix-characters/matcheck.mjs).
  * Characters face −Z with feet at the origin: +pitch topples the head toward the body's back (+Z), +roll tips it toward −X.
  * 1.7.2: the yaw's cos / sin live in the record and the roll's are shared, so only a falling soldier costs trigonometry.
+ * 1.8.0: a thrown one flies in closed form and turns about the middle of his body (mid), not his feet.
  */
-function writeInstances(s, alpha, instRec, n, rState, rx, rz, rs, rCos, rSin, rSpawnT, rDeathT, ma, stateArr, rearZ, rearYaw) {
+function writeInstances(s, alpha, instRec, n, rState, rx, rz, rs, rCos, rSin, rSpawnT, rDeathT, ma, stateArr, rearZ, rearYaw, rThrow, rFx, rFz, animArr) {
   const tR = s[S_T] + alpha * STEP + s[S_COAST];            // render clock (coasts in complete / gameover)
   const sx = s[S_X], cRoll = Math.cos(s[S_ROLL]), sRoll = Math.sin(s[S_ROLL]);
   const cRear = Math.cos(rearYaw), sRear = Math.sin(rearYaw);
@@ -232,8 +249,7 @@ function writeInstances(s, alpha, instRec, n, rState, rx, rz, rs, rCos, rSin, rS
   for (let ii = 0; ii < n; ii++) {
     const rec = instRec[ii];
     const state = rState[rec];
-    const wz = rz[rec];
-    let wx = rx[rec], scale = 1, ca = 1, sa = 0, cr = cRoll, sr = sRoll, cy = rCos[rec], sy = rSin[rec];
+    let wx = rx[rec], wz = rz[rec], scale = 1, ca = 1, sa = 0, cr = cRoll, sr = sRoll, cy = rCos[rec], sy = rSin[rec], mid = 0;
     if (state === REC_ALIVE) {
       wx = sx + wx;
       const u = tR - rSpawnT[rec];
@@ -245,6 +261,31 @@ function writeInstances(s, alpha, instRec, n, rState, rx, rz, rs, rCos, rSin, rS
       const pitch = ease.outBack(p) * HALF_PI;                   // ease-out-back topple about the foot pivot
       ca = Math.cos(pitch); sa = Math.sin(pitch); cr = 1; sr = 0;
       stateArr[ii * 4] = u <= 0 ? 0 : (u >= DEATH_TOTAL ? 1 : u / DEATH_TOTAL);   // shader sinks past the topple fraction + darkens
+    } else if (state === REC_THROWN) {
+      const u = tR > rDeathT[rec] ? tR - rDeathT[rec] : 0, h = rec * H_COUNT, land = rThrow[h + H_LAND], end = rThrow[h + H_END], g = THROWN.gravity;
+      const p = u < land ? u / land : 1, roll = rThrow[h + H_TURN] * (p + THROWN.hang * Math.sin(2 * Math.PI * p) / (2 * Math.PI));
+      let far = u * (1.9 - 0.9 * p), pitch = rThrow[h + H_LEAN] * p;   // they part at once and come down steeply
+      scale = 1 + THROWN.grow * 4 * p * (1 - p);
+      mid = rThrow[h + H_Y];
+      if (end < land) {                                          // past the camera: he grows by as much in every frame, is at the side early, and all of him leaves the picture at once
+        const v = p * p, q = v * (1 + PAST.zoom) / (1 + PAST.zoom * v);
+        mid += rThrow[h + H_VY] * q; wz += rThrow[h + H_VZ] * q;
+        wx += rThrow[h + H_VX] * q * (2 - q) - 5 * rThrow[h + H_TURN] * p ** 10;
+        scale = 1; far = 0;
+      } else if (u < land) mid += (land - u) * (0.5 * g * (land + u) - rThrow[h + H_VY]);
+      else {                                                     // the bounce: flat, legs up; then he lies and sinks
+        const w = u < end ? u - land : end - land, rest = u - end - THROWN.restS;
+        far = land + 0.3 * w;
+        pitch *= 1 + 0.32 * Math.sin(Math.PI * w / (end - land));
+        mid += 0.5 * g * w * (end - land - w);
+        const q = (u - land) / (end - land + THROWN.restS);
+        stateArr[ii * 4] = rest <= 0 ? TOPPLE_FRAC * q : (rest >= SQUAD.death.sink ? 1 : TOPPLE_FRAC + (1 - TOPPLE_FRAC) * rest / SQUAD.death.sink);
+      }
+      // (tells the shader that he is thrown; below 0 the limbs rest; a little more and he keeps his helmet)
+      animArr[ii * 4 + 1] = u <= 0 ? 1 : end < land ? THROWN.limbs + 0.5 : u < land ? THROWN.limbs : -THROWN.limbs;
+      ca = Math.cos(pitch); sa = Math.sin(pitch); cr = Math.cos(roll); sr = Math.sin(roll);
+      wx += rThrow[h + H_VX] * far;
+      rFx[rec] = wx; rFz[rec] = wz + rThrow[h + H_VZ] * far;
     } else {                                                     // REC_DISSOLVE (gate loss, rim-inward queue)
       wx = sx + wx;
       const u = tR - rDeathT[rec];
@@ -262,6 +303,10 @@ function writeInstances(s, alpha, instRec, n, rState, rx, rz, rs, rCos, rSin, rS
     ma[o + 4] = (sycr * sa - cysr) * scale; ma[o + 5] = ca * cr * scale; ma[o + 6] = (sysr + cyr * sa) * scale; ma[o + 7] = 0;
     ma[o + 8] = ca * sy * scale; ma[o + 9] = -sa * scale; ma[o + 10] = ca * cy * scale; ma[o + 11] = 0;
     ma[o + 12] = wx; ma[o + 13] = stepH > 0 && wz <= stepZ ? stepH : 0; ma[o + 14] = wz; ma[o + 15] = 1;
+    if (state === REC_THROWN) {                                  // from the middle of his body down to his feet, the origin
+      ma[o + 12] = wx - BODY_MID * ma[o + 4]; ma[o + 13] = mid - BODY_MID * ma[o + 5]; ma[o + 14] = rFz[rec] - BODY_MID * ma[o + 6];
+      rs[rec] = stateArr[ii * 4] < TOPPLE_FRAC ? 1 - 0.13 * (mid < 5 ? mid : 5) : 0;   // his shadow disc (Low)
+    }
   }
 }
 
@@ -291,7 +336,7 @@ function bitReversed(zo) {
 
 /**
  * Boot-time JIT feedback warm-up (CHR-13): runs stepCore / writeInstances over a small synthetic formation that visits
- * every branch (alive / spawning / dying / dissolving records, lane lock, invulnerability expiry, pending settle), so the
+ * every branch (alive / spawning / dying / dissolving / thrown records, lane lock, invulnerability expiry, pending settle), so the
  * optimised code that V8 later builds already covers them. Without it each branch first taken in play (the first death,
  * the first gate lock …) deoptimised the pass, and the hot loop ran unoptimised — boxing every double — until it
  * re-optimised. The world mirrors written into w are restored afterwards. Init only (allocates).
@@ -305,17 +350,19 @@ function warmHotPaths(w) {
   const rSpawnT = new Float32Array(N), rDeathT = new Float32Array(N), slotX = new Float32Array(N), slotZ = new Float32Array(N);
   const fo = new Float32Array(N + 1), hw = new Float32Array(N + 1), dp = new Float32Array(N + 1);
   const rFx = new Float32Array(N), rFz = new Float32Array(N);
-  const ma = new Float32Array(N * 16), stateArr = new Float32Array(N * 4);
+  const ma = new Float32Array(N * 16), stateArr = new Float32Array(N * 4), animArr = new Float32Array(N * 4), rThrow = new Float32Array(N * H_COUNT);
   const saved = w ? [w.squadX, w.squadHalfWidth, w.squadDepth, w.squadCount, w.invulnerable] : null;
   const ww = w || { squadX: 0, squadHalfWidth: 0, squadDepth: 0, squadCount: 0, invulnerable: false };
   for (let it = 0; it < 240; it++) {
     for (let i = 0; i < N; i++) {
       list[i] = i; rSlot[i] = i;
-      rState[i] = i % 4 === 0 ? REC_DYING : (i % 4 === 1 ? REC_DISSOLVE : REC_ALIVE);
+      rState[i] = i % 4 === 0 ? REC_DYING : (i % 4 === 1 ? REC_DISSOLVE : (i % 4 === 2 && i > 4 ? REC_THROWN : REC_ALIVE));
       rx[i] = (i - 6) * 0.3 + it * 1e-3; rz[i] = i * 0.29; rCos[i] = Math.cos(0.05 * (i - 6)); rSin[i] = Math.sin(0.05 * (i - 6));
       slotX[i] = (i - 6) * 0.34; slotZ[i] = (i % 3) * 0.294;
       rSpawnT[i] = s[S_T] + ((i + it) % 3 - 1) * SQUAD.spawnAnim.time * 0.5;          // before / during / after the pop
       rDeathT[i] = s[S_T] - ((i + it) % 5) * 0.4 + 0.1;                              // future, fresh and finished deaths
+      const h = i * H_COUNT;
+      rThrow[h + H_VX] = 1.5; rThrow[h + H_VY] = 4.5; rThrow[h + H_VZ] = 0.5; rThrow[h + H_LAND] = 0.7; rThrow[h + H_END] = i > 8 ? 0.2 : 0.95; rThrow[h + H_LEAN] = 1.5; rThrow[h + H_TURN] = 1; rThrow[h + H_Y] = 0.14;
     }
     s[S_INV] = it % 7 === 0 ? 0.01 : (it % 7 === 1 ? 0 : 1);
     s[S_LANE_X] = (it % 3 - 1) * 1.8;
@@ -325,8 +372,9 @@ function warmHotPaths(w) {
     s[S_FDUR] = it % 3 === 0 ? 0 : WALL.easeS; s[S_FT0] = s[S_T] - (it % 5) * 0.4;
     s[S_AZ] = it % 2 === 0 ? 0 : WALL.frontZ; s[S_SY0] = 0; s[S_SY1] = it % 2 === 0 ? 0 : WALL.stepY; s[S_SZ] = WALL.stepBackZ;
     stepCore(s, WORLD.step, (it % 5 - 2) * 1.3, it % 2 === 0, 9.5 + it * 0.01, it % 3 !== 0, N - (it % 3), N - 1,
-      fo, hw, dp, ww, list, N, rState, rSlot, rx, rz, rSpawnT, rDeathT, slotX, slotZ, freeOut, rFx, rFz);
-    writeInstances(s, (it % 10) * 0.1, list, N, rState, rx, rz, rs, rCos, rSin, rSpawnT, rDeathT, ma, stateArr, it % 2 === 0 ? 1e9 : 1.2, Math.PI * (it % 3) / 2);
+      fo, hw, dp, ww, list, N, rState, rSlot, rx, rz, rSpawnT, rDeathT, slotX, slotZ, freeOut, rFx, rFz, rThrow);
+    writeInstances(s, (it % 10) * 0.1, list, N, rState, rx, rz, rs, rCos, rSin, rSpawnT, rDeathT, ma, stateArr, it % 2 === 0 ? 1e9 : 1.2, Math.PI * (it % 3) / 2,
+      rThrow, rFx, rFz, animArr);
   }
   if (saved) {
     w.squadX = saved[0]; w.squadHalfWidth = saved[1]; w.squadDepth = saved[2]; w.squadCount = saved[3]; w.invulnerable = saved[4];
@@ -386,6 +434,8 @@ export class Squad {
     this._form = FORM_RUN;
     this._run = null; this._wall = null;
     this._rFx = null; this._rFz = null;
+    this._rThrow = null; this._felled = null; this._felledN = 0;                 // 1.8.0: flights; the bodies of the last removeSoldiers call
+    this.pastSide = -1; this._past = -1;                                         // 1.8.0: where the last man flew past the camera (−1 left, 1 right); his record while he flies
     this._recList = null; this._recPos = null; this._recCount = 0;
     this._freeRec = null; this._freeCount = 0;
   }
@@ -422,6 +472,8 @@ export class Squad {
     this._instRec = [new Int32Array(REC), new Int32Array(REC)];
     this._rFx = new Float32Array(REC);
     this._rFz = new Float32Array(REC);
+    this._rThrow = new Float32Array(REC * H_COUNT);
+    this._felled = new Int32Array(ZOMBIES.brute.bite);
     this._recList = new Int32Array(REC);
     this._recPos = new Int32Array(REC);
     this._freeRec = new Int32Array(REC);
@@ -460,6 +512,7 @@ export class Squad {
         ev.on('gear:end', (p) => { if (p && p.id === GEAR.magnet.id) { this._magnetOn = false; this._applyGearGlow(); } }),
         ev.on('armor:change', () => { this._applyGearGlow(); }),
         ev.on('level:start', () => { this._magnetOn = false; this._applyGearGlow(); }),
+        ev.on('zombie:bite', (p) => { if (p && p.type === 'brute') this._throwFelled(p.x); }),   // 1.8.0: a Brute's swing
       ];
     }
     this._applyGearGlow();
@@ -479,7 +532,7 @@ export class Squad {
     const ctx = this._ctx;
     for (let i = this._recCount - 1; i >= 0; i--) this._freeRecord(this._recList[i]);
     this._slotRec.fill(-1);
-    this._s[S_T] = 0;
+    this._s[S_T] = 0; this._s[S_PAST] = 0;
     this._s[S_COAST] = 0;
     this._s[S_X] = 0;
     this._s[S_VX] = 0;
@@ -643,7 +696,7 @@ export class Squad {
     const wall = this._form === FORM_WALL;                      // 1.4.0: the wall never steers
     const r = stepCore(this._s, dt, wall ? 0 : ctx.input.targetX, this._laneLocked && !wall, ctx.world.roadSpeed, this._settlePending, L, this._count,
       this._frontOffset, this._halfWidthAt, this._depthAt, ctx.world, this._recList, this._recCount, this._rState, this._rSlot,
-      this._rx, this._rz, this._rSpawnT, this._rDeathT, this._slotX, this._slotZ, _tmpFree, this._rFx, this._rFz);
+      this._rx, this._rz, this._rSpawnT, this._rDeathT, this._slotX, this._slotZ, _tmpFree, this._rFx, this._rFz, this._rThrow);
     const nFree = r & STEP_FREE_MASK;
     for (let j = 0; j < nFree; j++) this._freeRecord(_tmpFree[j]);
     if ((r & STEP_INVULN_ENDED) !== 0) {
@@ -664,6 +717,7 @@ export class Squad {
     // death / dissolve animations keep playing in complete / gameover, where no step runs (§4.2)
     const st = ctx.state;
     if (st && (st.is('complete') || st.is('gameover'))) this._s[S_COAST] += ctx.time.dt;
+    if (this._past >= 0 && this._rState[this._past] === REC_THROWN) this._rDeathT[this._past] -= ctx.time.unscaledDt - ctx.time.dt; else this._past = -1;   // 1.8.0: in slow motion, too, he is past the camera in PAST.s
 
     // 1.5.0: the rear guard: the back rows, ≤ CHASE.rearRows[tier] soldiers, turned round over REAR_EASE_S
     let rearZ = 1e9, rearYaw = 0;
@@ -679,7 +733,8 @@ export class Squad {
     for (let p = 0; p < this.pools.length; p++) {
       const pool = this.pools[p];
       writeInstances(this._s, alpha, this._instRec[p], pool.count, this._rState, this._rx, this._rz, this._rs, this._rCos, this._rSin,
-        this._rSpawnT, this._rDeathT, pool.mesh.instanceMatrix.array, pool.attrs.iState.array, rearZ, rearYaw);
+        this._rSpawnT, this._rDeathT, pool.mesh.instanceMatrix.array, pool.attrs.iState.array, rearZ, rearYaw,
+        this._rThrow, this._rFx, this._rFz, pool.attrs.iAnim.array);
       pool.commit();
     }
     this._blobDiscs(this._blobFn && !!ctx.quality && !!ctx.quality.params && ctx.quality.params.shadows === false);
@@ -704,7 +759,8 @@ export class Squad {
       }
       for (let i = 0; i < this._recCount && k < CAP; i++) {
         const rec = list[i], st = rState[rec];
-        if (st !== REC_ALIVE) render.blobShadowSlot(base + k++, st === REC_DYING ? rx[rec] : sx + rx[rec], rz[rec], rs[rec]);
+        if (st === REC_THROWN) render.blobShadowSlot(base + k++, this._rFx[rec], this._rFz[rec], rs[rec]);
+        else if (st !== REC_ALIVE) render.blobShadowSlot(base + k++, st === REC_DYING ? rx[rec] : sx + rx[rec], rz[rec], rs[rec]);
       }
     }
     for (let i = k; i < this._blobCount; i++) render.blobShadowSlot(base + i, 0, 0, 0);
@@ -751,12 +807,13 @@ export class Squad {
    * 'spit'): a bite call consumes min(n, plates) plates (a brute swing is one call with n = zombies._bruteKills(C) ≤ 3 =
    * GEAR.armor.costBrute — round 7: fewer against a small squad); a spit splash consumes min(GEAR.armor.costSpit, plates) plates and absorbs the
    * whole splash (GDD §6.1/§8.2 "spit 1"). Boss attacks ('slam', 'charge', 'stomp', 'car', 'chew') ignore plates. The
-   * soldier nearest the attacker topples away from it. Emits squad:loss per soldier, one squad:count,
+   * soldier nearest the attacker topples away from it, or flies (1.8.0: SQUAD.thrown). Emits squad:loss per soldier, one squad:count,
    * squad:dead at 0. No losses while invulnerable (GDD §6.1). Never called with 'gate' (see applyGate). z defaults to the
    * front row (1.4.0: the wall's at WALL.frontZ).
    */
   removeSoldiers(n, reason, x = this._s[S_X], z = this._s[S_AZ]) {
     n = Math.round(n);
+    this._felledN = 0;
     if (!(n > 0) || this._count <= 0) return;
     if (this._s[S_INV] > 0) return;
     const events = this._ctx.events;
@@ -777,15 +834,26 @@ export class Squad {
     }
     if (n > this._count) n = this._count;
     const prev = this._count;
-    const bodies = this._bodyRoom(prev - n);
+    const bodies = this._bodyRoom(prev - n), fly = THROWN.by.indexOf(reason) >= 0 ? this._throwRoom() : 0;
+    const R = this._ctx.render;                                    // 1.8.0: does one of them fly past the camera (the last one on the outside)
+    let past = -1, out = n >= PAST.kills && this._ctx.world.bossActive && this._s[S_T] >= this._s[S_PAST] && R && R.camera && !R.reducedMotion ? -1 : Infinity;
     for (let k = 0; k < n; k++) {
       this._count--;
       const slot = k < bodies ? this.nearestSoldierIndex(x, z) : -1;
-      if (slot >= 0) this._killRecord(this._slotRec[slot], x, z);   // writes the victim's world position into _evLoss
-      else { _evLoss.x = x; _evLoss.z = z; }                        // a hidden soldier (C > drawn), or no room for a body: none falls
+      _evLoss.vx = 0; _evLoss.vy = 0; _evLoss.vz = 0;
+      if (slot >= 0) {
+        const rec = this._slotRec[slot];
+        this._killRecord(rec, x, z);                                // writes the victim's world position into _evLoss
+        if (k < fly) {                                              // 1.8.0: and how he flies
+          this._throwRecord(rec, x, k);
+          const d = Math.abs(this._rx[rec] - this._s[S_X]);
+          if (d > out) { out = d; past = rec; }
+        } else if (this._felledN < this._felled.length) this._felled[this._felledN++] = rec;
+      } else { _evLoss.x = x; _evLoss.z = z; }                      // a hidden soldier (C > drawn), or no room for a body: none falls
       _evLoss.count = this._count; _evLoss.cause = reason;
       events.emit('squad:loss', _evLoss);
     }
+    if (past >= 0) this._throwPast(past, R.camera);
     this._requestSettle(SQUAD.reflowDelay);                        // the hole stays legible for reflowDelay
     this._emitCount(prev, reason);
     if (this._count === 0) this._emitDead();
@@ -852,7 +920,7 @@ export class Squad {
     const sx = wall ? s[S_X] : 0;
     for (let i = 0; i < this._recCount; i++) {
       const rec = this._recList[i];
-      if (this._rState[rec] !== REC_DYING) this._rx[rec] += sx;   // about x 0 (DYING records are in world space)
+      if (this._rState[rec] !== REC_DYING && this._rState[rec] !== REC_THROWN) this._rx[rec] += sx;   // about x 0 (the fallen are in world space)
       this._rFx[rec] = this._rx[rec]; this._rFz[rec] = this._rz[rec];
     }
     if (wall) { s[S_X] = 0; s[S_VX] = 0; }
@@ -1185,7 +1253,9 @@ export class Squad {
 
   /** Seconds until a falling or dissolving record is out of sight (sunk under the road, shrunk to nothing). */
   _sightLeft(rec) {
-    return this._rDeathT[rec] + (this._rState[rec] === REC_DYING ? DEATH_TOTAL : DISSOLVE_SECONDS) - this._s[S_T];
+    const st = this._rState[rec];
+    return this._rDeathT[rec] - this._s[S_T] + (st === REC_DYING ? DEATH_TOTAL
+      : (st === REC_THROWN ? this._rThrow[rec * H_COUNT + H_END] + THROWN.restS + SQUAD.death.sink : DISSOLVE_SECONDS));
   }
 
   /** 1.7.2: every record is taken and a soldier needs one: frees the falling / dissolving one that is out of sight first. */
@@ -1250,9 +1320,74 @@ export class Squad {
     this._rState[rec] = REC_DYING;
     this._rDeathT[rec] = this._s[S_T];
     const pool = this.pools[this._rPool[rec]], ii = this._rInst[rec];
-    pool.setSpeed(ii, 0);                                         // limbs freeze (iAnim.y scales the walk clock)
+    pool.setSpeed(ii, -THROWN.limbs);                             // he lets go of his rifle, his limbs rest (models.js grFlung; below 0 = no swing)
     pool.setHit(ii, this._uTime.value);                           // white flash on the bite
     _evLoss.x = wx; _evLoss.z = wz;
+  }
+
+  /** 1.8.0: how many more soldiers may be thrown now. */
+  _throwRoom() {
+    let n = THROWN.max;
+    for (let i = 0; i < this._recCount; i++) {
+      const rec = this._recList[i];
+      if (this._rState[rec] === REC_THROWN && this._s[S_T] - this._rDeathT[rec] < this._rThrow[rec * H_COUNT + H_LAND]) n--;
+    }
+    return n;
+  }
+
+  /**
+   * 1.8.0: DYING -> THROWN, the k-th victim of a blow at x = ax: up and to a place of his own on the free road, the body flat to the
+   * camera all the way (it looks down on him from behind), so arms and legs are seen. From one to the next on a side, a (how far out)
+   * and b (how high) spread evenly over the unit square, whatever number they start from: the men part instead of flying in a lump.
+   */
+  _throwRecord(rec, ax, k) {
+    const s = this._s, w = this._ctx.world, rng = this._ctx.rngFx, H = this._rThrow, h = rec * H_COUNT, g = THROWN.gravity;
+    const wx = this._rx[rec], wz = this._rz[rec], sx = s[S_X], clear = w.squadHalfWidth + THROWN.beside;
+    let side = wx + (k & 1 ? 0.3 : -0.3) < ax ? -1 : 1;             // (those at its middle go both ways)
+    if (side * sx > Math.max(0, THROWN.out[1] - clear)) side = -side;   // no road left on this side: over the squad
+    const m = _flown[side < 0 ? 0 : 1]++ & 1023, a = (m * 0.2336 + 0.13) % 1, b = (m * 0.7682 + 0.66) % 1;
+    const out = lerp(w.bossActive ? THROWN.out[0] : clear, THROWN.out[1] - side * sx, a);
+    const tz = out < clear ? s[S_AZ] - lerp(THROWN.front[0], THROWN.front[1], b) : 0.4 * wz - 2 * b;   // (in a HORDE hold over the wall)
+    const vy = lerp(THROWN.up[0], THROWN.up[1], b);
+    const land = (vy + Math.sqrt(vy * vy + 2 * g * (this._stepUnder(wz) + BODY_MID - BODY_LIE))) / g;
+    H[h + H_VX] = (sx + side * out - wx) / land; H[h + H_VY] = vy; H[h + H_VZ] = (tz - wz) / land;
+    H[h + H_LAND] = land;
+    H[h + H_END] = land + 2 * THROWN.bounce * (g * land - vy) / g;
+    const back = k & 1;                                            // every other one shows his face, and lands on his back
+    H[h + H_LEAN] = back ? HALF_PI : -HALF_PI;
+    H[h + H_TURN] = (rng.next() < 0.5 ? -1 : 1) * Math.PI * THROWN.turn * (1 + rng.next());
+    H[h + H_Y] = BODY_LIE;
+    this._setYaw(rec, back * Math.PI + rng.next() - 0.5);
+    this._setModel(rec, 0);                                        // the light one has no hands (models.js)
+    const tint = this.pools[0].attrs.iState.array, o = this._rInst[rec] * 4;
+    for (let i = 1; i < 4; i++) tint[o + i] *= THROWN.tint;         // brighter: he is alone against the dark road
+    this._rState[rec] = REC_THROWN;
+    this._rDeathT[rec] += k * THROWN.gap;
+    _evLoss.vx = H[h + H_VX]; _evLoss.vy = vy; _evLoss.vz = H[h + H_VZ]; _evLoss.wait = k * THROWN.gap;
+  }
+
+  /** Height (m) of the firing step under a man at z (1.4.0; 0 without a wall). */
+  _stepUnder(z) { return z <= this._s[S_SZ] ? this._s[S_SY] : 0; }
+
+  /** 1.8.0: this one flies at the camera instead and past it, at the edge of the picture; there he is gone. */
+  _throwPast(rec, cam) {
+    const H = this._rThrow, h = rec * H_COUNT, e = cam.matrixWorld.elements, d = PAST.near, y = BODY_MID + this._stepUnder(this._rz[rec]);
+    const x = (this._rx[rec] < e[12] ? -1 : 1) * (d * cam.aspect * Math.tan(cam.fov * DEG2RAD / 2) + PAST.side);
+    H[h + H_VX] = e[12] + x * e[0] - d * e[8] - this._rx[rec];
+    H[h + H_VY] = e[13] + x * e[1] - d * e[9] - y;
+    H[h + H_VZ] = e[14] + x * e[2] - d * e[10] - this._rz[rec];
+    H[h + H_LAND] = PAST.s; H[h + H_END] = PAST.s - THROWN.restS - SQUAD.death.sink;
+    H[h + H_LEAN] = 0.45; H[h + H_TURN] = x < 0 ? 0.7 : -0.7; H[h + H_Y] = y;
+    this._setYaw(rec, Math.PI);
+    this._rDeathT[rec] = this._s[S_T];
+    this._s[S_PAST] = this._s[S_T] + PAST.every; this.pastSide = x < 0 ? -1 : 1; this._past = rec;
+  }
+
+  /** 1.8.0: a Brute swung at x: 'zombie:bite' follows his removeSoldiers call at once, so its bodies are the ones he throws. */
+  _throwFelled(x) {
+    const room = this._throwRoom();
+    for (let i = 0; i < this._felledN && i < room; i++) this._throwRecord(this._felled[i], x, i);
+    this._felledN = 0;
   }
 
   /**

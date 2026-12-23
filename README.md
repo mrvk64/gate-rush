@@ -2,22 +2,22 @@
 
 The zombie gate-runner from the mobile ads, built as the real game. Your squad marches up a ruined highway while the horde marches down. Shoot the gates to push their numbers up, walk through the best one, and grow an army big enough to flatten the boss at the end of every level.
 
-It runs in any modern phone or desktop browser and installs to the home screen like an app. Everything is generated in code: the 3D models, textures, effects and sound. There are no image, model or audio files to download.
+It runs in any modern phone or desktop browser and installs to the home screen like an app. Everything you see and hear in a level is generated in code: the 3D models, textures, effects and sound. There are no model or audio files to download, and the only pictures are the app icons and six small portraits of the game's own bosses for the Field Guide.
 
-This is version 1.7.2.
+This is version 1.8.0.
 
 ## What's in the game
 
 - **Gates that answer every bullet.** `+N` gates count up as you shoot them until they hit MAX. Red `−N` gates count toward zero, then flip blue, and a pulsing blue ring on a gate you are shooting means it will flip before you reach it. `x2` gates climb to `x5`. The `÷` ladder climbs from `÷3` to `÷2` up to a harmless `x1`. Your lane counts from the moment you steer for it, so a late dodge holds.
-- **Five zombie types.** Walkers, zig-zagging runners, lunging crawlers, brutes that keep swinging, and spitters that lob acid.
-- **A boss on every RUN and Horde level.** Each boss gets an intro, three attack phases with telegraphed attacks and a slow-motion death. Every attack is heard as it winds up, its warning mark stays visible over your squad, and the first time you meet an attack, time slows while a one-line lesson names it. There are six archetypes: Hulk, Spitter Queen, Juggernaut, Colossus (shot through its shield), Hulk Twins and Colossus Prime. The skull levels (5, 10, 15 …) are district finales with a tougher boss.
+- **Five zombie types.** Walkers, zig-zagging runners, lunging crawlers, brutes that keep swinging, and spitters that lob acid. They are cartoon monsters full of green goo; there is no red blood in the game.
+- **A boss on every RUN and Horde level.** The bosses are giant mutated zombies. On a RUN each of them makes an entrance of its own; every boss has armor that tears off, a rage and a slow-motion death of its own, and three phases of telegraphed attacks. Every attack is heard as it winds up, its warning mark stays visible over your squad, and the first time you meet an attack, time slows while a one-line lesson names it. There are six archetypes: Hulk, Spitter Queen, Juggernaut, Colossus (shot through its shield), Hulk Twins and Colossus Prime. The skull levels (5, 10, 15 …) are district finales with a tougher boss.
 - **Toll gates before the boss.** From level 16, every run and night level ends with two toll pairs right before the boss: a grey number under a dark `MAX` tag next to a red `−N` gate. You pay one of them. `MAX 640` cuts a bigger squad down to 640 and costs nothing if you have fewer; the red gate takes its number off. Compare your count minus the MAX number with the red number and take the cheaper one. Shooting a toll gate makes it cheaper: every hit raises MAX by 1 or takes 1 off the red number. Three stars on these levels now take near-perfect play.
 - **Specials along the road.** These come from purple gates and crates, and each gold diamond on the progress bar is one coming up. The first time you meet one, a NEW card says what it does:
   - Weapons: shotgun, minigun, rocket launcher, railgun and laser.
   - Gear: armor plates, magnet, fire-rate chip and damage booster.
   - Troops: sniper, medic, flamethrower trooper, drone turret and APC.
 - **Weapons you fire when you choose.** A picked-up weapon is stored, not started. Up to two wait in the slot behind the round FIRE button at the bottom right, and each one runs its full time from the moment you fire it. A third pickup while the slot is full pays 25 coins, and so does each weapon still unused when you win a level. Save a rocket for the boss if you like.
-- **A Field Guide.** The "?" on the title and in the pause panel opens a guide to every control, gate, special, zombie and boss you have met, and to HARD mode, with the real numbers, and marks what is new.
+- **A Field Guide.** The "?" on the title and in the pause panel opens a guide to every control, gate, special, zombie and boss you have met, and to HARD mode, with the real numbers and a portrait of every zombie and boss, and marks what is new.
 - **A campaign that keeps climbing.** Thirty levels cross six districts, and after level 30 the road goes round them again and keeps getting harder. Level 1 is the ad, played straight. Every five levels the road moves to a new district with its own light, fog, props and weather: Sunset Boulevard (drifting dust), Overcast Highway (rain), Night City (falling ash under neon), Toxic Industrial (spores), Ash Wasteland (embers) and Frozen Outskirts (snow).
 - **Horde levels.** Marked with planks on the level grid, first on level 4. A short gate run ends at a barricade, and your squad holds it against three surges of thousands of zombies and then a boss. Drag to sweep your fire along the wall, hold still to focus it, and tap REPAIR to spend a repair kit on a broken section. Supply crates and your stored weapons help.
 - **Night levels.** Marked with a crescent, first on level 7. The squad's flashlights light the road, zombie eyes glow in the dark, and crates launch flares. In Night City the finale is a BLACKOUT.
@@ -28,7 +28,7 @@ This is version 1.7.2.
 - **You have to play it.** From about level 3, a squad left to walk by itself loses. Steering to the right gates is what wins. A lost run pays half of what you picked up, and a run with no input at all pays nothing.
 - **Endless mode.** It unlocks after level 10. The road is generated as you go, rotates through all six districts, and sends a mini-boss every fifth stretch of road. While a mini-boss is alive, the next gates and waves wait. The horde keeps growing, in numbers more than toughness, until it overruns your squad. How far you get is your score.
 - **A shop with permanent upgrades.** Start squad, fire rate, damage, coin multiplier and boss damage, ten ranks each. Each card says what a rank buys, the price of the rank after it, and how many runs away an upgrade is. The results screen shows what you earned and how many survivors each star needs. Your progress is saved on the device. Once every line is at rank 10, HARD is where the challenge and the coins are.
-- **Juice everywhere.** Muzzle flashes, tracers, bloom, screen shake, a slot-machine count ticker, gate pops, coin flights, haptics, synthesized sound effects and a live music track.
+- **Juice everywhere.** Muzzle flashes, tracers, bloom, green goo, soldiers thrown through the air by a boss's blow, screen shake, a slot-machine count ticker, gate pops, coin flights, haptics, synthesized sound effects and a live music track.
 - **Your whole army on the road.** Every place in the formation has a soldier you can see, up to 300, on every quality setting. Bigger squads keep counting. Only a device that is still too slow on the lowest setting shows fewer.
 - **Automatic quality scaling.** On Auto (the default) the game drops to a lighter quality tier on slower phones, and on a computer with no graphics chip it also renders at a lower resolution, so Auto is the fastest choice there; a manual Low keeps the full resolution. A Low saved by an earlier version on such a computer becomes Auto once. It runs at full speed down to 5 frames per second instead of slowing down. Settings has manual quality, fullscreen, reduced motion, high-contrast gates, large text, drag sensitivity and volume.
 
@@ -71,9 +71,9 @@ The `dist/` folder also works on any other HTTPS static host, such as Netlify or
 |---|---|
 | `index.html` | The app page: PWA shell, import map and the full UI markup |
 | `artifact.html` | The same game without the page wrapper, for embedding (generated) |
-| `js/` | 31 ES modules: engine, rendering, models, gameplay systems and level modes, UI, audio, save and level generation |
+| `js/` | 40 ES modules: engine, rendering, models, the sculpted bosses, gameplay systems and level modes, UI, audio, save and level generation |
 | `css/game.css` | All UI styling |
-| `sw.js`, `manifest.webmanifest`, `icons/` | Offline support and install metadata |
+| `sw.js`, `manifest.webmanifest`, `icons/` | Offline support, install metadata, app icons and the boss portraits |
 | `docs/GDD.md` | Game design document: every rule and number |
 | `docs/ARCHITECTURE.md` | Module contracts and conventions |
 | `tools/` | Dev server, packager, icon generator, level validator, headless-Chrome smoke test and static checkers |

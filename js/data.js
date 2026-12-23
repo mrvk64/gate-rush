@@ -85,9 +85,7 @@ export const WORLD = deepFreeze({
   idleGateEveryM: 60,           // decorative gate pair cadence in the title scene (ARCH §6.16)
   speed: { base: 8.0, perLevel: 0.2, cap: 12.0 },   // v(L) = min(12, 8 + 0.2·(L−1))
   bossRoadFactor: 0.35,         // road speed target during the boss (GDD §7 "lerps to 35 %")
-  fog: { near: 40, far: 100, farLow: 90, runupNear: 32,
-         runupLerpSeconds: 1 },  // extra: render.env.setFog(runupNear, params.fogFar, 1) at the run-up (ARCH §6.16)
-  idleGate: { plusValue: 17, neverStep: 9999 },   // extra: title decorative pair "+17 | x2" (ARCH §6.16); 17 = the GDD §5 "+17" example, step never reached
+  fog: { near: 40, far: 100, runupNear: 32 },   // render.env.setFog(runupNear, params.fogFar, 1) at the run-up (ARCH §6.16)
   // extra (round 5, r4-release issue 5): a decorative title gate sinks into the road `rate` m per metre of z once it is
   // z0Pad behind the marching title squad (z > world.squadDepth + z0Pad) and is freed once fully under it — the title rig
   // sits 1.7 m above the gate's top bar, so a gate sliding on to despawnZ crossed the camera's near field (ARCH §6.9)
@@ -134,6 +132,16 @@ export const SQUAD = deepFreeze({
   spawnAnim: { time: 0.3, overshoot: 1.15, stagger: 0.04, maxVisible: 40,   // scale 0 → 1.15 → 1
                riseFraction: 0.6 },   // extra: share of spawnAnim.time spent growing 0 → overshoot
   death: { topple: 0.55, sink: 0.3, free: 1.4 },   // s; ease-out-back topple about the foot pivot
+  // 1.8.0: a boss's slam, stomp, charge or thrown car (`by`) and a Brute's swing throw their victims, ≤ `max` in the air at once, one every `gap` s,
+  // up at up[0] … up[1] m/s (gravity m/s²). They come down between out[0] m from the squad's middle and out[1] m from the road's; who would hit the
+  // squad (nearer than `beside` m to its edge) comes down front[0] … front[1] m before it. Without a boss there all come down beside it.
+  // They fly with arms and legs spread, limbs at `limbs` × the walk, and turn `turn` … 2 `turn` half cartwheels that nearly stop at the top (`hang`
+  // 0 … 1), where they are 1 + `grow` times as big; `tint` × as light; one bounce with `bounce` of the fall speed, restS s on the road, then they sink
+  thrown: { by: ['slam', 'stomp', 'charge', 'car'], max: 12, gap: 0.05, gravity: 15, up: [6.5, 13.5], out: [1.2, 3.7], beside: 0.6, front: [4, 7],
+            turn: 1, hang: 0.6, grow: 0.3, limbs: 2, tint: 1.5, bounce: 0.32, restS: 0.15,
+            // one of ≥ `kills` victims of a boss's blow flies past the camera, at most one every `every` s: for `s` s (real ones, in slow motion too), until he is `near` m before it,
+            // `side` m outside the picture and 1 + `zoom` times as big as in the squad (the way there is eased by that)
+            past: { kills: 4, every: 3, s: 0.6, near: 1.6, side: 0.56, zoom: 7 } },
   dissolvePer100ms: 12,         // gate losses dissolve rim-inward, 12 soldiers per 100 ms …
   dissolveWithin: 0.5,          // 1.7.2: … or as many as it takes for the last one to start within this (s; GDD §12 J8): 300 → 150 took 1.2 s
   dissolveAnim: { time: 0.3 },  // extra: one soldier's shrink + sink for a gate-loss dissolve (= death.sink)
@@ -154,7 +162,6 @@ export const SQUAD = deepFreeze({
     leanDeg: 6,                 // roll into lateral movement
     iosEdgePx: 12,              // ignore pointerdown with clientX < 12 on iOS (edge swipe)
     laneLockHalfWidth: 0.3,     // target clamped to lane centre ± 0.3 while committed
-    sensitivities: [0.75, 1, 1.3],   // extra: settings choices (GDD §3.2)
     // CORE-8: landscape (aspect ≥ WORLD.camera.portraitBelow) uses W_eff = min(W, landscapeWidthFactor · H) in k = 8 / (0.62 · W_eff):
     // the landscape camera shows the road at the squad ≈ H-proportional, not W-proportional (GDD §3.2)
     landscapeWidthFactor: 0.7,
@@ -177,8 +184,8 @@ export const SQUAD = deepFreeze({
 // ==== FIRE ===================================================================================
 // GDD §3.3 fire model; ARCHITECTURE §6.11 / §8.1.
 export const FIRE = deepFreeze({
-  rateBase: 2.0, ratePerRank: 0.10,      // f = 2.0·(1 + 0.10·rank)
-  dmgBase: 1.0, dmgPerRank: 0.15,        // d = 1 + 0.15·rank
+  rateBase: 2.0,                         // f = 2.0·(1 + 0.10·rank) (UPGRADES.fireRate)
+  dmgBase: 1.0,                          // d = 1 + 0.15·rank (UPGRADES.damage)
   shooters: 40,                          // visible shooters = min(C, 40)
   weightDiv: 40,                         // w = max(1, C/40) · targetRate/spawnRate
   spawnRateCap: 200,                     // bullets/s; excess folded into w
@@ -204,7 +211,6 @@ export const GATE_RULES = deepFreeze({
     depth: 0.4,                          // hit-test footprint depth (m)
     opacity: 0.38, opacityHC: 0.6,       // normal / High-contrast gates
     opacityZero: 0.30,                   // extra: x1 / 0 neutral panel tint opacity (GDD §4.1)
-    hitIgnoresY: true,                   // XZ-only hit tests (bullets fly below the panel)
     hitFlash: 0.12,                      // s, emissive +1.0 decaying
     hitInset: 0.2,                       // extra: hit footprint width = lane width − 0.2 (ARCH §6.9)
   },
@@ -238,7 +244,7 @@ export const GATE_RULES = deepFreeze({
   // hitFlashCap: max per-hit flash written to iPanel.z / iFrame.w / glow (QA GAT-1); flashAttenHits: flash × 1 / (1 + hits in
   // the last ≈ intakeWindowS / flashAttenHits) under sustained fire; flipFlashPeak: J5 white flip flash value (> 1 adds white
   // in the panel shader, decaying to 1 over minus.flipFlash — GDD §12 J5 '0.25 s white flash')
-  fx: { sparksPerHit: 3, emissiveFlash: 1.0, flashRetrigger: 0.15, hitFlashCap: 0.45, flashAttenHits: 4, flipFlashPeak: 1.5,
+  fx: { emissiveFlash: 1.0, flashRetrigger: 0.15, hitFlashCap: 0.45, flashAttenHits: 4, flipFlashPeak: 1.5,
         maxBadge: { scaleFrom: 2, time: 0.2 }, stepPunchTime: 0.25, stepGlyphPop: 1.5,
         // round 7 (r7 teaching:0 E): gates.pulseEvent(eventId, s) — while a held lesson hint points at an event, its frames
         // (and glow quads) pulse: emissive + attnGain·(0.5 + 0.5·sin(attnRadPerS·t)) (t = ctx.time.elapsed)
@@ -267,7 +273,7 @@ export const GATE_RULES = deepFreeze({
   // H(z) = min(shootersCap, E·f·fraction)·(windowM / v) is the GDD §4.2 "expected hits" the cautious (0.3·H) and greedy
   // (levelgen design, 0.75·H) lines land; fireRef / accuracy feed the full-intake model I above (an aligned squad lands ~100 %).
   hits: { fraction: 0.5, shootersCap: 40, windowM: 34.5, fireRef: 2.0, accuracy: 1.0 },
-  coins: { pass: 3, max: 5 },                                      // = ECONOMY.gatePass / gateMax
+  coins: { pass: 3, max: 5 },                                      // pass = ECONOMY.gatePass
   colors: {
     plus:  { tint: 0x2E9BFF, frame: 0x1A6FD6 },
     mult:  { tint: 0x3BE57A, frame: 0x1FA85A },
@@ -286,7 +292,7 @@ export const GATE_RULES = deepFreeze({
       { id: 'plusPlus',  w: [30, 20, 15], a: [0.25, 0.6], bOfA: [0.5, 0.8] },              // +A | +B: A = round(E·U(a)), B = round(A·U(bOfA)); smaller value on the lane with fewer zombies ahead
       { id: 'plusMult',  w: [30, 25, 25], aOfE: [0.7, 1.3] },                              // +A | xM: A = round(E·(M−1)·U(aOfE))
       { id: 'minusDiv',  w: [15, 20, 20], aOfE: [0.7, 1.3], aMaxH: 1.3, divThreeFrom: 11 },  // −A | ÷D: A = round(E·(1 − 1/D)·U(aOfE)), A ≤ 1.3·H; D = 3 from L11
-      { id: 'multMinus', w: [15, 15, 15], a: [0.3, 0.5], flipMaxH: 0.8 },                  // xM | −A: A = round(E·U(a)); flippable iff A ≤ 0.8·H
+      { id: 'multMinus', w: [15, 15, 15], a: [0.3, 0.5] },                                 // xM | −A: A = round(E·U(a))
       { id: 'plusMinus', w: [10, 10, 10], bMaxH: 0.8, bOfE: 0.3, aPlus: 4 },               // +A | −B: B = round(min(0.8·H, 0.3·E)), A = floor(B/2) + 4
       { id: 'itemPlus',  w: [0, 10, 15], aOfE: 0.35, aScale: [0.5, 1.3] },                 // item | +A: A = round(0.35·E·U(aScale)) (aScale: the generator's tuned draw, round 5 from levelgen)
     ],
@@ -296,7 +302,7 @@ export const GATE_RULES = deepFreeze({
     // QA LVL-5 (GDD §10 "New" column): the level that introduces a gate feature shows it on one gate (exempt from the
     // gain re-roll / variant sweep); the validator fails an intro level without it. r8 teaching (D9): L8 triple, L11 x3 + ÷3
     newFeature: { mult3: 11, triple: 8, div3: 11 },
-    rules: { noDivBeforeM: 150, noDivLevels: 3, twoRedsFrom: 4, lesserEvilFrom: 3, guardAheadM: 12, maxedHitsFrac: 0.6, breakevenBand: 0.3 },
+    rules: { noDivBeforeM: 150, noDivLevels: 3, twoRedsFrom: 4, lesserEvilFrom: 3, breakevenBand: 0.3 },
     bands: [[1, 3], [4, 9], [10, 99]],                       // level bands indexing pattern.w
     rounding: [[30, 1], [100, 5], [Infinity, 10]],           // extra: round to 1 below 30, 5 below 100, 10 above (= util.roundDesign)
     minValue: 3, maxValue: 999,
@@ -352,26 +358,27 @@ export const GATE_RULES = deepFreeze({
 // road speed; `coins` mirrors ECONOMY.kill; `slotBase` = first pool slot of the type for stable ids
 // (id = (generation << 12) | slot, ARCH D6). `limb` = uniforms for models.makeCharacterMaterial(type):
 // uFreq (Hz), uLegAmp / uArmAmp (rad), uArmRest (rad; 0 = arms hanging, ~1.2 = raised to the chest),
-// uBobAmp (m), uRecoil (m, soldiers only, so 0 here). Values derived from the §6.1 gaits: a walker
-// shuffles, a runner sprints with pumping arms, a crawler drives with its arms, a brute lumbers
-// heavily, a spitter waddles with its arms clutched to its chest.
+// uBobAmp (m), uRecoil (m, soldiers only, so 0 here), uJaw (rad, the jaw wide open). Values derived from
+// the §6.1 gaits: a walker shuffles, a runner sprints with its arms swept back, a crawler drags itself on
+// its arms (both modelled that way: rest 0), a brute lumbers heavily, a spitter waddles with its arms
+// clutched to its chest.
 export const ZOMBIES = deepFreeze({
   walker:  { baseHp: 3,  speed: 1.0, bite: 1, coins: 1,  height: 1.6, radius: 0.45, hpBar: 'afterHit', unlock: 1, pool: 120, slotBase: 0,
              drift: { amp: 0.4, freq: 1.1 },                                   // x += 0.4·sin(1.1t + φ)
-             limb: { uFreq: 1.1, uLegAmp: 0.45, uArmAmp: 0.25, uArmRest: 1.1, uBobAmp: 0.04, uRecoil: 0 }, shadow: true },
+             limb: { uFreq: 1.1, uLegAmp: 0.45, uArmAmp: 0.25, uArmRest: 1.1, uBobAmp: 0.04, uRecoil: 0, uJaw: 0.5 }, shadow: true },
   runner:  { baseHp: 2,  speed: 4.5, bite: 1, coins: 2,  height: 1.5, radius: 0.40, hpBar: 'afterHit', unlock: 2, pool: 60,  slotBase: 120,
              zigzag: { amp: 1.5, period: 1.2, retarget: 0.5,                   // zig-zag ±1.5 m / 1.2 s; re-targets squad x every 0.5 s
                        lateralRate: 4.0 },                                    // extra: 1/s lerpExp of the zig-zag centre toward the re-targeted x
              screechLean: 0.22, leanRate: 6.0,                                 // extra: rad forward lean after the screech, 1/s lerpExp into it
              screechZ: -20,                                                   // screech + lean telegraph at 20 m
-             limb: { uFreq: 3.2, uLegAmp: 0.85, uArmAmp: 0.7, uArmRest: 0.45, uBobAmp: 0.06, uRecoil: 0 }, shadow: true },
+             limb: { uFreq: 3.2, uLegAmp: 0.85, uArmAmp: 0.3, uArmRest: 0, uBobAmp: 0.06, uRecoil: 0, uJaw: 0.5 }, shadow: true },
   crawler: { baseHp: 2,  speed: 2.0, bite: 1, coins: 1,  height: 0.7, radius: 0.35, hpBar: 'never',    unlock: 3, pool: 40,  slotBase: 180,
              lunge: { dist: 3, speed: 6,                                       // lunges the last 3 m at 6 m/s
                       lateral: 2.0, animSpeed: 1.6 },                         // extra: m/s homing toward squad x while lunging; limb-swing multiplier
              dustEvery: 0.12,                                                  // extra: s between dust-trail puffs (fx.emit('dust'))
              hittableZ: -8,                                                   // below bullet height (0.95) until z > -8 or lunging
              pack: [6, 10],                                                   // packs of 6-10
-             limb: { uFreq: 2.6, uLegAmp: 0.6, uArmAmp: 0.6, uArmRest: 1.45, uBobAmp: 0.05, uRecoil: 0 }, shadow: false },
+             limb: { uFreq: 2.6, uLegAmp: 0.3, uArmAmp: 0.45, uArmRest: 0, uBobAmp: 0.05, uRecoil: 0, uJaw: 0.6 }, shadow: false },
   brute:   { baseHp: 30, speed: 0.8, bite: 3, coins: 15, height: 2.8, radius: 0.90, hpBar: 'always',   unlock: 6, pool: 16,  slotBase: 220,
              charge: { dist: 8, speed: 3.5,                                    // charge 3.5 m/s inside 8 m
                        lateral: 1.5, animSpeed: 1.5 },                        // extra: m/s homing toward squad x while charging; limb-swing multiplier
@@ -387,7 +394,7 @@ export const ZOMBIES = deepFreeze({
              contactHomingZ: 4.0,      // extra (QA ENE-12): m/s a flank-contact brute walks toward the front (squad frame) before it may swing
              maxSwings: 6,             // extra (QA ENE-12): backstop — after this many swings a brute staggers back backoffM and re-telegraphs instead of swinging
              backoffM: 2.0,            // extra (QA ENE-12; key added round-2 cross-group): m the swing backstop staggers a brute back
-             limb: { uFreq: 0.8, uLegAmp: 0.35, uArmAmp: 0.35, uArmRest: 0.6, uBobAmp: 0.08, uRecoil: 0 }, shadow: true },
+             limb: { uFreq: 0.8, uLegAmp: 0.35, uArmAmp: 0.35, uArmRest: 0.6, uBobAmp: 0.08, uRecoil: 0, uJaw: 0.4 }, shadow: true },
   spitter: { baseHp: 6,  speed: 0.6, bite: 0, coins: 6,  height: 1.7, radius: 0.50, hpBar: 'always',   unlock: 5, pool: 24,  slotBase: 236,
              hold: { z: -18, max: 6 },                                         // holds at 18 m for <= 6 s then advances
              spit: { every: 2.5, speed: 12, splash: 1.2, kills: 1, kills2FromLevel: 10, preview: 0.6,     // glob 12 m/s arc; splash r 1.2 (also the formation-centre miss distance); arc preview 0.6 s
@@ -396,25 +403,27 @@ export const ZOMBIES = deepFreeze({
                      mouthY: 0.8,              // extra: launch height as a fraction of spitter.height
                      firstDelay: [0.6, 1.4],   // extra: [min, max] s before the first spit once in range (ctx.rng)
                      leadSmoothing: 10 },      // extra: 1/s lerpExp of the squad lateral-velocity estimate used to lead the spit
-             limb: { uFreq: 0.9, uLegAmp: 0.35, uArmAmp: 0.15, uArmRest: 1.3, uBobAmp: 0.03, uRecoil: 0 }, shadow: true },
+             limb: { uFreq: 0.9, uLegAmp: 0.35, uArmAmp: 0.15, uArmRest: 1.3, uBobAmp: 0.03, uRecoil: 0, uJaw: 0.2 }, shadow: true },
   common: {
+    chomp: [0.8, 2.2, -16, -6],                                   // extra: jaw bites per second far off and near the squad, the z (m) between which one fades into the other (limb.uJaw: how wide, rad)
+    fill: [0.3, 0.25],                                            // extra: light from the camera on every zombie (share of the sun's, of the sky's colour): the sun stands behind them
     types: ['walker', 'runner', 'crawler', 'brute', 'spitter'],   // extra: canonical type order (= WAVE_WEIGHTS.w order)
     death: { topple: 0.55, sink: 0.3, free: 1.4 },                // s
-    hitFlash: 0.06,                                               // s white emissive flash per hit
-    hitFlashRetrigger: 0.2,                                       // extra: s min between two flashes of one zombie / boss (sustained fire blinks, never a white silhouette)
+    hitFlash: 0.06,                                               // s flash per hit
+    hitFlashGlow: 1.2,                                            // extra (1.8.0): how bright: this × his own colours (he lights up, he never turns white)
+    hitFlashRetrigger: 0.2,                                       // extra: s min between two flashes of one zombie / boss (under sustained fire he blinks)
     maxLive: 260,                                                 // sum of the pools
     firstWavePattern: 'line',
     binSize: 2, binRange: [-80, 20],                              // z-bins (m)
-    globPool: 32, globRadius: 0.25,                               // extra: spit glob instances (IcosahedronGeometry(0.25, 0))
+    globPool: 32, globRadius: 0.25,                               // extra: spit glob instances and their radius (m)
     hpBarPool: 260,                                               // extra: HP-bar InstancedMesh capacity
     hpBar: { w: 0.9, h: 0.1, above: 0.25, lowPulse: 0.25 },       // extra: HP bar size (m), height above the head; the fill pulses below lowPulse HP
     coinYFraction: 0.6,                                           // extra: coin:pickup y = height · 0.6 (the coin pops from the torso)
     hitYFraction: 0.5,                                            // extra: AOE / query impact height = height · 0.5
     yawRate: 8.0,                                                 // extra: 1/s lerpExp of the facing toward the velocity direction
-    globSpin: 6.0, globTumbleRatio: 0.7,                          // extra: rad/s cosmetic tumble of a glob, second axis as a fraction of it
-    globEmissive: 0.8, globRoughness: 0.35,                       // extra: acid glob material
+    // extra (1.8.0): the look of a ball of acid (models.js): brightness, its dark edge (share of its radius), longer along its flight: per m/s, at most
+    glob: { glow: 1.2, edge: 0.15, stretch: 0.012, longest: 0.3 },
     tintJitter: 0.08,                                             // extra: per-instance rngFx colour jitter (fraction)
-    bloodParticles: 8,                                            // GDD J9 (= JUICE.bursts.blood)
   },
 });
 
@@ -545,8 +554,8 @@ export const LEAK_BANDS = deepFreeze([
 // kills per attack = (killsPct ? max(min, round(killsPct·C)) : kills) + floor(L · (killsPerLevel ?? 0)).
 // Action = { spawn:{type:n} } | { attack, ...params } | { shield: fractionOfMaxHp } | { platesOff:true, damageMult }.
 // `base` archetypes are resolved recursively by level/boss (twins, hpSplit, shieldHits, hpMult merged).
-// Extra keys: baseModel/scale (models.buildBossRig), charge speed/duration, stomp telegraph, rigHeight,
-// phaseThresholds, hpChunk, plates, hpRound, intro.roadLerp, death.resultsAfterMs.
+// Extra keys: charge speed/duration, stomp telegraph, rigHeight, phaseThresholds, hpChunk, plates, hpRound, intro.roadLerp,
+// death.resultsAfterMs. What the bosses look like: BOSS_LOOK.
 export const BOSSES = deepFreeze({
   hpPerE: 24,
   // (new) QA LVL-14 (GDD §7, §0 Boss): the table HP is scaled at spawn by the arriving squad and the shop, never below the
@@ -596,7 +605,7 @@ export const BOSSES = deepFreeze({
   hpChunk: 0.05,                                  // HP bar falls in 5 % chunks (GDD §7)
   plates: 4,                                      // armour plates that fly off at phase 2
   // extra (boss.js movement / attack feel): own walk speed added to roadSpeed while closing from approachZ to the hold,
-  // proportional gain easing onto the hold z, 'arrived' tolerance, first attack after boss:fight, pose recovery after
+  // proportional gain easing onto the hold z, 'arrived' tolerance, first attack after boss:fight, recovery after
   // an attack, charge/lane defaults when a phase omits speed/duration (GDD §7 Hulk charge "1 s, 6 m/s"), the z a
   // charging boss never crosses, the stomp telegraph ring radius, triple-spit flank offset, ±splash jitter (ctx.rng),
   // acid-rain target box relative to squad.centerZ, minion bursts spawn this far behind the boss.
@@ -605,48 +614,43 @@ export const BOSSES = deepFreeze({
   // rainBox z is relative to the boss target line (squad front − 1 m).
   approachSpeed: 8.0, holdGain: 2.5, arriveM: 3.0, firstAttackDelay: 0.8, recoverSeconds: 0.6, attackRangeM: 30,
   retreatSpeed: 3.0,                              // extra: max m/s walking back (−z) to the hold after a charge / onto a farther hold
-  gaitRefMs: 3.0,                                 // extra: road-relative speed of a full walk-cycle amplitude; stride rate saturates at 1.5×
+  gaitRefMs: 3.0,                                 // extra: from this road-relative speed on the chains sway as far as they do
   phaseEntryCool: 1.0,                            // extra: the phase's basic attack fires ≤ 1 s after a phase change
   targetZ: -1.0,                                  // extra: boss telegraphs / splashes land on this line (squad front z 0 − 1 m: above the letterbox)
   introSparkEvery: 0.1,                           // extra: s between the cosmetic sparks of bullets hitting the boss during the intro
   chargeDefaults: { speed: 6, duration: 1.0 }, chargeStopZ: -5.0, stompRadius: 4.5,
   spit3SpreadM: 1.8, spitJitterM: 0.3, rainBox: { halfX: 3.5, zBack: -1.5, zFwd: 0.5 }, minionSpawnBehindM: 6,
-  glob: { pool: 12, scale: 1.1, arcHeight: 3.5, mouthY: 5.0 },                    // extra: boss glob InstancedMesh (geometry = models.geo.glob); mouthY = fallback launch height
-  plateFly: { seconds: 1.3, speed: 5.5, up: 4.0, spin: 6.0, gravity: 9.8, sparks: 10 },   // extra: plate detach flight (m/s, rad/s, m/s²)
-  car: { arcHeight: 6.0, spin: 4.0, launchY: 5.5, restY: 0.45 },                 // extra: thrown wrecked car (m, rad/s)
+  // extra: boss glob InstancedMesh (geometry = models.geo.glob). 1.8.0: a ball leaves the drawn mouth leaveS s after the
+  // rules let it go, `small` of its size, full-grown growS s later; height of its arc (m): a volley (the middle ball, the outer two) flies out level, never
+  // over his eyes, the rain up out of the picture
+  glob: { pool: 12, scale: 1.1, leaveS: 0.05, small: 0.3, growS: 0.15, flat: [2.2, 1.7], rain: 9 },
+  // extra: the thrown car: height of its arc, launch height until it is first drawn (then his hands hold it), height of its middle on its wheels (m). 1.8.0: at the blow it is
+  // squashed for flatS s (by `flat` at most), then it bounces off in `s` s, `up` m high, to x = ±side, z: outside the picture, below it in a wide window
+  car: { arcHeight: 4.5, launchY: 5.5, restY: 0.8, bounce: { flatS: 0.1, flat: 0.5, s: 0.95, up: 3, side: 6, z: 14 } },
   blobShadowScale: 4.0,                                                          // extra: Low-tier blob disc scale under a 7 m rig
-  // extra: rig animation — walk Hz per m/s of road-relative speed, leg/arm amplitudes and arm raise (rad), bob (m), jaw
-  // open, lean (rad), crouch (m), core pulse Hz / scale, chain sway, pose ease rate (1/s), rage / hit-flash emissive,
-  // core point light, idle sway, lerpExp rates (1/s) for x during a charge, x home, gait blend and yaw, head tilt,
-  // stomp lift, chew jaw period, Colossus shield bubble pulse.
+  // extra: core pulse Hz / scale, chain sway (rad, Hz), core point light, lerpExp rates (1/s) for x during a charge, x home and yaw,
+  // the pulse of the Colossus's shield bubble, of the sacs (GDD §7 Spitter Queen 'pulsing sacs')
   anim: {
-    walkHzPerMs: 0.45, legAmp: 0.45, armAmp: 0.3, armRaise: 2.2, bobAmp: 0.12, jawOpen: 0.7, lean: 0.35, crouch: 0.6,
-    corePulseHz: 1.4, coreScale: 0.12, chainAmp: 0.18, chainHz: 1.3, poseRate: 9, rageEmissive: 0.02, flashEmissive: 0.25,
-    flashTint: 0x9ED68E,                          // hit-flash emissive tint = PALETTE.boss.skin ×2 (QA ENE-14: was warm 0xFFD9B0, which paled the green body on a blink); eyes / core carry the rage
-    lightIntensity: 20, lightDistance: 22, lightDecay: 2, idleSway: 0.03,   // QA ENE-18: 40 → 20 (lights the road / squad, not the torso)
+    corePulseHz: 1.4, coreScale: 0.12, chainAmp: 0.18, chainHz: 1.3,
+    lightIntensity: 20, lightDistance: 22, lightDecay: 2,   // QA ENE-18: 40 → 20 (lights the road / squad, not the torso)
     lightOffsetZ: -1.0,                           // extra (QA ENE-18): core light offset along the boss's facing (m); −1 = just inside the torso behind the core: the
                                                   // forward-facing torso is back-facing to it (no shadows) so it lights the road / squad / minions, not its own chest (+1.5 painted the Queen's belly orange)
-    chargeXRate: 10, homeXRate: 3, gaitRate: 6, yawRate: 4,
-    headBack: 0.25, stompLift: 1.0, chewJawSeconds: 0.5, shieldPulseHz: 0.9, shieldOpacity: 0.26, shieldOpacityPulse: 0.08,
-    sacPulseHz: 1.1, sacPulseMin: 0.55, sacPulseMax: 1.1,   // extra: GDD §7 Spitter Queen 'pulsing sacs' — body glow × 0.55…1.1 at 1.1 Hz
-    sacGain: 0.5,                                 // extra (QA ENE-14): sac glow gain on top of the pulse (eyes stay 1.5): peak ≈ #C7E84B, below the bloom threshold
+    chargeXRate: 10, homeXRate: 3, yawRate: 4,
+    shieldPulseHz: 0.9, shieldOpacity: 0.26, shieldOpacityPulse: 0.08, sacPulseHz: 1.1,
   },
   // safety valve: advance to 3 m after 45 s, chew 3 soldiers/s (endless / mini-bosses). r8 campaign ENRAGE: after 20 s (26 s on
   // a finale) the boss chews round(chew·(1 + rampPerSec·n)) in second n, chew = max(perSec, round(perSecFrac·E_boss)); slow
   // archetypes add extraByArchetype s, in full from extraFull·E_boss and none below extraFrom·E_boss (r8v2: Twins won 3 of 15)
   valve: { after: 45, z: -3, perSec: 3, campaign: { after: 20, afterMilestone: 26, perSecFrac: 0.05, rampPerSec: 1.0,
     extraByArchetype: { colossus: 6, colossusPrime: 6, hulkTwins: 8 }, extraFrom: 0.8, extraFull: 0.95 } },
-  intro: { dollyOut: 1.0, hold: 0.6, back: 0.8, roar: 0.8, nameCard: 1.5, invuln: 2.6, fightAfter: 2.4, roadLerp: 1.0 },   // s
+  intro: { roarAt: 0.95, nameCard: 1.5, invuln: 2.6, fightAfter: 2.4, roadLerp: 1.0 },   // s
   minionBurst: { every: 4, count: 6 },            // phase-1 walker bursts
   lastHorde: 10,                                  // phase-3 horde size
-  death: { slowmo: 0.25, slowmoTime: 1.2, flash: 0.15, collapse: 1.8, coinsVisual: 60, confetti: 200, resultsAfterMs: 3000,
-           // extra: collapse shape — fall angle (rad, toward the squad), fall fraction of `collapse`, sink depth (m),
-           // extra real seconds the rig keeps sinking after `collapse` before it is hidden
-           fall: { angle: 1.35, fraction: 0.65, sinkM: 3.0, sinkExtraS: 0.6 } },
+  death: { slowmo: 0.25, slowmoTime: 1.2, resultsAfterMs: 3000 },
   endlessRotation: ['hulk', 'juggernaut', 'spitterQueen'],
   archetypes: {
     hulk: {
-      name: 'HULK', baseModel: 'brute', scale: 3.2,   // "Brute King": 3.2× brute, car-door shield, hinged jaw
+      name: 'HULK',
       // round 7 (r7): slam radius 3 → 1.8 m. The ring is centred on the squad's x and its hit test is x-only, while the squad
       // centre moves within ±WORLD.steerRange (2.1 m): at r 3 no position with |x| < 0.9 m could escape. 1.8 = 2.1 − a 0.3 m
       // margin, the widest ring every road position can steer out of inside the 0.8 s telegraph (r7 balance:0)
@@ -658,7 +662,7 @@ export const BOSSES = deepFreeze({
       ],
     },
     spitterQueen: {
-      name: 'SPITTER QUEEN', baseModel: 'spitter', scale: 2.6,   // bloated, 4 arms, pulsing sacs
+      name: 'SPITTER QUEEN',
       phases: [
         { until: 0.6,  attack: 'spit3', interval: 2.5, kills: 1, kills2FromLevel: 10, campaignKillsPct: 0.02, preview: 1.0 },
         { until: 0.25, onEnter: [{ attack: 'rain', splashes: 8, duration: 3 }], attack: 'spit3', interval: 2.5, kills: 1, kills2FromLevel: 10, campaignKillsPct: 0.02, preview: 1.0 },
@@ -666,7 +670,7 @@ export const BOSSES = deepFreeze({
       ],
     },
     juggernaut: {
-      name: 'JUGGERNAUT', baseModel: 'walker', scale: 4.5,   // armour plates
+      name: 'JUGGERNAUT',
       phases: [
         { until: 0.6,  attack: 'stomp', interval: 3.5, killsPct: 0.04, min: 3, telegraph: 0.6 },
         { until: 0.25, onEnter: [{ attack: 'car', killsPct: 0.12, min: 4, band: 3, telegraph: 1.2 }],
@@ -675,7 +679,7 @@ export const BOSSES = deepFreeze({
       ],
     },
     colossus: {
-      name: 'COLOSSUS', baseModel: 'colossus', scale: 1.0,   // 7 m, exposed core, chain links
+      name: 'COLOSSUS',
       // round 7 (r7, balance:4): the milestone Colossus was the shortest, least dangerous fight — a 40-hit shield (≈ 1 s at the
       // 40 hits/s gauge intake), one attack per 6 s and a flat 10-kill slam (1–3 % of a 400 squad). Now: shield 120 hits (≈ 3 s;
       // Prime 160, ≈ 4 s), one attack per 4.5 s (3 s in phase 3), and a slam of 5 % of C (min 3) + L/2 — 27 at L15 with 400
@@ -696,12 +700,61 @@ export const BOSSES = deepFreeze({
   },
 });
 
+// ==== BOSS_LOOK ==============================================================================
+// 1.8.0: the sculpted bosses (bosskit.js tools, bossforms.js shapes, bossrig.js rig, boss.js builder). Drawing only: no rule reads it.
+//  forms  archetype → its form per unit (the Twins are two bodies)
+//  build  the builder's time (ms): runMs per frame of a running level, after its first startFrames frames (they have enough to do), where
+//         a frame that already took longMs waits (at most maxSkips in a row); idleMs per idle slot of a menu; lowCells = the cell size
+//         factor on Low (about 60 % of the triangles), coarse = the one a form that fails gets a second try with (then the zombies' Brute stands in for him)
+//  light  what sets him off from the background on every tier, per district and by day / night: [key light on his skin, strength, rim
+//         around him, strength] — uniforms, packed with the district (render.js), no light of its own
+//  mood   how a hit (flash, flashR m around it), the wind-up of an attack (windup …) and rage brighten his own colours: skin, raw flesh, eyes, sacs, core
+//         (gains; …White = how far the core goes toward white-hot); eyes, core, sacs [from, to] = their brightness at rest (sacs breathe at
+//         BOSSES.anim.sacPulseHz); burst = the light out of a dying one; shield = its size over the body's bounds, bubble = its strength in the middle (he stays
+//         visible) and what its edge adds
+//  car    a thrown car: hold = the share of its flight in which it is still in his hands (he lifts it)
+//  life   (1.8.0) what goes on by itself under every act and blow (bossacts.js Show): stance = the share of a walking cycle a foot stands, stride =
+//         half a step over the leg's length, lift, liftRage = how high he lifts his feet (m), the more in rage; arms = their swing (rad);
+//         breath, breathRage (rad/s); look = how much of the way to the squad his head turns, lookRate (1/s)
+//         how fast; trail = how fast forearms and hands follow the arms (1/s); tremble = in rage;
+//         walk (its clock: 2π a cycle), stand, idle (1.3 rad/s), breathing: waves, each 'channel far rate start' (bossacts.js CHANNELS)
+//  show   (1.8.0) his acts' effects: trauma of a step (per metre of its radius), of a roar; spew = the speed of goo from his jaw
+//         (m/s); in rage a puff of steam every ventEvery s, and how it looks; clip = tracers nearer than this to the entrance's camera are hidden (m), five times as far while it stands before him;
+//         view = what the entrance's camera lines (bossacts.js CAMERA) are written for: a head that ends top m up, an HP bar that ends at this share of the picture, he fills `room` of it below
+//         (another head, a lower bar: from further away); apart = a twin who dies beside his brother gets this far from him, but steps at most so far, not further out than x (m); the head of a dead boss goes to the side of the road where the squad will not be in
+//         `ahead` s (a twin's to his own if his brother lives or died within `pair` s of him) and comes to rest beside the count plate, `lane` of the way from it to the kerb (or to `rim` m before the picture's edge); it pops under the squad's boots
+//         (`boots`: metres before its front row, metres beside it) or `stay` s after the act, unless it has ridden out of the picture (beyond z = gone)
+//  torn   (1.8.0) a torn plate: toUs = the one that leaves the picture at its edge, near m before the lens, after flight s; no piece reaches further than reach m (it shrinks to that, shrink / s); the others: side, up, front / back, away (he dies)
+//         (m/s); spin (rad/s), gravity, bounce, rest = where it touches the road (m), seconds = the longest it is seen; sparks as it comes off
+export const BOSS_LOOK = deepFreeze({
+  forms: { hulk: ['hulk'], spitterQueen: ['queen'], juggernaut: ['juggernaut'], colossus: ['colossus'], hulkTwins: ['twinA', 'twinB'], colossusPrime: ['prime'] },
+  build: { runMs: 1.6, startFrames: 60, longMs: 9, maxSkips: 3, idleMs: 8, lowCells: 1.35, coarse: 2 },
+  mood: { flash: 1.3, flashR: 1, windupGlow: 1.2, windupFlesh: 1.0, windupEyes: 0.9, windupCore: 0.7, windupSacs: 1.1, windupWhite: 0.08, rageFlesh: 1.5, rageSkin: 0.25,
+          rageEyes: [1.7, 0.6, 0.4], rageCore: 0.35, rageWhite: 0.06, burst: 1.6, eyes: 0.95, core: 0.6, sacs: [0.5, 0.62], boil: [0.6, 1, 0.7], shield: 1.18, bubble: [0.3, 2.2] },
+  car: { hold: 0.3 },
+  life: { stance: 0.62, stride: 0.5, lift: 0.42, liftRage: 0.25, arms: 0.5, breath: 2.6, breathRage: 2.6, look: 1.4, lookRate: 2.6, trail: [11, 6], tremble: 0.09,
+          walk: 'down .11 2 .82 sway .28 1 -.38 roll -.1 1 -.38 crane .08 1 -.1 twist .1 1 -1.6 tilt .1 1 .9 outL .1 1 -.38 outR -.1 1 -.38',
+          stand: 'sway .22 1.4 0 roll -.075 1.4 0 crane .07 1.4 .3 twist .06 1.4 -1 down -.05 2.8 1.57',
+          idle: 'armL .12 .9 0 armR -.12 1.1 0 look .12 .83 1 tilt .06 .67 0 nod .05 1.3 0',
+          breathing: 'puff .02 1 0 chest -.055 1 0 outL .06 1 -.3 outR .06 1 -.3 nod .045 1 -.9' },
+  show: { step: 0.07, roar: 0.35, spew: 6, ventEvery: 0.1, steam: { size: 0.8, life: 0.8, spread: 0.5, vx: 1.8, vy: 3.6, colorIdx: 9 }, clip: 4, view: { top: 5.8, bar: 0.16, room: 0.64 }, apart: [4.4, 3, 3.6], ahead: 2, pair: 1.2, lane: 0.7, rim: 0.7, boots: [0.6, 0.5], stay: 2, gone: 9 },
+  torn: { toUs: 0, flight: 0.7, near: 6, reach: 0.9, shrink: 5, side: 5.5, up: 7.5, front: 3.5, back: -1, away: 7, spin: 9, gravity: 14, bounce: 0.42, rest: 0.3, seconds: 2.6, sparks: 10 },
+  light: {
+    sunset:   { day: [0xFFC796, 1.5, 0xFF9A50, 1.2], night: [0xA8B8E8, 1.1, 0x7FA0FF, 1.6] },
+    overcast: { day: [0xE4ECF4, 1.2, 0xDCE8F4, 1.0], night: [0xA8B8E8, 1.1, 0x7FA0FF, 1.6] },
+    night:    { day: [0xA8B8E8, 1.1, 0x7FA0FF, 1.6], night: [0xA8B8E8, 1.1, 0x7FA0FF, 1.6] },
+    toxic:    { day: [0xF4F0B0, 1.3, 0xE8F48C, 1.1], night: [0xA8B8E8, 1.1, 0x7FA0FF, 1.6] },
+    ash:      { day: [0xFFC0A0, 1.4, 0xFF7A40, 1.4], night: [0xA8B8E8, 1.1, 0x7FA0FF, 1.6] },
+    frozen:   { day: [0xEAF2FF, 1.1, 0xFFFFFF, 0.9], night: [0xA8B8E8, 1.1, 0x7FA0FF, 1.6] },
+  },
+});
+
 // ==== WEAPONS ================================================================================
 // GDD §8.1; ARCHITECTURE §6.11 / §8.4. Keys are the weapon ids minus the 'weapon.' prefix (every entry
 // also carries its full `id`). A weapon replaces the squad's fire for `duration` s (rocket/rail keep
 // rifle fire at `rifleKeep`); gate hits are weighted (×w) and subject to GATE_RULES.intakePerSec.
 // `tracer` = HDR linear RGB (PALETTE.tracer); `color` (extra) = sRGB hex for the J13 screen-edge glow,
-// the HUD pill ring and the rifle emissive recolour.
+// the HUD pill and its icon.
 export const WEAPONS = deepFreeze({
   shotgun: { id: 'weapon.shotgun', unlock: 1,  duration: 10, rateMult: 0.6, pellets: 5, fanDeg: 10, range: 14, dmgMult: 0.5, gateHits: 1,
              tracer: [3.0, 2.0, 1.0], color: 0xFF9A3C, sting: 'sting_shotgun',                        // 1.2/s × 5 pellets, ±10° fan, 14 m
@@ -784,11 +837,11 @@ export const TROOPS = deepFreeze({
     flamerFrontOffset: -SQUAD.rowPitch, flamerActiveMargin: 3, flamePilotPerSec: 4, flameLife: 0.45, flameSize: 0.55, flameSpread: 0.22,
     flameRise: 1.5, flamerSwayAmp: 0.06, flamerSwayHz: 2.4,
     // CHR-8 engagement: the trooper swings the cone toward the nearest zombie ahead within flamerAimRange m (±flamerAimMaxYaw
-    // rad, held flamerAimHold s); every flamerVolleyEvery s he lobs a narrow jet (half angle flamerVolleyHalfDeg°, visual
+    // rad, held flamerAimHold s); every flamerVolleyEvery s he lobs a narrow jet (visual
     // only) at a brute / spitter holding within flamerVolleyReach m (else the nearest within flamerAimRange) carrying
     // flamerVolleyShare × dps × every (round-2 CHR-12: every 0.5 → 1.0, share 0.6 → 0.5).
     flamerAimRange: 15, flamerAimMaxYaw: 0.6, flamerAimHold: 0.6,
-    flamerVolleyEvery: 1.0, flamerVolleyReach: 19, flamerVolleyHalfDeg: 5, flamerVolleyShare: 0.5, flamerVolleyParticles: 6,
+    flamerVolleyEvery: 1.0, flamerVolleyReach: 19, flamerVolleyShare: 0.5, flamerVolleyParticles: 6,
     flamerHpFloor: 0.25,                     // round-2 CHR-12: the cone (and a jet at a non-ranged zombie) never takes a zombie below this fraction of ZOMBIES[type].baseHp · hz
     flamePilotReach: 1.0,                    // m the idle pilot flame reaches
     sniperSideMargin: 0.8,                   // m beyond the blob half-width: the sniper's crate stands on the blob's LEFT flank (round-2 CHR-9; replaces sniperRearMargin)
@@ -818,8 +871,7 @@ export const PICKUPS = deepFreeze({
            // extra (round-2 QA GAT-10): the per-hit flash is TINTED, not white — emissive += seam colour (HDR, × seamEmissive) ×
            // decay × hitFlashGain; it restarts at most every hitFlashRetrigger s, so sustained fire pulses instead of holding
            hitFlashGain: 0.35, hitFlashRetrigger: 0.15 },
-  coinLine: { count: 8, gap: 1.2, value: 1,                            // 8 × 1 c, 1.2 m apart, on one half
-              everyGates: 2 },                                         // extra: one generated coin line per this many gate events (levelgen)
+  coinLine: { count: 8, gap: 1.2, value: 1 },                          // 8 × 1 c, 1.2 m apart, on one half (how often: LEVELS.curve.coinLineEveryGates)
   // extra (pickups.js coin look): radius / thickness / hover height / bob (m), bob Hz, spin rev/s, pulled coins fly to chest
   // height (m), cylinder radial segments
   coin: { radius: 0.22, thickness: 0.06, y: 0.55, bobAmp: 0.06, bobHz: 1.4, spinHz: 0.8, targetY: 0.9, segments: 14 },
@@ -875,7 +927,7 @@ export const ECONOMY = deepFreeze({
   // 46 390 c (59 360 at 1.4): a player who clears every level once maxes the shop around L28–30 (GDD §9.1), not L31–34
   upgradeGrowth: 1.35,
   bossCoins: L => 15 + 5 * L,                   // round-3 QA LVL-23: was 30 + 10·L (skill-independent income halved; survivors and stars pay instead)
-  gatePass: 3, gateMax: 5,                       // = GATE_RULES.coins
+  gatePass: 3,                                   // = GATE_RULES.coins.pass
   levelBonus: L => 20 + 10 * L,                  // round-3 QA LVL-23: was 40 + 20·L; × (1 + starBonus[stars]): 3★ pays the old 40 + 20·L
   starBonus: [0, -0.5, 0, 1.0],                  // index = stars: level bonus × (1 + this) — 1★ ×0.5, 2★ ×1, 3★ ×2 (round-3 QA LVL-23; was 0 / +50 % / +100 %)
   failBonusFrac: 1.0,                            // (new) QA LVL-21 (GDD §9.1): game over also pays levelBonus(L)·failBonusFrac·fraction reached ('bonus'); round 3: 1.0 (the level bonus halved)
@@ -986,7 +1038,6 @@ export const LEVELS = deepFreeze({
     eStart: { base: 5, per4: 1, cap: 10 },             // E_start(L) = min(10, 5 + floor((L−1)/4))
     s0Assumed: L => 5 + 2 * Math.floor(Math.min(L, 20) / 2),   // generator's assumed shop start squad
     eBoss: { base: 140, growth: 1.08, cap: 600, round: 5 },    // E_boss(L) = min(600, round5(140·1.08^(L−1)))
-    bossHpRound: 50,                                   // extra: = BOSSES.hpRound
     runup: { base: 15, cap: 30, metres: 60, bursts: 4, burstGap: 2, pattern: 'horde',     // 15 + L zombies (cap 30), walkers + runners only
              spread: WAVE_PATTERNS.horde.box[1] },                                         // extra: run-up bursts spawn with `spread: 8` (ARCH §6.16)
     gateStartM: 60,                                    // first gate event at 60 m
@@ -1013,7 +1064,7 @@ export const LEVELS = deepFreeze({
     // r8 (D30 / A1): a failed run joins it with ≥ max(minDecisions, minShare·events reached) counted gate decisions (one per
     // event: target travel ≥ minTravelM or a lane change while active; level.activity); the hold keys are the Horde's.
     // P1M (A1, D48): 1 m counts 99-100 % of decent / skilled failed runs (2 m: 74-81 %); minShare = half the decent p10 share
-    assist: { perEvent: true, minTravelM: 1, minDecisions: 3, minShare: 0.32, holdActions: 3, holdSurges: 2, windowS: 3 },
+    assist: { minTravelM: 1, minDecisions: 3, minShare: 0.32, holdActions: 3, holdSurges: 2, windowS: 3 },
     // r8 (D28): a Horde run phase (levelgen.runCurve): lenBase + lenPerGate·(gates − 1) m, runup zombies, fixed-line defaults
     runPhase: { lenBase: 140, lenPerGate: 100, runup: 5,
       fixed: { lim: 0.8, win: 0.84, from: 4, repairFrom: 4 } },
@@ -1035,7 +1086,6 @@ export const LEVELS = deepFreeze({
     // round 7 (r7, teaching:0 F / teaching:1): the first wave of these generated levels carries hintOnLoss 'bite', so the
     // bite lesson is taught even when L1's wave A took no bite (levelgen adds only the field: no draw, no layout change)
     biteHintLevels: [2, 3],
-    introMinAfterGateM: 25,                            // extra: a solo type introduction spawns at least this far after the preceding gate's spawn
     pickupClearM: 15,                                  // extra: crates keep this distance (arrival) from gate arrivals and wave contacts
     // extra (levelgen generator knobs): bounded re-roll attempts, pattern re-rolls per gate before the variant sweep,
     // accepted gain band [target / lo, target · hi] by gates left (≥ 5 early, 3–4 mid, 2 near, 1 last), survival floor
@@ -1281,7 +1331,8 @@ export const RENDER = deepFreeze({
   hemi: { sky: 0x7FB0E0, ground: 0x5A4634, intensity: 0.9 },
   exposure: 1.05,                         // ACESFilmic exposure
   bloom: { strength: 0.6, radius: 0.4, threshold: 0.85, deathPeak: 1.6, deathTime: 1.5,     // boss death: 0.6 → 1.6 → 0.6 over 1.5 s
-           deathRise: 0.3 },                                                                  // extra: fraction of deathTime spent rising to the peak
+           deathRise: 0.3,                                                                    // extra: fraction of deathTime spent rising to the peak
+           boss: 0.65, bossNear: 0.45, shareRate: 0.9 },                                      // 1.8.0: the share of the strength (and of his death's pulse) a sculpted boss leaves, … up close in his entrance; its speed (1/s)
   pointLights: { distance: 16, decay: 1.5 },   // extra: default range (m) / decay of the boss-core and laser PointLights (boss / weapons override theirs)
   grade: { shadowTint: 0x1E6C7A, shadowMix: 0.08, shadowLuma: 0.3, highlightTint: 0xFFB070, highlightMix: 0.10, highlightLuma: 0.7, saturation: 1.12, vignette: { strength: 0.35, a: 0.5, b: 1.4 } },
   fogColor: 0xD8744A, skyFogMix: 0.15,    // sky dome bottom 15 % mixed to the fog colour
@@ -1296,7 +1347,9 @@ export const RENDER = deepFreeze({
   // 77 px at 320×568, 95 at 390×844, 58 at 585×340 (HOLD SCREEN: wall 69-73 %, sections ≥ 76 / 57 px)
   rigs: {
     hold: { portrait: { pos: [0, 10.8, 10.3], look: [0, 0, -11], wallZ: -3.5, wallFrac: 0.715 },
-            landscape: { pos: [0, 9.7, 15.9], look: [0, 0, -12], hFovDeg: 50, fovClamp: [30, 50] },
+            // 1.8.0 boss: once he has come it stands `up` and `back` and looks `look` m higher (tween s), his face clear of his bar. fade: the
+            // share of the shadow box, at its far end, over which shadows fade out: the road stands still, and a cut-off tip lay there for good
+            landscape: { pos: [0, 9.7, 15.9], look: [0, 0, -12], hFovDeg: 50, fovClamp: [30, 50], boss: { up: 0.4, back: 1.6, look: 1.1, tween: 4 }, fade: 0.1 },
             fog: { near: 58, far: 100 }, tween: 1.5 },
     // 1.5.0 (chase §1.1): pulled back so the squad's front row (z 0) sits at 50 % of the height and the horde runs in the lower band;
     // follow: x × the followed squad x (pos, look)
@@ -1309,7 +1362,7 @@ export const RENDER = deepFreeze({
   },
   gateFrameEmissive: 1.6, lowTierEmissiveBoost: 0.3,
   letterboxPct: 8,                        // boss intro bars
-  dollyPos: [0, 7, 7],                    // boss intro dolly position (look at the boss core)
+  shotShadowZ: -16,                       // 1.8.0: while the entrance's own camera (render.shot) is out, the shadow box sits this far up the road (m)
   gameOver: { dropM: 1.0, orbitDeg: 10, seconds: 1.2 },   // J18
   blobShadow: { radius: 0.35, opacity: 0.35, capacity: 567, slots: { squad: 0, zombies: 300, troops: 560, boss: 565 },     // Low tier only
                 y: 0.012 },   // extra: disc height above the road (m) against z-fighting
@@ -1338,9 +1391,8 @@ export const RENDER = deepFreeze({
       tintJitter: 0.1,                                                   // ±10 % per-instance brightness
     },
     // extra: shader ground beyond the road — dry grass tufts, shoulder gravel band |x| from → to, drainage ditch line,
-    // pattern period along z (seamless scroll wrap, m), plane height (below the road: no z-fight at 100 m), how far the
-    // plane reaches past WORLD.segmentRecycleZ toward the camera (m)
-    ground: { grass: 0x6B6440, shoulder: [5.0, 7.2], ditchX: 7.6, periodM: 512, y: -0.03, pastRecycleM: 40 },
+    // pattern period along z (seamless scroll wrap, m), plane height (below the road: no z-fight at 100 m)
+    ground: { grass: 0x6B6440, shoulder: [5.0, 7.2], ditchX: 7.6, periodM: 512, y: -0.03 },
     // extra: sky dome look beyond the GDD §15 stops — sun halo lobes and HDR disc boost, horizon warmth toward the sun and
     // darkening away from it, cirrus opacity and drift (dome units/s), distant skyline haze mix / darkening / columns per
     // radian / lit-window factor
@@ -1352,10 +1404,8 @@ export const RENDER = deepFreeze({
     // extra: emissive props — lamp lens radiance (× PALETTE.props.windowLit), barricade beacon radiance (× PALETTE.ui.primary),
     // blink rate (rad/s) and smoothstep window of the blink
     lights: { lampEmissive: 2.4, beaconEmissive: 2.2, blinkRate: 4.2, blinkDuty: [-0.2, 0.4] },
-    facadeTileM: 6,                  // extra: the TextureFactory facade / windows canvases cover 6 m × 6 m
     darkBuildingFraction: 0.25,      // extra: share of buildings with no lit windows
     buildingBounce: 0.45,            // extra: warm fog-coloured fill on facades (× fog colour, linear) so backlit facades never go black
-    titleSeed: 1,                    // extra: prop seed used before the first setLevel (title idle scene)
     // extra (round-2 QA VIS-23, was a literal in environment.js; VIS-11): road manhole cover decals placed per segment from
     // the segment rng — up to `max` per segment, |x| band inside the lanes (m), cover radius (m), lift above the road (m;
     // depth-safe without polygon offset at 160 m), chance per slot
@@ -1380,6 +1430,12 @@ export const RENDER = deepFreeze({
               'weapon.minigun': 'minigun', 'weapon.rocket': 'rocket', 'weapon.railgun': 'rail', 'weapon.laser': 'laser',
               'gear.armor': 'armor', 'gear.chip': 'chip', 'gear.booster': 'booster', 'gear.magnet': 'magnet',
               'troop.sniper': 'sniper', 'troop.medic': 'medic', 'troop.flamer': 'flame', 'troop.drone': 'drone', 'troop.apc': 'apc', coins: 'coins' },
+    // 1.8.0: the zombies' portraits in the FIELD GUIDE, drawn from their own bodies (ui.js drawFace): bitmap px, the jump in depth (m) that gets
+    // an ink line, the light (ambient, key, the key's direction: right, up, front); per type turned, nodding (rad), the picture's width, how far
+    // it sits below the head's middle (m), the jaw open (rad)
+    face: { px: 144, ink: 0.06, light: [0.42, 0.62, -0.42, 0.68, 0.6], behind: 0.6,
+      walker: [-0.35, 0.12, 0.6, -0.01, 0.45], runner: [-0.6, 0.12, 0.62, 0, 0.45], crawler: [-0.4, 0.18, 0.63, -0.02, 0.55], brute: [-0.35, 0.12, 0.76, -0.01, 0.4],
+      spitter: [-0.4, 0.1, 0.76, 0.06, 0.1] },
   },
 });
 
@@ -1399,17 +1455,17 @@ export const RENDER = deepFreeze({
 //        + props.windowLitFraction, props.windowLitEmissive, props.dustOpacity, props.coinEmissiveIntensity
 //   soldier.{uniform, webbing, helmet, skin, rifle, boots, backpack}
 //   troop.{sniperCoat, sniperLens, flamerSuit, flamerTank, flame, medic, medicCross, drone, droneLed, apc, apcLight}
-//   zombie.{walker, runner, crawler, brute, spitter}.{skin, cloth, eyes}  + zombie.brute.muscle, zombie.spitter.sacs, zombie.eyesEmissive, zombie.burning
-//   boss.{skin, plates, core, eyes}  + boss.coreEmissive, boss.eyesEmissive, boss.rage, boss.shield
-//   blood
+//   zombie.{walker, runner, crawler, brute, spitter}.{skin, pale, cloth, pants, eyes}  + zombie.{shirts[4], hoods[4], backs[4], hairs[4], bone, flesh, mouth, goo, glow, hair},
+//         zombie.eyesEmissive, zombie.burning
+//   boss.{plates, core, rage, shield, bone} + boss.coreEmissive (his skin: the form files' own colours)
+//   goo.{blob, dark, splat} (1.8.0: what zombies and bosses are made of)
 //   crate.{body, lid, seam}                  (pickups.js crate look: wood brown, olive canvas lid, brand-orange seams)
 //   gate.{plus, mult, minus, div, zero, item}.{tint, frame} + gate.max      (the SAME object as GATE_RULES.colors)
 //   glyph.{fill, outline} + glyph.emissive
-//   tracer.{rifle, shotgun, minigun, laser, railgun, sniper, drone} (HDR) + tracer.chipTint (HDR)
+//   tracer.{rifle, shotgun, minigun, laser, railgun, sniper, drone} (HDR)
 //   fx.{spark, muzzle, gold, blue, acid, armor, flame, smoke, dust, white, laser, rail, rocket, splash, confetti[6]}
-//   ui.{bgPanel, primary, primaryText, primaryBorder, secondary, secondaryText, danger, success, text, textMuted, coin, bossBar, bossTrack, focus,
-//       logoGradient[2], levelLocked, levelCurrent, pauseDim, progressFill, bossBarPhase2, bossBarPhase3, bossBarShield, themeColor, hintText}
-//      + ui.bgPanelAlpha, ui.pauseDimAlpha
+//   ui.{bgPanel, primary, primaryText, primaryBorder, secondary, danger, success, text, textMuted, coin, bossBar, bossTrack, focus,
+//       pauseDim, progressFill, bossBarPhase2, bossBarPhase3, bossBarShield, hintText} + ui.bgPanelAlpha
 //   flash.{gain, loss}  + flash.white, flash.red, flash.weaponEdge (screen / label flashes)
 //   material.{cloth, skin, car, asphalt, coin, metal, glass, rubber}.{roughness, metalness}
 export const PALETTE = deepFreeze({
@@ -1450,21 +1506,28 @@ export const PALETTE = deepFreeze({
     apc: 0x4F5A3A, apcLight: 0xFFF1C2,
   },
   zombie: {
-    walker:  { skin: 0x7FA36B, cloth: 0x4A4A52, eyes: 0xFFE14D },
-    runner:  { skin: 0xA9B46E, cloth: 0x6B3F3F, eyes: 0xFFE14D },
-    crawler: { skin: 0x6E8F5F, cloth: 0x3A3A40, eyes: 0xFFE14D },
-    brute:   { skin: 0x5F7A52, cloth: 0x3A3A40, muscle: 0x9C3C3C, eyes: 0xFF7A1F },
-    spitter: { skin: 0x8CA86B, cloth: 0x4A4A52, sacs: 0xC7E84B, eyes: 0xC7E84B },
+    walker:  { skin: 0x8DB876, pale: 0xA9CC8C, cloth: 0x6A6A76, pants: 0x5C5668, eyes: 0xFFE14D },
+    runner:  { skin: 0xB9C478, pale: 0xCDD78C, cloth: 0x80482F, pants: 0x5C464E, eyes: 0xFFE14D },
+    crawler: { skin: 0x7DA56C, pale: 0x9ABE82, cloth: 0x55555E, pants: 0x3E3A44, eyes: 0xFFE14D },
+    brute:   { skin: 0x6E8F60, pale: 0x8FAE74, cloth: 0x4A4652, pants: 0x4A4652, eyes: 0xFF7A1F },
+    spitter: { skin: 0x98B874, pale: 0xB6D088, cloth: 0x5A5662, pants: 0x5C5468, sacs: 0xC7E84B, eyes: 0xC7E84B },
+    shirts: [0x62626A, 0x744C46, 0x485462, 0x68643F],                    // a walker's or a crawler's cloth: one of four,
+    hoods: [0x80482F, 0x7A4232, 0x825238, 0x6C3E30],                     // a runner's hood: rust, its sign from the front,
+    backs: [0x80482F, 0x4A3A30, 0x5A4636, 0x423730],                     // the same in a chase, which shows a whole horde from behind: a few rust ones in a dark crowd,
+    hairs: [0x322D2A, 0x87A35C, 0x5C4836, 0x464C34],                     // a walker's hair (the green one is bald)
+    bone: 0xE2D6B2, flesh: 0x9A3F74, mouth: 0x2A1026, goo: 0x8CF044, glow: 0x5FA828, hair: 0x322D2A,
     eyesEmissive: 1.5,
     burning: 0xFF8A2A,                                                   // flamer burn emissive tint (GDD §8.3 "orange emissive")
   },
   boss: {
-    skin: 0x4F6B47, plates: 0x2F2F33, core: 0xFF4A1F, coreEmissive: 3, eyes: 0xFFE14D, eyesEmissive: 1.5,
-    muscle: 0x6B3A2E,                                                    // extra (CHR-1): the Hulk's muscle tone (zombie.brute.muscle darkened for the boss)
+    plates: 0x2F2F33, core: 0xFF4A1F, coreEmissive: 3,                  // plates = the splinters of a torn one
     rage: 0xFF3B4E,                                                     // phase-3 rage glow
     shield: 0x7FE8FF,                                                    // Colossus shield / ring gauge
+    bone: 0xD9CBA4,                                                     // 1.8.0: bits of bone when he bursts
   },
-  blood: 0x6E1A1A,
+  // 1.8.0: cartoon goo instead of blood. blob = what flies and drips (= the drool of the bosses, bossforms.js), dark = its thick edge,
+  // splat = the puddle on the road: darker than the acid that hurts (fx.acid), which alone glows and has a rim
+  goo: { blob: 0x74D838, dark: 0x26481A, splat: 0x4C8F1E },
   crate: { body: 0x7E6B45, lid: 0x4E5633, seam: 0xFFB02E },             // = props.sandbag[1], soldier.backpack, ui.primary (pickups crate)
   gate: GATE_RULES.colors,                                               // mirror (same frozen object): plus/mult/minus/div/zero/item.{tint,frame}, max
   glyph: { fill: 0xFFFFFF, outline: 0x0B0F1A, emissive: 0.82 },         // round-2 QA GAT-7: linear white just under RENDER.bloom.threshold 0.85 — no bloom halo bleeds into the panel (≥ 3:1 glyph contrast); ACES still maps it near-white
@@ -1472,7 +1535,6 @@ export const PALETTE = deepFreeze({
     rifle: [2.6, 1.7, 0.6], shotgun: [3.0, 2.0, 1.0], minigun: [3.4, 2.6, 0.35], laser: [0.5, 2.6, 3.2], railgun: [2.0, 3.6, 4.0], sniper: [3.6, 1.2, 1.2],
     // rifle stays golden through ACES (J1 warm tracer), minigun yellow (= WEAPONS.minigun.tracer), laser cyan (= WEAPONS.laser.tracer, GDD §8.1)
     drone: [2.0, 3.6, 2.4],                                              // green-white, matches troop.droneLed
-    chipTint: [1.5, 3.6, 4.0],                                           // fire-rate chip tints tracers cyan (= GEAR.chip.tracerTint)
   },
   fx: {
     spark: 0xFFF1B0,                                                     // J2 / J3 hit sparks
@@ -1497,18 +1559,15 @@ export const PALETTE = deepFreeze({
   ui: {
     bgPanel: 0x0F1626, bgPanelAlpha: 0.88,
     primary: 0xFFB02E, primaryText: 0x1A1200, primaryBorder: 0xB5741A,
-    secondary: 0x2E9BFF, secondaryText: 0x06111F,
+    secondary: 0x2E9BFF,
     danger: 0xFF3B4E, success: 0x3BE57A,
     text: 0xF4F1EA, textMuted: 0x9AA3B5,
     coin: 0xFFD23F,
     bossBar: 0xFF3B4E, bossTrack: 0x2A0F14, bossBarPhase2: 0xFFB02E, bossBarPhase3: 0xFF3B4E, bossBarShield: 0x6E7A8A,
     focus: 0x2E9BFF,
-    logoGradient: [0xFFB02E, 0xFF7A2F],
-    levelLocked: 0x2A3142, levelCurrent: 0xFFB02E,
-    pauseDim: 0x080C16, pauseDimAlpha: 0.72,
+    pauseDim: 0x080C16,
     progressFill: 0x3BE57A,
     hintText: 0xF4F1EA,
-    themeColor: 0x0F1626,
   },
   flash: {
     gain: 0x5CFF8A, loss: 0xFF4040,                                      // count label flashes (GDD §5)
@@ -1784,7 +1843,7 @@ export const DISTRICTS = deepFreeze([
     sun: { color: 0xF4E8A0, intensity: 2.4, offset: [7, 12, -14], titleAzimuthDeg: 175 },
     hemi: { sky: 0xA8A490, ground: 0x3C3A2C, intensity: 1.35, title: 2.7 },
     exposure: 1.1,
-    bloom: { strength: 0.7, radius: 0.45, threshold: RENDER.bloom.threshold },
+    bloom: { strength: 0.7, radius: 0.45, threshold: RENDER.bloom.threshold, pulse: 0.4 },   // pulse (1.8.0): the share of RENDER.bloom's boss-death pulse (absent: all of it, which let the glowing puddles flood half the road)
     grade: { shadowTint: 0x1C4628, shadowMix: 0.1, shadowLuma: 0.3, highlightTint: 0xE6F07C, highlightMix: 0.08, highlightLuma: 0.7, saturation: 1.12, vignette: { strength: 0.4, a: 0.5, b: 1.4 } },
     road: { asphalt: 0x2E3036, dash: 0xD8C860, edge: 0xC8CCB0, curb: 0x6A6A5E, roughness: 0.85, puddles: 0.12, puddleRoughness: 0.32, pools: null },
     ground: { ground: 0x45422C, shoulder: 0x524E34, grass: 0x6A6834 },
@@ -1918,12 +1977,14 @@ export const MUSIC = deepFreeze({
   limiter: { threshold: -1, knee: 0, ratio: 20, attack: 0.001, release: 0.05, clip: { linear: 0.8, ceiling: 0.985 } },
   // [dB, seconds]; pause ducks immediately and holds. bossDead (round 2, AUD-13): the music sits −10 dB under the
   // roar + fanfare for 2 s, then the loop fades out ('none' over fadeMs) instead of returning at full level.
+  // endless (1.8.0): there the run goes on. [s after the death (theatre clock; the fanfare is over by then), time constant of the swell]:
+  // from the next beat on the run's own loop plays, coming up out of the dip.
   // gunOnReward (round 2, AUD-10): the GUN bus dips −9 dB for 0.45 s on gate:pass / weapon:start / gate:flip.
   // bedOnReward (round 3, AUD-10, new): the whole compressed bed (after the compressor: sfx + gun + music) dips under a positive
   // gate pass's reward bus, so the arpeggio and the hup chorus are not masked by the gunfire. Round 4: the J5 flip and the J13 stings
   // dip the bed too. rewardStack (round 4, new): a reward-bus moment (positive gate pass, flip, sting) starting less than 0.45 s after
   // another plays −5 dB (a crate's sting on a ×-gate chorus summed to −0.8 dBFS, into the soft clip).
-  duck: { gate: [-6, 0.8], bossDead: [-10, 2.0], gunOnReward: [-9, 0.45], bedOnReward: [-4, 0.35], rewardStack: [-5, 0.45], pause: -12,
+  duck: { gate: [-6, 0.8], bossDead: [-10, 2.0], endless: [2.4, 0.5], gunOnReward: [-9, 0.45], bedOnReward: [-4, 0.35], rewardStack: [-5, 0.45], pause: -12,
           attackS: 0.03, releaseS: 0.18 },                     // extra: setTargetAtTime constants of a timed duck
   rate: { base: 0.6, perScale: 0.4 },                          // playback rate = 0.6 + 0.4·timeScale
   pan: { perX: 0.15, maxPan: 0.6, attenDbAt40m: -6,            // pan = clamp(x·0.15, ±0.6); −6 dB at |z| = 40 m
@@ -1932,9 +1993,10 @@ export const MUSIC = deepFreeze({
   // cues started per update, tracked live voices, identical cues started from one frame (a 10-soldier spit plays 4 `ugh`s)
   // Round 2 (AUD-6): maxPerFrame 4 → 2, and the extra same-frame copy is decorrelated (started dupOffsetMs later, pitch
   // ± dupJitter from ctx.rngFx) so two identical cues never sum phase-coherently (+6 dB). Cues that coalesce never get here.
-  // Round 4 (first-use frames, r3-verify §5): a cue played with delayMs ≥ deferMinMs (the fanfare 0.9 s after the boss-death roar,
-  // boss stomp landings) waits in a deferCapacity-entry table and is built deferLeadMs before its start time (exact on the audio
-  // clock) instead of in the triggering frame; released WaveShapers are pooled, at most shaperPool per drive.
+  // Round 4 (first-use frames, r3-verify §5): a cue played with delayMs ≥ deferMinMs (the fanfare after a boss's burst,
+  // his roar in the entrance, his stomp landings) waits in a deferCapacity-entry table and is built deferLeadMs before its start time instead of in the
+  // triggering frame (1.8.0: it waits on the theatre clock, so a pause holds it); released WaveShapers are pooled, at most
+  // shaperPool per drive.
   queue: { capacity: 64, startsPerUpdate: 24, liveCapacity: 192, maxPerFrame: 2, dupOffsetMs: [5, 15], dupJitter: 0.05,
            deferMinMs: 200, deferLeadMs: 150, deferCapacity: 8, shaperPool: 8 },
   // extra (round 4): first-use warm-up right after the graph (boot, behind the bar): requestIdleCallback slices (at least one item each,
@@ -2015,7 +2077,8 @@ export const MUSIC = deepFreeze({
 // GDD §5 (count ticker), §12 (J-table), §3.1, §14 (UI timings); ARCHITECTURE §6.12 / §8.8. Seconds unless
 // the key says Ms/Px. `ui` (extra) collects every UI timing from GDD §14 / ARCH §10.3 so ui.js holds no literals.
 export const JUICE = deepFreeze({
-  trauma: { gatePass: 0.15, brute: 0.35, rocket: 0.3, bossSlam: 0.35, bossPhase: 0.25, bossDeath: 0.8, bossIntro: 0.3 },
+  trauma: { gatePass: 0.15, brute: 0.35, rocket: 0.3, bossSlam: 0.35, bossPhase: 0.25, bossDeath: 0.8,
+    bossLand: 0.6 },                                                       // 1.8.0: the boss lands on his fists (his entrance)
   shake: { x: 0.35, y: 0.25, rollDeg: 2, decay: 1.2, clamp: 0.3 },       // shake = T², decay 1.2/s, offset (0.35·n, 0.25·n), roll 2°, clamp 0.3 m
   slowmo: { bossDeath: [0.25, 1.2], nearMiss: [0.85, 0.1], squadDead: [0.25, 0.6],   // [scale, seconds]
             // round 7 (r7, teaching:3): the FIRST time each boss-attack lesson shows ('dodge.slam', 'dodge.acid' … — once ever),
@@ -2034,33 +2097,54 @@ export const JUICE = deepFreeze({
           coinFlights: 48, iconFlights: 4,
           voicedShotsPerSec: 12, tickCoalesceMs: 40, particlesPerMesh: 512,     // particlesPerMesh = QUALITY_TIERS.high.particles / 2 (extra)
           bossNumbers: 6 },   // extra (round-2 FX-12): live damage numbers per tracked target (boss / brute) = 2 columns × damageNumber.bossSlots rows; a new one retires its slot's occupant
-  bursts: { hitSpark: 4, gateSpark: 3, blood: 8, bloodSmall: 6, max: 12, flip: 16, rocket: 30, splat: 10, bossDeath: 200, coinFountain: 60 },
+  bursts: { hitSpark: 4, gateSpark: 3, max: 12, flip: 16, rocket: 30, splat: 10, bossDeath: 200, coinFountain: 60 },
+  // 1.8.0 goo (fx.js; counts are blobs, each = 2 quads of the particle pool; [High, Medium, Low] where the level matters)
+  goo: {
+    gravity: 17, size: 0.3, restS: 0.8,        // m/s²; a middling blob (m; a burst has a few twice as big and many half as big); s a blob lies on the road
+    kill: 5, bite: 2, brute: 14,               // of a zombie that is shot, one that dies biting, a Brute
+    bossHitS: 0.08, bossSpark: 0.6,            // under fire a boss loses a drop at most every bossHitS s; the size of a hit's one spark over a zombie's
+    perFrame: [48, 30, 16],                    // all kills of one frame together: when 30 die at once the first ones splash most
+    helmets: [14, 10, 6],                      // helmets that fly off soldiers in one frame
+    puddleGapS: 0.35, puddleS: 4.5,            // a kill leaves a puddle at most every puddleGapS s; how long one stays (fx.splat: the same)
+    decals: [12, 9, 7],                        // puddles and cracks on the road at once (telegraphs keep their own places)
+    lod: [1, 0.7, 0.42],                       // share of the blobs, dust and bits of the bosses' effects
+    cover: [[0.54, 0.8], [0.48, 1]],           // brightness and saturation of puddles and cracks: High / Medium (tone mapped after they are drawn), Low
+    twinFlash: 0.35,                           // white flash when the first of two bosses bursts (the last one: flashes.bossBurst)
+    twinLens: 0.5,                             // his blob on the lens stays and slides this × as long and as far as the last one's two
+    bossPuddleS: 9, burstWaitS: 2,             // his last puddle outlasts the results' fade; a death without its burst celebrates after this (s, real)
+  },
   shatter: { shards: 24, seconds: 0.4 },                                  // J7 panel shatter
-  // "−1" floaters; deaths within mergeMs merge into one "−k". Round 7 (r7 teaching:1): 100 → 300 ms, so a wave's bites read as one
-  // "−6", and a loss "−k" beside the count label is lossScale × its old size (lossScaleBig once k ≥ lossBigFrom)
-  floater: { rise: 1.2, life: 0.7, size: 0.6, mergeMs: 300, lossScale: 1.2, lossScaleBig: 1.5, lossBigFrom: 3 },
+  bolt: { parts: 5, jag: 0.24, seconds: 0.13, thick: 0.07, peak: 5 },     // 1.8.0 a flash of lightning (fx.bolt): straight pieces, how far their joints stray (share of its length), thickness (m), brightness of its colour (HDR)
+  // "−1" floaters; deaths within mergeMs merge into one "−k" (1.8.0: 300 → 500 ms, the next one lifts it a line), so a wave's bites
+  // read as one "−6". Round 7 (r7 teaching:1): a loss "−k" beside the count label is lossScale × its old size (lossScaleBig once k ≥ lossBigFrom)
+  floater: { rise: 1.2, life: 0.7, size: 0.6, mergeMs: 500, lossScale: 1.2, lossScaleBig: 1.5, lossBigFrom: 3 },
   damageNumber: { mergeSeconds: 0.12,                                     // extra: brute / boss hits within 0.12 s add up (GDD §6.1)
-                  // extra (round-2 FX-12): boss numbers read at 10–12 m (×1.2 glyph size); tracked-target numbers fill a slot grid of
+                  // extra (round-2 FX-12): boss numbers read at 10–12 m (× bossScale glyph size); tracked-target numbers fill a slot grid of
                   // 2 columns (inner edges ±bossSide m from the target) × bossSlots rows, rise bossRise m (less than the row gap).
                   // Round-3 FTUE: bossSide 0.12 → 0.3 — a 0.24 m gap is a third of the 0.72 m boss glyph, narrower than one digit, so
                   // a row's two numbers read as one ("110" + "48" = "11048"); 0.6 m ≈ 0.8 em keeps them apart
                   // Round 4 (r3-ftue residual 4): on the BOSS itself only bossRows rows per side (≤ 2 × bossRows live) and one merged number per
                   // floater.life / (2 × bossRows) s at least, so a slot's number has faded before the slot comes round again; brutes keep bossSlots rows
-                  bossScale: 1.2, bossSide: 0.3, bossRise: 0.25, bossSlots: 3, bossRows: 2 },
+                  bossScale: 1.35, bossSide: 0.3, bossRise: 0.25, bossSlots: 3, bossRows: 2,
+                  // 1.8.0: a boss's numbers stand beside his shoulders (inner edge `shoulder` m from his middle, at height shoulderY) and drift
+                  // outwards by `drift` m, so his face, his core and his bright plates stay free; fx keeps them on the screen of a narrow phone
+                  shoulder: 3.2, shoulderY: 5.2, drift: 0.6 },
   gateBurst: { risePx: 40, life: 0.7 },                                   // GDD §5 "+17" burst at the label
   coinFlight: { seconds: 0.4, punch: 1.2 },                               // J19
   gameOverDesat: 0.8,                                                     // J18 desaturate time
   label: { tweenMax: 0.6, tweenPer: 0.08, tickMs: 20, punchUp: 1.4, punchDown: 0.8, flashUp: 0.2, flashDown: 0.3, multShow: 0.3, spring: 0.25,
            gain: 0.82,     // GDD §5; gain (extra) = linear white of the count label, just under RENDER.bloom.threshold 0.85 so the bloom never swallows its 3 px outline
-           plateAlpha: 0.45, platePad: 0.15 },   // extra (round-2 FX-10): dark rounded plate (PALETTE.glyph.outline) behind the digits at this alpha, padded platePad em
+           plateAlpha: 0.45, platePad: 0.15,     // extra (round-2 FX-10): dark rounded plate (PALETTE.glyph.outline) behind the digits at this alpha, padded platePad em
+           pale: [0.8, 2, 0.1, 0.45] },          // 1.8.0: it loses this share while a dead boss's head is behind it (± so many px at its edge); s until it is that pale, s until it is back
   // ms patterns (navigator.vibrate); round 7 (r7 teaching:1): loss 15 → 25 ms — a bite is felt, not just counted
   haptics: { max: 20, flip: 30, step: 25, passUp: 40, passDown: [30, 30, 30], loss: 25, brute: 50, crate: 20, powerup: 30, bossIntro: 80, bossPhase: 60,
              bossDeath: [60, 40, 120], star: 20, gameover: 100, rocket: 30, rail: 60, spit: 15, complete: 20 },
-  // extra: J15/J16/J21/J5/J8 screen flashes. Round 7 (r7 teaching:1, the tester's "zombie threat not obvious"): a bite or spit loss
-  // pulses the red edge vignette for biteVignette s at alpha min(1, biteVignetteAlpha + biteVignetteAlphaPer·(k − 1)) (k = the merged
-  // "−k"; × the vignette's own edge alpha), at most once per biteVignetteGap s (real time); reduced motion keeps it (it is not motion)
-  flashes: { bossPhase: 0.1, bossDeath: 0.15, rail: 0.08, redFlip: 0.25, reducedDimMs: 150, negVignette: 0.2, chewVignette: 0.25,
-             biteVignette: 0.22, biteVignetteGap: 0.35, biteVignetteAlpha: 0.35, biteVignetteAlphaPer: 0.1 },
+  // extra: J15/J16/J21/J5/J8 screen flashes; 1.8.0: bossBeat / bossBurst = how strong J15's / J16's is (one sees what flies). Round 7 (r7 teaching:1, the tester's "zombie threat not obvious"): a bite or spit loss
+  // pulses the red edge vignette for biteVignette s at alpha min(1, biteVignetteAlpha + biteVignetteAlphaPer·(k − 1)) (k = losses
+  // within biteVignetteSum s, 1.8.0: not the "−k", which adds up longer and would drown the picture in red; × the vignette's own edge
+  // alpha), at most once per biteVignetteGap s (real time); reduced motion keeps it (it is not motion)
+  flashes: { bossPhase: 0.1, bossBeat: 0.33, bossDeath: 0.15, bossBurst: 0.4, rail: 0.08, reducedDimMs: 150, negVignette: 0.2, chewVignette: 0.25,
+             biteVignette: 0.22, biteVignetteGap: 0.35, biteVignetteSum: 0.3, biteVignetteAlpha: 0.35, biteVignetteAlphaPer: 0.1 },
   // round 7 (r7 brute look; the tester called the brute "Hulk slam"): the brute's telegraph is its own ground mark — an amber
   // (PALETTE.fx.brute) frontal swipe arc facing the squad, sized to its real reach (the soldiers its 0.9 m body and the row behind
   // it touch at the formation front: outer radius reachM, inner innerM, half-angle arcHalfDeg), not the boss's red slam ring
@@ -2069,12 +2153,12 @@ export const JUICE = deepFreeze({
   fovKick: { rocket: 4, seconds: 0.25 },                                  // extra: J21 FOV kick +4°
   // 1.4.0: 'fx:burst' presets (particle kind, count, speed ×, FX colour name) and 'fx:decal' kinds (arrow = the chevron stripe)
   kinds: {
-    burst: { kill: { kind: 'blood', n: 3, speed: 0.8 }, climb: { kind: 'dust', n: 6, speed: 1 }, wallHit: { kind: 'dust', n: 4, speed: 0.7 },
+    burst: { kill: { kind: 'goo', n: 3, speed: 0.8 }, climb: { kind: 'dust', n: 6, speed: 1 }, wallHit: { kind: 'dust', n: 4, speed: 0.7 },
              breach: { kind: 'dust', n: 14, speed: 1.4 }, repair: { kind: 'gold', n: 12, speed: 0.9 }, blast: { kind: 'spark', n: 30, speed: 2.2, color: 'rocket' } },
     decal: { ring: 'ring', arc: 'arc', arrow: 'lane' },
   },
-  // 1.4.0: fx coalesces 'crowd:kills' — flushHz blood bursts of perKill per kill (≤ cap), a coin flight every coinEvery s
-  crowdKills: { flushHz: 10, perKill: 3, cap: 24, coinEvery: 0.5 },
+  // 1.4.0: fx coalesces 'crowd:kills' — flushHz goo bursts of perKill blobs per kill (≤ cap), a coin flight every coinEvery s
+  crowdKills: { flushHz: 10, perKill: 2, cap: 12, coinEvery: 0.5 },
   ui: {                                                                   // extra: GDD §14 / ARCH §10.3 timings
     screenFadeMs: 160, hudHz: 10, debugHz: 4,
     resizeDebounceMs: 120,   // CORE-10: resize / orientation burst → render.resize at once (leading edge) and again this long after the last event (GDD §14)
@@ -2083,7 +2167,7 @@ export const JUICE = deepFreeze({
     // Hint timings are THEATRE seconds (ui._tclock: the frame step, paused time excluded). Round 7 (r7, teaching:0): a hint
     // stays max(hintSeconds, hintBaseSeconds + hintPerWordSeconds × its words) s, at most hintMaxSeconds (the 9-word red
     // lesson 3.7 s) — 2.5 s flat was too short once real-time play arrives (WP-A) and the pill was cut to 1.5 s in bursts
-    hintSeconds: 3.0, hintHandPx: 64, hintTextPx: 22,
+    hintSeconds: 3.0, hintHandPx: 64,
     hintPerWordSeconds: 0.3, hintBaseSeconds: 1.0, hintMaxSeconds: 5.5,
     // round-2 UI-18: the hint is a compact pill bottom-anchored at safe-bottom + hintBottomPx (design px × --ui) under the
     // squad, max-width hintMaxWidthPct % of the safe box, panel alpha hintAlpha (hintY, the band over the horizon, is retired).
@@ -2115,10 +2199,7 @@ export const JUICE = deepFreeze({
     confirmMinS: 0.6,                                                      // UI-20: RESET SAVE ignores confirming taps this long after arming (no double-tap wipe)
     starStagger: 0.25, starScaleFrom: 3,
     confirmResetSeconds: 3, errorAutoHideSeconds: 6,
-    logoBobSeconds: 2, logoOutlinePx: 4,
-    pauseBlurPx: 6,
-    thumbZonePx: 180, refBox: [390, 844], uiScaleClamp: [0.85, 1.25], largeTextScale: 1.15,
-    progressTickPx: 6,
+    refBox: [390, 844], uiScaleClamp: [0.85, 1.25],
     skullPulseHz: 1,
     // round 7 (r7, flow-coins:2): a state change's screen shows from the click / key task that caused it, else at the next
     // frame, else after pendingScreenFallbackMs even when animation frames are starved (a busy or stalled no-GPU box)
@@ -2407,17 +2488,17 @@ export const CROWD = deepFreeze({
   // cell (the cell ahead above it slows, above 2× stops), relief m/s per unit a cell holds above 2× the cap (it backs off)
   steer: { street: 0.06, funnel: 0.45, wall: 0.9, max: 1.8, diffuse: 0.3, accel: 6, densCap: 3.4, relief: 0.5 },
   sep: { max: 10, k: 0.65, zMin: -76 },                         // half-shell separation: per-cell cap, gain, rows behind zMin skipped
-  // per type (ZOMBIES.common.types order): speed m/s, hit radius / height, gait Hz, leg / arm swing, arm rest (rad, + = forward),
-  // bob, body scale (every LOD draws the walker body), crawler pitch (rad) and lift (m); crawlers stay under the bullets to
-  // hitZ and lunge the last [m, m/s]
+  // per type (ZOMBIES.common.types order): speed m/s, hit radius / height, gait Hz, leg / arm swing, arm rest and how much higher
+  // the arms go at the wall (rad, + = forward), bob, far = the impostor's half width of the torso, shoulder height, reach of the arms,
+  // height (m); crawlers stay under the bullets to hitZ and lunge the last [m, m/s]
   speedJitter: 0.05,
   units: {
-    walker: { speed: 5, hitR: 0.3, height: 1.6, gait: [1.6, 2.4], leg: 0.5, arm: 0.28, armRest: 1.1, bob: 0.05, scale: [1, 1, 1] },
-    runner: { speed: 7, hitR: 0.28, height: 1.5, gait: [2.6, 3.2], leg: 0.8, arm: 0.65, armRest: 0.45, bob: 0.06, scale: [0.9, 0.94, 0.9] },
-    crawler: { speed: 3.5, hitR: 0.3, height: 0.7, gait: [2.2, 2.8], leg: 0.35, arm: 0.6, armRest: 0.2, bob: 0.03, scale: [1, 1, 1],
-      pitch: 1.2, lift: 0.42, hitZ: -14, lunge: [3, 6] },
-    brute: { speed: 3, hitR: 0.6, height: 2.8, gait: [1, 1.3], leg: 0.35, arm: 0.35, armRest: 0.6, bob: 0.08, scale: [2, 1.75, 1.6] },
-    spitter: { speed: 2.4, hitR: 0.32, height: 1.7, gait: [1, 1.4], leg: 0.35, arm: 0.15, armRest: 1.3, bob: 0.03, scale: [1.06, 1.06, 1.06] },
+    walker: { speed: 5, hitR: 0.3, height: 1.6, gait: [1.6, 2.4], leg: 0.5, arm: 0.28, armRest: 1.1, wall: 0.5, bob: 0.05, far: [0.17, 1.15, 0.3, 1.58] },
+    runner: { speed: 7, hitR: 0.28, height: 1.5, gait: [2.6, 3.2], leg: 0.8, arm: 0.3, armRest: 0, wall: 1.7, bob: 0.06, far: [0.17, 1.2, 0.4, 1.5] },
+    crawler: { speed: 3.5, hitR: 0.3, height: 0.7, gait: [2.2, 2.8], leg: 0.3, arm: 0.45, armRest: 0, wall: 0.4, bob: 0.03,
+      far: [0.17, 0.42, 0.48, 0.6], hitZ: -14, lunge: [3, 6] },
+    brute: { speed: 3, hitR: 0.6, height: 2.8, gait: [1, 1.3], leg: 0.35, arm: 0.35, armRest: 0.6, wall: 0.5, bob: 0.08, far: [0.66, 2.3, 1.1, 2.45] },
+    spitter: { speed: 2.4, hitR: 0.32, height: 1.7, gait: [1, 1.4], leg: 0.35, arm: 0.15, armRest: 1.3, wall: 0.3, bob: 0.03, far: [0.34, 1.28, 0.36, 1.7] },
   },
   // drawn cap (instances, nearest first), LOD0 count and z bands, shadow casters (High: the LOD0 customDepthMaterial), carpet
   // rows, gore ring, governor floor (software GL: a fixed hard cap). 'sw' = software GL at any tier
@@ -2433,20 +2514,16 @@ export const CROWD = deepFreeze({
   // governor: reference = median frame interval of the last refS s before the hold; above up × for upS s: cap × down (to the
   // floor); after raiseS s at <= raise ×: + step; the auto-scaler's drops wait dropOkS s at the floor; ema rate, hitch filter
   governor: { refS: 10, up: 1.3, upS: 2, down: 0.85, raise: 1.1, raiseS: 6, step: 0.1, dropOkS: 3, ema: 0.1, hitchMs: 250 },
-  // rendering: copies per instanced draw (LOD0 / LOD1 / LOD2), crumple s, hit flash mix / cool-down s, view fill (× sun, × sky),
-  // body colour ceiling (linear), spitter acid glow
-  render: { K: [32, 64, 128], deathS: 0.65, flash: 0.22, flashCool: 0.25, fill: [0.3, 0.25], bodyMax: 0.9, sac: 0.6 },
-  // eyes (× hdr): full only near the wall (z > nearZ), × band from bandZ (under the bloom threshold), × far at farZ; carpet × carpet
-  eye: { color: 0xFFE14D, hdr: 1.5, nearZ: -11, bandZ: -13, farZ: -24, band: 0.56, far: 0.5, carpet: 0.45 },
-  // sRGB palette: fodder variants (skin / shirt / pants) and the run classes' skin / cloth for runner, brute and spitter (acid)
-  palette: {
-    skin: [0x7FA36B, 0xA9B46E, 0x6E8F5F, 0x8CA86B], shirt: [0x4A4A52, 0x6B3F3F, 0x3F4F6B, 0x5E5640], pants: [0x2E2E36, 0x3A3A40, 0x34404A, 0x40382E],
-    runner: [0xA9B46E, 0x6B3F3F], brute: [0x5F7B52, 0x9C3B3B], spitter: [0x8CA86B, 0xC7E84A],
-  },
+  // rendering: copies per instanced draw (LOD0 / LOD1 / LOD2), crumple s, hit flash (1.8.0: × his own colours, as
+  // ZOMBIES.common.hitFlashGlow) / cool-down s, view fill (× sun, × sky), body colour ceiling (linear), spitter acid glow
+  render: { K: [32, 64, 128], deathS: 0.65, flash: 1.2, flashCool: 0.25, fill: [0.3, 0.25], bodyMax: 0.9, sac: 0.6 },
+  // eyes (PALETTE.zombie's × hdr): full only near the wall (z > nearZ), × band from bandZ (under the bloom threshold), × far at farZ; carpet × carpet
+  eye: { hdr: 1.5, nearZ: -11, bandZ: -13, farZ: -24, band: 0.56, far: 0.5, carpet: 0.45 },
+  skins: [[1, 1, 1], [1.3, 1.1, 0.9], [0.78, 0.88, 0.85], [1.1, 1, 1.25]],   // four skin tones (× PALETTE.zombie's, linear); the shirts are the run's
   // carpet: silhouette rows from its front to back z over ±half, walking m/s; when the cap binds the front follows the farthest
   // drawn unit (clamped to nearest, eased /s); density clamp((queued + undrawn + d[0]) / d[1], d[2], 1); fade s after flee / end
   carpet: { front: -46, back: -100, half: 11, speed: 2.4, nearest: -10, ease: 6, density: [600, 1500, 0.35], fade: 1.5 },
-  gore: { color: 0x4A0A08, size: [0.7, 1.6], maxZ: -60 },
+  gore: { color: PALETTE.goo.splat, size: [0.7, 1.6], maxZ: -60 },
   tracers: { cap: 192, color: 0xFFD27A, hdr: 3, speed: 95, len: 1.4, y: 1.15 },   // pierce streaks: the first to the last unit of a round
   killsHz: 30,                                                  // crowd:kills batches
 });
@@ -2683,8 +2760,8 @@ export const NIGHT = deepFreeze({
   beams: { high: 10, med: 6, low: 3, software: 2, len: 15, radius: 2.1, gain: 0.09, color: 0xDDE8FF },
   eyes: {
     minDotCss: 2, minDotPx: 2, widthK: 1.25, minGapCss: 1.5, minGapPx: 2, pull: 0.35, fade: [1, 1.8], spawnFadeM: 4,
-    shapes: { walker: [0.06, 0.044, 0.055], runner: [0.06, 0.044, 0.055], crawler: [0.068, 0.046, 0.057], brute: [0.099, 0.055, 0.088],
-              spitter: [0.06, 0.04, 0.06] },
+    shapes: { walker: [0.07, 0.068, 0.076], runner: [0.061, 0.06, 0.09], crawler: [0.085, 0.065, 0.08], brute: [0.075, 0.06, 0.092],
+              spitter: [0.117, 0.094, 0.098] },
     colors: { walker: 0xFFD23A, runner: 0xFF3A2A, crawler: 0xFFD23A, brute: 0xFF7A1F, spitter: 0x9BFF3A },
     intensity: 3.2, gainCanvas: 0.3125, gainBloom: 0.6, gainBloomLate: 0.45, late: [30, 61], farBloom: 1, att: [24, 66],
     lumFloor: 0.25, kMin: 0.35, cap: 512, trueFade: [22, 32],
@@ -3094,7 +3171,7 @@ const textList = (k, c) => [].concat(...textParts(k, c));
 //                                            × variants (random onsets / detune / noise offsets; a deterministic instance renders one).
 //                                            Used when the play's stretch matches and its pitch is within MUSIC.prerender.pitchTol, at
 //                                            rate 1 (or noTimeScale); anything else is synthesised live as before
-//   (cue-specific extras read by audio.js: roar.bossIntroPitch / bossDeathPitch / bossDeathStretch / bossVolume, fanfare.afterRoarMs,
+//   (cue-specific extras read by audio.js: roar.bossIntroPitch / bossDeathPitch / bossDeathStretch / bossVolume,
 //    thud.bossStompPitch, thip.bossPitch)
 // }
 // Layer = {
@@ -3235,9 +3312,9 @@ export const AUDIO_CUES = deepFreeze({
   // ---- boss ----
   crash: { layers: [{ src: 'noise', ms: 300, filter: { type: 'highpass', f: 1500 }, gain: 0.7 },
                     { src: 'sine', f: 523, ms: 400, attack: 1, gain: 0.5 }, { src: 'sine', f: 711, ms: 400, attack: 1, gain: 0.5 }, { src: 'sine', f: 947, ms: 400, attack: 1, gain: 0.5 }] },   // metallic
-  // fanfare (round 2, AUD-4): noTimeScale — it starts afterRoarMs after the boss-death roar, inside the 1.2 s slow-mo, and must stay in C major
+  // fanfare (round 2, AUD-4): noTimeScale — it follows the boss's burst (fx._celebrate), inside the 1.2 s slow-mo, and must stay in C major
   // Round 5: pre-rendered (deterministic, noTimeScale): its deferred build is 2 nodes instead of 37.
-  fanfare: { noTimeScale: true, afterRoarMs: 900, prerender: { variants: 1 },
+  fanfare: { noTimeScale: true, prerender: { variants: 1 },
              layers: [{ src: 'triangle', f: hz(N.C5), ms: 110, gain: 0.5 }, { src: 'triangle', f: hz(N.E5), ms: 110, delayMs: 110, gain: 0.5 },
                       { src: 'triangle', f: hz(N.G5), ms: 110, delayMs: 220, gain: 0.5 }, { src: 'triangle', f: hz(N.C6), ms: 110, delayMs: 330, gain: 0.5 },
                       { src: 'triangle', f: hz(N.E6), ms: 110, delayMs: 440, gain: 0.5 }, { src: 'triangle', f: hz(N.G6), ms: 220, delayMs: 550, gain: 0.5 },
@@ -3247,6 +3324,49 @@ export const AUDIO_CUES = deepFreeze({
                       { src: 'sawtooth', f: hz(N.C4), ms: 110, delayMs: 330, filter: { type: 'lowpass', f: 800 }, gain: 0.35 },
                       { src: 'sawtooth', f: hz(N.E4), ms: 110, delayMs: 440, filter: { type: 'lowpass', f: 800 }, gain: 0.35 },
                       { src: 'sawtooth', f: hz(N.G4), ms: 220, delayMs: 550, filter: { type: 'lowpass', f: 800 }, gain: 0.35 }] },
+  // ---- 1.8.0: goo and blows (fx.js plays each with the effect it belongs to). noAtten: the boss is 12 m ahead and they carry his scenes; the
+  // energy lies at 500–2 500 Hz for a phone's speaker. goo: a wet smack and a drip; goo_big: the same with a throat and three drips (0.7 = his
+  // burst); landing: heavy, with gravel; whistle: a soldier thrown by a blow, one per blow; bonk: his head bounces, each time a little higher
+  goo: { noAtten: true, coalesceMs: 60, stackDb: { per: 2, cap: 4 },
+         layers: [{ src: 'noise', ms: 110, attack: 3, filter: { type: 'bandpass', f: 1900, fEnd: 420, q: 2.5 }, gain: 1.0 },
+                  { src: 'sine', f: 560, fEnd: 190, ms: 90, attack: 3, gain: 0.35 },
+                  { src: 'sine', f: 640, fEnd: 1350, ms: 45, delayMs: 85, attack: 4, gain: 0.22 }] },
+  goo_big: { noAtten: true, noTimeScale: true, coalesceMs: 80, prerender: { variants: 2, at: [[1, 1], [0.7, 1]] },
+             layers: [{ src: 'noise', ms: 320, attack: 4, decay: 40, filter: { type: 'bandpass', f: 1700, fEnd: 320, q: 1.6 }, gain: 1.0 },
+                      { src: 'sawtooth', f: 210, fEnd: 75, ms: 260, attack: 5, decay: 60, filter: { type: 'bandpass', f: 950, fEnd: 380, q: 1.2 }, gain: 0.7 },
+                      { src: 'sine', f: 440, fEnd: 120, ms: 180, attack: 3, gain: 0.3 },
+                      { src: 'sine', f: 520, fEnd: 1150, ms: 55, delayMs: 190, attack: 5, gain: 0.25 },
+                      { src: 'sine', f: 400, fEnd: 900, ms: 60, delayMs: 270, attack: 5, gain: 0.22 },
+                      { src: 'sine', f: 700, fEnd: 1500, ms: 45, delayMs: 340, attack: 5, gain: 0.16 }] },
+  armour: { noAtten: true, coalesceMs: 80, prerender: { variants: 2 },
+            layers: [{ src: 'noise', ms: 50, attack: 1, decay: 14, filter: { type: 'bandpass', f: 2600, q: 1.4 }, gain: 0.9 },
+                     { src: 'square', f: 1240, fEnd: 560, ms: 90, attack: 1, decay: 20, filter: { type: 'bandpass', f: 1500, q: 1 }, gain: 0.4 },
+                     { src: 'noise', ms: 80, delayMs: 60, attack: 1, decay: 20, filter: { type: 'bandpass', f: 1600, q: 1.4 }, gain: 0.8 },
+                     { src: 'triangle', f: 940, fEnd: 330, ms: 160, delayMs: 60, attack: 1, decay: 20, gain: 0.35 }] },
+  landing: { noAtten: true, noTimeScale: true, coalesceMs: 80, prerender: { variants: 2 },
+             layers: [{ src: 'band', ms: 200, attack: 2, decay: 40, filter: { type: 'lowpass', f: 1700, fEnd: 350 }, gain: 0.8 },
+                      { src: 'sine', f: 105, fEnd: 42, ms: 340, attack: 3, shaper: 0.4, gain: 0.3 },
+                      { src: 'sawtooth', f: 230, fEnd: 95, ms: 220, attack: 3, filter: { type: 'bandpass', f: 620, q: 0.8 }, gain: 0.45 },
+                      { src: 'noise', ms: 260, delayMs: 90, attack: 30, filter: { type: 'highpass', f: 2600 }, gain: 0.1 }] },
+  whistle: { noAtten: true, coalesceMs: 600,
+             layers: [{ src: 'sine', f: 1900, fEnd: 620, ms: 480, attack: 25, decay: 300, gain: 0.19 }] },
+  hiss: { noAtten: true, coalesceMs: 200,   // the Spitter Queen, claws open
+          layers: [{ src: 'noise', ms: 620, attack: 40, decay: 260, filter: { type: 'bandpass', f: 5200, q: 1.2, fEnd: 2600 }, gain: 0.8 },
+                   { src: 'sawtooth', f: 210, fEnd: 90, ms: 420, attack: 30, decay: 160, filter: { type: 'bandpass', f: 1300, q: 1.5 }, gain: 0.3 }] },
+  kettle: { noAtten: true, noTimeScale: true,   // the Juggernaut is about to burst: a whistle that rises
+            layers: [{ src: 'sine', f: 620, fEnd: 2600, ms: 640, attack: 320, decay: 600, gain: 0.25 },
+                     { src: 'noise', ms: 640, attack: 320, decay: 600, filter: { type: 'highpass', f: 2600 }, gain: 0.12 }] },
+  bonk: { noAtten: true, noTimeScale: true, coalesceMs: 60, ladder: { semitones: 3, windowMs: 1500 },
+          layers: [{ src: 'sine', f: 520, fEnd: 390, fMs: 40, ms: 170, attack: 1, gain: 0.5 },
+                   { src: 'triangle', f: 1410, fEnd: 1100, fMs: 30, ms: 70, attack: 1, gain: 0.33 },
+                   { src: 'band', ms: 14, attack: 1, gain: 0.35 }] },
+  // sneeze: the head of the Colossus, full of dust (form_colossus.js)
+  sneeze: { noAtten: true,
+            layers: [{ src: 'noise', ms: 280, decay: 60, filter: { type: 'bandpass', f: 3800, fEnd: 700, q: 0.8 }, gain: 1.0 },
+                     { src: 'sawtooth', f: 330, fEnd: 120, ms: 220, filter: { type: 'bandpass', f: 950 }, gain: 0.5 }] },
+  pfft: { noAtten: true, noTimeScale: true,   // the round one of the Hulk Twins loses his air
+          layers: [{ src: 'sawtooth', f: 130, fEnd: 48, ms: 950, decay: 500, filter: { type: 'bandpass', f: 1300, fEnd: 500, q: 0.9 }, gain: 0.7 },
+                   { src: 'noise', ms: 950, decay: 500, filter: { type: 'bandpass', f: 2400, fEnd: 900, q: 1 }, gain: 0.4 }] },
   // ---- results / meta ----
   chime3: { noTimeScale: true, layers: [{ src: 'triangle', f: 880, ms: 150, gain: 0.5 }, { src: 'triangle', f: 1109, ms: 150, delayMs: 150, gain: 0.5 }, { src: 'triangle', f: 1319, ms: 150, delayMs: 300, gain: 0.5 }] },
   // drone_down (round 2, AUD-11): low-pass 400 → 1 200 Hz, gain 0.7 → 0.45, + a square an octave up band-passed at 800 Hz so the game-over

@@ -20,7 +20,7 @@
 // Public surface (ARCH §6.12 + CALLSITES): init/reset/dispose/update, emit, burst, floater, damageNumber,
 // label.{setCount, tweenTo, snapTo, showMult, setWorldPos}, addTrauma, getShake, slowmo, flash, vignette,
 // fovKick, getFovKick, setDesaturate, decal, moveDecal, decalProgress, removeDecal, shatter, coinFlight,
-// iconFlight, haptic, and the read-only getter `particleCount` (engine debug overlay).
+// iconFlight, haptic, goo, splat, shock, shards, bolt, sound, bossBurst (1.8.0), and the read-only getter `particleCount` (engine debug overlay).
 //
 // Time bases: GPU particles use the shared uTime (= ctx.time.elapsed, scaled, so slow-mo slows them);
 // shards and decal lifetimes use the scaled frame dt (world physics / gameplay telegraph durations);
@@ -30,9 +30,9 @@
 //
 // Reads:  ctx.render (scene, camera, size, uniforms.uTime, materials, textures, worldToScreen, setDesaturate,
 //         gameOverCamera, setBloomStrength), ctx.engine.setTimeScale, ctx.ui (flash, vignette,
-//         coinIconScreenPos, powerupIconScreenPos), ctx.audio.play ('tick' during the count roll-up),
+//         coinIconScreenPos, powerupIconScreenPos), ctx.audio.play ('tick' during the count roll-up; 1.8.0 goo and blows),
 //         ctx.save.settings (haptics, reducedMotion), ctx.quality.params.particles, ctx.world (roadSpeed,
-//         squadX, bossX, bossZ, bossActive), ctx.squad (intersectsCircle, centerZ), ctx.state, ctx.time,
+//         squadX, bossX, bossZ, bossActive), ctx.boss, ctx.squad (intersectsCircle, centerZ), ctx.state, ctx.time,
 //         ctx.rngFx, ctx.models.geo.shard, ctx.debug.dropped.
 // Writes: nothing on ctx; emits no events.
 // 1.4.0 hooks (ARCH §3): 'fx:burst', 'fx:decal' (id back in p.id), 'crowd:kills' (coalesced); JUICE.kinds / crowdKills.
@@ -47,7 +47,7 @@ import {
   WORLD, SQUAD, FIRE, GATE_RULES, ZOMBIES, BOSSES, WEAPONS, GEAR, TROOPS, PICKUPS, RENDER, PALETTE, JUICE, CHASE,
 } from './data.js';
 import {
-  makeParticleMaterial, makeDecalMaterial, fxColorIndex, FX_COLOR, PARTICLE_KIND, PARTICLE_ADDITIVE, DECAL_KIND,
+  makeParticleMaterial, makeDecalMaterial, fxColorIndex, FX_COLOR, PACKED_COLOR, PARTICLE_KIND, PARTICLE_ADDITIVE, GOO_EDGE, DECAL_KIND,
 } from './fxmaterials.js';
 
 // ---------------------------------------------------------------------------------------------
@@ -67,22 +67,25 @@ const LABEL_TEXT_PEAK = 1.05;        // DATA-MISSING: JUICE.gateBurst.peak — "
 const NUMBER_GAIN = LABEL_GAIN;       // DATA-MISSING: JUICE.damageNumber.gain — normal numbers just under the bloom threshold (no blob, outline kept)
 const NUMBER_CRIT_GAIN = 1.6;        // DATA-MISSING: JUICE.damageNumber.critGain — only crits (sniper / gold) glow
 const PARTICLES_PER_MESH = JUICE.caps.particlesPerMesh;   // 512 = QUALITY_TIERS.high.particles / 2 (§14 rule 3)
+const LENS_ROOM = 3;               // 1.8.0: the last places of the normal mesh are kept for blobs on the lens: drawn last, never overwritten
 
 // Particle kinds (fxmaterials.js contract)
-const K_SPARK = PARTICLE_KIND.spark, K_BLOOD = PARTICLE_KIND.blood, K_MUZZLE = PARTICLE_KIND.muzzle, K_SMOKE = PARTICLE_KIND.smoke;
+const K_SPARK = PARTICLE_KIND.spark, K_GOO = PARTICLE_KIND.goo, K_MUZZLE = PARTICLE_KIND.muzzle, K_SMOKE = PARTICLE_KIND.smoke;
 const K_GOLD = PARTICLE_KIND.gold, K_CONFETTI = PARTICLE_KIND.confetti, K_DUST = PARTICLE_KIND.dust;
 const K_SPLASH = PARTICLE_KIND.splash, K_COINSPARKLE = PARTICLE_KIND.coinSparkle;
-const KIND_COUNT = 11;
+const K_CHIP = PARTICLE_KIND.chip, K_HELMET = PARTICLE_KIND.helmet, K_LENS = PARTICLE_KIND.lens;
+const KIND_COUNT = 14;
 
 // Decal kinds (round 7: + the brute's swipe arc)
 const D_RING = DECAL_KIND.ring, D_LANE = DECAL_KIND.lane, D_SPLAT = DECAL_KIND.splat, D_XBAND = DECAL_KIND.xband;
-const D_ARC = DECAL_KIND.arc, D_SWIPE = DECAL_KIND.swipe, D_LAST = DECAL_KIND.swipe;
+const D_ARC = DECAL_KIND.arc, D_SWIPE = DECAL_KIND.swipe, D_LAST = DECAL_KIND.scorch;
+const D_GOO = DECAL_KIND.goo, D_WAVE = DECAL_KIND.wave, D_CRACK = DECAL_KIND.crack, D_SCORCH = DECAL_KIND.scorch;   // 1.8.0: from D_GOO on cosmetic, they cover the road
 
 // Colour indices (FX_COLORS)
 const C_SPARK = FX_COLOR.spark, C_MUZZLE = FX_COLOR.muzzle, C_GOLD = FX_COLOR.gold, C_BLUE = FX_COLOR.blue, C_ACID = FX_COLOR.acid;
 const C_FLAME = FX_COLOR.flame, C_SMOKE = FX_COLOR.smoke, C_DUST = FX_COLOR.dust, C_WHITE = FX_COLOR.white;
-const C_ROCKET = FX_COLOR.rocket, C_SPLASH = FX_COLOR.splash, C_BLOOD = FX_COLOR.blood, C_CONFETTI0 = FX_COLOR.confetti0;
-const C_CONFETTI_N = FX_COLOR.confettiCount, C_SHIELD = FX_COLOR.shield, C_RAIL = FX_COLOR.rail;
+const C_ROCKET = FX_COLOR.rocket, C_SPLASH = FX_COLOR.splash, C_GOO = FX_COLOR.goo, C_CONFETTI0 = FX_COLOR.confetti0;
+const C_CONFETTI_N = FX_COLOR.confettiCount, C_SHIELD = FX_COLOR.shield;
 const C_GATE = [FX_COLOR.plus, FX_COLOR.mult, FX_COLOR.minus, FX_COLOR.div, FX_COLOR.zero, FX_COLOR.item,   // GATE_RULES.colors key order
   fxColorIndex(GATE_RULES.colors.sprint.tint), fxColorIndex(GATE_RULES.colors.wall.tint)];                  // 1.5.0: chase's sprint / plank lanes
 
@@ -91,31 +94,34 @@ const C_GATE = [FX_COLOR.plus, FX_COLOR.mult, FX_COLOR.minus, FX_COLOR.div, FX_C
 // speed the particle rides with), jitter (± fraction of life / size), colour index.
 // DATA-MISSING: JUICE.particles.<kind> = { life, size, speed, up, gravity, carry, colorIdx } — the GDD J-table
 // gives counts and colours only; these are the visual defaults.
-const P_LIFE = new Float32Array([0.35, 0.6, FIRE.muzzleFlash.ms / 1000, 1.2, 0.8, 0.5, 2.6, 0.8, 0.4, 0.55, 0.45]);
-const P_SIZE = new Float32Array([0.12, 0.17, FIRE.muzzleFlash.size, 0.5, 0.13, 0.1, 0.16, 0.38, 0.3, 0.16, 0.11]);
-const P_SPEED = new Float32Array([5.0, 3.2, 0.0, 0.8, 5.0, 3.0, 7.0, 1.4, 1.0, 3.6, 1.6]);
-const P_UP = new Float32Array([0.55, 0.6, 0.0, 0.8, 0.85, 0.5, 0.95, 0.35, 0.7, 0.75, 0.5]);
-const P_GRAVITY = new Float32Array([-9.8, -9.8, 0, 0.6, -7.5, -9.8, -2.2, 0.3, 1.5, -9.8, -1.0]);
-const P_CARRY = new Float32Array([1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1]);
-const P_COLOR = new Int8Array([C_SPARK, C_BLOOD, C_MUZZLE, C_SMOKE, C_GOLD, C_BLUE, -1, C_DUST, C_FLAME, C_SPLASH, C_GOLD]);   // −1 = random confetti
+const P_LIFE = new Float32Array([0.35, 0.6, FIRE.muzzleFlash.ms / 1000, 1.2, 0.8, 0.5, 2.6, 0.8, 0.4, 0.55, 0.45, 1.6, 1.7, 1.8]);
+const P_SIZE = new Float32Array([0.12, JUICE.goo.size, FIRE.muzzleFlash.size, 0.5, 0.13, 0.1, 0.16, 0.38, 0.3, 0.16, 0.11, 0.26, 0.36, 0.3]);
+const P_SPEED = new Float32Array([5.0, 4.0, 0.0, 0.8, 5.0, 3.0, 7.0, 1.4, 1.0, 3.6, 1.6, 4.2, 1.3, 0.0]);
+const P_UP = new Float32Array([0.55, 0.55, 0.0, 0.8, 0.85, 0.5, 0.95, 0.35, 0.7, 0.75, 0.5, 0.6, 0.5, 0.0]);
+const P_GRAVITY = new Float32Array([-9.8, -JUICE.goo.gravity, 0, 0.6, -7.5, -9.8, -2.2, 0.3, 1.5, -9.8, -1.0, -17, -14, 0]);
+const P_CARRY = new Float32Array([1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 0]);
+const P_COLOR = new Int8Array([C_SPARK, C_GOO, C_MUZZLE, C_SMOKE, C_GOLD, C_BLUE, -1, C_DUST, C_FLAME, C_SPLASH, C_GOLD, C_SMOKE, FX_COLOR.helmet, C_GOO]);   // −1 = random confetti
 // Spark defaults as module constants for the per-hit handlers (zombie / boss / gate hits arrive by the hundred per second
 // under heavy fire): constant doubles reach _emitRaw as embedded numbers, typed-array loads would be boxed per call (FX-14)
 const SPARK_SPEED = P_SPEED[K_SPARK], SPARK_UP = P_UP[K_SPARK], SPARK_LIFE = P_LIFE[K_SPARK], SPARK_SIZE = P_SIZE[K_SPARK];
-const SPARK_GRAVITY = P_GRAVITY[K_SPARK], BOSS_SPARK_SIZE = P_SIZE[K_SPARK] * 1.2;
+const SPARK_GRAVITY = P_GRAVITY[K_SPARK], BOSS_SPARK_SIZE = P_SIZE[K_SPARK] * JUICE.goo.bossSpark;
 const GATE_HIT_Y = GATE_RULES.panel.bottom + 0.15;   // gate-hit sparks never start below the panel's bottom edge
 const P_JITTER = 0.25;               // DATA-MISSING: JUICE.particles.jitter — ± life / size variation per particle
 const CK = JUICE.crowdKills;          // 1.4.0: crowd:kills coalescing
+const GOO = JUICE.goo;
+const BLOB = new Float32Array([2.0, 0.5, 1.0, 0.4, 0.7, 0.45, 1.3, 0.35]);   // sizes of the blobs of a burst, in turn (× its size)
+const C_RUBBLE = PACKED_COLOR + PALETTE.road.curb;   // bits of road: lighter than the asphalt they jump out of
 
 // Burst presets (JUICE.bursts counts) → kind, colour, speed multiplier, spawn height offset.
 // DATA-MISSING: JUICE.burstStyle.<preset> = { kind, colorIdx, speedMult } (the GDD names counts and colours).
-const B_HITSPARK = 0, B_GATESPARK = 1, B_BLOOD = 2, B_BLOODSMALL = 3, B_MAX = 4, B_FLIP = 5, B_ROCKET = 6, B_SPLAT = 7, B_BOSSDEATH = 8, B_COINFOUNTAIN = 9;
-const BURST_ID = Object.freeze({ hitSpark: B_HITSPARK, gateSpark: B_GATESPARK, blood: B_BLOOD, bloodSmall: B_BLOODSMALL, max: B_MAX, flip: B_FLIP,
+const B_HITSPARK = 0, B_GATESPARK = 1, B_MAX = 2, B_FLIP = 3, B_ROCKET = 4, B_SPLAT = 5, B_BOSSDEATH = 6, B_COINFOUNTAIN = 7;
+const BURST_ID = Object.freeze({ hitSpark: B_HITSPARK, gateSpark: B_GATESPARK, max: B_MAX, flip: B_FLIP,
   rocket: B_ROCKET, splat: B_SPLAT, bossDeath: B_BOSSDEATH, coinFountain: B_COINFOUNTAIN });
-const BURST_COUNT = new Int16Array([JUICE.bursts.hitSpark, JUICE.bursts.gateSpark, JUICE.bursts.blood, JUICE.bursts.bloodSmall, JUICE.bursts.max,
+const BURST_COUNT = new Int16Array([JUICE.bursts.hitSpark, JUICE.bursts.gateSpark, JUICE.bursts.max,
   JUICE.bursts.flip, JUICE.bursts.rocket, JUICE.bursts.splat, JUICE.bursts.bossDeath, JUICE.bursts.coinFountain]);
-const BURST_KIND = new Int8Array([K_SPARK, K_SPARK, K_BLOOD, K_BLOOD, K_GOLD, K_SPARK, K_SPARK, K_SPLASH, K_CONFETTI, K_GOLD]);
-const BURST_COLOR = new Int8Array([C_SPARK, C_SPARK, C_BLOOD, C_BLOOD, C_GOLD, C_BLUE, C_ROCKET, C_ACID, -1, C_GOLD]);
-const BURST_SPEED = new Float32Array([1.0, 0.8, 1.0, 0.8, 1.1, 1.2, 2.2, 1.0, 1.0, 1.0]);
+const BURST_KIND = new Int8Array([K_SPARK, K_SPARK, K_GOLD, K_SPARK, K_SPARK, K_SPLASH, K_CONFETTI, K_GOLD]);
+const BURST_COLOR = new Int8Array([C_SPARK, C_SPARK, C_GOLD, C_BLUE, C_ROCKET, C_ACID, -1, C_GOLD]);
+const BURST_SPEED = new Float32Array([1.0, 0.8, 1.1, 1.2, 2.2, 1.0, 1.0, 1.0]);
 const GATE_SPARK_SPEED = SPARK_SPEED * BURST_SPEED[B_GATESPARK];   // J3 gate-hit spark speed (per-hit constant, see SPARK_SPEED)
 
 // Visual constants the data tables do not carry (each named after the intended data.js path).
@@ -144,7 +150,8 @@ const DECAL_SPLAT_HEADROOM = 3;      // DATA-MISSING: JUICE.caps.splatHeadroom �
 const SHIELD_RING_SIZE = BOSSES.radius * 3;   // DATA-MISSING: JUICE.shieldGauge.size — ring gauge diameter at the boss core (m)
 const BEAM_SECONDS = 0.08;           // DATA-MISSING: JUICE.sniperBeam.seconds — "red tracer line for one frame" (held ≥ 1 frame at 60 Hz)
 const BEAM_THICKNESS = 0.06;         // DATA-MISSING: JUICE.sniperBeam.thickness (m)
-const BEAM_POOL = 4;                 // DATA-MISSING: JUICE.caps.beams — concurrent sniper tracer lines
+const BEAM_POOL = 28, BM = 11;       // DATA-MISSING: JUICE.caps.beams — lines at once: a sniper's tracer is one, a flash of lightning JUICE.bolt.parts; numbers per line (_spawnBeam)
+const SNIPER = PALETTE.tracer.sniper, BOLT = JUICE.bolt;
 const BEAM_TARGET_Y = 1.0;           // = ARCH §7 sniper hit height (zombies.damage(…, 1.0, …))
 const NUMBER_RISE = 1.0;             // DATA-MISSING: JUICE.damageNumber.rise (m); life / size reuse JUICE.floater
 // JUICE.damageNumber.mergeSeconds — hits on one target within this window add up (0.12 s: short enough that
@@ -190,7 +197,7 @@ const SHARD_POS_VY = [2, 4];         // DATA-MISSING: JUICE.shatter.vy — posit
 const SHARD_POS_OUT = [2, 4];        // DATA-MISSING: JUICE.shatter.out — positive pass: lateral speed at the panel edge (m/s)
 const SHARD_BOX = [0.5, 0.4, 0.05];  // = ARCH §6.12 shard geometry BoxGeometry(0.5, 0.4, 0.05) (fallback when models has none)
 const SHATTER_AWAY = 0, SHATTER_TOWARD = 1, SHATTER_NEUTRAL = 2;   // shard flight modes (J8 / J7 / neutral grey pass)
-const BLOOD_Y_FRACTION = 0.55;       // DATA-MISSING: JUICE.bursts.bloodYFraction — blood bursts at 55 % of the zombie height
+const GOO_Y_FRACTION = 0.55;         // goo bursts out at 55 % of the zombie height
 const LOSS_FLOATER_Y = 1.9;          // DATA-MISSING: JUICE.floater.lossY — "−1" fallback height when the label has no anchor (m)
 const LOSS_GAP_EM = 0.25;            // DATA-MISSING: JUICE.floater.lossGap — gap between the label's left edge and the "−k" (label em)
 const LOSS_SIZE_EM = 0.62;           // DATA-MISSING: JUICE.floater.lossSize — "−k" glyph height beside the label (label em)
@@ -199,11 +206,6 @@ const ROCKET_FLASH_SIZE = 4.5;       // DATA-MISSING: JUICE.rocket.flashSize —
 const ROCKET_FLASH_LIFE = 0.3;       // DATA-MISSING: JUICE.rocket.flashLife (s)
 const SCORCH_SIZE = 2.5;             // DATA-MISSING: JUICE.rocket.scorchSize — dark ground scorch diameter (m)
 const SCORCH_SECONDS = 1.5;          // DATA-MISSING: JUICE.rocket.scorchSeconds
-const SCORCH_POOL = 6;               // DATA-MISSING: JUICE.caps.scorches (rocket every 0.6 s × 1.5 s + APC blasts)
-const SCORCH_HEX = 0x14100C;         // DATA-MISSING: PALETTE.fx.scorch
-const SCORCH_ALPHA = 0.92;           // DATA-MISSING: JUICE.rocket.scorchAlpha
-const SCORCH_HEAT_S = 0.6;           // DATA-MISSING: JUICE.rocket.scorchHeat — the ember rim cools over this time (s)
-const SCORCH_EMBER_GAIN = 1.6;       // DATA-MISSING: JUICE.rocket.emberGain — HDR of the ember rim (blooms briefly)
 const FOUNTAIN_VY_MIN = 6;           // DATA-MISSING: JUICE.coinFountain.vy[0] — J16 60-coin fountain launch speed (m/s)
 const FOUNTAIN_VY_MAX = 9.5;         // DATA-MISSING: JUICE.coinFountain.vy[1]
 const CONFETTI_Y = 2.0;              // DATA-MISSING: JUICE.confetti.yAboveCore — boss-death confetti bursts above the core (m)
@@ -243,6 +245,7 @@ const PRIME_FRAMES = 270;            // prime(): simulated frames per call (ui's
 const PRIME_WAVE = 45;               // … a spawn wave every 45 frames …
 const PRIME_TAIL = 120;              // … none in the last 2 s, so every finite effect (scorch 1.5 s) has aged out
 const LABEL_HIDE_S = 0.25;           // DATA-MISSING: JUICE.label.hideSeconds — label + plate fade out as the results / game-over panel opens (FX-11)
+const PALE = JUICE.label.pale;       // 1.8.0: the plate over a dead boss's head (_overHead)
 // V8 fixes an object field's representation from its first value: a field created from a Smi (0, −1) that later receives a
 // fraction is generalised Smi → Double, which deprecates the object's map and deoptimises every function compiled against it
 // (round-2 QA FX-14: fx then ran in baseline code, boxing every double ≈ 110 KB/s). Every field that holds fractions is created
@@ -337,6 +340,9 @@ const FB_GLYPH_FRAG = /* glsl */`
 // ---------------------------------------------------------------------------------------------
 // Count-label plate (FX-10): view-space billboard (same placement as the glyph quads) with a rounded-rectangle SDF.
 // The instance scale is the quad size; the plate is that size / uInflate, corner radius uRadius × its half height.
+// PLATE_CLAMP: the quad = plate + a halo margin on every side. MIN blending: result = min(scene, cap). Under the plate the cap is uCeil; in
+// the halo it is just under the bloom threshold (nothing next to the digits seeds bloom over them) and rises to no cap at all over the
+// halo's outer 40 %.
 // ---------------------------------------------------------------------------------------------
 const PLATE_VERT = /* glsl */`
   varying vec2 vUv; varying vec2 vSize;
@@ -363,7 +369,7 @@ const PLATE_FRAG = /* glsl */`
   varying vec2 vUv; varying vec2 vSize;
   void main() {
     #ifdef PLATE_CLAMP
-      float halo = vSize.y * uHaloFrac;               // the quad = plate + a halo margin on every side
+      float halo = vSize.y * uHaloFrac;
       vec2 hs = vSize * 0.5 - halo;
     #else
       vec2 hs = vSize * (0.5 / uInflate);
@@ -373,8 +379,6 @@ const PLATE_FRAG = /* glsl */`
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
     float aa = max(fwidth(d), 1e-5);
     #ifdef PLATE_CLAMP
-      // MIN blending: result = min(scene, cap). Under the plate the cap is uCeil; in the halo it is just under the bloom
-      // threshold (nothing next to the digits seeds bloom over them) and rises to no cap at all over the halo's outer 40 %
       if (d > halo) discard;
       float t = max(0.0, d / halo - 0.6) / 0.4;
       float capOut = uCeilHalo * exp2(t * 7.0);
@@ -386,53 +390,6 @@ const PLATE_FRAG = /* glsl */`
     #endif
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
-  }
-`;
-
-// ---------------------------------------------------------------------------------------------
-// Rocket scorch (J21): dark, irregular ground mark with a glowing ember rim that cools in the first ~0.5 s.
-// Normal blending — the shared decal material is additive and cannot darken the road. iScorch = (alpha, seed, heat).
-// ---------------------------------------------------------------------------------------------
-const SCORCH_VERT = /* glsl */`
-  attribute vec3 iScorch;
-  varying vec2 vUv; varying vec3 vS;
-  #include <fog_pars_vertex>
-  void main() {
-    vUv = uv; vS = iScorch;
-    #ifdef USE_INSTANCING
-      vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
-    #else
-      vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-    #endif
-    gl_Position = projectionMatrix * mvPosition;
-    #include <fog_vertex>
-  }
-`;
-const SCORCH_FRAG = /* glsl */`
-  uniform vec3 uColor;
-  uniform vec3 uEmber;
-  varying vec2 vUv; varying vec3 vS;
-  #include <fog_pars_fragment>
-  void main() {
-    vec2 c = (vUv - 0.5) * 2.0;
-    float r = length(c);
-    float s = vS.y * 6.2831853;
-    float ang = atan(c.x, c.y);
-    float rr = 0.8 + 0.1 * sin(ang * 5.0 + s) + 0.06 * sin(ang * 11.0 + s * 1.9) + 0.04 * sin(ang * 17.0 + s * 3.1);
-    float q = r / rr;
-    float blob = 1.0 - smoothstep(0.55, 1.0, q);                        // solid soot core, soft ragged edge
-    float rays = 0.5 + 0.5 * sin(ang * 23.0 + s * 4.0);                 // streaks thrown out by the blast
-    float streak = rays * (1.0 - smoothstep(0.9, 1.25, q)) * step(0.7, q) * 0.6;
-    float a = max(blob, streak) * vS.x;
-    float rim = smoothstep(0.35, 0.75, q) * (1.0 - smoothstep(0.8, 1.05, q));
-    float heat = vS.z * rim;
-    a = max(a, heat * 0.9);
-    if (a < 0.003) discard;
-    vec3 col = mix(uColor * (0.7 + 0.3 * q), uEmber, clamp(heat, 0.0, 1.0));
-    gl_FragColor = vec4(col, a);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-    #include <fog_fragment>
   }
 `;
 
@@ -467,6 +424,8 @@ function lrnd() {
   return (s >>> 0) / 4294967296;
 }
 const CAM = new Float32Array(12);                // camera basis: right(0..2) up(3..5) fwd(6..8) pos(9..11)
+const SCR = new Float64Array(3);                 // _screenAt result
+const SFX = { volume: 1, pitch: 1, delayMs: 0, pos: { x: -0, z: -0 } };   // _sfx options (audio.play keeps nothing)
 const DECAL_SLOTS = JUICE.caps.decals;
 
 /** sRGB hex → linear RGB into LIN (scaled by gain). */
@@ -502,9 +461,14 @@ function eOutQuad(t) { const u = 1 - t; return 1 - u * u; }
 function eOutCubic(t) { const u = 1 - t; return 1 - u * u * u; }
 function eInOutCubic(t) { if (t < 0.5) return 4 * t * t * t; const v = 2 - 2 * t; return 1 - v * v * v * 0.5; }
 function eOutBack(t, s) { const u = t - 1; return 1 + u * u * ((s + 1) * u + s); }
+// A "−k" beside the count at the share u of its life: how much of its line it has opened (0..1), and how far it has left (0..1): it stands
+// while losses add up in it, then it rises.
+const LOSS_GROWN = 0.18;
+function lossGrow(u) { return u < LOSS_GROWN ? eOutQuad(u / LOSS_GROWN) : 1; }
+function lossRise(u) { return u > 0.6 ? eInOutCubic((u - 0.6) / 0.4) : 0; }
 
 /**
- * Shake noise: util.noise1 (C¹ value noise in [−1, 1]) with a 30-bit integer lattice hash, evaluated for SHAKE_N's three
+ * Shake noise: C¹ value noise in [−1, 1] with a 30-bit integer lattice hash, evaluated for SHAKE_N's three
  * sample points into SHAKE_N (no double crosses a call; hash30 returns a Smi).
  */
 function hash30(i) {
@@ -899,13 +863,14 @@ class Label2 {
 const GATE_KEYS = ['plus', 'mult', 'minus', 'div', 'zero', 'item', 'sprint', 'wall'];   // GATE_RULES.colors key order
 
 // 1.5.0 (chase §1.4 layer 3): the GAP RIBBON — one additive strip on the road from the squad's back row to the horde's front, in the
-// gap zone's colour, chevrons crawling toward the squad (cosmetic; chase.js sets it every frame it shows)
+// gap zone's colour, chevrons crawling toward the squad (cosmetic; chase.js sets it every frame it shows). The strip lies flat: local z
+// runs from the back row (−0.5) to the horde
 const RIBBON_VERT = /* glsl */`
 uniform float uLen;
 varying vec2 vP;
 #include <fog_pars_vertex>
 void main() {
-  vP = vec2(position.x, (position.z + 0.5) * uLen);   // the strip lies flat: local z runs from the back row (−0.5) to the horde
+  vP = vec2(position.x, (position.z + 0.5) * uLen);
   vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
@@ -942,11 +907,16 @@ export class Fx {
     this._labelPending = F64; this._labelPending = -1;   // real seconds until the delayed roll-up after a multiplier badge (−1 = none)
     this._labelHideT = F64; this._labelHideT = -1;       // FX-11: seconds into the results / game-over fade-out (−1 = none)
     this._introFade = F64; this._introFade = 1;          // round-3 FTUE: label opacity while the boss-intro dolly runs (1 = shown)
+    this._pale = F64;                                    // 1.8.0: how pale its plate is, 0–1: a dead boss's head is behind it (PALE)
     this._renderRef = null;                              // ctx.render, cached on first use (render.dollying)
     this._lastCount = 0;        // latest squad:count.count
     // 1.4.0 crowd:kills: kills, coins, kill-weighted x / z sums, s since the last flush / coin flight, the last flush position
     this._ckN = 0; this._ckCoins = F64; this._ckX = F64; this._ckZ = F64; this._ckT = F64; this._ckCoinT = F64;
     this._ckCx = F64; this._ckCz = F64;
+    // 1.8.0: births of the next _emitRaw calls lie this far ahead (s); blobs and puffs the deaths of this frame may still throw; the last
+    // kill's puddle; a boss's death that still waits for bossBurst (s left, −1 = none), its place, its coins; Twins
+    this._delay = F64; this._gooLeft = 0; this._puffLeft = 0; this._helmLeft = 0; this._puddleAt = F64; this._dropAt = F64;
+    this._deadWait = F64; this._deadWait = -1; this._deadX = F64; this._deadZ = F64; this._deadCoins = false; this._twins = false;
   }
 
   // ===========================================================================================
@@ -977,9 +947,11 @@ export class Fx {
     this._labelVisible = false;
     this._lossF = -1; this._lossTime = F64; this._lossTime = -1e9; this._lossK = 0;
     this._biteVigAt = F64; this._biteVigAt = -1e9;   // round 7: real time of the last bite / spit vignette (JUICE.flashes.biteVignetteGap)
+    this._biteSumAt = F64; this._biteSumAt = -1e9; this._biteSum = 0;   // 1.8.0: the losses it counts for its strength (biteVignetteSum)
     this._lastHitDmg = F64; this._lastHitStamp = -1; this._lastHitAcc = -1; this._hitStamp = 0;
     this._shieldDecal = -1;
     this._pCap = PARTICLES_PER_MESH;
+    this._tier = 0;                // 1.8.0: index into JUICE.goo's [High, Medium, Low]
     this._fallbackSeed = 0x9E3779B9 >>> 0;
 
     this._buildParticles(render);
@@ -988,7 +960,6 @@ export class Fx {
     this._buildRibbon();
     this._buildShards();
     this._buildBeams();
-    this._buildScorch();
     this._buildDom();
     if (this._scene) for (let i = 0; i < this._meshes.length; i++) this._scene.add(this._meshes[i]);
 
@@ -1055,14 +1026,15 @@ export class Fx {
   /** One prime() spawn wave (every pool, every branch); returns the lane-highlight decal id to remove later. */
   _primeWave(f) {
     const L = this.label;
-    for (let m = 0; m < 2; m++) { const pm = this._pm[m]; if (f === PRIME_WAVE) pm.next = this._pCap - 1; }   // ring wrap-around path
+    for (let m = 0; m < 2; m++) { const pm = this._pm[m]; if (f === PRIME_WAVE) pm.next = pm.cap - 1; }   // ring wrap-around path
     for (let k = 0; k < KIND_COUNT; k++) this._emitRaw(k, 2, 0.5, 1.5, -6.5, 0, 0.5, 0, 1.5, 0.5, 0.25, 0.15, -9.8, 0.5, k === K_CONFETTI ? -1 : C_SPARK);
     for (let b = 0; b < BURST_COUNT.length; b++) this._burstColored(b, 0.5, 1.5, -6.5, BURST_COLOR[b], 0.05);
     this._shatter(0.5, -6.5, GATE_RULES.panel.w, GATE_RULES.panel.h, PALETTE.flash.gain, SHATTER_TOWARD);
     this._shatter(0.5, -6.5, GATE_RULES.panel.w, GATE_RULES.panel.h, PALETTE.flash.loss, SHATTER_AWAY);
     this._shatter(0.5, -6.5, GATE_RULES.panel.w, GATE_RULES.panel.h, PALETTE.flash.loss, SHATTER_NEUTRAL);
-    this._spawnScorch(0.5, -6.5, SCORCH_SIZE);
+    this._allocDecal(D_SCORCH, 0.5, -6.5, SCORCH_SIZE, SCORCH_SECONDS, C_ROCKET, false, true);
     this._spawnBeam(0.5, 1.5, 2.5, 0.5, 1.0, -8.5);
+    this.bolt(0.5, 1.5, 2.5, 0.5, 1.0, -8.5, PALETTE.boss.core);
     const ring = this._allocDecal(D_RING, 0.5, -6.5, 2, 0.6, C_SPARK, false, false);
     this._allocDecal(D_LANE, 0.5, -6.5, 2, 0.6, C_SPARK, false, true);
     this._allocDecal(D_SPLAT, 0.5, -6.5, 2, 0.6, C_ACID, false, true);
@@ -1071,12 +1043,16 @@ export class Fx {
     this._allocDecal(D_RING, 0.5, -6.5, 2, 0.6, C_SPARK, false, false, 1);
     this._allocDecal(D_ARC, 0.5, -6.5, 2, 0.6, C_ACID, false, false, 1);
     this._allocDecal(D_SWIPE, 0.5, -6.5, 2, 0.6, FX_COLOR.brute, false, false, 1);
+    // 1.8.0: goo with a puddle where a blob lands, a landing, a boss's burst
+    this._emitGoo(9, 0.5, 1.5, -6.5, 0, 1, 0, 2.5, 0.5, 0.2, 1, 0);
+    this._land(0.5, -6.5, 2);
+    this._burstGoo(0.5, 2.5, -6.5, 0.4, 2);
     const lane = this._allocDecal(D_LANE, 0.5, -6.5, 2, Infinity, C_SPARK, true, false);
     this.moveDecal(ring, 0.7, -6.4); this.decalProgress(ring, 0.5 + f * 1e-3);
     this._floaterNum(12, G_PLUS, 0.5, 1.5, -6.5, PALETTE.flash.gain, 1.2, 0.7, 0.6, LABEL_TEXT_PEAK);
     this.floater('-3', 0.5, 1.5, -6.5, PALETTE.glyph.fill);
     const lf = this._floaterNum(1, G_MINUS, 0.5, LOSS_FLOATER_Y, -6.5, PALETTE.flash.loss, JUICE.floater.rise, JUICE.floater.life, JUICE.floater.size, LABEL_TEXT_PEAK);
-    if (lf >= 0) { this._fFollow[lf] = 1; this._fSide[lf] = (f & 1) === 0 ? this._lossSide() : 1; }   // "−k" beside the label, both sides
+    if (lf >= 0) this._besideLabel(lf, (f & 1) === 0 ? this._lossSide() : 1);   // "−k" beside the label, both sides
     this._numberSpawn(37.5, 0.5, 2.5, -6.5, PALETTE.glyph.fill, NUMBER_BOSS_SCALE, NUMBER_GAIN, -2);
     this._numberSpawn(12.5, 0.5, 2.5, -6.5, PALETTE.glyph.fill, 1, NUMBER_GAIN, 0);
     this._numberSpawn(88.5, 0.5, 2.5, -6.5, PALETTE.gate.max, NUMBER_CRIT_SCALE, NUMBER_CRIT_GAIN, -1);
@@ -1114,7 +1090,7 @@ export class Fx {
       const mesh = makeInstanced(geo, mat, N, m === 0 ? 31 : 30);
       mesh.name = m === 0 ? 'fx.particlesAdd' : 'fx.particlesNorm';
       this._meshes.push(mesh);
-      this._pm[m] = { mesh, aP0: p0, aV0: v0, aLife: life, aKind: kind, p0: p0.array, v0: v0.array, life: life.array, kind: kind.array, next: 0, high: 0, liveUntil: F64, deathMs };
+      this._pm[m] = { mesh, aP0: p0, aV0: v0, aLife: life, aKind: kind, p0: p0.array, v0: v0.array, life: life.array, kind: kind.array, cap: m === 0 ? N : N - LENS_ROOM, next: 0, high: 0, liveUntil: F64, deathMs };
     }
     this.particlesAdd = this._pm[0].mesh;
     this.particlesNorm = this._pm[1].mesh;
@@ -1231,12 +1207,15 @@ export class Fx {
     this._fRGB = new Float32Array(F * 3);
     this._fFollow = new Uint8Array(F);   // 1 = "−k" anchored beside the count label (offsets recomputed per frame)
     this._fSide = new Int8Array(F);      // −1 = left of the label (default), +1 = right (label near the left screen edge)
+    this._fNext = new Int8Array(F);      // the "−k" that came after this one on its side (−1 = none): it carries this one
     this._fTop = 0;
     // damage-number pool (SoA)
     const D = JUICE.caps.damageNumbers;
     this._nAlive = new Uint8Array(D); this._nN = new Uint8Array(D); this._nGlyph = new Uint8Array(D * MAX_TEXT);
     this._nX = new Float32Array(D); this._nY = new Float32Array(D); this._nZ = new Float32Array(D);
     this._nScale = new Float32Array(D); this._nAge = new Float32Array(D); this._nRGB = new Float32Array(D * 3);
+    this._nOut = new Float32Array(D);    // 1.8.0: drift to the side (m, along the camera's right)
+    this._nHalf = new Float32Array(D);   // 1.8.0: half its width (m)
     this._nRise = new Float32Array(D);   // rise height (m): boss numbers rise further
     this._nBoss = new Uint8Array(D);     // 1 = a tracked-target number (boss / brute: one per grid slot, NUMBER_TRACK_SLOTS per target)
     this._nTargetId = new Int32Array(D); // −2 = boss, ≥ 0 = brute id
@@ -1293,7 +1272,7 @@ export class Fx {
     this._plateAlpha = mat.uniforms.uAlpha;   // { value } — written per frame (Double field from the 0.45 seed)
     this._plateCeil = clampMat.uniforms.uCeil;
     this._plateCeilHalo = clampMat.uniforms.uCeilHalo;
-    this._plateFade = F64; this._plateFade = 1;   // fade the plate uniforms were last written for
+    this._plateFade = F64; this._plateFade = 1; this._platePale = F64;   // fade and _pale the plate uniforms were last written for
   }
 
   /** Draw count of the plate pair (0 = hidden, 1 = drawn). */
@@ -1310,12 +1289,12 @@ export class Fx {
     if (!mat) { mat = makeDecalMaterial(this.ctx); this._ownMats.push(mat); }
     this._linkTime(mat);
     mat.forceSinglePass = true;   // flat ground quads: one pass (no back/front double draw + program churn)
-    const N = DECAL_SLOTS;
+    const N = DECAL_SLOTS, NQ = N + GOO.decals[0];   // 1.8.0: goo is drawn twice
     const geo = new PlaneGeometry(1, 1);
     this._ownGeos.push(geo);
-    const iDecal = dynAttr(N, 4), iDecalB = dynAttr(N, 4);
+    const iDecal = dynAttr(NQ, 4), iDecalB = dynAttr(NQ, 4);
     geo.setAttribute('iDecal', iDecal); geo.setAttribute('iDecalB', iDecalB);
-    const mesh = makeInstanced(geo, mat, N, 1);
+    const mesh = makeInstanced(geo, mat, NQ, 1);
     mesh.name = 'fx.decals';
     this._meshes.push(mesh);
     this.decals = mesh;
@@ -1368,54 +1347,26 @@ export class Fx {
     mesh.instanceColor = dynAttr(N, 3);
     mesh.name = 'fx.shards';
     this._meshes.push(mesh);
-    this.shards = mesh;
+    this._shardMesh = mesh;                 // (`shards` is the call of the bosses' show)
     this._sh = new Float32Array(N * SH_STRIDE);
     this._shAlive = new Uint8Array(N);
     this._shNext = 0;
   }
 
-  // ---- rocket scorch marks (normal-blend ground decals, J21) ---------------------------------------
-  _buildScorch() {
-    const geo = new PlaneGeometry(1, 1);
-    geo.rotateX(-Math.PI / 2);   // lies on the road, faces up
-    this._ownGeos.push(geo);
-    const iScorch = dynAttr(SCORCH_POOL, 3);
-    geo.setAttribute('iScorch', iScorch);
-    hexToLinear(SCORCH_HEX, 1);
-    const uniforms = UniformsUtils.merge([UniformsLib.fog, { uColor: { value: new Color(LIN[0], LIN[1], LIN[2]) }, uEmber: { value: new Color() } }]);
-    hexToLinear(PALETTE.fx.rocket !== undefined ? PALETTE.fx.rocket : 0xFF7A2F, SCORCH_EMBER_GAIN);
-    uniforms.uEmber.value.setRGB(LIN[0], LIN[1], LIN[2], LinearSRGBColorSpace);
-    const mat = new ShaderMaterial({
-      name: 'gr.fx.scorch', vertexShader: SCORCH_VERT, fragmentShader: SCORCH_FRAG, uniforms,
-      transparent: true, depthWrite: false, depthTest: true, blending: NormalBlending, fog: true,
-      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
-    });
-    this._ownMats.push(mat);
-    const mesh = makeInstanced(geo, mat, SCORCH_POOL, 0);
-    mesh.name = 'fx.scorch';
-    this._meshes.push(mesh);
-    this.scorch = mesh;
-    this._scAttr = iScorch;
-    this._scAlive = new Uint8Array(SCORCH_POOL);
-    this._scX = new Float32Array(SCORCH_POOL); this._scZ = new Float32Array(SCORCH_POOL);
-    this._scSize = new Float32Array(SCORCH_POOL); this._scAge = new Float32Array(SCORCH_POOL); this._scSeed = new Float32Array(SCORCH_POOL);
-  }
-
-  // ---- sniper tracer lines -------------------------------------------------------------------------
+  // ---- sniper tracer lines, lightning ---------------------------------------------------------------
   _buildBeams() {
     const geo = new BoxGeometry(1, 1, 1);
     this._ownGeos.push(geo);
     const mat = new MeshBasicMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false });
-    const t = PALETTE.tracer.sniper;
-    mat.color.setRGB(t[0], t[1], t[2], LinearSRGBColorSpace);   // HDR triplet is already linear (never double-converted)
     mat.name = 'gr.fx.beams';
     this._ownMats.push(mat);
     const mesh = makeInstanced(geo, mat, BEAM_POOL, 33);
+    mesh.instanceColor = dynAttr(BEAM_POOL, 3);   // linear HDR triplets
     mesh.name = 'fx.beams';
     this._meshes.push(mesh);
     this.beams = mesh;
     this._bAlive = new Uint8Array(BEAM_POOL);
-    this._bP = new Float32Array(BEAM_POOL * 6);
+    this._bP = new Float32Array(BEAM_POOL * BM);
     this._bAge = new Float32Array(BEAM_POOL);
   }
 
@@ -1555,10 +1506,14 @@ export class Fx {
     if (cap < 16) cap = 16;
     if (cap > PARTICLES_PER_MESH) cap = PARTICLES_PER_MESH;
     this._pCap = cap;
+    this._tier = cap >= 512 ? 0 : (cap >= 256 ? 1 : 2);
+    const u = this.decals.material.uniforms, c = GOO.cover[this._tier < 2 ? 0 : 1];
+    if (u && u.uCover) { u.uCover.value[0] = c[0]; u.uCover.value[1] = c[1]; }   // (never data.js's own frozen array: with one among the uniforms every matrix three.js uploads allocates)
     for (let m = 0; m < 2; m++) {
       const pm = this._pm[m];
       if (!pm) continue;
-      if (pm.next >= cap) pm.next = 0;
+      pm.cap = m === 0 ? cap : cap - LENS_ROOM;
+      if (pm.next >= pm.cap) pm.next = 0;
       setDrawCount(pm.mesh, pm.high < cap ? pm.high : cap);
     }
   }
@@ -1587,7 +1542,7 @@ export class Fx {
     this._fAlive.fill(0); this._fTop = 0; setDrawCount(this._fl.mesh, 0);
     this._nAlive.fill(0); this._nTop = 0; setDrawCount(this._nb.mesh, 0);
     this._naId.fill(-1);
-    this._lossF = -1; this._lossK = 0; this._lossTime = -1e9; this._biteVigAt = -1e9;
+    this._lossF = -1; this._lossK = 0; this._lossTime = -1e9; this._biteVigAt = -1e9; this._biteSumAt = -1e9;
     this._lastHitStamp = -1; this._lastHitAcc = -1;
     this.label._clear();
     this._labelPending = -1;
@@ -1600,10 +1555,10 @@ export class Fx {
     setDrawCount(this.decals, 0);
     setDrawCount(this.decalsTop, 0);
     this._shieldDecal = -1;
+    this._delay = 0; this._puddleAt = -1e9; this._dropAt = -1e9; this._deadWait = -1; this._deadCoins = false; this._twins = false;   // 1.8.0
     // shards / beams
-    this._shAlive.fill(0); this._shNext = 0; setDrawCount(this.shards, 0);
+    this._shAlive.fill(0); this._shNext = 0; setDrawCount(this._shardMesh, 0);
     this._bAlive.fill(0); setDrawCount(this.beams, 0);
-    this._scAlive.fill(0); setDrawCount(this.scorch, 0);
     // DOM flights
     this._cfAlive.fill(0); this._ifAlive.fill(0);
     this._cfAmt.fill(0); this._coinsInFlight = 0;
@@ -1666,6 +1621,8 @@ export class Fx {
     const rdt = sdt > 0 ? udt : 0;          // real time that freezes while paused (world-anchored text, shake)
     this._real += udt;
     this._hitBudget = HIT_SPARK_BURSTS_PER_FRAME;
+    this._gooLeft = GOO.perFrame[this._tier]; this._puffLeft = this._gooLeft >> 1; this._helmLeft = GOO.helmets[this._tier];
+    if (this._deadWait > 0) { this._deadWait -= rdt; if (this._deadWait <= 0) this._celebrate(this._deadX, BOSSES.coreY, this._deadZ, 1); }
     if (this._ownTime) this._uTime.value = ctx.time ? ctx.time.elapsed : this._uTime.value + sdt;
     this._readCamera();
     // particle meshes whose every particle has died stop drawing (and the ring restarts at 0)
@@ -1704,6 +1661,9 @@ export class Fx {
       const st = udt / LABEL_HIDE_S;
       this._introFade = introTarget > this._introFade ? Math.min(1, this._introFade + st) : Math.max(0, this._introFade - st);
     }
+    // 1.8.0: a dead boss's head flies and rolls past behind the count: its plate goes pale in time and comes back softly
+    const pale = this._overHead() - this._pale;
+    if (pale !== 0) this._pale += clamp(pale, -rdt / PALE[3], rdt / PALE[2]);
     if (!this._labelVisible || !this.label.hasPos) { setDrawCount(this._lb.mesh, 0); this._plateCount(0); }
     if (this.label2.any) this._writeLabel2();
 
@@ -1722,7 +1682,6 @@ export class Fx {
     this._updateDecals(sdt);
     this._updateShards(sdt);
     this._updateBeams(udt);
-    this._updateScorch(sdt);
     this._updateFlights(udt, sdt);
     this._updateRamps(udt);
     if (this._ckN > 0 || this._ckCoins > 0) this._flushKills(sdt);
@@ -1753,13 +1712,6 @@ export class Fx {
       if (this._rsize === null && r && r.size) this._rsize = r.size;
     }
     return cam;
-  }
-
-  /** Simulation clock that matches the shared uTime (ctx.time.elapsed). Event-time / tooling only: per-frame paths
-   *  read it inline (SIM_NOW pattern) so the double is never returned across a call. */
-  _simNow() {
-    const t = this.ctx.time;
-    return t && typeof t.elapsed === 'number' ? t.elapsed : this._uTime.value;
   }
 
   /** Cosmetic random in [0, 1): ctx.rngFx (re-seeded per run by level), else a private LCG (stub harness). */
@@ -1827,11 +1779,12 @@ export class Fx {
 
   /** Low-level spawn (no defaults). colorIdx −1 = a random confetti colour per particle. */
   _emitRaw(k, count, x, y, z, bvx, bvy, bvz, spread, up, life, size, grav, carry, colorIdx) {
+    if (k === K_GOO) { this._emitGoo(count, x, y, z, bvx, bvy, bvz + carry, spread, up, size, 0, 0); return; }
     const pm = this._pm[PARTICLE_ADDITIVE[k] ? 0 : 1];
-    const cap = this._pCap;
+    const cap = pm.cap;
     const n = count > cap ? cap : count;
     const tm = this.ctx.time;
-    const birth = tm && typeof tm.elapsed === 'number' ? tm.elapsed : this._uTime.value;
+    const birth = (tm && typeof tm.elapsed === 'number' ? tm.elapsed : this._uTime.value) + this._delay;
     const P = pm.p0, V = pm.v0, L = pm.life, K = pm.kind, DM = pm.deathMs;
     const jitterPos = k === K_MUZZLE ? 0 : size * 0.3;
     let i = pm.next >= cap ? 0 : pm.next;
@@ -1871,10 +1824,64 @@ export class Fx {
     if (top > pm.high) pm.high = top;
     const until = birth + life * (1 + P_JITTER);   // latest death in this mesh (the mesh hides once it passes)
     if (until > pm.liveUntil) pm.liveUntil = until;
-    setDrawCount(pm.mesh, pm.high < cap ? pm.high : cap);
+    setDrawCount(pm.mesh, pm.high < this._pCap ? pm.high : this._pCap);
   }
 
-  /** Named burst presets (JUICE.bursts counts): hitSpark, gateSpark, blood, bloodSmall, max, flip, rocket, splat, bossDeath, coinFountain. */
+  /**
+   * 1.8.0: n blobs of goo from (x, y, z), thrown at (bvx, bvy, bvz) + up to `spread` m/s any way (`up` as in emit), a few big ones
+   * among many small (BLOB × size). Two quads each, all the dark edges before all the bodies, so blobs that touch read as one mass.
+   * The shader lets them fall, land and lie on the road; where the first `puddles` big ones land a puddle stays. wide > 0: they start up
+   * to that far (m) from the middle, on their way outwards; beyond half a metre (a boss) each one starts 148° further round than the
+   * last, so the big ones go left and right in turn (at random they piled up). gush > 0: they come one after the other within that time (s).
+   */
+  _emitGoo(n, x, y, z, bvx, bvy, bvz, spread, up, size, puddles, wide, gush = 0) {
+    const pm = this._pm[1], cap = pm.cap;
+    if (n > cap >> 1) n = cap >> 1;
+    if (!(n > 0)) return;
+    const tm = this.ctx.time;
+    const now = tm && typeof tm.elapsed === 'number' ? tm.elapsed : this._uTime.value;
+    const road = this.ctx.world ? this.ctx.world.roadSpeed : 0;
+    const P = pm.p0, V = pm.v0, L = pm.life, K = pm.kind, DM = pm.deathMs;
+    const lo = pm.next + 2 * n > cap ? 0 : pm.next;   // edges and bodies in one piece: the order of the pool is the order they are drawn in
+    const even = wide > 0.5, turn = lrnd() * 0.8 - (lrnd() < 0.5 ? 0.4 : 3.54);
+    let until = now;
+    for (let c = 0; c < n; c++) {
+      const b = BLOB[(n < 3 ? c + 6 : c) & 7], wait = gush * c / n, birth = now + wait;   // (one or two drops: none of the biggest)
+      const theta = even ? turn + c * 2.583 : lrnd() * Math.PI * 2, u2 = lrnd();
+      const cy = (2 * u2 - 1) * (1 - up) + u2 * up, sy = Math.sqrt(Math.max(0, 1 - cy * cy));
+      const sp = spread * (0.35 + 0.65 * lrnd()) * (b > 1 ? 0.75 : 1);   // the big ones are lazier
+      const s = size * b * (0.85 + 0.3 * lrnd()), seed = lrnd();
+      const dx = Math.cos(theta) * sy, dz = Math.sin(theta) * sy, off = wide * Math.sqrt(even ? (c + 0.5) / n : lrnd());
+      const px = x + dx * off, py = Math.max(0.2, y + cy * off), pz = z + dz * off;
+      const vx = bvx + dx * sp, vy = bvy + cy * sp, vz = bvz + dz * sp;
+      const tl = (vy + Math.sqrt(vy * vy + 2 * GOO.gravity * py)) / GOO.gravity;   // s until it lands
+      const life = tl + GOO.restS * (0.5 + 0.5 * lrnd());
+      if (birth + life > until) until = birth + life;
+      for (let i = lo + c, e = 0; e < 2; e++, i += n) {
+        const o3 = i * 3, o4 = i * 4;
+        P[o3] = px; P[o3 + 1] = py; P[o3 + 2] = pz;
+        V[o3] = vx; V[o3 + 1] = vy; V[o3 + 2] = vz;
+        L[o4] = birth; L[o4 + 1] = life; L[o4 + 2] = s; L[o4 + 3] = e === 0 ? FX_COLOR.gooDark : C_GOO;
+        DM[i] = ((birth + life) * 1000) | 0;
+        K[o4] = e === 0 ? K_GOO + GOO_EDGE : K_GOO; K[o4 + 1] = -GOO.gravity; K[o4 + 2] = seed; K[o4 + 3] = road;
+      }
+      if (puddles > 0 && b > 1) { puddles--; this._puddle(px + vx * tl, pz + vz * tl, s * 1.6, GOO.puddleS, wait + tl); }
+    }
+    const top = lo + 2 * n;
+    pm.next = top >= cap ? 0 : top;
+    markItems(pm.aP0, lo, top - 1); markItems(pm.aV0, lo, top - 1); markItems(pm.aLife, lo, top - 1); markItems(pm.aKind, lo, top - 1);
+    if (top > pm.high) pm.high = top;
+    if (until > pm.liveUntil) pm.liveUntil = until;
+    setDrawCount(pm.mesh, pm.high < this._pCap ? pm.high : this._pCap);
+  }
+
+  /** 1.8.0: a puddle of goo of radius r, `delay` s from now (then it travels with the road). */
+  _puddle(x, z, r, seconds, delay) {
+    const id = this._allocDecal(D_GOO, x, z, r * 2.7, seconds, FX_COLOR.gooSplat, false, true);
+    if (id >= 0) this._dAge[id & SLOT_MASK] = -delay;
+  }
+
+  /** Named burst presets (JUICE.bursts counts): hitSpark, gateSpark, max, flip, rocket, splat, bossDeath, coinFountain. */
   burst(preset, x, y, z) {
     if (!this._inited) return;
     const b = typeof preset === 'number' ? preset : BURST_ID[preset];
@@ -1889,10 +1896,13 @@ export class Fx {
     const road = this.ctx.world ? this.ctx.world.roadSpeed : 0;
     const col = colorIdx;
     if (b === B_COINFOUNTAIN) {
+      const d = this._delay, wide = d > 0 ? 3 : 0;   // 1.8.0: with the burst they come one after the other from all over the goo; sixty in one spot are a white ball in front of it
       for (let i = 0; i < n; i++) {
+        this._delay = d * (1 + 2 * i / n);
         const vy = FOUNTAIN_VY_MIN + (FOUNTAIN_VY_MAX - FOUNTAIN_VY_MIN) * lrnd();
-        this._emitRaw(K_GOLD, 1, x, y, z, 0, vy, 0, P_SPEED[K_GOLD] * 0.6, 0, 1.6, P_SIZE[K_GOLD] * 1.4, P_GRAVITY[K_GOLD], road * 0.5, C_GOLD);
+        this._emitRaw(K_GOLD, 1, x + wide * (lrnd() - 0.5), y + wide * (lrnd() - 0.5), z, 0, vy, 0, P_SPEED[K_GOLD] * 0.6, 0, 1.6, P_SIZE[K_GOLD] * 1.4, P_GRAVITY[K_GOLD], road * 0.5, C_GOLD);
       }
+      this._delay = d;
       return;
     }
     if (b === B_BOSSDEATH) {
@@ -1952,7 +1962,7 @@ export class Fx {
     this._fN[i] = n;
     this._fX[i] = x; this._fY[i] = y; this._fZ[i] = z;
     this._fRise[i] = rise; this._fLife[i] = life > 0.05 ? life : 0.05; this._fSize[i] = size; this._fAge[i] = 0;
-    this._fFollow[i] = 0;
+    this._fFollow[i] = 0; this._fNext[i] = -1;
     if (peak > 0) hexToPeak(colorHex, peak);   // label-adjacent text: bounded so it does not bloom next to the crisp label
     else hexToLinear(colorHex, colorHex === PALETTE.glyph.fill ? HDR_WHITE : HDR_TINT);
     this._fRGB[i * 3] = LIN[0]; this._fRGB[i * 3 + 1] = LIN[1]; this._fRGB[i * 3 + 2] = LIN[2];
@@ -2022,11 +2032,14 @@ export class Fx {
       const h = JUICE.floater.size * scale;                         // this number's glyph height (m)
       let wid = 0;
       for (let k = 0; k < n; k++) wid += this._gAdv[this._nGlyph[i * MAX_TEXT + k]] * h;
-      const side = (slot & 1) === 0 ? -1 : 1;                       // even slots left of the target, odd slots right
-      const off = side * (NUMBER_SIDE + wid * 0.5);                 // inner edge NUMBER_SIDE from the anchor
+      const boss = target === -2, one = boss && this._twins;        // 1.8.0: a twin's numbers stand in one column on his outer side
+      const side = one ? (x < 0 ? -1 : 1) : ((slot & 1) === 0 ? -1 : 1);   // even slots left of the target, odd slots right
+      const off = side * ((boss ? JUICE.damageNumber.shoulder : NUMBER_SIDE) + wid * 0.5);   // inner edge that far from the anchor
+      this._nOut[i] = boss ? side * JUICE.damageNumber.drift : 0;
+      this._nHalf[i] = wid * 0.5;
       // rows centred on the anchor height (row 0 below it, the top row above): the grid stays clear of the HUD boss bar
-      const rows = target === -2 ? NUMBER_BOSS_ROWS : NUMBER_ROWS;
-      const lift = ((slot >> 1) - (rows - 1) * 0.5) * JUICE.floater.size * (target === -2 ? NUMBER_BOSS_SCALE : 1) * NUMBER_ROW_EM;
+      const rows = one ? NUMBER_BOSS_SLOTS : (boss ? NUMBER_BOSS_ROWS : NUMBER_ROWS);
+      const lift = ((one ? slot : slot >> 1) - (rows - 1) * 0.5) * JUICE.floater.size * (boss ? NUMBER_BOSS_SCALE : 1) * NUMBER_ROW_EM;
       this._nX[i] = ax + CAM[0] * off + CAM[3] * lift;
       this._nY[i] = y + CAM[1] * off + CAM[4] * lift;
       this._nZ[i] = az + CAM[2] * off + CAM[5] * lift;
@@ -2036,6 +2049,7 @@ export class Fx {
       this._nFollow[i] = 0;
       this._nX[i] = x + (this._rnd() - 0.5) * 1.0; this._nY[i] = y + this._rnd() * 0.3; this._nZ[i] = z;
       this._nRise[i] = NUMBER_RISE;
+      this._nOut[i] = 0;
     }
     this._nBoss[i] = target !== -1 ? 1 : 0;
     this._nTargetId[i] = target;
@@ -2111,26 +2125,43 @@ export class Fx {
     }
   }
 
-  /**
-   * "−k" loss floater anchored beside the count label (GDD §5 / J10): its right edge sits LOSS_GAP_EM left of the
-   * label's digits at the label's height (right of it when the label is near the left edge), then it rises and drifts
-   * outward, so the label (drawn after the floaters)
-   * never covers it. Writes ROW 0..3 (anchor + unscaled glyph height); false when the label has no anchor.
-   */
+  /** Where the point (x, y, z) is on the screen: SCR[0] = m right of its middle, SCR[1] = half the screen's width there (m). */
+  _screenAt(x, y, z) {
+    const dx = x - CAM[9], dy = y - CAM[10], dz = z - CAM[11], cam = this._camera(), size = this._rsize;
+    const depth = dx * CAM[6] + dy * CAM[7] + dz * CAM[8];
+    SCR[0] = dx * CAM[0] + dy * CAM[1] + dz * CAM[2];
+    SCR[1] = (depth > 0.1 ? depth : 0.1) * Math.tan((cam && cam.fov ? cam.fov : 55) * DEG * 0.5) * (size && size.h > 0 ? size.w / size.h : JUICE.ui.refBox[0] / JUICE.ui.refBox[1]);
+    SCR[2] = dx * CAM[3] + dy * CAM[4] + dz * CAM[5];
+  }
+
+  /** 1.8.0: 1 while the count's plate covers the head of a dead boss on the screen (boss.js: all that is left of him), 0 while it
+   *  does not; within PALE[1] px of its edge something between. */
+  _overHead() {
+    const L = this.label, units = this.ctx.boss ? this.ctx.boss._units : null;
+    let k = 0;
+    if (!units || !L.hasPos) return 0;
+    for (let i = 0; i < units.length; i++) {
+      const rig = units[i].rig, S = rig ? rig.sculpt : null;
+      if (!S || !S.loose || !rig.group.visible) continue;
+      this._screenAt(L.x, L.y, L.z);
+      const px = 1 / L.mPerPx, lx = SCR[0] * px, ly = SCR[2] * px, half = SCR[1] * px;
+      S.skullAt(_v);
+      this._screenAt(_v.x, _v.y, _v.z);
+      const ph = half / SCR[1];   // px per metre at the head
+      const gap = Math.max(Math.abs(SCR[0] * ph - lx) - L.width * px / 2 - S.skullR.x * ph, Math.abs(SCR[2] * ph - ly) - L.plateH * px / 2 - S.skullR.y * ph);
+      k = Math.max(k, 0.5 - gap / (2 * PALE[1]));
+    }
+    return Math.min(k, 1);
+  }
+
   /** Side of the label a new "−k" goes: left (−1), or right (+1) when the label sits in the left third of the screen —
    *  or (round-3 FTUE) whenever the floater would not fit left of a wide label: a 3-digit count left of centre pushed a
    *  "−4" half off the left edge of a phone screen. */
   _lossSide() {
     const L = this.label;
     if (!L.hasPos) return -1;
-    const dx = L.x - CAM[9], dy = L.y - CAM[10], dz = L.z - CAM[11];
-    const rel = dx * CAM[0] + dy * CAM[1] + dz * CAM[2];
-    const depth = dx * CAM[6] + dy * CAM[7] + dz * CAM[8];
-    const r = this.ctx.render;
-    const cam = r && r.camera ? r.camera : null;
-    const fov = cam && cam.fov ? cam.fov : 55;
-    const aspect = r && r.size && r.size.h > 0 ? r.size.w / r.size.h : JUICE.ui.refBox[0] / JUICE.ui.refBox[1];
-    const halfW = (depth > 0.1 ? depth : 0.1) * Math.tan(fov * DEG * 0.5) * aspect;
+    this._screenAt(L.x, L.y, L.z);
+    const rel = SCR[0], halfW = SCR[1];
     if (rel < -0.35 * halfW) return 1;
     // room left of the label centre vs what a "−kk" needs there (half the digit run, the gap, its own width, the drift)
     const hb = SQUAD.label.px * L.mPerPx;
@@ -2140,48 +2171,66 @@ export class Fx {
     return lw * 0.5 + LOSS_GAP_EM * hb + fw + LOSS_DRIFT > (rel + halfW) * 0.97 ? 1 : -1;
   }
 
-  _followLoss(i, eu) {
+  /** Ties floater i to the label's `side`; the "−k" that stood there last stands on it from now on. */
+  _besideLabel(i, side) {
+    for (let k = 0; k < this._fTop; k++) if (this._fAlive[k] && this._fFollow[k] === 1 && this._fSide[k] === side && this._fNext[k] < 0) this._fNext[k] = i;
+    this._fFollow[i] = 1; this._fSide[i] = side;
+  }
+
+  /**
+   * "−k" loss floater anchored beside the count label (GDD §5 / J10): its right edge sits LOSS_GAP_EM left of the
+   * label's digits at the label's height (right of it when the label is near the left edge), then it rises and drifts
+   * outward, so the label (drawn after the floaters) never covers it. 1.8.0: older ones stand on the younger ones, which lift
+   * them as fast as they grow: two never lie on each other. s = a floater's size at its age; a "−k" grows from its foot and swells a
+   * little with every loss it takes in. Writes ROW 0..3; false when the label has no anchor.
+   */
+  _followLoss(i, s) {
     const L = this.label;
     if (!L.hasPos || !this._labelVisible) return false;
-    const hb = SQUAD.label.px * L.mPerPx;          // label glyph height without the punch (m)
+    const hb = SQUAD.label.px * L.mPerPx, em = hb * LOSS_SIZE_EM / FLOATER_SIZE;   // label glyph height without the punch (m); m per unit of _fSize
     let lw = 0;
     for (let k = 0; k < L.nDigits; k++) lw += this._gAdv[L.digits[k]] * hb;
-    const fh = hb * LOSS_SIZE_EM * (this._fSize[i] / FLOATER_SIZE);   // round 7: × the floater's loss scale (_onSquadLoss)
-    const g0 = i * MAX_TEXT, n = this._fN[i];
+    const line = em * this._fSize[i], u = this._fAge[i] / this._fLife[i], grow = lossGrow(u), leave = lossRise(u);   // round 7: × the floater's loss scale (_onSquadLoss)
+    let foot = this._fRise[i] * leave - line * 0.5, pile = 0, fh = line;
+    for (let k = this._fNext[i]; k >= 0; k = this._fNext[k]) {
+      const uk = this._fAge[k] / this._fLife[k], h = em * this._fSize[k];
+      pile += h * lossGrow(uk);
+      foot = Math.max(foot, this._fRise[k] * lossRise(uk) - h * 0.5 + pile);
+    }
+    const swell = u / LOSS_GROWN - 1;
+    s = grow < 1 ? grow : (swell < 1 ? 1 + 0.5 * swell * (1 - swell) : s);
+    const g0 = i * MAX_TEXT, n = this._fN[i], from = lw * 0.5 + LOSS_GAP_EM * hb;
     let fw = 0;
     for (let k = 0; k < n; k++) fw += this._gAdv[this._fGlyph[g0 + k]] * fh;
-    const off = this._fSide[i] * (lw * 0.5 + LOSS_GAP_EM * hb + fw * 0.5 + LOSS_DRIFT * eu);
-    const lift = this._fRise[i] * eu;
-    ROW[0] = L.x + CAM[0] * off; ROW[1] = L.y + CAM[1] * off + lift; ROW[2] = L.z + CAM[2] * off;
-    ROW[3] = fh;
+    // 1.8.0: where the screen ends too soon it drifts less, then gets smaller: a "−30" beside a three-digit count lost its last digit on a phone
+    this._screenAt(L.x, L.y, L.z);
+    const room = SCR[1] * 0.97 - this._fSide[i] * SCR[0] - from, k = clamp(room / fw, 0.5, 1);
+    fh *= k; fw *= k;
+    const off = this._fSide[i] * (from + fw * 0.5 + clamp(room - fw, 0, LOSS_DRIFT) * leave), lift = foot + line * grow * 0.5;
+    ROW[0] = L.x + CAM[0] * off + CAM[3] * lift; ROW[1] = L.y + CAM[1] * off + CAM[4] * lift; ROW[2] = L.z + CAM[2] * off + CAM[5] * lift;
+    ROW[3] = fh * s;
     return true;
   }
 
   _updateFloaters(rdt) {
     const top = this._fTop;
     let newTop = 0;
+    for (let i = 0; i < top; i++) {                 // all ages first: a "−k" asks for the size of those under it
+      if (!this._fAlive[i] || (this._fAge[i] += rdt) < this._fLife[i]) continue;
+      this._fAlive[i] = 0;
+      if (this._lossF === i) this._lossF = -1;
+    }
     for (let i = 0; i < top; i++) {
       if (!this._fAlive[i]) { this._writeRow(this._fl, i * MAX_TEXT, this._fGlyph, 0, 0, MAX_TEXT); continue; }
-      const age = this._fAge[i] + rdt;
-      this._fAge[i] = age;
-      const u = age / this._fLife[i];
-      if (u >= 1) {
-        this._fAlive[i] = 0;
-        if (this._lossF === i) this._lossF = -1;
-        this._writeRow(this._fl, i * MAX_TEXT, this._fGlyph, 0, 0, MAX_TEXT);
-        continue;
-      }
       newTop = i + 1;
+      const u = this._fAge[i] / this._fLife[i];
       // pop in (outBack over the first 18 %), shrink out over the last 25 %, colour fade over the last 35 %
       let s = u < 0.18 ? eOutBack(u / 0.18, BACK_S) : 1;
       if (u > 0.75) s *= 1 - eInOutCubic((u - 0.75) / 0.25) * 0.6;
       const fade = u > 0.65 ? 1 - (u - 0.65) / 0.35 : 1;
-      const eu = eOutCubic(u);
       const o = i * 3;
-      if (this._fFollow[i] === 1 && this._followLoss(i, eu)) {
-        ROW[3] *= s;   // _followLoss wrote the anchor (ROW 0..2) and the unscaled glyph height (ROW 3)
-      } else {
-        ROW[0] = this._fX[i]; ROW[1] = this._fY[i] + this._fRise[i] * eu; ROW[2] = this._fZ[i]; ROW[3] = this._fSize[i] * s;
+      if (this._fFollow[i] === 0 || !this._followLoss(i, s)) {
+        ROW[0] = this._fX[i]; ROW[1] = this._fY[i] + this._fRise[i] * eOutCubic(u); ROW[2] = this._fZ[i]; ROW[3] = this._fSize[i] * s;
       }
       ROW[4] = this._fRGB[o] * fade; ROW[5] = this._fRGB[o + 1] * fade; ROW[6] = this._fRGB[o + 2] * fade;
       this._writeRow(this._fl, i * MAX_TEXT, this._fGlyph, i * MAX_TEXT, this._fN[i], MAX_TEXT);
@@ -2206,7 +2255,7 @@ export class Fx {
       let s = u < 0.15 ? 0.4 + 0.6 * eOutBack(u / 0.15, 2.4) : 1;
       if (u > 0.7) s *= 1 - eInOutCubic((u - 0.7) / 0.3) * 0.7;
       const fade = u > 0.6 ? 1 - (u - 0.6) / 0.4 : 1;
-      const rise = this._nRise[i] * eOutCubic(u);   // straight up on screen (camera up axis): the slot grid's rows stay apart
+      const rise = this._nRise[i] * eOutCubic(u), out = this._nOut[i] * eOutCubic(u);   // up on screen (camera up axis): the slot grid's rows stay apart
       const o = i * 3;
       let bx = 0, bz = 0;
       const follow = this._nFollow[i];
@@ -2216,7 +2265,14 @@ export class Fx {
         zs.position(this._nTargetId[i], _pos);   // a stale id leaves _pos at the anchor (offset 0)
         bx = _pos.x - this._nAX[i]; bz = _pos.z - this._nAZ[i];
       }
-      ROW[0] = this._nX[i] + bx + CAM[3] * rise; ROW[1] = this._nY[i] + CAM[4] * rise; ROW[2] = this._nZ[i] + bz + CAM[5] * rise;
+      ROW[0] = this._nX[i] + bx + CAM[3] * rise + CAM[0] * out; ROW[1] = this._nY[i] + CAM[4] * rise + CAM[1] * out;
+      ROW[2] = this._nZ[i] + bz + CAM[5] * rise + CAM[2] * out;
+      if (this._nBoss[i] === 1 && this._nTargetId[i] === -2) {
+        // 1.8.0: beside his shoulders, clear of face and core, but never past the edge of a narrow screen, wherever he carries them
+        this._screenAt(ROW[0], ROW[1], ROW[2]);
+        const room = SCR[1] * 0.95 - this._nHalf[i], over = clamp(SCR[0], -room, room) - SCR[0];
+        ROW[0] += CAM[0] * over; ROW[1] += CAM[1] * over; ROW[2] += CAM[2] * over;
+      }
       ROW[3] = JUICE.floater.size * this._nScale[i] * s;
       ROW[4] = this._nRGB[o] * fade; ROW[5] = this._nRGB[o + 1] * fade; ROW[6] = this._nRGB[o + 2] * fade;
       this._writeRow(this._nb, i * MAX_TEXT, this._nGlyph, i * MAX_TEXT, this._nN[i], MAX_TEXT);
@@ -2281,11 +2337,12 @@ export class Fx {
     const halo = PLATE_HALO_EM * h;   // the clamp quad: plate + halo margin (PLATE_HALO_FRAC of its height)
     TRS[3] = total + 2 * pad + 2 * halo; TRS[4] = h * PLATE_INK_EM + 2 * pad + 2 * halo;
     writeTRS(this.labelClamp.instanceMatrix.array, 0);
-    if (fade !== this._plateFade) {   // uniform { value } fields are Tagged (a double stored there is boxed): write on change only
-      this._plateFade = fade;
-      this._plateAlpha.value = PLATE_ALPHA * fade;
+    const pale = this._pale;
+    if (fade !== this._plateFade || pale !== this._platePale) {   // uniform { value } fields are Tagged (a double stored there is boxed): write on change only
+      this._plateFade = fade; this._platePale = pale;
+      this._plateAlpha.value = PLATE_ALPHA * fade * (1 - PALE[0] * pale);
       const lift = fade < 1 ? (1 - fade) * PLATE_CEIL_OFF : 0;   // the caps lift as the plate fades
-      this._plateCeil.value = PLATE_CEIL + lift;
+      this._plateCeil.value = PLATE_CEIL + (PLATE_HALO_CEIL - PLATE_CEIL) * pale + lift;   // 1.8.0: a pale plate caps no more than its halo: the head keeps its colours, tracers still seed no bloom
       this._plateCeilHalo.value = PLATE_HALO_CEIL + lift;
     }
     this._plateCount(1);
@@ -2380,7 +2437,7 @@ export class Fx {
   }
 
   // ===========================================================================================
-  // Decals — 12 instanced ground decals, stable generation-tagged ids
+  // Decals — 24 instanced ground decals, stable generation-tagged ids
   // ===========================================================================================
 
   /**
@@ -2396,7 +2453,7 @@ export class Fx {
     const k = typeof kind === 'number' ? kind : DECAL_KIND[kind];
     if (k === undefined || k < 0 || k > D_LAST) return -1;
     const reserved = k === D_LANE && seconds === Infinity;
-    return this._allocDecal(k, x, z, size, seconds, fxColorIndex(colorHex), reserved, false, onTop === true ? 1 : 0);
+    return this._allocDecal(k, x, z, size, seconds, fxColorIndex(colorHex), reserved, k >= D_GOO, onTop === true ? 1 : 0);
   }
 
   _allocDecal(k, x, z, size, seconds, colorIdx, reserved, roadAttached, top = 0) {
@@ -2404,6 +2461,14 @@ export class Fx {
     for (let i = 0; i < DECAL_SLOTS; i++) if (!this._dActive[i]) { free++; if (slot < 0) slot = i; }
     if (k === D_SPLAT && !reserved) {
       if (free < DECAL_SPLAT_HEADROOM) { dropped(this.ctx, 'fx.decals'); return -1; }
+    } else if (k >= D_GOO) {
+      let live = 0;                                                    // 1.8.0: the newest puddle or crack takes the oldest one's place
+      for (let i = 0; i < DECAL_SLOTS; i++) if (this._dActive[i] && this._dKind[i] >= D_GOO) live++;
+      if (live >= GOO.decals[this._tier] || free < DECAL_SPLAT_HEADROOM) {
+        slot = this._oldestSplat();
+        if (slot < 0) return -1;
+        this._freeDecal(slot);
+      }
     } else if (!reserved && free <= DECAL_RESERVE) {
       const ev = this._oldestSplat();
       if (ev < 0) { dropped(this.ctx, 'fx.decals'); return -1; }
@@ -2426,15 +2491,16 @@ export class Fx {
     this._dColor[slot] = colorIdx;
     this._dReserved[slot] = reserved ? 1 : 0;
     this._dRoad[slot] = roadAttached ? 1 : 0;
-    this._dAuto[slot] = k === D_SPLAT ? 1 : 0;
+    this._dAuto[slot] = k === D_SPLAT || k >= D_GOO ? 1 : 0;
     this._dTop[slot] = top === 1 ? 1 : 0;
     return ((this._dGen[slot] & 0x7FFFF) << ID_SHIFT) | slot;
   }
 
   _oldestSplat() {
-    let best = -1, bestAge = -1;
+    let best = -1, bestAge = -100;                                     // (a puddle whose blob still flies has a negative age)
     for (let i = 0; i < DECAL_SLOTS; i++) {
-      if (this._dActive[i] && this._dKind[i] === D_SPLAT && this._dAge[i] > bestAge) { bestAge = this._dAge[i]; best = i; }
+      const k = this._dKind[i];                                        // (the wave of a burst is gone in a second and stays)
+      if (this._dActive[i] && (k === D_SPLAT || (k >= D_GOO && k !== D_WAVE)) && this._dAge[i] > bestAge) { bestAge = this._dAge[i]; best = i; }
     }
     return best;
   }
@@ -2484,14 +2550,17 @@ export class Fx {
     const M0 = this.decals.instanceMatrix.array, A0 = this._dAttr.array, B0 = this._dAttrB.array;
     const M1 = this.decalsTop.instanceMatrix.array, A1 = this._dAttrT.array, B1 = this._dAttrBT.array;
     let n = 0, nt = 0;
-    for (let i = 0; i < DECAL_SLOTS; i++) {
-      if (!this._dActive[i]) continue;
-      const age = this._dAge[i] + dt;
+    // 1.8.0: what covers the road first (cracks and scorches, the dark edges of all goo, its bodies), then the telegraphs that shine on it
+    for (let c = 0; c < DECAL_SLOTS * 4; c++) {
+      const pass = c / DECAL_SLOTS | 0, i = c - pass * DECAL_SLOTS, k = this._dKind[i];
+      if (!this._dActive[i] || pass !== (k < D_GOO ? 3 : (k >= D_CRACK ? 0 : (pass === 2 ? 2 : 1)))) continue;
+      const age = pass === 2 ? this._dAge[i] : this._dAge[i] + dt;     // (goo comes twice)
       this._dAge[i] = age;
+      if (age < 0) continue;
       const sec = this._dSec[i];
       const finite = sec !== Infinity;
       if (finite && age >= sec) { this._freeDecal(i); continue; }
-      if (this._dRoad[i]) this._dZ[i] += road * dt;
+      if (this._dRoad[i] && pass !== 2) this._dZ[i] += road * dt;
       if (this._dAuto[i] && finite) this._dProg[i] = age / sec;
       let fade = age < DECAL_FADE_IN_S ? age / DECAL_FADE_IN_S : 1;
       if (finite && sec - age < DECAL_FADE_OUT_S) fade *= (sec - age) / DECAL_FADE_OUT_S;
@@ -2502,8 +2571,8 @@ export class Fx {
       TRS[0] = this._dX[i]; TRS[1] = 0; TRS[2] = this._dZ[i]; TRS[3] = 1; TRS[4] = 1; TRS[5] = 1;
       writeTRS(M, j * 16);
       const o = j * 4;
-      A[o] = this._dKind[i]; A[o + 1] = this._dProg[i]; A[o + 2] = this._dSize[i]; A[o + 3] = this._dColor[i];
-      B[o] = fade; B[o + 1] = age; B[o + 2] = this._dSeed[i]; B[o + 3] = 0;
+      A[o] = k; A[o + 1] = this._dProg[i]; A[o + 2] = this._dSize[i]; A[o + 3] = pass === 1 ? FX_COLOR.gooDark : this._dColor[i];
+      B[o] = fade; B[o + 1] = age; B[o + 2] = this._dSeed[i]; B[o + 3] = pass === 1 ? 1 : 0;
       if (top === 1) nt++; else n++;
     }
     setDrawCount(this.decals, n);
@@ -2597,7 +2666,7 @@ export class Fx {
   }
 
   _updateShards(dt) {
-    const mesh = this.shards;
+    const mesh = this._shardMesh;
     const N = this._shAlive.length;
     const S = this._sh;
     const M = mesh.instanceMatrix.array, C = mesh.instanceColor.array;
@@ -2629,69 +2698,42 @@ export class Fx {
   }
 
   // ===========================================================================================
-  // Rocket scorch marks — dark ground decal under each blast for SCORCH_SECONDS, riding the road
+  // Sniper tracer lines (troop:fire { id:'troop.sniper' }) — HDR red, held BEAM_SECONDS; 1.8.0: lightning
   // ===========================================================================================
-  _spawnScorch(x, z, size) {
-    let slot = -1, oldest = 0, oldestAge = -1;
-    for (let i = 0; i < SCORCH_POOL; i++) {
-      if (!this._scAlive[i]) { slot = i; break; }
-      if (this._scAge[i] > oldestAge) { oldestAge = this._scAge[i]; oldest = i; }
-    }
-    if (slot < 0) slot = oldest;   // the oldest mark is almost faded out: recycle it
-    this._scAlive[slot] = 1;
-    this._scX[slot] = x; this._scZ[slot] = z; this._scSize[slot] = size; this._scAge[slot] = 0; this._scSeed[slot] = this._rnd();
-  }
-
-  _updateScorch(dt) {
-    const mesh = this.scorch;
-    const M = mesh.instanceMatrix.array, A = this._scAttr.array;
-    const road = this.ctx.world ? this.ctx.world.roadSpeed : 0;
-    let n = 0;
-    for (let i = 0; i < SCORCH_POOL; i++) {
-      if (!this._scAlive[i]) continue;
-      const age = this._scAge[i] + dt;
-      this._scAge[i] = age;
-      const u = age / SCORCH_SECONDS;
-      if (u >= 1) { this._scAlive[i] = 0; continue; }
-      this._scZ[i] += road * dt;
-      const a = SCORCH_ALPHA * (age < 0.06 ? age / 0.06 : 1) * (u > 0.55 ? 1 - (u - 0.55) / 0.45 : 1);
-      const s = this._scSize[i] * (age < 0.1 ? 0.6 + 4 * age : 1);
-      TRS[0] = this._scX[i]; TRS[1] = 0.025; TRS[2] = this._scZ[i]; TRS[3] = s; TRS[4] = 1; TRS[5] = s;
-      writeTRS(M, n * 16);
-      A[n * 3] = a; A[n * 3 + 1] = this._scSeed[i];
-      A[n * 3 + 2] = age < SCORCH_HEAT_S ? 1 - age / SCORCH_HEAT_S : 0;   // ember rim cools down
-      n++;
-    }
-    setDrawCount(mesh, n);
-    if (n > 0) { markItems(mesh.instanceMatrix, 0, n - 1); markItems(this._scAttr, 0, n - 1); }
-  }
-
-  // ===========================================================================================
-  // Sniper tracer lines (troop:fire { id:'troop.sniper' }) — HDR red, held BEAM_SECONDS
-  // ===========================================================================================
-  _spawnBeam(x0, y0, z0, x1, y1, z1) {
+  _spawnBeam(x0, y0, z0, x1, y1, z1, color = SNIPER, seconds = BEAM_SECONDS, thick = BEAM_THICKNESS) {
     let slot = -1, oldest = 0, oldestAge = -1;
     for (let i = 0; i < BEAM_POOL; i++) {
       if (!this._bAlive[i]) { slot = i; break; }
       if (this._bAge[i] > oldestAge) { oldestAge = this._bAge[i]; oldest = i; }
     }
     if (slot < 0) slot = oldest;
-    const o = slot * 6;
-    this._bP[o] = x0; this._bP[o + 1] = y0; this._bP[o + 2] = z0; this._bP[o + 3] = x1; this._bP[o + 4] = y1; this._bP[o + 5] = z1;
+    const o = slot * BM, P = this._bP;
+    P[o] = x0; P[o + 1] = y0; P[o + 2] = z0; P[o + 3] = x1; P[o + 4] = y1; P[o + 5] = z1; P[o + 6] = color[0]; P[o + 7] = color[1]; P[o + 8] = color[2]; P[o + 9] = seconds; P[o + 10] = thick;
     this._bAge[slot] = 0;
     this._bAlive[slot] = 1;
   }
 
+  /** 1.8.0: a flash of lightning between two points, jagged another way each time, in the colour colorHex. */
+  bolt(x0, y0, z0, x1, y1, z1, colorHex) {
+    if (!this._inited) return;
+    const n = BOLT.parts, far = Math.hypot(x1 - x0, y1 - y0, z1 - z0) * BOLT.jag;
+    hexToPeak(colorHex, BOLT.peak);
+    for (let i = 1, x = x0, y = y0, z = z0; i <= n; i++) {
+      const u = i / n, j = i < n ? far : 0, xn = x0 + (x1 - x0) * u + (lrnd() - 0.5) * j, yn = y0 + (y1 - y0) * u + (lrnd() - 0.5) * j, zn = z0 + (z1 - z0) * u + (lrnd() - 0.5) * j;
+      this._spawnBeam(x, y, z, xn, yn, zn, LIN, BOLT.seconds, BOLT.thick);
+      x = xn; y = yn; z = zn;
+    }
+  }
+
   _updateBeams(udt) {
     const mesh = this.beams;
-    const M = mesh.instanceMatrix.array;
+    const M = mesh.instanceMatrix.array, C = mesh.instanceColor.array;
     let n = 0;
     for (let i = 0; i < BEAM_POOL; i++) {
       if (!this._bAlive[i]) continue;
-      const age = this._bAge[i] + udt;
+      const age = this._bAge[i] + udt, o = i * BM, life = this._bP[o + 9];
       this._bAge[i] = age;
-      if (age >= BEAM_SECONDS) { this._bAlive[i] = 0; continue; }
-      const o = i * 6;
+      if (age >= life) { this._bAlive[i] = 0; continue; }
       let dx = this._bP[o + 3] - this._bP[o], dy = this._bP[o + 4] - this._bP[o + 1], dz = this._bP[o + 5] - this._bP[o + 2];
       const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (len < 1e-4) { this._bAlive[i] = 0; continue; }
@@ -2702,16 +2744,17 @@ export class Fx {
       if (xl < 1e-4) { xx = 1; xz = 0; xl = 1; }
       xx /= xl; xz /= xl;
       const yx = dy * xz - dz * xy, yy = dz * xx - dx * xz, yz = dx * xy - dy * xx;
-      const th = BEAM_THICKNESS * (1 - 0.6 * age / BEAM_SECONDS);
+      const th = this._bP[o + 10] * (1 - 0.6 * age / life);
       const e = n * 16;
       M[e] = xx * th; M[e + 1] = xy * th; M[e + 2] = xz * th; M[e + 3] = 0;
       M[e + 4] = yx * th; M[e + 5] = yy * th; M[e + 6] = yz * th; M[e + 7] = 0;
       M[e + 8] = dx * len; M[e + 9] = dy * len; M[e + 10] = dz * len; M[e + 11] = 0;
       M[e + 12] = (this._bP[o] + this._bP[o + 3]) * 0.5; M[e + 13] = (this._bP[o + 1] + this._bP[o + 4]) * 0.5; M[e + 14] = (this._bP[o + 2] + this._bP[o + 5]) * 0.5; M[e + 15] = 1;
+      C[n * 3] = this._bP[o + 6]; C[n * 3 + 1] = this._bP[o + 7]; C[n * 3 + 2] = this._bP[o + 8];
       n++;
     }
     setDrawCount(mesh, n);
-    if (n > 0) markItems(mesh.instanceMatrix, 0, n - 1);
+    if (n > 0) { markItems(mesh.instanceMatrix, 0, n - 1); markItems(mesh.instanceColor, 0, n - 1); }
   }
 
   // ===========================================================================================
@@ -3023,7 +3066,8 @@ export class Fx {
       // round 5 (docs/DISTRICTS.md §8.7): the pulse rides the district's bloom base — it peaks at base + (deathPeak −
       // RENDER.bloom.strength) and hands back to the base (setBloomStrength() with no argument); District 1 is unchanged
       const base = r && Number.isFinite(r.bloomBase) ? r.bloomBase : B.strength;
-      const peak = base + (B.deathPeak - B.strength);
+      const share = (r && r.district && Number.isFinite(r.district.bloom.pulse) ? r.district.bloom.pulse : 1) * B.boss;   // 1.8.0: a part of it, one sees what flies
+      const peak = base + (B.deathPeak - B.strength) * share;
       const u = this._bloomT / B.deathTime;
       if (u >= 1) {
         this._bloomT = -1;
@@ -3093,7 +3137,7 @@ export class Fx {
     on('zombie:stagger', function (p) { self._onZombieStagger(p); });
     on('spit:impact', function (p) { self._onSpitImpact(p); });
     // boss
-    on('boss:intro', function (p) { self._onBossIntro(p); });
+    on('boss:spawn', function (p) { self._twins = !!(p && p.twins); });
     on('boss:phase', function (p) { self._onBossPhase(p); });
     on('boss:hit', function (p) { self._onBossHit(p); });
     on('boss:shield', function (p) { self._onBossShield(p); });
@@ -3190,34 +3234,47 @@ export class Fx {
   }
 
   /**
-   * J10: soldier dies — 6 blood particles, "−1" floater (merged into "−k" within JUICE.floater.mergeMs), haptic. Round 7 (r7
-   * teaching:1, the tester's "zombie threat not obvious … the only feedback is small −1 popups"): deaths within 300 ms merge, the
-   * "−k" reads lossScale × its old size (lossScaleBig from k ≥ lossBigFrom), the haptic is 25 ms, and a bite or spit loss pulses the
-   * red edge vignette (JUICE.flashes.biteVignette*, at most once per biteVignetteGap s, stronger for a bigger "−k").
+   * J10: soldier dies — 1.8.0: no blood, a puff of dust and his helmet flies off (with him when he is thrown, squad.js); "−1"
+   * floater (merged into "−k" within JUICE.floater.mergeMs), haptic. Round 7 (r7 teaching:1, the tester's "zombie threat not
+   * obvious … the only feedback is small −1 popups"): the "−k" reads lossScale × its old size
+   * (lossScaleBig from k ≥ lossBigFrom), the haptic is 25 ms, and a bite or spit loss pulses the red edge vignette
+   * (JUICE.flashes.biteVignette*, at most once per biteVignetteGap s, stronger the more fall within biteVignetteSum s).
    */
   _onSquadLoss(p) {
     if (!p) return;
-    const x = p.x, z = p.z;
-    this._burstColored(B_BLOODSMALL, x, 0.9, z, C_BLOOD, 1);
-    const merge = this._lossF >= 0 && this._fAlive[this._lossF] && (this._real - this._lossTime) * 1000 <= JUICE.floater.mergeMs
-      && this._lossK < NUMBER_MAX;
-    if (merge) {
-      const i = this._lossF;
+    const x = p.x, z = p.z, road = this.ctx.world ? this.ctx.world.roadSpeed : 0;
+    const puff = this._puffLeft > 3 ? 3 : 1;
+    if ((this._puffLeft -= puff) > -32) this._emitRaw(K_DUST, puff, x, 0.7, z, 0, 0.6, 0, 1.3, 0.3, 0.6, 0.4, 0.3, road, C_DUST);   // (the hidden ones of a big army all fall at the blow: one white ball)
+    const thrown = p.vy > 0, vy = thrown ? p.vy : 0;
+    if (--this._helmLeft >= 0) this._emitRaw(K_HELMET, 1, x, 1.2, z, thrown ? p.vx * 1.15 : 0, 4.4 + vy * 0.7, thrown ? p.vz * 1.15 : 0, P_SPEED[K_HELMET], P_UP[K_HELMET], P_LIFE[K_HELMET] + vy * 0.1,
+      P_SIZE[K_HELMET], P_GRAVITY[K_HELMET], road, FX_COLOR.helmet);
+    if (thrown) this._sfx('whistle', x, z, 1, 1);
+    if (thrown && this._tier < 2) {                                 // dust where he comes down (as in squad._throwRecord)
+      const g = SQUAD.thrown.gravity, t = (vy + Math.sqrt(vy * vy + g)) / g;
+      this._delay = p.wait + t;
+      this._emitRaw(K_DUST, 2, x + p.vx * t, 0.2, z + p.vz * t, 0, 0.4, 0, 1.2, 0.2, 0.5, 0.45, 0.3, road, C_DUST);
+      this._delay = 0;
+    }
+    const i = this._lossF;
+    if (i >= 0 && this._fAlive[i] && (this._real - this._lossTime) * 1000 <= JUICE.floater.mergeMs && lossRise(this._fAge[i] / this._fLife[i]) === 0
+      && this._lossK < NUMBER_MAX) {
       this._lossK++;
       this._fN[i] = writeNumberGlyphs(this._fGlyph, i * MAX_TEXT, this._lossK, G_MINUS, MAX_TEXT);
-      this._fAge[i] = Math.min(this._fAge[i], this._fLife[i] * 0.1);   // re-pop the merged number
+      this._fAge[i] = Math.min(this._fAge[i], this._fLife[i] * LOSS_GROWN);   // it swells again
       this._fSize[i] = FLOATER_SIZE * (this._lossK >= LOSS_BIG_FROM ? LOSS_SCALE_BIG : LOSS_SCALE);
     } else {
       this._lossK = 1;
       // world position = fallback while the label has no anchor; otherwise it reads beside the label (_followLoss)
       this._lossF = this._floaterNum(1, G_MINUS, x, LOSS_FLOATER_Y, z, PALETTE.flash.loss, JUICE.floater.rise, JUICE.floater.life, FLOATER_SIZE * LOSS_SCALE, LABEL_TEXT_PEAK);
-      if (this._lossF >= 0) { this._fFollow[this._lossF] = 1; this._fSide[this._lossF] = this._lossSide(); }
+      if (this._lossF >= 0) this._besideLabel(this._lossF, this._lossSide());
       this._lossTime = this._real;
     }
+    if (this._real - this._biteSumAt > JUICE.flashes.biteVignetteSum) { this._biteSumAt = this._real; this._biteSum = 0; }
+    this._biteSum++;
     const cause = p.cause;
     if ((cause === 'bite' || cause === 'spit') && this._real - this._biteVigAt >= JUICE.flashes.biteVignetteGap) {
       this._biteVigAt = this._real;
-      const a = JUICE.flashes.biteVignetteAlpha + JUICE.flashes.biteVignetteAlphaPer * (this._lossK - 1);
+      const a = JUICE.flashes.biteVignetteAlpha + JUICE.flashes.biteVignetteAlphaPer * (this._biteSum - 1);
       this.vignette(PALETTE.flash.red, JUICE.flashes.biteVignette, a < 1 ? a : 1);
     }
     this.haptic(JUICE.haptics.loss);
@@ -3366,7 +3423,7 @@ export class Fx {
     const scale = p.radius > 0 ? p.radius / WEAPONS.rocket.splash : 1;
     const k = scale < 0.6 ? 0.6 : (scale > 2 ? 2 : scale);
     this._burstColored(B_ROCKET, p.x, 0.6, p.z, C_ROCKET, k);
-    this._spawnScorch(p.x, p.z, SCORCH_SIZE * k);
+    this._allocDecal(D_SCORCH, p.x, p.z, SCORCH_SIZE * k, SCORCH_SECONDS, C_ROCKET, false, true);
     if (p.kind === 'apc') {
       this.addTrauma(JUICE.trauma.rocket);
       this.fovKick(JUICE.fovKick.rocket, JUICE.fovKick.seconds);
@@ -3410,14 +3467,27 @@ export class Fx {
     }
   }
 
-  /** J9 blood + J20 near-miss (zombie dies within JUICE.nearMissRadius of the squad: time dip + dust puff). */
+  /** 1.8.0: a dying zombie bursts into goo: `blobs` of them, fewer the more have died this frame, now and then with a puddle. */
+  _splash(x, y, z, blobs, size, puddles) {
+    const left = this._gooLeft;
+    if (left <= 0) return;
+    const n = Math.min(blobs, 1 + Math.floor(blobs * left / GOO.perFrame[this._tier]));
+    this._gooLeft = left - n;
+    if (puddles > 0 && this._real - this._puddleAt < GOO.puddleGapS) puddles = 0;
+    else if (puddles > 0) this._puddleAt = this._real;
+    const road = this.ctx.world ? this.ctx.world.roadSpeed : 0;
+    this._emitGoo(n, x, y, z, 0, 1.4, road - 0.8, P_SPEED[K_GOO], P_UP[K_GOO], size, puddles, size * 0.5);
+  }
+
+  /** J9 goo + J20 near-miss (zombie dies within JUICE.nearMissRadius of the squad: time dip + dust puff). */
   _onZombieDie(p) {
     if (!p || p.cause === 'cleanup') return;
     const def = ZOMBIES[p.type];
     const h = def ? def.height : 1.6;
-    const y = h * BLOOD_Y_FRACTION;
-    if (p.cause === 'bite') { this._burstColored(B_BLOODSMALL, p.x, y, p.z, C_BLOOD, 1); return; }
-    this._burstColored(B_BLOOD, p.x, y, p.z, C_BLOOD, p.type === 'brute' ? 2 : 1);
+    const y = h * GOO_Y_FRACTION;
+    if (p.cause === 'bite') { this._splash(p.x, y, p.z, GOO.bite, GOO.size * 0.8, 0); return; }
+    if (p.type === 'brute') { this._splash(p.x, y, p.z, GOO.brute, GOO.size * 1.5, 2); this._sfx('goo_big', p.x, p.z, 0.6, 1); }
+    else this._splash(p.x, y, p.z, GOO.kill, GOO.size * 0.8, 1);
     const sq = this.ctx.squad;
     if (sq && typeof sq.intersectsCircle === 'function' && sq.intersectsCircle(p.x, p.z, JUICE.nearMissRadius)) {
       this.slowmo(JUICE.slowmo.nearMiss[0], JUICE.slowmo.nearMiss[1]);
@@ -3430,6 +3500,7 @@ export class Fx {
     if (!p || p.type !== 'brute') return;
     this.addTrauma(JUICE.trauma.brute);
     this.haptic(JUICE.haptics.brute);
+    if (this._helmLeft < GOO.helmets[this._tier]) this._sfx('whistle', p.x, p.z, 0.7, 1.15);   // 1.8.0: somebody fell to him (no armour in the way) and flies
     this._emitRaw(K_DUST, 8, p.x, 0.1, p.z + 0.6, 0, 0, 0, 3.0, 0.15, P_LIFE[K_DUST], P_SIZE[K_DUST] * 1.3, P_GRAVITY[K_DUST], 0, C_DUST);
   }
 
@@ -3449,34 +3520,30 @@ export class Fx {
   }
 
   // ---- boss ------------------------------------------------------------------------------------
-  /** Boss intro (GDD §7): trauma 0.3 + haptic 80 ms (mini-bosses emit duration 0: no theatre). */
-  _onBossIntro(p) {
-    if (!p || !(p.duration > 0)) return;
-    this.addTrauma(JUICE.trauma.bossIntro);
-    this.haptic(JUICE.haptics.bossIntro);
-  }
-
-  /** J15: phase 2 / 3 — white flash 0.1 s, trauma 0.25, haptic (plates / sparks are boss'). */
+  /** J15: phase 2 / 3 — white flash 0.1 s, trauma 0.25, haptic (plates / sparks are boss'); 1.8.0: not when an act brings them (bossacts.js beat),
+   *  and as soft as there when he has none (the Juggernaut's phase 2). */
   _onBossPhase(p) {
-    if (!p || !(p.phase >= 2)) return;
-    this.flash(PALETTE.flash.white, JUICE.flashes.bossPhase, 1);
+    if (!p || !(p.phase >= 2) || p.beatAt > 0) return;
+    this.flash(PALETTE.flash.white, JUICE.flashes.bossPhase, JUICE.flashes.bossBeat);
     this.addTrauma(JUICE.trauma.bossPhase);
     this.haptic(JUICE.haptics.bossPhase);
   }
 
-  /** Boss hit: sparks (budgeted) + merged damage numbers; crits show at once, larger and gold. */
+  /** Boss hit: a small spark, now and then a drop of goo (1.8.0: a shower of sparks hid him) + merged damage numbers; crits show at once, larger and gold. */
   _onBossHit(p) {
     if (!p) return;
-    const n = this._hitBudget > 0 ? JUICE.bursts.hitSpark : 1;
-    this._hitBudget--;
-    this._emitRaw(K_SPARK, n, p.x, p.y, p.z, 0, 0.4, 1.5, SPARK_SPEED, SPARK_UP, SPARK_LIFE, BOSS_SPARK_SIZE, SPARK_GRAVITY, 0, C_SPARK);
+    if (--this._hitBudget >= 0) this._emitRaw(K_SPARK, 1, p.x, p.y, p.z, 0, 0.4, 1.5, SPARK_SPEED, SPARK_UP, SPARK_LIFE, BOSS_SPARK_SIZE, SPARK_GRAVITY, 0, C_SPARK);
+    if (this._real - this._dropAt >= GOO.bossHitS / GOO.lod[this._tier]) {
+      this._dropAt = this._real;
+      this._emitGoo(1, p.x, p.y, p.z, 0, 1.5, 2, 2.5, 0.6, 0.17, 0, 0);
+    }
     this._hitStamp++;
     this._lastHitStamp = this._hitStamp;
     this._lastHitDmg = p.damage > 0 ? p.damage : 0;
     this._lastHitAcc = -1;
     if (!(p.damage > 0)) return;
-    if (p.crit) { this._numberSpawn(p.damage, p.x, BOSSES.coreY + 1.6, p.z, PALETTE.gate.max, NUMBER_CRIT_SCALE, NUMBER_CRIT_GAIN, -2); this._lastHitStamp = -1; return; }
-    this._lastHitAcc = this._accDamage(0, true, p.damage, p.x, BOSSES.coreY + 1.6, p.z);
+    if (p.crit) { this._numberSpawn(p.damage, p.x, JUICE.damageNumber.shoulderY, p.z, PALETTE.gate.max, NUMBER_CRIT_SCALE, NUMBER_CRIT_GAIN, -2); this._lastHitStamp = -1; return; }
+    this._lastHitAcc = this._accDamage(0, true, p.damage, p.x, JUICE.damageNumber.shoulderY, p.z);
   }
 
   /** Colossus shield: ring gauge decal at the boss core kept while `up`, progress hits/needed (ARCH §6.12). */
@@ -3499,15 +3566,25 @@ export class Fx {
     }
   }
 
-  /** J16: white flash, 200 confetti, bloom 0.6 → 1.6 → 0.6, haptic (slow-mo + trauma are boss'; coins below). */
+  /** J16 (slow-mo + trauma are boss'): the celebration comes with his burst (bossBurst), without one burstWaitS s from now. */
   _onBossDead(p) {
     if (!p) return;
     this._flushNumbers(true);
-    this.flash(PALETTE.flash.white, JUICE.flashes.bossDeath, 1);
-    this._burstColored(B_BOSSDEATH, p.x, BOSSES.coreY + CONFETTI_Y, p.z, -1, 1);
+    if (this._shieldDecal >= 0) { this.removeDecal(this._shieldDecal); this._shieldDecal = -1; }
+    this._deadX = p.x; this._deadZ = p.z;
+    this._deadWait = GOO.burstWaitS;
+  }
+
+  /** Fanfare, white flash, 200 confetti (as many as the pool holds beside the goo), a pulse of the bloom, haptic, his 60 coins if they waited;
+   *  flash and bloom are weak (1.8.0), so that one sees the burst. */
+  _celebrate(x, y, z, confetti) {
+    this._sfx('fanfare', 0, 0, 1, 1, 250);
+    this._deadWait = 0;
+    this.flash(PALETTE.flash.white, JUICE.flashes.bossDeath, JUICE.flashes.bossBurst);
+    this._burstColored(B_BOSSDEATH, x, y + CONFETTI_Y, z, -1, confetti);
     this._bloomT = 0;
     this.haptic(JUICE.haptics.bossDeath);
-    if (this._shieldDecal >= 0) { this.removeDecal(this._shieldDecal); this._shieldDecal = -1; }
+    if (this._deadCoins) { this._deadCoins = false; this._burstColored(B_COINFOUNTAIN, x, y, z, C_GOLD, 1); }
   }
 
   // ---- pickups / economy -------------------------------------------------------------------------
@@ -3525,12 +3602,112 @@ export class Fx {
     if (!p || p.source === 'bonus' || !(p.amount > 0)) return;
     const y = typeof p.y === 'number' ? p.y : 1;
     if (p.source === 'boss') {
-      this._burstColored(B_COINFOUNTAIN, p.x, y, p.z, C_GOLD, 1);
+      if (this._deadWait > 0) this._deadCoins = true; else this._burstColored(B_COINFOUNTAIN, p.x, y, p.z, C_GOLD, 1);
       if (this._coinSprites.length > 0) this._launchCoins(p.x, y, p.z, COIN_BOSS_SPRITES, p.amount);
       return;
     }
     if (p.source === 'pile') this._emitRaw(K_COINSPARKLE, 3, p.x, y, p.z, 0, 0.6, 0, 1.2, 0.5, P_LIFE[K_COINSPARKLE], P_SIZE[K_COINSPARKLE], P_GRAVITY[K_COINSPARKLE], 0, C_GOLD);
     this.coinFlight(p.x, y, p.z, p.amount);
+  }
+
+  // ---- 1.8.0: the bosses' show (boss.js calls these; each with its sound) ---------------------------
+  _sfx(name, x, z, volume, pitch, delayMs = 0) {
+    const audio = this.ctx.audio;
+    if (!audio || typeof audio.play !== 'function') return;
+    SFX.volume = volume; SFX.pitch = pitch; SFX.delayMs = delayMs; SFX.pos.x = x; SFX.pos.z = z;
+    audio.play(name, SFX);
+  }
+
+  /** A sound of a boss's own act (AUDIO_CUES) at (x, z). */
+  sound(name, x, z, volume = 1, pitch = 1) { this._sfx(name, x, z, volume, pitch); }
+
+  /** n blobs of green goo from (x, y, z), thrown at about `power` m/s, mostly along (dirX, dirZ) when given. */
+  goo(x, y, z, n, power, dirX = 0, dirZ = 0) {
+    if (!this._inited || !(n > 0)) return;
+    const aimed = dirX !== 0 || dirZ !== 0;
+    if (n > 1) this._sfx(n < 14 ? 'goo' : 'goo_big', x, z, n < 14 ? 0.4 + 0.03 * n : 0.7, 1);   // (a single drop is silent)
+    n = Math.max(1, Math.round(n * GOO.lod[this._tier]));
+    const few = n < 3;                                              // a drop flies with two droplets
+    this._emitGoo(few ? n * 3 : n, x, y, z, dirX * power * 0.8, power * (aimed ? 0.3 : 0.2), dirZ * power * 0.8, power * (aimed ? 0.55 : 0.9), 0.6,
+      GOO.size * (0.8 + power * 0.05) * (few ? 0.55 : 1), n >> 3, 0.3, aimed ? 0.25 : 0);
+  }
+
+  /** A puddle of goo of radius r on the road; it travels with the road and fades. */
+  splat(x, z, r) {
+    if (!this._inited || !(r > 0)) return;
+    this._puddle(x, z, r, GOO.puddleS, 0);
+    this._sfx(r < 1.2 ? 'goo' : 'goo_big', x, z, r < 1.2 ? 0.8 : 0.7, 1);
+  }
+
+  /** A heavy landing: dust running outwards, bits of road hopping and a cracked spot, all about r wide; r < 1 = only a small bump. */
+  shock(x, z, r) {
+    if (!this._inited || !(r > 0)) return;
+    this._land(x, z, r);
+    if (r < 1) this._sfx('bonk', x, z, 0.6 + 0.4 * r, 1); else this._sfx('landing', x, z, Math.min(1, 0.55 + 0.13 * r), 1);
+  }
+
+  _land(x, z, r) {
+    const q = GOO.lod[this._tier], small = r < 1, road = this.ctx.world ? this.ctx.world.roadSpeed : 0;
+    const n = Math.round((small ? 7 : 18) * q), turn = lrnd();
+    for (let i = 0; i < n; i++) {
+      const a = (i + turn + 0.5 * lrnd()) / n * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), v = r * (1.9 + 0.6 * lrnd());   // drag 2.6 stops it at ≈ r
+      this._emitRaw(K_DUST, 1, x + c * r * 0.2, 0.2 + r * 0.06, z + s * r * 0.2, c * v, 0.4, s * v, 0, 0, 0.9, 0.42 + r * 0.2, 0.2, road, C_DUST);
+    }
+    this._emitRaw(K_CHIP, Math.round((small ? 3 : 12) * q), x, 0.1, z, 0, small ? 1.6 : 4, 0, r * 1.2, 0.35, P_LIFE[K_CHIP], small ? 0.14 : 0.32, P_GRAVITY[K_CHIP], road, C_RUBBLE);
+    if (!small) this._allocDecal(D_CRACK, x, z, r * 1.7, GOO.puddleS, FX_COLOR.crack, false, true);
+  }
+
+  /** n hard bits (armour, bone, concrete) in the colour colorHex, flying apart from (x, y, z). */
+  shards(x, y, z, n, colorHex) {
+    if (!this._inited || !(n > 0)) return;
+    this._sfx('armour', x, z, n < 8 ? 0.7 : 1, 1);
+    const road = this.ctx.world ? this.ctx.world.roadSpeed : 0, col = PACKED_COLOR + (colorHex >>> 0);
+    n = Math.max(1, Math.round(n * GOO.lod[this._tier]));
+    this._emitRaw(K_CHIP, (n + 2) / 3 | 0, x, y, z, 0, 2.6, 1.5, P_SPEED[K_CHIP], P_UP[K_CHIP], 1.9, 0.75, P_GRAVITY[K_CHIP], road, col);
+    if (n > 1) this._emitRaw(K_CHIP, n - ((n + 2) / 3 | 0), x, y, z, 0, 3.2, 1.5, P_SPEED[K_CHIP] * 1.3, P_UP[K_CHIP], 1.7, 0.38, P_GRAVITY[K_CHIP], road, col);
+  }
+
+  /** The burst of a dying boss whose body is k times as big as the Hulk's: the biggest goo fountain, flash, confetti; at most `lens` blobs on the lens. */
+  bossBurst(x, y, z, k = 1, lens = 2) {
+    if (!this._inited) return;
+    const w = this.ctx.world, last = this._deadWait > 0 || !w || !w.bossActive;
+    if (!last && lens > 1) lens = 1;
+    // the confetti before the goo, as much as the pool holds beside it (_burstGoo and _land fill ≈ 150 places at full detail): who comes
+    // later, even a brother who bursts in the same moment, takes the places of the paper, not of the goo
+    const confetti = Math.min(1, (this._pCap - 150 * GOO.lod[this._tier]) / BURST_COUNT[B_BOSSDEATH]);
+    this._delay = 0.12;
+    if (!last) {                                                      // the first of the twins: his brother fights on, so no white-out
+      this.flash(PALETTE.flash.white, JUICE.flashes.bossDeath, GOO.twinFlash);
+      this._burstColored(B_BOSSDEATH, x, y + CONFETTI_Y, z, -1, confetti * 0.4);
+      this.haptic(JUICE.haptics.bossDeath);
+    } else if (this._deadWait !== 0) this._celebrate(x, y, z, confetti);
+    else lens = 0;                                                    // they have been celebrated already
+    this._delay = 0;
+    this._burstGoo(x, y, z, k, lens);
+    this._sfx('goo_big', x, z, 1.2, 0.7);
+    this._sfx('landing', x, z, 0.8, 1);
+  }
+
+  /** What flies and lies when he bursts: a fountain, a low crown whose big blobs leave the puddles around him, a wave over the road.
+   *  lens = how many blobs hit the lens (each on a place of its own, LENS_ROOM); one = on his own side, and soon gone: his brother fights on. */
+  _burstGoo(x, y, z, k, lens) {
+    const q = GOO.lod[this._tier];
+    this._allocDecal(D_WAVE, x, z, 11 * k, 0.9, C_GOO, false, true);
+    this._puddle(x, z, 2.6 * k, GOO.bossPuddleS, 0.1);
+    this._land(x, z, 3.4 * k);
+    this._emitGoo(Math.round(18 * q), x, y * 0.6, z, 0, 3, 1, 8.5, 0.35, 0.38 * k, 5, 0.8 * k);
+    this._emitGoo(Math.round(26 * q), x, y, z, 0, 8.5, 2.5, 5.5, 0.6, 0.44 * k, 2, 0.8 * k);
+    this._emitGoo(Math.round(16 * q), x, y * 0.75, z, 0, 2.5, 1, 5, 0.5, 0.9 * k, 0, 3.2 * k);   // his swollen body, in lumps: it hides that he is gone
+    const pm = this._pm[1], next = pm.next, part = lens < 2 ? GOO.twinLens : 1;
+    if (!this._reduced && lens > 0) for (let i = 0; i < 2; i++) {      // on the lens: upper left and right; the drips end above the count and above his head, which comes to lie under one of them
+      if (lens < 2 && (i === 0) !== (x < 0)) continue;
+      const h = lrnd();
+      this._delay = 0.18 + 0.16 * i;
+      pm.cap = this._pCap; pm.next = pm.cap - 1 - (lens < 2 ? 2 : i);
+      this._emitRaw(K_LENS, 1, (i === 0 ? -1 : 1) * (0.5 + 0.3 * lrnd()), 0.45 + 0.2 * h, 0, 0, (0.18 + 0.16 * h) * part, 0, 0, 0, P_LIFE[K_LENS] * part, i === 0 ? 0.25 : 0.18, 0, 0, C_GOO);
+    }
+    pm.cap = this._pCap - LENS_ROOM; pm.next = next;
+    this._delay = 0;
   }
 
   // ---- 1.4.0 hooks ----------------------------------------------------------------------------
@@ -3590,7 +3767,7 @@ export class Fx {
     if (p.coins > 0) this._ckCoins += p.coins;
   }
 
-  /** At most CK.flushHz: one blood burst (perKill per kill, ≤ cap); a coin flight every CK.coinEvery s. */
+  /** At most CK.flushHz: goo (perKill blobs per kill, ≤ cap); a coin flight every CK.coinEvery s. */
   _flushKills(dt) {
     this._ckT += dt; this._ckCoinT += dt;
     if (this._ckT < 1 / CK.flushHz) return;
@@ -3598,8 +3775,10 @@ export class Fx {
     const n = this._ckN;
     if (n > 0) {
       this._ckCx = this._ckX / n; this._ckCz = this._ckZ / n;
-      this._emitRaw(K_BLOOD, Math.min(CK.cap, n * CK.perKill), this._ckCx, ZOMBIES.walker.height * BLOOD_Y_FRACTION, this._ckCz, 0, 0, 0,
-        P_SPEED[K_BLOOD], P_UP[K_BLOOD], P_LIFE[K_BLOOD], P_SIZE[K_BLOOD], P_GRAVITY[K_BLOOD], 0, C_BLOOD);
+      // the batch's place is an average: spread the burst over a few of the front rows, 3 blobs each
+      for (let left = Math.min(CK.cap, n * CK.perKill); left > 0; left -= 3) {
+        this._splash(this._ckCx + (lrnd() - 0.5) * 3, ZOMBIES.walker.height * GOO_Y_FRACTION, this._ckCz + (lrnd() - 0.5) * 1.6, Math.min(3, left), GOO.size, 1);
+      }
       this._ckN = 0; this._ckX = 0; this._ckZ = 0;
     }
     if (this._ckCoins > 0 && this._ckCoinT >= CK.coinEvery) {

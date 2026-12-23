@@ -31,9 +31,10 @@
 //     AUDIO_CUES recipe once into an unconnected sink (no source is started), so the first shot / gate pass / boss cue
 //     no longer pays table builds, node-type first use and cold interpreter code inside a frame. WaveShapers (the only
 //     node whose setup is expensive on every use: its 2× oversampler) are pooled per drive and reused.
-//   • Cues started with delayMs ≥ MUSIC.queue.deferMinMs (fanfare after the boss-death roar, boss stomp landings) are
-//     built MUSIC.queue.deferLeadMs before their start on the audio clock instead of in the triggering frame.
-//   • Pre-rendered instances (round 5): a cue with `prerender` (hup, pass_up, the boss-intro / brute roar, fanfare) and the music
+//   • Cues started with delayMs ≥ MUSIC.queue.deferMinMs (the fanfare after a boss's burst, his stomp landings) are
+//     built MUSIC.queue.deferLeadMs before their start instead of in the triggering frame. They wait on the theatre clock:
+//     a pause holds them (one already built is taken back), the menus and a new run drop them (1.8.0).
+//   • Pre-rendered instances (round 5): a cue with `prerender` (hup, pass_up, the roar, fanfare, goo_big, armour, landing) and the music
 //     pad chords are rendered once through this same interpreter into an OfflineAudioContext (warm-up items after the dry
 //     builds); a play that matches a rendered (pitch, stretch) at rate 1 is then ONE AudioBufferSource into the cue gain instead
 //     of its layer chains (the 8-voice hup: 2 nodes instead of 33; a pad chord: 2 instead of 18). The audio is the same graph's
@@ -67,12 +68,11 @@ import { clamp, warnOnce, mulberry32 } from './util.js';
 // DATA-MISSING: AUDIO_CUES.coin.ladder.maxSteps — the coin ladder stops climbing after one octave
 // (GDD §13 gives no cap; a fast coin line would otherwise climb into a piercing 7 kHz+ range).
 const LADDER_MAX_STEPS = 12;
-// Boss variants of shared cues (AUDIO_CUES.roar / fanfare / thud / thip extras, GDD J16).
+// Boss variants of shared cues (AUDIO_CUES.roar / thud / thip extras, GDD J16).
 const BOSS_INTRO_ROAR_PITCH = AUDIO_CUES.roar.bossIntroPitch;
 const BOSS_DEATH_ROAR_PITCH = AUDIO_CUES.roar.bossDeathPitch;      // J16 "roar at rate 0.4"
 const BOSS_DEATH_ROAR_STRETCH = AUDIO_CUES.roar.bossDeathStretch;  // tape-speed: 600 ms → 1.5 s, fills the 1.2 s slow-mo
 const BOSS_ROAR_VOLUME = AUDIO_CUES.roar.bossVolume;               // boss intro / death roars have no pos attenuation
-const FANFARE_AFTER_ROAR_MS = AUDIO_CUES.fanfare.afterRoarMs;      // J16: the fanfare rides the roar's tail
 const BOSS_STOMP_PITCH = AUDIO_CUES.thud.bossStompPitch;
 const BOSS_HIT_PITCH = AUDIO_CUES.thip.bossPitch;
 // Distance attenuation (MUSIC.pan): attenDbAt40m refers to attenRefM; it stops growing at attenMaxRatio× it.
@@ -424,16 +424,9 @@ function makeCueState(name) {
 function makeQueueEntry() {
   // fraction-holding fields seeded with 0.5, then reset (Double representation from the start; round-2 cross-group)
   const e = { name: '', st: null, volume: 0.5, pitch: 0.5, hasPos: false, x: 0.5, z: 0.5, detune: 0.5, count: 0, value: 0.5,
-              delayMs: 0.5, stretch: 0.5, stack: 0, at: 0.5 };
+              delayMs: 0.5, stretch: 0.5, stack: 0, at: 0.5, voice: null };
   e.volume = 1; e.pitch = 1; e.x = 0; e.z = 0; e.detune = 0; e.value = 0; e.delayMs = 0; e.stretch = 1; e.at = 0;
   return e;
-}
-
-/** Copies a queue entry's play parameters into another entry (the deferred table keeps its own copies). */
-function copyEntry(dst, src) {
-  dst.name = src.name; dst.st = src.st; dst.volume = src.volume; dst.pitch = src.pitch; dst.hasPos = src.hasPos;
-  dst.x = src.x; dst.z = src.z; dst.detune = src.detune; dst.count = src.count; dst.value = src.value;
-  dst.delayMs = src.delayMs; dst.stretch = src.stretch; dst.stack = src.stack; dst.at = src.at;
 }
 
 /** Live voice record factory (LIVE_CAPACITY records, created once in init). */
@@ -559,7 +552,7 @@ export class AudioSystem {
     this._layerShiftS = 0;        // the render's trimmed lead (s): layer starts move this much earlier
 
     // deferred delayed cues (round 4): built DEFER_LEAD_S before their start time
-    this._deferred = null;        // DEFER_CAPACITY queue entries
+    this._deferred = null;        // DEFER_CAPACITY queue entries (at: ms on the theatre clock; voice: once it is built)
     this._deferCount = 0;
 
     // unlock / lifecycle state
@@ -609,6 +602,7 @@ export class AudioSystem {
     this._nextT = 0;
     this._restartReq = false;     // the next scheduler pass restarts the loop at bar 0 (level:start / boss:fight / title)
     this._pendingStopT = 0.5; this._pendingStopT = 0;       // boss death: the loop fades to 'none' at this context time (MUSIC.duck.bossDead)
+    this._pendingRunT = 0.5; this._pendingRunT = 0;         // … in Endless: the run's loop takes over at this theatre time (ms; MUSIC.duck.endless)
     this._duckStuck = false;      // the boss-death duck is held (no scheduled release) until the music restarts
     this._droneVoice = null;
     // 1.4.0: sustained loops and the pending brass swell
@@ -730,10 +724,11 @@ export class AudioSystem {
     this._resetRunState();
   }
 
-  /** Coalescing windows, ladder, limiter clocks and the countdown slot (level:start). Queued cues are
-   *  kept: the PLAY button's ui_tap shares the frame with level:start. */
+  /** Coalescing windows, ladder, limiter clocks, the countdown slot and the last run's waiting cues (level:start). Queued cues
+   *  are kept: the PLAY button's ui_tap shares the frame with level:start. */
   _resetRunState() {
     this._stopLoops();
+    this._holdDeferred(true);
     if (this._keyUsed) this._keyUsed.fill(0);
     if (this._gateHits) this._gateHits.fill(0);
     this._tickSlot = -1;
@@ -1168,7 +1163,7 @@ export class AudioSystem {
         this._unlockedEmitted = false;
         this._needsGesture = true;                   // engine re-arms its gesture listeners
       }
-      this._clearQueue();
+      this._clearQueue(true);
     }
   }
 
@@ -1183,7 +1178,7 @@ export class AudioSystem {
         this._hiddenSuspend = true;
         try { const p = ac.suspend(); if (p && typeof p.catch === 'function') p.catch(noop); } catch (_) { /* ignore */ }
       }
-      this._clearQueue();
+      this._clearQueue(true);
       return;
     }
     if (!this._hiddenSuspend) return;
@@ -1371,7 +1366,8 @@ export class AudioSystem {
     if (d && d.dropped) d.dropped.audio = (d.dropped.audio | 0) + 1;
   }
 
-  _clearQueue() {
+  /** Forgets the queued cues; the waiting ones too, unless `keep` (a hidden tab, a phone call: they go on with the game). */
+  _clearQueue(keep) {
     const q = this._queue;
     if (q) {
       for (let i = 0; i < this._qCount; i++) {
@@ -1382,15 +1378,7 @@ export class AudioSystem {
     }
     this._qHead = 0;
     this._qCount = 0;
-    const d = this._deferred;
-    if (d) {
-      for (let i = 0; i < this._deferCount; i++) {
-        const e = d[i];
-        if (e.st !== null && e.st.pendingEntry === e) e.st.pendingEntry = null;
-        e.st = null;
-      }
-    }
-    this._deferCount = 0;
+    this._holdDeferred(!keep);
   }
 
   // -------------------------------------------------------------------------------------------
@@ -1399,46 +1387,48 @@ export class AudioSystem {
 
   /** Starts the queued cues on AudioContext.currentTime, polls the power-up countdown (J14) and
    *  releases finished voices. Allocation-free apart from the WebAudio nodes a starting cue needs.
-   *  @param {number} unscaledDt frame dt (unused: every timing runs on the audio clock) */
+   *  @param {number} unscaledDt frame dt (unused: timings run on the audio clock, a waiting cue's on the theatre clock) */
   update(unscaledDt) {
     const ac = this._ac;
     if (ac === null || unscaledDt < 0) return;
     if (ac.state !== 'running') {
-      if (this._qCount > 0) this._clearQueue();
+      if (this._qCount > 0) this._clearQueue(true);
       return;
     }
     // a context the autoplay policy let run at construction (boot) without a statechange reaching us yet
     if (!this._unlockedEmitted && !this._hiddenSuspend) this._checkRunning();
     const now = ac.currentTime;
     const t0 = now + START_LATENCY_S;
+    const th = this._ctx.time.theatre;
     let started = 0;
-    const q = this._queue;
+    const q = this._queue, d = this._deferred;
     while (this._qCount > 0 && started < STARTS_PER_UPDATE) {
-      const e = q[this._qHead];
-      this._qHead = (this._qHead + 1) % QUEUE_CAPACITY;
+      const h = this._qHead, e = q[h];
+      this._qHead = (h + 1) % QUEUE_CAPACITY;
       this._qCount--;
       const st = e.st;
       e.st = null;
       if (st === null) continue;
       const delayS = e.delayMs / 1000;
-      // round 4: a cue that starts deferMinMs or more from now is built DEFER_LEAD_S before its start (the fanfare 0.9 s after
-      // the boss-death roar no longer shares the roar's frame); its start time stays exact on the audio clock
+      // round 4: a cue that starts deferMinMs or more from now is built DEFER_LEAD_S before its start (the fanfare after a boss's
+      // burst does not share the burst's frame). The two tables swap entries, so coalesced duplicates keep stacking on it until
+      // it is built
       if (delayS >= DEFER_MIN_S && this._deferCount < DEFER_CAPACITY) {
-        const d = this._deferred[this._deferCount++];
-        copyEntry(d, e);
-        d.st = st;
-        d.at = t0 + delayS;
-        if (st.pendingEntry === e) st.pendingEntry = d;   // coalesced duplicates keep stacking on it until it starts
+        q[h] = d[this._deferCount];
+        d[this._deferCount++] = e;
+        e.st = st;
+        e.at = th + e.delayMs;
+        e.voice = null;
         continue;
       }
       if (st.pendingEntry === e) st.pendingEntry = null;
       this._startCue(e, st, t0 + delayS);
       started++;
     }
-    if (this._deferCount > 0) this._startDeferred(now, t0);
+    const st = this._ctx.state, live = !!st && st.is('playing'), ms = this._nowMs();
+    if (this._deferCount > 0 && !(st && st.is('paused'))) this._startDeferred(now, t0, th);
     this._pollTicktock();
     this._sweepVoices(now);
-    const st = this._ctx.state, live = !!st && st.is('playing'), ms = this._nowMs();
     for (let i = 0; i < LOOP_MAX; i++) {
       const L = this._loops[i];
       if (L.id === '') continue;
@@ -1478,28 +1468,36 @@ export class AudioSystem {
     return false;
   }
 
-  /** Builds the deferred cues whose start time is within DEFER_LEAD_S; a late frame starts them at t0 at the latest. */
-  _startDeferred(now, t0) {
-    const d = this._deferred;
-    let i = 0;
-    while (i < this._deferCount) {
-      const e = d[i];
-      if (e.at - now > DEFER_LEAD_S) { i++; continue; }
-      const st = e.st;
-      // swap-remove: the last entry moves into slot i (its fields are copied, so the pending pointer follows it)
-      const last = --this._deferCount;
-      if (st !== null) {
-        if (st.pendingEntry === e) st.pendingEntry = null;
-        this._startCue(e, st, e.at > t0 ? e.at : t0);
+  /** Builds the waiting cues whose moment is within DEFER_LEAD_S of the theatre clock's `th` ms; a late frame starts them at t0 at
+   *  the latest, one that passed while the context was not running is dropped. Each stays in the table until it is heard. */
+  _startDeferred(now, t0, th) {
+    for (let i = this._deferCount - 1; i >= 0; i--) {
+      const e = this._deferred[i], left = (e.at - th) / 1000;
+      if (left > DEFER_LEAD_S) continue;
+      if (e.voice === null && left > -DEFER_LEAD_S) {
+        if (e.st.pendingEntry === e) e.st.pendingEntry = null;
+        e.voice = this._startCue(e, e.st, t0 + Math.max(0, left));
       }
-      e.st = null;
-      if (i !== last) {
-        const m = d[last];
-        copyEntry(e, m);
-        if (m.st !== null && m.st.pendingEntry === m) m.st.pendingEntry = e;
-        m.st = null;
-      }
+      if (e.voice === null || e.voice.startTime <= now) this._dropDeferred(i);
     }
+  }
+
+  /** The game is paused: a waiting cue already built but not heard yet is taken back and waits on; with `drop` all are forgotten. */
+  _holdDeferred(drop) {
+    for (let i = this._deferCount - 1; i >= 0; i--) {
+      const e = this._deferred[i], v = e.voice, heard = v !== null && v.startTime <= this._ac.currentTime;
+      if (v !== null && !heard) this._releaseVoice(v);
+      e.voice = null;
+      if (drop || heard) this._dropDeferred(i);
+    }
+  }
+
+  /** Takes entry i out of the waiting table (the last one moves into its place). */
+  _dropDeferred(i) {
+    const d = this._deferred, e = d[i];
+    if (e.st.pendingEntry === e) e.st.pendingEntry = null;
+    d[i] = d[--this._deferCount];
+    d[this._deferCount] = e;
   }
 
   /** J14: `ticktock` every AUDIO_CUES.ticktock.repeatMs during the last JUICE.powerup.pillBlinkLast s of
@@ -1912,26 +1910,27 @@ export class AudioSystem {
   }
 
   /** setMusic with an optional loop restart (level:start / boss:fight / the title: bar 0 right away, the old
-   *  mode's notes fade out over MUSIC.modeSwitch.crossfadeMs). Any explicit request cancels the boss-death stop. */
+   *  mode's notes fade out over MUSIC.modeSwitch.crossfadeMs). Any explicit request cancels what a boss's death has planned. */
   _requestMusic(mode, restart) {
     if (MUSIC.modes[mode] === undefined) {
       warnOnce('audio.music.' + mode, 'unknown music mode ' + mode);
       return;
     }
     this._pendingStopT = 0;
+    this._pendingRunT = 0;
     if (mode !== 'none') this._releaseStuckDuck();
     this._wantMode = mode;
     if (restart && mode !== 'none') this._restartReq = true;
     this._schedulerTick();
   }
 
-  /** Releases the held boss-death duck (the music is starting again). */
-  _releaseStuckDuck() {
+  /** Releases the held boss-death duck (the music is starting again): at once, or from context time t on with time constant tc. */
+  _releaseStuckDuck(t = 0, tc = PARAM_SMOOTH_S) {
     if (!this._duckStuck) return;
     this._duckStuck = false;
     const ac = this._ac;
     if (!ac || !this._duckTr) return;
-    try { glideParam(this._duckTr.gain, 1, ac.currentTime, PARAM_SMOOTH_S); } catch (_) { /* ignore */ }
+    try { glideParam(this._duckTr.gain, 1, t || ac.currentTime, tc); } catch (_) { /* ignore */ }
   }
 
   /** Timed dip of a gain node: down to `db` (DUCK_ATTACK_S), back to 1 after `seconds` (DUCK_RELEASE_S). */
@@ -1961,9 +1960,11 @@ export class AudioSystem {
   }
 
   /** Boss death (J16, AUD-13): the music dips MUSIC.duck.bossDead[0] dB under the roar + fanfare and is NOT
-   *  released; after MUSIC.duck.bossDead[1] s the loop fades to 'none' (the scheduler checks _pendingStopT). */
+   *  released; after MUSIC.duck.bossDead[1] s the loop fades to 'none' (the scheduler checks _pendingStopT). In Endless the run goes
+   *  on: there it plays on, dipped, until the run's own loop takes over (_pendingRunT). */
   _duckBossDeath() {
-    const d = MUSIC.duck.bossDead;
+    const d = MUSIC.duck.bossDead, level = this._ctx.level, endless = !!level && level.endless;
+    if (endless) this._pendingRunT = this._ctx.time.theatre + MUSIC.duck.endless[0] * 1000;
     const ac = this._ac;
     if (!ac || !this._duckTr || ac.state !== 'running') return;
     try {
@@ -1972,29 +1973,28 @@ export class AudioSystem {
       holdParam(p, now);
       p.setTargetAtTime(dbToGain(d[0]), now, DUCK_ATTACK_S);
       this._duckStuck = true;
-      this._pendingStopT = now + d[1];
+      if (!endless) this._pendingStopT = now + d[1];
     } catch (_) { /* ignore */ }
   }
 
-  /** duck(db, 0): immediate and held (pause) until duck(0, 0); duck(db, seconds > 0): a transient dip
-   *  (gate pass, boss death) that recovers on its own after `seconds`. duck(0, 0) restores both. */
+  /** duck(db, 0): immediate and held (pause) until duck(0, 0); duck(db, seconds > 0): a transient dip (gate pass) that
+   *  recovers on its own after `seconds`, or with duck(0, 0). 1.8.0: neither touches the duck of a boss's death, which holds
+   *  until the music starts again: a pause right after it used to bring the loud boss loop back. */
   duck(db, seconds) {
     const d = num(db, 0);
     const s = num(seconds, 0);
     const ac = this._ac;
     if (s <= 0) {
       this._holdDb = d;
-      if (d === 0) { this._duckStuck = false; this._pendingStopT = 0; }   // duck(0, 0) restores everything
       if (!ac || !this._duckHold) return;
       try {
         const now = ac.currentTime;
         glideParam(this._duckHold.gain, dbToGain(d), now, PARAM_SMOOTH_S);
-        if (d === 0) glideParam(this._duckTr.gain, 1, now, PARAM_SMOOTH_S);
+        if (d === 0 && !this._duckStuck) glideParam(this._duckTr.gain, 1, now, PARAM_SMOOTH_S);
       } catch (_) { /* ignore */ }
       return;
     }
-    this._duckStuck = false;
-    this._dipGain(this._duckTr, d, s);
+    if (!this._duckStuck) this._dipGain(this._duckTr, d, s);
   }
 
   /** { sound, music } faders 0–100 (either may be omitted). sound → sfx + gun + reward buses, music → music bus. */
@@ -2085,6 +2085,12 @@ export class AudioSystem {
     if (this._pendingStopT > 0 && now >= this._pendingStopT) {
       this._pendingStopT = 0;
       this._wantMode = 'none';
+    }
+    // … in Endless the run's loop takes over on the next beat and comes up softly (MUSIC.duck.endless)
+    if (this._pendingRunT > 0 && this._ctx.time.theatre >= this._pendingRunT) {
+      this._pendingRunT = 0;
+      this._wantMode = 'level';
+      this._releaseStuckDuck(this._nextT + (LOOP_STEPS - this._step) % BEAT_STEPS * STEP_S / this._rate, MUSIC.duck.endless[1]);
     }
     const want = this._effectiveMode();
 
@@ -2689,10 +2695,12 @@ export class AudioSystem {
     });
 
     // ---- boss ----
-    on('boss:intro', () => {
+    on('boss:intro', (p) => {
+      if (num(p.roarAt, 0) < 0) return;        // 1.8.0: his act makes its sounds itself
       const o = resetOpts();
       o.pitch = BOSS_INTRO_ROAR_PITCH;
       o.volume = BOSS_ROAR_VOLUME;
+      o.delayMs = num(p.roarAt, 0) * 1000;     // 1.8.0: an act plays his entrance and he opens his mouth later
       this.play('roar', o);
     });
     on('boss:attack', (p) => {
@@ -2709,18 +2717,17 @@ export class AudioSystem {
       o.pitch = BOSS_STOMP_PITCH;
       this.play('thud', withPos(p.x, p.z));
     });
-    on('boss:phase', () => {                   // J15
-      this.play('crash', resetOpts());
+    on('boss:phase', (p) => {                  // J15; 1.8.0: with the tear or the roar that shows it
+      const o = resetOpts();
+      o.delayMs = num(p && p.beatAt, 0) * 1000;
+      this.play('crash', o);
     });
-    on('boss:dead', () => {                    // J16: roar at rate 0.4, then the fanfare (noTimeScale) over a dipped bed
+    on('boss:dead', () => {                    // J16: roar at rate 0.4 over a dipped bed; the fanfare comes with his burst (fx._celebrate)
       const o = resetOpts();
       o.pitch = BOSS_DEATH_ROAR_PITCH;
       o.stretch = BOSS_DEATH_ROAR_STRETCH;
       o.volume = BOSS_ROAR_VOLUME;
       this.play('roar', o);
-      const f = resetOpts();
-      f.delayMs = FANFARE_AFTER_ROAR_MS;
-      this.play('fanfare', f);
       this._duckBossDeath();                   // −10 dB held, then the loop fades out (MUSIC.duck.bossDead)
     });
 
@@ -2758,7 +2765,9 @@ export class AudioSystem {
       if (typeof p.mode === 'string') this._requestMusic(p.mode, p.restart === true);
     });
     on('state:change', (p) => {
-      if (MENU_STATES[p.to] === true) this._requestMusic('menu', this._wantMode !== 'menu');
+      const menu = MENU_STATES[p.to] === true;
+      if (menu || p.to === 'paused') this._holdDeferred(menu);
+      if (menu) this._requestMusic('menu', this._wantMode !== 'menu');
     });
 
     // ---- 1.4.0 hooks ----

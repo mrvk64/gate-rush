@@ -22,8 +22,8 @@
 //   gateFrame()  iFrame vec4 = (typeIdx 0..5, tintT 0..1, maxed 0..1, emissiveBoost 0..∞)
 //   glyph(bb)    iGlyph vec4 = (u0, v0, u1, v1) from TextureFactory.glyphUV, iPopTime float (uTime
 //                seconds of the last hit; ≤ 0 never), iColor vec3 (linear HDR, e.g. 2.5 white)
-//   particle(v)  p0 vec3, v0 vec3, birth, life, size (m), colorIdx, kind (0 spark, 1 blood, 2 muzzle,
-//                3 smoke, 4 gold, 5 shard, 6 confetti, 7 dust, 8 flame, 9 splash, 10 coinSparkle)
+//   particle(v)  p0 vec3, v0 vec3, birth, life, size (m), colorIdx, kind (0 spark, 1 goo, 2 muzzle, 3 smoke,
+//                4 gold, 5 shard, 6 confetti, 7 dust, 8 flame, 9 splash, 10 coinSparkle, 11 chip, 12 helmet, 13 lens)
 //   decal()      iDecal vec4 = (kind 0 ring / 1 arc / 2 lane / 3 splat / 4 xband, progress, size m, colorIdx);
 //                instance matrix = translation only (x, 0, z)
 //   hpBar()      iHp float 0..1; instance matrix = translation + scale (width, height) — billboarded.
@@ -41,15 +41,15 @@ import {
   ColorManagement, SRGBTransfer, MeshDepthMaterial, RGBADepthPacking, FrontSide, BackSide, DoubleSide,
   DirectionalLight, HemisphereLight, PointLight,
   SRGBColorSpace, NoColorSpace, ACESFilmicToneMapping, PCFSoftShadowMap, PCFShadowMap,
-  RepeatWrapping, ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter, HalfFloatType, UnsignedByteType,
+  RepeatWrapping, ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter, HalfFloatType, UnsignedByteType, ShaderChunk,
 } from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { OutputShader } from 'three/addons/shaders/OutputShader.js';
-import { clamp, lerp, lerpExp, ease, mulberry32, isIOS, warnOnce } from './util.js';
-import { WORLD, QUALITY_TIERS, RENDER, PALETTE, GATE_RULES, JUICE, STRINGS, WEAPONS, GEAR, DISTRICTS, NIGHT, NIGHT_DISTRICTS } from './data.js';
+import { clamp, lerp, lerpExp, smoothstep, ease, mulberry32, isIOS, warnOnce } from './util.js';
+import { WORLD, QUALITY_TIERS, RENDER, PALETTE, GATE_RULES, JUICE, STRINGS, WEAPONS, GEAR, DISTRICTS, NIGHT, NIGHT_DISTRICTS, BOSS_LOOK } from './data.js';
 import { detectTier, maxAutoTierFor, isSoftwareGpu } from './engine.js';
 import { MaterialLibrary } from './materials.js';
 import { Environment } from './environment.js';
@@ -67,6 +67,8 @@ const TIER_LOW = QUALITY_TIERS.order[0];                 // 'low' — the only t
 const BLOB_CAP = RENDER.blobShadow.capacity;             // 567 discs (ARCH §6.3 slot ranges)
 const SCROLL_RESET_M = WORLD.segmentLength;              // a frame never scrolls a whole road segment: larger jumps are resets
 const FOV_EPS = 1e-4;                                    // shape constant: skip updateProjectionMatrix for sub-epsilon FOV changes
+// 1.8.0: a shadow intensity of 1 + f fades the shadows out over the share f of the light's box at its far end (_updateSun); 1 as ever
+ShaderChunk.shadowmap_pars_fragment = ShaderChunk.shadowmap_pars_fragment.replace('shadow, shadowIntensity', 'shadow, smoothstep( 0.0, shadowIntensity - 0.9999, shadowCoord.y )');
 const PROBE_ATTRS = Object.freeze({ failIfMajorPerformanceCaveat: false });   // ARCH §9.4 probe attributes
 // r7 (perf-render:2): the first probe asks for a context WITHOUT a major performance caveat; Chrome refuses it for its
 // automatic SwiftShader fallback and for WARP (software rendering / a blocklisted driver), and the second probe then
@@ -175,7 +177,9 @@ const DS_HI_MIX = 30, DS_HI_LUMA = 31;
 const DS_SAT = 32, DS_VIG = 33, DS_VIG_A = 34, DS_VIG_B = 35;
 const DS_ROAD = 36;          // vec3 asphalt colour → the gate panel's uRoadBg
 const DS_EYES = 39;          // zombie eye / acid-sac emissive → models.setEyeGlow
-const DS_N = 40;
+const DS_HERO = 40;          // 1.8.0: vec3 key light on a boss's skin (colour × strength) → uniforms.uBossHero (bossrig.js)
+const DS_RIM = 43;           // vec3 rim light around it → uniforms.uBossRim
+const DS_N = 46;
 
 function finiteOr(v, f) { return Number.isFinite(v) ? v : f; }
 /** Uniform scalar write only when the value changes: a uniform's `value` slot holds numbers, colours and textures, so a
@@ -205,6 +209,9 @@ function packDistrict(d, out, c) {
   out[DS_SAT] = G.saturation; out[DS_VIG] = V.strength; out[DS_VIG_A] = V.a; out[DS_VIG_B] = V.b;
   packColor(out, DS_ROAD, d.road.asphalt, c);
   out[DS_EYES] = d.zombie.eyesEmissive;
+  const T = BOSS_LOOK.light[d.nightOf || d.id] || BOSS_LOOK.light.sunset, B = d.nightOf ? T.night : T.day;
+  packColor(out, DS_HERO, B[0], c); packColor(out, DS_RIM, B[2], c);
+  for (let i = 0; i < 3; i++) { out[DS_HERO + i] *= B[1]; out[DS_RIM + i] *= B[3]; }
   return out;
 }
 
@@ -1633,7 +1640,8 @@ export class RenderSystem {
     this.textures = null;
     this.materials = null;
     this.env = null;
-    this.uniforms = { uTime: { value: 0 } };                 // the ONE shared time uniform (ARCH §6.3)
+    this.uniforms = { uTime: { value: 0 },                   // the ONE shared time uniform (ARCH §6.3)
+      uBossHero: { value: new Color() }, uBossRim: { value: new Color() } };   // 1.8.0: the district's light on a sculpted boss
     this.size = { w: 0, h: 0, dpr: 0.5, portrait: true };     // dpr holds a fraction (render scale): seeded as a Double
     this.size.dpr = 1;
     this.dirty = true;
@@ -1655,6 +1663,7 @@ export class RenderSystem {
       if (Array.isArray(m)) { for (let i = 0; i < m.length; i++) this._stampMat(m[i]); } else this._stampMat(m);
     };
     this.blobShadows = null;                                  // Low-tier disc InstancedMesh (BLOB_CAP)
+    this._dim = 0.5; this._dim = 0;                           // shot(): the share of light it takes
     this._onTexRepaint = () => { this.dirty = true; };
     this.renderPass = null;
     this.bloomPass = null;
@@ -1708,6 +1717,7 @@ export class RenderSystem {
     this._fadeOn = false;
     this._fadeT0 = 0.5; this._fadeT0 = 0; this._fadeDur = 0.5; this._fadeDur = 0;
     this._bloomHold = -1;                                     // ctx.time.frame of the last finite setBloomStrength (fx's pulse wins that frame)
+    this._bloomShare = 0.5; this._bloomShare = 1; this._bloomTo = 0.5; this._bloomTo = 1;   // 1.8.0: how much of the district's bloom is used, and where that goes (shareBloom)
     this._eyeApplied = NaN;                                   // last value handed to models.setEyeGlow (models exists from boot step 6)
     this._roadBgU = null;                                     // materials.gatePanel().uniforms.uRoadBg (cached on first use)
     this._districtWarmCount = 0;                              // (mesh, geometry) pairs drawn by the last warmup (debug / tests)
@@ -1724,6 +1734,7 @@ export class RenderSystem {
     this._rig = 0.5; this._rig = 0; this._rigTarget = 0;
     this._rigTween = 0.5; this._rigTween = RENDER.rigs.hold.tween;
     this._rigDef = RENDER.rigs.hold; this._rigName = 'run';
+    this._rigBoss = 0.5; this._rigBoss = 0;              // 1.8.0: how far it has gone to its landscape.boss place
     this.warmables = [];
     this.lightsVersion = 0;
     // r8 night (P5): the night system (its meshes join the scene at the first prepare), the night tables' packs, the ready keys
@@ -1734,14 +1745,13 @@ export class RenderSystem {
     this._progPrep = null;
     this._ctxGen = 0;
     this.lastPrep = null;   // { key, compileMs, drawMs } (tools)
-    this._onLevelStart = () => { if (this._rigTarget !== 0 || this._rig !== 0) { this._rigName = 'run'; this._rigTarget = 0; this._rig = 0; } };
+    this._onLevelStart = () => { this._rigBoss = 0; if (this._rigTarget !== 0 || this._rig !== 0) { this._rigName = 'run'; this._rigTarget = 0; this._rig = 0; } };
     this._countDolly = 0.5; this._countDolly = 0;                                     // VIS-3 eased √V − √ref
     this._frameBack = 0.5; this._frameBack = 0; this._framePitch = 0.5; this._framePitch = 0;                // VIS-3 eased framing correction (m, rad)
     this._frameBackT = 0.5; this._frameBackT = 0; this._framePitchT = 0.5; this._framePitchT = 0;
     this._goOn = false; this._goStart = 0.5; this._goStart = 0;
-    this._dollyActive = false; this._dollyStart = 0.5; this._dollyStart = 0;
-    this._dollyOut = 0.5; this._dollyOut = 0; this._dollyHold = 0.5; this._dollyHold = 0; this._dollyBack = 0.5; this._dollyBack = 0;
-    this._dollyPos = new Vector3(); this._dollyLook = new Vector3();
+    this._shotPos = new Vector3(); this._shotLook = new Vector3();                   // 1.8.0 shot(): its pose,
+    this._shotW = 0.5; this._shotW = 0;                                              // its weight
     this._reducedMotion = false;
     this._hc = false;
     this._lastDist = 0.5; this._lastDist = 0;
@@ -1916,13 +1926,12 @@ export class RenderSystem {
     const udt = time ? time.unscaledDt : dt;
     const now = theatreNow(time);                          // theatre clock: the dolly / game-over tweens hold while paused
     this._updateCamera(dt, udt, now, false);
+    const most = udt * RENDER.bloom.shareRate;
+    this._bloomShare += clamp(this._bloomTo - this._bloomShare, -most, most);
     if (this._fadeOn) this._stepDistrictFade(now);
-    else if (this._bloomStrength !== this._cur[DS_BLOOM_S] && this._bloomHold !== (time ? time.frame : -2)) {
-      // a finite setBloomStrength holds for its frame only (docs/DISTRICTS.md §8.2): once nobody holds it (fx's boss-death
-      // pulse ends on RENDER.bloom.strength, the District 1 value), the district's base comes back
-      this._bloomStrength = this._cur[DS_BLOOM_S];
-      if (this.bloomPass) this.bloomPass.strength = this._bloomStrength;
-    }
+    // a finite setBloomStrength holds for its frame only (docs/DISTRICTS.md §8.2): once nobody holds it (fx's boss-death
+    // pulse ends on RENDER.bloom.strength, the District 1 value), the district's base comes back
+    else if (this._bloomHold !== (time ? time.frame : -2)) this._restBloom();
     if (this._eyeApplied !== this._cur[DS_EYES]) this._applyEyeGlow();   // models arrives at boot step 6 (after render)
     this._updateTitleLight();
     this._updateSun(world ? world.squadX : 0);
@@ -1992,8 +2001,16 @@ export class RenderSystem {
    *  lamp clearance reads it (round-5 art review). */
   get titleBlend() { return ease.inOutCubic(this._idleBlend); }
 
-  /** The district's bloom strength right now (mid-fade value during a cross-fade); setBloomStrength() restores it. */
+  /** The district's bloom strength right now (mid-fade value during a cross-fade); setBloomStrength() restores it (× shareBloom). */
   get bloomBase() { return this._cur[DS_BLOOM_S]; }
+
+  /** 1.8.0: use only the share k of the district's bloom, eased (boss.js: a boss keeps his colours). A pulse of fx's is not cut. */
+  shareBloom(k) { this._bloomTo = k; }
+
+  _restBloom() {
+    this._bloomStrength = this._cur[DS_BLOOM_S] * this._bloomShare;
+    if (this.bloomPass) this.bloomPass.strength = this._bloomStrength;
+  }
 
   /** One cross-fade frame: _cur = lerp(from, to, inOutCubic(k)), the light offset as a normalized lerp (direction nlerped,
    *  length lerped), then every consumer. Snaps exactly to the target at k = 1. Allocation-free. */
@@ -2040,12 +2057,11 @@ export class RenderSystem {
       fog.color.setRGB(c[DS_FOG], c[DS_FOG + 1], c[DS_FOG + 2]);
       if (r) r.setClearColor(fog.color, 1);
     }
-    const ex = c[DS_EXPOSURE] + this._nightExposure();       // r8 night: + NIGHT.lowExposure on the canvas tiers
+    const ex = this._exposure();
     if (r && r.toneMappingExposure !== ex) r.toneMappingExposure = ex;
     const frame = this.ctx.time ? this.ctx.time.frame : -2;
     if (snap || this._bloomHold !== frame) {
-      this._bloomStrength = c[DS_BLOOM_S];
-      if (this.bloomPass) this.bloomPass.strength = c[DS_BLOOM_S];
+      this._restBloom();
       if (snap) this._bloomHold = -1;
     }
     if (this.bloomPass && this.bloomPass.radius !== c[DS_BLOOM_R]) this.bloomPass.radius = c[DS_BLOOM_R];
@@ -2060,6 +2076,8 @@ export class RenderSystem {
     }
     const rb = this._roadBgUniform();
     if (rb) rb.value.setRGB(c[DS_ROAD], c[DS_ROAD + 1], c[DS_ROAD + 2]);
+    this.uniforms.uBossHero.value.setRGB(c[DS_HERO], c[DS_HERO + 1], c[DS_HERO + 2]);
+    this.uniforms.uBossRim.value.setRGB(c[DS_RIM], c[DS_RIM + 1], c[DS_RIM + 2]);
     this._applyEyeGlow();
     if (snap) this._updateSun(this.ctx.world ? this.ctx.world.squadX : 0);   // light placed before the next draw
     this.dirty = true;
@@ -2372,7 +2390,7 @@ export class RenderSystem {
     if (this.size.w > 0 && this.size.h > 0) this._applySize(this.size.w, this.size.h, false);
     this._committedKey = RenderSystem._programKey(p);
     this._committedParams = p;
-    if (this.night && this.night.on) r.toneMappingExposure = this._cur[DS_EXPOSURE] + this._nightExposure();   // r8: the composer may have changed
+    if (this.night && this.night.on) r.toneMappingExposure = this._exposure();   // r8: the composer may have changed
     this.dirty = true;
   }
 
@@ -2827,6 +2845,14 @@ export class RenderSystem {
       .catch((err) => { warnOnce('render.warmable', 'warmable warm-up failed: ' + (err && err.message ? err.message : String(err))); });
   }
 
+  /** 1.8.0: draws obj (hidden under the scene, its programs already in use) once out of sight in the next frame, so its buffers are
+   *  on the GPU before it is first shown (boss.js: a rig that was finished in play). Resolves when it is drawn. */
+  loadBuffers(obj) {
+    const list = [];
+    obj.traverse((o) => { if (o.isMesh && o.material) list.push(o); });
+    return this.renderer ? this._warmDrawChunked(list, 0, null, true) : Promise.resolve();
+  }
+
   removeWarmable(obj) {
     const i = this.warmables.indexOf(obj);
     if (i >= 0) this.warmables.splice(i, 1);
@@ -2914,12 +2940,12 @@ export class RenderSystem {
       N.enable(false);
       if (j >= 0) this.setDistrict(DISTRICTS[j], seconds);
     }
-    if (this.renderer) this.renderer.toneMappingExposure = this._cur[DS_EXPOSURE] + this._nightExposure();
+    if (this.renderer) this.renderer.toneMappingExposure = this._exposure();
     this.lightsVersion++;
   }
 
-  /** r8 night: the canvas tiers' exposure lift (no bloom there). */
-  _nightExposure() { return this.night && this.night.on && !(this.composer && this._composerOn) ? NIGHT.lowExposure : 0; }
+  /** The district's exposure; r8 night: + the canvas tiers' lift (no bloom there); 1.8.0: less what an entrance takes (shot). */
+  _exposure() { return (this._cur[DS_EXPOSURE] + (this.night && this.night.on && !(this.composer && this._composerOn) ? NIGHT.lowExposure : 0)) * (1 - this._dim); }
 
   // -------------------------------------------------------------------------------------------
   // Shader warm-up (VIS-2, chunked since round-2 QA VIS-17): compile and draw everything before it is first needed
@@ -3056,40 +3082,36 @@ export class RenderSystem {
 
   get rig() { return this._rigName; }
 
-  /** Boss intro dolly: out (ease) → hold → back (ease) on the theatre clock (real time that holds while paused, VIS-18);
-   *  no-op under reduced motion. */
-  dollyTo(pos, look, outSec, holdSec, backSec) {
-    if (this._reducedMotion || !pos || !look) return;
-    this._dollyPos.copy(pos);
-    this._dollyLook.copy(look);
-    this._dollyOut = Math.max(0, outSec || 0);
-    this._dollyHold = Math.max(0, holdSec || 0);
-    this._dollyBack = Math.max(0, backSec || 0);
-    this._dollyStart = theatreNow(this.ctx.time);
-    this._dollyActive = this._dollyOut + this._dollyHold + this._dollyBack > 0;
+  /** 1.8.0: a camera the caller moves itself (boss.js, a boss's entrance): this frame's pose and its weight over the follow preset; no-op
+   *  under reduced motion. dim = the share of its light the picture loses meanwhile (not the HUD). The caller ends it with weight 0. */
+  shot(pos, look, w, dim = 0) {
+    if (dim !== this._dim) { this._dim = dim; if (this.renderer) this.renderer.toneMappingExposure = this._exposure(); }
+    if (this._reducedMotion) w = 0;
+    this._shotW = w;
+    if (w > 0) { this._shotPos.copy(pos); this._shotLook.copy(look); }
   }
 
-  /** Ends any dolly immediately: the camera is back on the follow preset next frame (LevelRunner.start). */
-  cancelDolly() { this._dollyActive = false; }
+  /** 1.8.0: where the boss's HP bar ends, as a share of the picture's height (a notch, a small phone, large text move it); 0 while it is not shown. A layout read: once a shot. */
+  get barShare() {
+    const b = document.getElementById('bossbar');
+    return b && b.offsetHeight > 0 ? (b.offsetTop + b.offsetHeight) / this.size.h : 0;
+  }
 
-  /** True while the boss-intro dolly owns the camera (round-3 FTUE: fx fades the count label and ui hides the shield
-   *  pill meanwhile — the dolly drops the squad under the letterbox, which clipped the label into a stray digit). */
-  get dollying() { return this._dollyActive; }
+  /** Ends the shot at once: the camera is back on the follow preset next frame (LevelRunner.start). */
+  cancelDolly() { this.shot(null, null, 0); }
+
+  /** True while the boss's entrance owns the camera (round-3 FTUE: fx fades the count label and ui hides the shield
+   *  pill meanwhile — the squad is under the letterbox then, which clipped the label into a stray digit). */
+  get dollying() { return this._shotW > 0; }
 
   /** Bloom strength for the composer's bloom pass (fx drives the boss-death pulse through this each frame). Round 5
    *  (docs/DISTRICTS.md §6.1): a non-finite v restores bloomBase (the district's strength, mid-fade value included); a
    *  finite v holds for this frame (ctx.time.frame stamp), so a running district fade does not overwrite fx's pulse. */
   setBloomStrength(v) {
-    let s;
-    if (Number.isFinite(v)) {
-      s = Math.max(0, v);
-      this._bloomHold = this.ctx.time ? this.ctx.time.frame : -1;
-    } else {
-      s = this._cur[DS_BLOOM_S];
-      this._bloomHold = -1;
-    }
-    this._bloomStrength = s;
-    if (this.bloomPass) this.bloomPass.strength = s;
+    if (!Number.isFinite(v)) { this._bloomHold = -1; this._restBloom(); return; }
+    this._bloomHold = this.ctx.time ? this.ctx.time.frame : -1;
+    this._bloomStrength = Math.max(0, v);
+    if (this.bloomPass) this.bloomPass.strength = this._bloomStrength;
   }
 
   /** Game-over grade (GradeOutputPass uDesat); a no-op on Low (no grade pass) — the value is kept so a
@@ -3234,6 +3256,12 @@ export class RenderSystem {
       px = lerp(px, lerp(RP.pos[0], RL.pos[0], pt) + fp, rt); py = lerp(py, lerp(RP.pos[1], RL.pos[1], pt), rt); pz = lerp(pz, lerp(RP.pos[2], RL.pos[2], pt), rt);
       lx = lerp(lx, lerp(RP.look[0], RL.look[0], pt) + fl, rt); ly = lerp(ly, lerp(rly, RL.look[1], pt), rt); lz = lerp(lz, lerp(RP.look[2], RL.look[2], pt), rt);
       fov = lerp(fov, lerp(this._fovP, verticalFov(RL.hFovDeg, cam.aspect, RL.fovClamp), pt), rt);
+      const RB = RL.boss;                                      // 1.8.0: stays there when he dies
+      if (RB) {
+        if (world && world.bossActive) this._rigBoss = approach(this._rigBoss, 1, snap ? 1 : udt / RB.tween);
+        const w = smoothstep(0, 1, this._rigBoss) * pt * rt;
+        py += RB.up * w; pz += RB.back * w; ly += RB.look * w;
+      }
     }
 
     // title idle rig (VIS-3 (3)): blend to WORLD.camera.title so the marching squad sits between logo and PLAY; the
@@ -3271,17 +3299,9 @@ export class RenderSystem {
       lz = -ox * sn + oz * cs;
     }
 
-    // boss intro dolly (real time): out → hold → back
-    if (this._dollyActive) {
-      const t = (now - this._dollyStart) / 1000;
-      const out = this._dollyOut, hold = this._dollyHold, back = this._dollyBack;
-      let w;
-      if (t < out) w = ease.inOutCubic(out > 0 ? t / out : 1);
-      else if (t < out + hold) w = 1;
-      else if (t < out + hold + back) w = 1 - ease.inOutCubic(back > 0 ? (t - out - hold) / back : 1);
-      else { w = 0; this._dollyActive = false; }
-      if (t < 0) w = 0;
-      const dp = this._dollyPos, dl = this._dollyLook;
+    // boss intro: the entrance's own camera
+    if (this._shotW > 0) {
+      const w = this._shotW, dp = this._shotPos, dl = this._shotLook;
       px = lerp(px, dp.x, w); py = lerp(py, dp.y, w); pz = lerp(pz, dp.z, w);
       lx = lerp(lx, dl.x, w); ly = lerp(ly, dl.y, w); lz = lerp(lz, dl.z, w);
     }
@@ -3396,6 +3416,8 @@ export class RenderSystem {
       ay += du * this._lxY + dv * this._lyY;
       az += du * this._lxZ + dv * this._lyZ;
     }
+    sun.shadow.intensity = 1 + (this._rigDef.landscape.fade || 0) * this._rig * this._presetBlend;
+    if (this._shotW > 0.5) az += RENDER.shotShadowZ;          // 1.8.0: an entrance's camera sees nothing of the squad: the shadow box goes to the boss
     sun.target.position.set(ax, ay, az);
     sun.position.set(ax + this._sunOffX, ay + this._sunOffY, az + this._sunOffZ);
     sun.updateMatrix();
@@ -3513,7 +3535,7 @@ export class RenderSystem {
     } else if (p.key === 'reducedMotion') {
       const v = p.value === 'true' ? true : (p.value === 'false' ? false : p.value);
       this._reducedMotion = resolveReducedMotion(v);
-      if (this._reducedMotion) this._dollyActive = false;
+      if (this._reducedMotion) this.cancelDolly();
       this.dirty = true;
     }
   }
@@ -3559,8 +3581,7 @@ export class RenderSystem {
   glyphUV(ch, out) { if (this.textures) this.textures.glyphUV(ch, out); }
   iconUV(id, out) { if (this.textures) this.textures.iconUV(id, out); }
   iconDataURL(id, px) { return this.textures ? this.textures.iconDataURL(id, px) : ''; }
-  /** Current bloom strength / reduced-motion flag (read-only views). */
-  get bloomStrength() { return this._bloomStrength; }
+  /** The reduced-motion flag (read-only view). */
   get reducedMotion() { return this._reducedMotion; }
 
   // -------------------------------------------------------------------------------------------
@@ -3576,7 +3597,7 @@ export class RenderSystem {
     if (!r) return;
     r.outputColorSpace = SRGBColorSpace;
     r.toneMapping = ACESFilmicToneMapping;
-    r.toneMappingExposure = this._cur[DS_EXPOSURE] + this._nightExposure();   // round 5: the current district state, not RENDER
+    r.toneMappingExposure = this._exposure();   // round 5: the current district state, not RENDER
     r.info.autoReset = false;
     r.shadowMap.enabled = true;
     if (this._shadowType >= 0) r.shadowMap.type = this._shadowType;

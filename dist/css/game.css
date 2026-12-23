@@ -1,4 +1,4 @@
-/* Gate Rush 1.7.2 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.8.0 (c) 2026 mrvk64. All rights reserved. */
 :root {
 --ui: 1;
 --text-scale: 1;
@@ -1106,6 +1106,9 @@ padding: calc(10 * var(--u)) calc(44 * var(--u)) calc(14 * var(--u));
 isolation: isolate;
 z-index: 3;
 }
+#namecard.low { top: auto; bottom: calc(var(--letterbox) + 6 * var(--u)); padding-top: calc(7 * var(--u)); padding-bottom: calc(10 * var(--u)); }
+#hud:has(> #hint:not([hidden])) #namecard.low { bottom: calc(var(--letterbox) + 76 * var(--u)); }
+@media (min-aspect-ratio: 1/1) { #namecard.low { left: var(--safe-left); right: auto; max-width: 40%; bottom: calc(var(--letterbox) + 24 * var(--u)); } }
 #namecard::before {
 content: "";
 position: absolute;
@@ -2261,16 +2264,8 @@ letter-spacing: 0.04em;
 }
 .ci-key.ci-long { font-size: max(9px, calc(10px * var(--ui))); letter-spacing: 0; padding: 0 2px; }
 .ci-zombie {
---ci-skin: #7FA36B;
---ci-eyes: #FFE14D;
-border-radius: 46% 46% 40% 40%;
-background:
-    radial-gradient(circle at 34% 46%, var(--ci-eyes) 0 9%, rgba(0, 0, 0, 0) 11%),
-    radial-gradient(circle at 66% 46%, var(--ci-eyes) 0 9%, rgba(0, 0, 0, 0) 11%),
-    linear-gradient(180deg, rgba(0, 0, 0, 0) 64%, rgba(30, 10, 16, 0.75) 64% 70%, rgba(0, 0, 0, 0) 70%),
-    radial-gradient(circle at 50% 38%, rgba(255, 255, 255, 0.2), rgba(0, 0, 0, 0) 60%),
-    var(--ci-skin);
-box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.25), 0 0 0 2px rgba(11, 15, 26, 0.85);
+background-color: #43506A;
+box-shadow: inset 0 0 calc(9 * var(--u)) rgba(8, 12, 22, 0.6), 0 0 0 2px rgba(11, 15, 26, 0.85);
 }
 .ci-boss {
 border-radius: 50%;
@@ -2299,6 +2294,20 @@ top: 64%;
 height: 17%;
 border-radius: 0 0 2px 2px;
 background: repeating-linear-gradient(90deg, #FFFFFF 0 2px, #6B0F1C 2px 3px);
+}
+.ci-face {
+isolation: isolate;
+border-radius: calc(12 * var(--u));
+background: radial-gradient(70% 73% at 50% 41%, #E84A54, #601024);
+box-shadow: 0 0 0 2px rgba(11, 15, 26, 0.85);
+}
+.ci-face > i {
+position: absolute;
+inset: 0;
+z-index: 1;
+border-radius: inherit;
+background: center / cover;
+box-shadow: inset 0 0 calc(9 * var(--u)) rgba(8, 12, 22, 0.6);
 }
 .ci-crate {
 border-radius: calc(6 * var(--u));
@@ -3377,6 +3386,17 @@ text-wrap: pretty;
 }
 @media (orientation: portrait) {
 #hud.action-on #hint { left: 0; right: 0; bottom: 21%; max-width: calc(var(--hint-maxw) - var(--safe-left) - var(--safe-right)); }
+}
+@media (min-aspect-ratio: 6/5) and (min-width: 850px) and (min-height: 501px) {
+#progress.segments, #progress.segments ~ #hud-counter, #progress.segments ~ #powerups { transition: translate 0.4s 3s; }
+#hud.boss-on #progress.segments, #hud.boss-on #progress.segments ~ #hud-counter, #hud.boss-on #progress.segments ~ #powerups {
+translate: calc(var(--safe-left) + var(--icon-btn) + 12px - 50vw + 50%);
+transition-delay: 0s;
+}
+#hud.boss-on #progress.segments ~ #hud-counter { top: calc(var(--safe-top) + var(--icon-btn) + 8px + max(12px, calc(14 * var(--u))) + 8 * var(--u)); }
+#hud.boss-on #progress.segments ~ #powerups { top: calc(var(--safe-top) + var(--icon-btn) + 32 * var(--u) + var(--counter-h)); }
+#progress.segments ~ #bossbar { top: calc(var(--safe-top) + var(--fs-h3) + 12 * var(--u)); }
+#hud.results #progress.segments { opacity: 0; }
 }
 .tt-chevrons::before, .tt-chevrons::after {
 content: "";

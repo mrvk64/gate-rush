@@ -4,10 +4,15 @@
 // and reads one JSON object { <file>: <shipped text> } from stdout. The parser is the acorn inside Node (hence the flag), so there
 // is nothing to install. Any problem: a message on stderr, exit code 1, no output. The same input always gives the same bytes.
 //
-//   .js   Only the gaps BETWEEN tokens are rewritten (blanks and comments: to their newlines, else to one space); strings,
-//         templates and regular expressions are copied as they are. Every newline stays, so a line number in an error report names
-//         the source line. Proof, for every file, on every run: the syntax trees of source and result are the same node by node,
-//         line numbers included, literals by their source text.
+//   .js   Only the gaps BETWEEN tokens are rewritten (blanks and comments: to their newlines, else to nothing, or to one space where
+//         the two tokens would run together: 1.8.0, 4 % less to download); strings, templates and regular expressions are copied as
+//         they are. Every newline stays, so a line number in an error report names the source line. Proof, for every file, on every
+//         run: the syntax trees of source and result are the same node by node, line numbers included, literals by their source text.
+//         A template with /* glsl */ right in front of it is shader source (1.8.0, 1 % less to download): its comments go as well,
+//         and the blanks at both ends of its lines. The inside of a line stays as written, because code may look for a piece of it
+//         (night.js, the eye line). Proof: the same tokens on the same lines, with a blank wherever one was, a # line as a whole.
+//         The mark on anything else stops the build: in the text of a page the // of an address would go as a comment.
+//         A template without the mark is copied like a string, and the trees say so.
 //   .css  Comments go. A run of blanks becomes one newline or one space; inside a declaration it stays as written, so Chrome reports
 //         the same cssText for every rule (it hands a value with var() back as written). Strings and url() are copied as they are. A
 //         comment that no blank touches becomes the empty comment: a space would turn .a/* */.b into a descendant selector.
@@ -49,17 +54,71 @@ function firstDiff(a, b, at) {
   return moved('end') ? `${at} (ends on another line in the result)` : null;
 }
 
+/** Would the token ending in character p and the one starting with q read as something else without a blank between them? */
+const WORD = /[\w$\\#\u0080-\uffff]/;
+const PAIRS = new Set(['++', '--', '//', '/*', '<!', '->']);
+const runTogether = (p, q, afterRegExp) => WORD.test(q) && (afterRegExp || WORD.test(p)) || PAIRS.has(p + q) || q === '.' && /\d/.test(p);
+
+const SHADER = '/* glsl */';
+
+/** All template literals of a syntax tree (the same order for the same program). */
+function templates(node, found = []) {
+  if (node === null || typeof node !== 'object' || node instanceof RegExp) return found;
+  if (node.type === 'TemplateLiteral') found.push(node);
+  for (const k of Object.keys(node)) if (k !== 'loc') templates(node[k], found);
+  return found;
+}
+
+/** The text of a template as written, \0 for each ${…}. */
+const textOf = (template) => template.quasis.map((q) => q.value.raw).join('\0');
+
+/** What no shader source holds: an address, or a tag of a page (the <name> of an #include is none). */
+const NOT_SHADER = /:\/\/|(?<!#\s*include\s*)<(?:!--|\/?[a-z][\w-]*(?:\s+[a-z][\w:-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*\s*\/?>)/i;
+
+/** The shipped texts of a shader template, one per piece between its ${…}. */
+function stripShader(template) {
+  const src = textOf(template), line = template.loc.start.line, where = `the shader source at line ${line}`, odd = NOT_SHADER.exec(src);
+  const wrongMark = (what) => new Error(`the template at line ${line} is marked ${SHADER} but holds ${what}: take the mark away`);
+  if (odd) throw wrongMark(odd[0].replace(/\0/g, '${…}'));
+  if (src.includes('\\')) throw new Error(`${where} holds an escape, whose meaning a stripped copy may not keep`);
+  const out = src.replace(/\/\*[^]*?\*\/|\/\/.*/g, (c, at) => {
+    if (c.includes('\0')) throw new Error(`${where} has a \${…} inside a comment`);
+    if (c[1] === '/' && at + c.length === src.length) throw new Error(`${where} ends in a comment, which would hide what the code puts behind it`);
+    return '\n'.repeat(lines(c)) || ' ';
+  });
+  if (!/[;{}]|^\s*#/m.test(out)) throw wrongMark('no statement');
+  return out.replace(/[ \t]*\n[ \t]*/g, '\n').split('\0');
+}
+
+/** Shader source as its tokens: line, gap in front or not, text. A # line is one token (its blanks have a meaning), less a comment in it; the last # is the end. */
+function shaderTokens(template) {
+  const out = [];
+  let line = 1, gap = '';
+  for (const [t, blank] of (textOf(template) + '#').matchAll(/(\s+|\/\*[^]*?\*\/|\/\/.*)|#.*|\w+|[^]/g)) {
+    if (!blank) out.push(`${line}${gap} ${t[0] === '#' ? t.replace(/\/\*.*?\*\/|\/\/.*/g, ' ').trimEnd() : t}`);
+    gap = blank ? ' gap' : '';
+    line += lines(t);
+  }
+  return out;
+}
+
 function stripJs(src, sourceType, notice) {
-  const tokens = [];
-  const tree = parse(src, sourceType, tokens);
-  let out = '', at = 0;
+  const tokens = [], shader = new Map();   // shader: where a piece of shader source starts → its shipped text
+  const tree = parse(src, sourceType, tokens), marked = templates(tree).map((t) => src.startsWith(SHADER, t.start - SHADER.length));
+  templates(tree).forEach((t, i) => { if (marked[i]) stripShader(t).forEach((text, k) => shader.set(t.quasis[k].start, text)); });
+  let out = '', at = 0, regexp = false;
   for (const t of tokens) {          // the last one is the end of the file
-    if (t.start > at) { const n = lines(src.slice(at, t.start)); out += n ? '\n'.repeat(n) : ' '; }
-    out += src.slice(t.start, t.end);
-    at = t.end;
+    if (t.start > at) {
+      const n = lines(src.slice(at, t.start));
+      out += n ? '\n'.repeat(n) : runTogether(src[at - 1] || '', src[t.start] || '', regexp) ? ' ' : '';
+    }
+    out += t.type.label === 'template' && shader.has(t.start) ? shader.get(t.start) : src.slice(t.start, t.end);
+    at = t.end; regexp = t.type.label === 'regexp';
   }
   out = notice + (out[0] === '\n' ? '' : ' ') + out;
-  const d = firstDiff(tree, parse(out, sourceType), 'the program');
+  const copy = parse(out, sourceType);
+  for (const program of [tree, copy]) templates(program).forEach((t, i) => { if (marked[i]) t.quasis = shaderTokens(t); });
+  const d = firstDiff(tree, copy, 'the program');
   if (d) throw new Error(`the stripped copy is not the same program: ${d}`);
   return out;
 }
@@ -106,4 +165,4 @@ function main() {
 }
 
 if (require.main === module) main();
-else module.exports = { parse, firstDiff, stripJs, stripCss };   // for tests
+else module.exports = { parse, firstDiff, templates, shaderTokens, stripJs, stripCss };   // for tests

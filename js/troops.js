@@ -26,7 +26,7 @@
 // a module-level state object.
 import { Vector3, MathUtils } from 'three';
 import { clamp, lerpExp, scratch } from './util.js';
-import { TROOPS, FIRE, SQUAD, ZOMBIES, BOSSES, RENDER, PALETTE, WORLD } from './data.js';
+import { TROOPS, FIRE, SQUAD, ZOMBIES, BOSSES, RENDER } from './data.js';
 
 // ---------------------------------------------------------------------------------------------
 // Troop indices and ids

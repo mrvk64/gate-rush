@@ -1781,12 +1781,12 @@ export class Engine {
       const zombies = ctx.zombies; if (zombies) zombies.render(alpha);
       const crowd = ctx.crowd; if (crowd) crowd.render(alpha);
       const boss = ctx.boss; if (boss) boss.render(alpha);
+      const escort = ctx.escort; if (escort) escort.render(alpha);   // before gates: their numbers yield to the label where it puts it
       const gates = ctx.gates; if (gates) gates.render(alpha);
       const pickups = ctx.pickups; if (pickups) pickups.render(alpha);
       const weapons = ctx.weapons; if (weapons) weapons.render(alpha);
       const troops = ctx.troops; if (troops) troops.render(alpha);
       const hold = ctx.hold; if (hold) hold.render(alpha);
-      const escort = ctx.escort; if (escort) escort.render(alpha);   // 1.5.0 (P3)
       const chase = ctx.chase; if (chase) chase.render(alpha);   // 1.5.0
       // E — camera, environment scroll, lights, uTime
       const render = ctx.render;
@@ -2653,6 +2653,9 @@ export class Engine {
    * follow it; ui may read it (guarded).
    */
   get sustainedFrameMs() { return this._ivEma; }
+
+  /** 1.8.0: ms of script this frame has cost so far (boss.js sculpts only in frames that are not long already). */
+  get frameMs() { return nowMs() - this._beginMs; }
 
   /**
    * Metres per CSS pixel: SQUAD.steer.k / (SQUAD.steer.kFraction · W_eff) · sensitivity, with W_eff = viewport width
