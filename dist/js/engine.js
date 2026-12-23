@@ -1,4 +1,4 @@
-/* Gate Rush 1.7.1 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.7.2 (c) 2026 mrvk64. All rights reserved. */
 
 
 
@@ -37,6 +37,7 @@ const STEER = SQUAD.steer;
 const KB_LEAD = STEER.maxSpeed / STEER.smoothRate;
 const SCALER = QUALITY_TIERS.scaler;
 const RS = QUALITY_TIERS.renderScale;
+const FILL = QUALITY_TIERS.squadFill;
 const TIER_ORDER = QUALITY_TIERS.order;
 const PAUSE_FRAME_MS = 1000 / QUALITY_TIERS.pauseFps;
 
@@ -541,6 +542,14 @@ this._rsChangedAt = -Infinity;
 this._rsFastSince = -1;
 this._rsDrops = new Uint8Array(RS.ladder.length);
 
+this._fillRung = 0;
+this._fillChangedAt = -Infinity;
+this._fillFastSince = -1;
+this._fillSlowSince = -1;
+this._fillDrops = new Uint8Array(FILL.ladder.length);
+this._fillBefore = 0.5; this._fillBefore = 0;
+this._fillOff = false;
+
 
 
 this.lastInputMs = -Infinity;
@@ -718,7 +727,7 @@ if (!ctx.quality) {
 const tier = detectTier(null, null, cfgQuality);
 
 ctx.quality = { tier, initialTier: tier, maxAutoTier: maxAutoTierFor(null, tier), auto: cfgQuality == null, params: QUALITY_TIERS[tier], dpr: 0.5, frozenUntil: 0,
-renderScale: 0.5, software: false };
+renderScale: 0.5, software: false, squadFill: FILL.ladder[0] };
 ctx.quality.dpr = 1;
 ctx.quality.renderScale = 1;
 warnOnce('engine.qualityStub', 'ctx.quality was missing at Engine.init(); created a fallback (render stubbed?)');
@@ -742,6 +751,7 @@ q.auto = false;
 
 
 if (!q.auto) q.renderScale = 1;
+this._applyFill();
 }
 
 
@@ -1989,6 +1999,8 @@ this._sumInt = 0;
 this._sumJs = 0;
 this._slowSince = -1;
 this._fastSince = -1;
+this._fillFastSince = -1;
+this._fillSlowSince = -1;
 }
 
 
@@ -2139,6 +2151,7 @@ this._fastSince = -1;
 
 if (idx === 0 && q.software && this._sampleRenderScale(now, meanInt, rf)) return;
 if (q.renderScale < 1) return;
+if (idx === 0 && !q.software) this._sampleSquadFill(now, meanInt, rf);
 
 const slow = this._slowSince >= 0 && now - this._slowSince >= SCALER.dropAfter * 1000 && idx > 0 && this.scalerGuard.dropOk;
 
@@ -2147,6 +2160,7 @@ if (now - this._lastChangeAt < hyst * 1000) return;
 if (slow) {
 if (this._autoDrops[idx] < 255) this._autoDrops[idx]++;
 this._applyTier(TIER_ORDER[idx - 1], 'auto');
+this._fillBefore = meanInt; this._fillChangedAt = now;
 } else if (this._fastSince >= 0 && idx < TIER_ORDER.length - 1
 && now - this._fastSince >= SCALER.raiseAfter * 1000 * Math.pow(SCALER.raiseBackoff, this._autoDrops[idx + 1])) {
 this._applyTier(TIER_ORDER[idx + 1], 'auto');
@@ -2218,11 +2232,56 @@ _scalePayload.meanInt = meanInt > 0 ? meanInt : 0;
 if (ctx.events) ctx.events.emit('quality:scale', _scalePayload);
 }
 
+
+
+
+
+
+
+
+
+_sampleSquadFill(now, meanInt, rf) {
+const k = this._fillRung, before = this._fillBefore, since = now - this._fillChangedAt, squad = this._ctx.squad;
+if (meanInt > SCALER.raiseFactor * rf) this._fillFastSince = -1;
+else if (this._fillFastSince < 0) this._fillFastSince = now;
+if (this._slowSince < 0 || !squad || squad.drawn < FILL.ladder[k]) this._fillSlowSince = -1;
+else if (this._fillSlowSince < 0) this._fillSlowSince = now;
+if (since < (before > 0 ? FILL.judgeAfter : FILL.hysteresis) * 1000) return;
+let to = k;
+if (before > 0) {
+this._fillBefore = 0;
+if (meanInt <= (1 - FILL.minGain) * before) return;
+to = 0;
+this._fillOff = true;
+this._diag('squad fill off until the tier changes (auto, mean ' + before.toFixed(1) + ' → ' + meanInt.toFixed(1) + ' ms)');
+} else if (!this._fillOff && k < FILL.ladder.length - 1 && this._fillSlowSince >= 0
+&& now - this._fillSlowSince >= FILL.dropAfter * 1000 && this.scalerGuard.dropOk) {
+to = k + 1;
+this._fillBefore = meanInt;
+if (this._fillDrops[k] < 255) this._fillDrops[k]++;
+} else if (k > 0 && this._fillFastSince >= 0
+&& now - this._fillFastSince >= FILL.raiseAfter * 1000 * Math.pow(SCALER.raiseBackoff, this._fillDrops[k - 1])) to = k - 1;
+if (to === k) return;
+this._fillRung = to;
+this._fillChangedAt = now;
+this._fillFastSince = -1;
+this._applyFill();
+this._diag('squad fill ' + FILL.ladder[to] + ' (auto, mean ' + meanInt.toFixed(1) + ' ms)');
+}
+
+
+_applyFill() {
+const q = this._ctx.quality;
+q.squadFill = q.software ? 0 : FILL.ladder[q.auto && q.tier === TIER_ORDER[0] ? this._fillRung : 0];
+}
+
 _applyTier(tier, reason) {
 const q = this._ctx.quality;
 if (TIER_ORDER.indexOf(tier) === -1) return;
 q.tier = tier;
 q.params = QUALITY_TIERS[tier];
+this._fillBefore = 0; this._fillOff = false;
+this._applyFill();
 this._lastChangeAt = this._ctx.time.now;
 this._resetScalerWindow();
 this._emitQuality(reason);
@@ -2280,7 +2339,7 @@ text += 'tier ' + (q ? q.tier + (q.software ? ' sw' : '') : '?') + (q ? ' (max '
 text += 'sustained ' + susMs.toFixed(1) + ' ms | dt clamp ' + clampMs.toFixed(0) + ' ms\n';
 
 const squad = ctx.squad, zombies = ctx.zombies, weapons = ctx.weapons, fx = ctx.fx;
-text += 'squad ' + (squad ? squad.count + '/' + squad.visible : '-')
+text += 'squad ' + (squad ? squad.count + '/' + squad.drawn : '-')
 + ' | zombies ' + (zombies ? zombies.alive : '-')
 + ' | bullets ' + (weapons ? weapons.liveBullets : '-')
 
@@ -2514,6 +2573,10 @@ if (q.auto) return;
 q.auto = true;
 this._autoDrops.fill(0);
 this._rsDrops.fill(0);
+this._fillDrops.fill(0);
+this._fillRung = 0;
+this._fillBefore = 0; this._fillOff = false;
+this._applyFill();
 this._diag('quality auto (from ' + q.tier + ', detected ' + q.initialTier + ')');
 if (tierIndex(q.tier) > tierIndex(q.initialTier)) this._applyTier(q.initialTier, 'auto');
 this._setRenderScale(q.software ? RS.softwareStart : 1, 'auto', 0);
@@ -2526,6 +2589,7 @@ return;
 }
 q.auto = false;
 this._setRenderScale(1, 'manual', 0);
+this._applyFill();
 if (tier === q.tier) return;
 this._applyTier(tier, 'manual');
 }

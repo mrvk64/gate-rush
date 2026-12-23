@@ -69,7 +69,8 @@ const GUARANTEED_MAX_ATTRIBUTES = 16; // WebGL 2 minimum MAX_VERTEX_ATTRIBS (use
 // Classes that use the soldier limb set and the recoil variant of the shader ('gr:char-recoil').
 const SOLDIER_CLASSES = Object.freeze({ soldier: true, sniper: true, flamer: true, medic: true });
 const ZOMBIE_CLASSES = Object.freeze({ walker: true, runner: true, crawler: true, brute: true, spitter: true });
-const CHARACTER_CLASSES = ['soldier', 'sniper', 'flamer', 'medic', 'walker', 'runner', 'crawler', 'brute', 'spitter', 'survivor'];   // 1.5.0: + survivor (escort)
+const CHARACTER_CLASSES = ['soldier', 'sniper', 'flamer', 'medic', 'walker', 'runner', 'crawler', 'brute', 'spitter', 'survivor',   // 1.5.0: + survivor (escort)
+  'soldierLight'];                    // 1.7.2: geometry only (CharacterInstances opts.geo); its material is the soldier's
 
 // Death timing (SQUAD.death === ZOMBIES.common.death values). Soldier classes receive death01 over the
 // whole (topple + sink) window, so their sink starts at the topple fraction; zombie classes receive the
@@ -452,6 +453,23 @@ function sphere(r, ws, hs, x, y, z, thetaLen = Math.PI) {
   return g;
 }
 
+/** Keeps the faces of a (rotated, moved) BoxGeometry whose bit is set: 1 +x, 2 −x, 4 +y, 8 −y, 16 +z, 32 −z of the unrotated box. */
+function boxFaces(g, mask) {
+  const p = g.attributes.position.array, n = g.attributes.normal.array, pos = [], nrm = [], idx = [];
+  for (let f = 0; f < 6; f++) {
+    if (!(mask & (1 << f))) continue;
+    const v = pos.length / 3;
+    for (let k = f * 12; k < f * 12 + 12; k++) { pos.push(p[k]); nrm.push(n[k]); }
+    idx.push(v, v + 2, v + 1, v + 2, v + 3, v + 1);
+  }
+  const out = new BufferGeometry();
+  out.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  out.setAttribute('normal', new Float32BufferAttribute(nrm, 3));
+  out.setIndex(idx);
+  g.dispose();
+  return out;
+}
+
 /** Part descriptor: geometry + part id + pivot + sRGB hex (+ emissive flag, + soldier piece tag TAG.*). */
 function P(geo, part, pivot, hex, emis = false, tag = TAG.NONE) {
   return { geo, part, pivot, hex, emis, tag };
@@ -707,6 +725,58 @@ function soldierParts(variant) {
 }
 
 /**
+ * 1.7.2 (GDD §3.1): the light soldier that fills the places beyond the tier's detailed ones, 188 triangles against 384. It is
+ * soldierParts('soldier') minus what the game's cameras never see (all look down from behind; pixel shares per face: harness
+ * r13/army/facecensus.mjs), so size, colours, piece tags, pivots and pose cannot drift apart.
+ */
+function lightSoldierParts() {
+  const d = DIMS.soldier;
+  const reshape = (g, make) => {                        // another shape about the part's centre c, size s
+    g.computeBoundingBox();
+    const out = make(g.boundingBox.getCenter(new Vector3()), g.boundingBox.getSize(new Vector3()));
+    g.dispose();
+    return out;
+  };
+  // the legs reach far enough into the torso that no gap opens above a swinging leg (its top face is gone)
+  const leg = (g) => {
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > d.hipY / 2) p.setY(i, p.getY(i) + 0.085);
+    return boxFaces(g, 51);
+  };
+  const bedroll = (g) => reshape(g, (c, s) => new CylinderGeometry(s.z / 2, s.z / 2, s.x, 3, 1, false, -Math.PI / 3, Math.PI)   // the half facing up and back
+    .rotateZ(Math.PI / 2).translate(c.x, c.y, c.z));
+  const dome = (g) => reshape(g, (c, s) => {            // two rings; the middle one 3 % out hides as much of the head box as the three do
+    const out = sphere(d.helmetR, 8, 2, 0, 0, 0, Math.PI / 2), p = out.attributes.position;
+    for (let i = 9; i < 18; i++) p.setXYZ(i, p.getX(i) * 1.03, p.getY(i) * 1.03, p.getZ(i) * 1.03);
+    return out.translate(c.x, c.y - s.y / 2, c.z);
+  });
+  const brim = (g) => reshape(g, (c) => {               // side and ledge as one slope, its upper edge lit from above
+    const out = cyl(d.brimR - 0.02, d.brimR, d.brimH, 8, c.x, c.y, c.z, 0, 0, 0, true);
+    for (let i = 0; i < 9; i++) out.attributes.normal.setXYZ(i, 0, 1, 0);
+    return out;
+  });
+  // per part, in soldierParts' order: the box faces kept (boxFaces bits), 0 = never seen, or the function above
+  const light = [
+    leg, 54, leg, 53,                                   // leg, boot (left, right)
+    55, 55, 55,                                         // torso, chest rig, belt
+    54, 4, 53, 4,                                       // shoulder pad, strap (left, right)
+    23, bedroll,                                        // backpack
+    55, dome, brim,                                     // head, helmet
+    43, 16, 0, 58, 50, 4,                               // upper arm, forearm, hand (right, left)
+    5, 0, 0, 5, 4,                                      // rifle: receiver, stock, magazine, handguard, barrel
+  ];
+  const full = soldierParts('soldier'), out = [];
+  if (full.length !== light.length) throw new Error('models: lightSoldierParts lists ' + light.length + ' parts, soldierParts has ' + full.length);
+  for (let i = 0; i < full.length; i++) {
+    const p = full[i], keep = light[i];
+    if (keep === 0) { p.geo.dispose(); continue; }
+    p.geo = typeof keep === 'function' ? keep(p.geo) : boxFaces(p.geo, keep);
+    out.push(p);
+  }
+  return out;
+}
+
+/**
  * Upright zombie body (walker / runner): hunched torso baked in, arms hanging (the shader raises
  * them to the class uArmRest "zombie reach"), emissive eyes, a jaw piece, torn cloth flaps.
  */
@@ -882,6 +952,7 @@ function spitterParts() {
 function characterParts(classId) {
   if (SOLDIER_CLASSES[classId]) return soldierParts(classId);
   if (classId === 'survivor') return survivorParts();     // 1.5.0 (P3)
+  if (classId === 'soldierLight') return lightSoldierParts();   // 1.7.2
   if (!ZOMBIE_CLASSES[classId]) throw new Error('models: unknown character class "' + classId + '"');
   const parts = rawZombieParts(classId);
   const top = partsTop(parts);
@@ -2369,7 +2440,8 @@ export class CharacterInstances {
    * @param {object} ctx
    * @param {string} classId 'soldier' | 'walker' | 'runner' | 'crawler' | 'brute' | 'spitter' (troop classes allowed)
    * @param {number} capacity High-tier capacity (never grows)
-   * @param {{castShadow?:boolean, receiveShadow?:boolean}} [opts]
+   * @param {{castShadow?:boolean, receiveShadow?:boolean, geo?:string}} [opts] geo (1.7.2): another ModelLibrary geometry for the class
+   *   material ('soldierLight')
    * The mesh is NOT added to the scene (owners add it); it ships with the class material and the
    * matching customDepthMaterial, count = 0, frustumCulled = false, DynamicDrawUsage everywhere.
    */
@@ -2381,17 +2453,18 @@ export class CharacterInstances {
     /** Swap-remove notification: onMove(from, to) — the instance that lived at `from` now lives at `to`. */
     this.onMove = null;
     const models = ctx ? ctx.models : null;
-    if (!models || !models.geo || !models.geo[classId]) {
-      throw new Error('models: CharacterInstances needs ctx.models.geo.' + classId + ' (ModelLibrary.init first)');
+    const key = (opts && opts.geo) || classId;
+    if (!models || !models.geo || !models.geo[key]) {
+      throw new Error('models: CharacterInstances needs ctx.models.geo.' + key + ' (ModelLibrary.init first)');
     }
-    const base = models.geo[classId];
+    const base = models.geo[key];
     // Per-pool geometry: shares the class vertex buffers, owns its instanced attributes.
     const g = new BufferGeometry();
     g.setIndex(base.index);
     for (const name in base.attributes) g.setAttribute(name, base.attributes[name]);
     g.boundingBox = base.boundingBox.clone();
     g.boundingSphere = base.boundingSphere.clone();
-    g.name = classId + '.instances';
+    g.name = key + '.instances';
     const anim = new InstancedBufferAttribute(new Float32Array(this.capacity * 4), 4);
     const state = new InstancedBufferAttribute(new Float32Array(this.capacity * 4), 4);
     anim.setUsage(DynamicDrawUsage);
@@ -2414,7 +2487,7 @@ export class CharacterInstances {
     mesh.customDepthMaterial = models.makeCharacterDepthMaterial(classId);
     mesh.castShadow = !!(opts && opts.castShadow);
     mesh.receiveShadow = !!(opts && opts.receiveShadow);
-    mesh.name = 'characters.' + classId;
+    mesh.name = 'characters.' + key;
     this.mesh = mesh;
     this._matrix = mesh.instanceMatrix.array;
     // persistent update-range records (one per uploaded attribute) that three never clears (see keepUpdateRanges)
@@ -2457,6 +2530,17 @@ export class CharacterInstances {
     this.count = last;
     this.mesh.count = last;
     if (i !== last && this.onMove) this.onMove(last, i);
+  }
+
+  /** 1.7.2: moves instance i to the pool `to` (matrix, anim and state as they are) and frees it here (onMove as in free); its index there, −1 = full. */
+  moveTo(i, to) {
+    const j = to.alloc();
+    if (j < 0) return -1;
+    const m = this._matrix, a = this._anim, s = this._state, tm = to._matrix, ta = to._anim, ts = to._state;
+    for (let k = 0; k < 16; k++) tm[j * 16 + k] = m[i * 16 + k];
+    for (let k = 0; k < 4; k++) { ta[j * 4 + k] = a[i * 4 + k]; ts[j * 4 + k] = s[i * 4 + k]; }
+    this.free(i);
+    return j;
   }
 
   /** Frees everything at once (no onMove calls); allocation-free. */

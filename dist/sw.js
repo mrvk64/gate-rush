@@ -1,4 +1,6 @@
-/* Gate Rush 1.7.1 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.7.2 (c) 2026 mrvk64. All rights reserved. */
+
+
 
 
 
@@ -59,7 +61,7 @@
 
 'use strict';
 
-const VERSION = 'v13';
+const VERSION = 'v14';
 const APP_CACHE = 'gaterush-' + VERSION;
 const CDN_CACHE = 'gaterush-cdn-' + VERSION;
 const CACHE_PREFIX = 'gaterush-';
@@ -354,4 +356,4 @@ event.respondWith(staleWhileRevalidate(event, request));
 }
 
 });
-// build f06c7b26003ce91a5f2ab9157300270a76c5090e8c382b58772b3a3b0360df66
+// build 576fd8ec334c8861eedcbf44137f307ae0faba544fc4b56aedaa03e2b356dc0f

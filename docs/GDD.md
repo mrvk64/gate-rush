@@ -21,7 +21,7 @@ Units: metres (m), seconds (s), metres per second (m/s), hit points (HP), coins 
 | Stars | 1★ boss killed, 2★ survivors ≥ 50 % E_boss, 3★ ≥ 80 % E_boss (round-3 QA LVL-22; was 75 %), no timer | A timer double-counts DPS |
 | Economy | systems §9 wholesale + feel's MAX bonus (5 c, +1 c per hit past MAX, cap 5) (round-2 QA LVL-23) | Only income-modelled economy |
 | Formation | Hex lattice (0.34 m) sorted by elliptical norm, half-width hard cap 1.8 m, steer range ±2.1 m fixed | Reads as a blob when small, a pill when large, never straddles two lanes |
-| Visible soldiers | High 200 / Medium 120 / Low 60; count keeps rising numerically | GPU budget on 2021 mid-range at 1024 shadows |
+| Visible soldiers | up to 300 on every tier (1.7.2): 200 / 120 / 60 of them detailed (High / Medium / Low), the rest a light model; count keeps rising numerically | GPU budget on 2021 mid-range at 1024 shadows |
 | Text rendering | Lilita One digit atlas (artdir §5) for every in-world number; Nunito for body UI; zero texture uploads during play | Per-gate canvas re-render is the worst mobile jank source |
 | Gate commit | No straddling; snap to the nearer lane at 4 m; lane highlight decal from 10 m | Ad never shows a half-and-half pass |
 | ÷ gate colour | Crimson-magenta #E0346E (frame #A1204B) | Orange was indistinguishable from fog/horizon at distance |
@@ -81,7 +81,7 @@ Completion target on first attempt: L1 ≥ 85 %, L5 ≥ 60 %, L10 ≥ 45 %.
 | Camera (portrait, aspect < 0.9) | position (0.4·sx, 9.5, 11), look-at (0.6·sx, 1.0, −14), horizontal FOV 27.05° → vertical FOV = clamp(2·atan(tan(13.525°)/aspect), 45°, 75°) (= 55° at 390×844), near 0.5, far 160 |
 | Camera (landscape/desktop, aspect ≥ 0.9) | position (0.4·sx, 10.5, 13), look-at (0.6·sx, 1.0, −16), horizontal FOV 68.6° → vertical FOV = clamp(2·atan(tan(34.3°)/aspect), 42°, 55°) (= 42° at 16:9; the 42° floor keeps the squad in frame on ultra-wide windows and landscape phones); preset switch tweened 300 ms (round-1 QA VIS-3) |
 | Camera framing constraint | every frame, after the preset: the ground point at the squad's back (front + min(squad depth, 8 m)) must project at ndc y ≥ −0.80 (above the 8 % boss letterbox) while the spawn line (z = −70) stays at ndc y ≤ +0.62; the camera pitches down first and pulls back along its view line (≤ 8 m) only when pitch alone cannot satisfy both, eased over the preset tween, never snapped (round-1 QA VIS-3; back limit 4 → 8 m in round-2 QA VIS-19) |
-| Camera count dolly | camera z += 0.53·s, y += 0.165·s with s = clamp(√V − √40, 0, 11) (V = visible soldiers), eased over 0.5 s, look-at unchanged: ≈ 1 m further back and 0.5 m higher at V = 200 than round 1, so a 200-soldier formation (≈ 6.5 m deep) stays fully on screen; the value glyph at the armed line stays within 10 % of 29 px (round-1 QA VIS-3, round-2 QA VIS-19) |
+| Camera count dolly | camera z += 0.53·s, y += 0.165·s with s = clamp(√V − √40, 0, 11) (V = min(C, Vmax), §3.1), eased over 0.5 s, look-at unchanged: ≈ 1 m further back and 0.5 m higher at V = 200 than round 1, so a 200-soldier formation (≈ 6.5 m deep) stays fully on screen; the value glyph at the armed line stays within 10 % of 29 px (round-1 QA VIS-3, round-2 QA VIS-19) |
 | Camera (title) | the title / idle scene blends (300 ms) to its own rig: portrait position (0, 5, 11), look-at (0, 0, −8), so the marching squad sits between the logo and PLAY; landscape / desktop position (4, 5, 11), look-at (4, 0, −8), so the squad stands left of the centred button column (round-1 QA VIS-3, round-2 QA VIS-20). Title light while that rig is on: hemisphere fill × 1.8 and the sun swung 175° about +Y toward the camera, so the squad's backs are lit; both restored with the rig at level start (round-2 QA VIS-15) |
 | Camera follow | x lerp 1 − exp(−5·dt); look-at x lerp 1 − exp(−7·dt) |
 | Fog | linear, #D8744A, near 40, far 100 (Low: far 90) — District 1, SUNSET BOULEVARD; from round 5 every visual district sets its own fog colour and near / far (near 38–40, far × 0.95–1.04; docs/DISTRICTS.md) |
@@ -95,16 +95,16 @@ Completion target on first attempt: L1 ≥ 85 %, L5 ≥ 60 %, L10 ≥ 45 %.
 
 ### 3.1 Count, visible count, formation
 
-`C` is the logical count (shown by the big number, used by all combat maths). `V = min(C, Vmax)` is the rendered count: Vmax 200 (High) / 120 (Medium) / 60 (Low). Count cap 9 999.
+`C` is the logical count (shown by the big number, used by all combat maths). The formation is the first L = min(C, 300) slots of the table below, and since 1.7.2 a soldier is drawn on every one of them, on every tier. `V = min(C, Vmax)` of them, those nearest the camera, have the detailed model: Vmax 200 (High) / 120 (Medium) / 60 (Low). The others have the light model (188 triangles instead of 384), which looks the same from the game's cameras. V also sets the camera dolly (§2) and the height of the count label. Count cap 9 999.
 
 Formation slot table (built once at boot, 300 slots): hex lattice with 0.34 m spacing, row pitch 0.294 m, alternate rows offset 0.17 m, limited to |x| ≤ 1.80 m (10–11 columns); points sorted ascending by elliptical norm sqrt(x² + (z/1.6)²). The first n slots are the formation for n soldiers: a round blob below ~40, a pill that grows in depth above. Slot z is re-based so the front-most occupied slot sits at z = 0 (`frontOffset[n]` precomputed). Depth at 200 = 5.9 m (toward the camera).
 
 | Parameter | Value |
 |---|---|
 | Reflow | nearest-slot reassignment on every change of V; soldier lerps to its slot with 1 − exp(−8·dt); formation re-flows 0.2 s after a death (deaths stay legible) |
-| New soldier | spawns at the gate footprint (or blob centre), scale 0 → 1.15 → 1.0 over 0.3 s, 0.04 s stagger, max 40 visible spawns per gate (rest appear instantly) |
+| New soldier | spawns at the gate footprint (or blob centre), scale 0 → 1.15 → 1.0 over 0.3 s, 0.04 s stagger, max 40 visible spawns per gate; the rest appear instantly and walk to their places in step with the squad (1.7.2: the 40 are the outermost ones, so a big gate leaves no gap inside) |
 | Death | topple backward 0.55 s (ease-out-back about the foot pivot), sink 0.3 s, 6 blood particles, slot freed at 1.4 s |
-| Gate losses (−N/÷N) | soldiers dissolve rim-inward, 12 per 100 ms |
+| Gate losses (−N/÷N) | soldiers dissolve rim-inward, 12 per 100 ms, more for a big loss (the last one starts within 0.5 s; 1.7.2), in step with the squad until they go (1.7.2) |
 | Walk cycle | 2.2 Hz limb swing 0.55 rad, bob 0.03 m, recoil 0.06 m back on fire |
 | Lean | 6° roll into lateral movement |
 | Count label | world billboard at (squadX, 2.6 + 0.08·√V, 0.8), digit-atlas quads, screen-space 72 px, 3 px #0B0F1A outline, on a dark rounded backing plate (#0B0F1A at alpha 0.45, padded 0.15 em around the digit ink; beams / flashes behind it are capped under the plate and just under the bloom threshold around it, so nothing behind the count blooms over or merges with its digits — round-2 FX-10, `JUICE.label.plateAlpha` / `platePad`; on High / Medium the label and its plate are drawn after the bloom pass, so no bloom haze of a beam behind them lands on the digits — round-2 cross-group); drawn only while playing / paused, fading out over 0.25 s when the results or game-over panel opens, and while the boss-intro dolly runs (round-3 FTUE: the dolly drops the squad under the letterbox, which cut the label into a stray digit; it fades back in when the camera returns). Round 7 (explain:6): meanwhile the count sits in the bottom letterbox bar ("144 SOLDIERS", ui), so it never leaves the screen — the dolly runs on the theatre clock and lasted 13–24 s at 2–4 fps, which read as "the squad count vanished". The count wins every overlap with a gate: the value text (and an item lane's pictogram) of the lane being passed fades out (0.1 s) while it would overlap the label on screen — before the 4 m commit only that lane's, so the other lane stays readable for a last dodge (round 7) (§4.1) |
@@ -605,7 +605,8 @@ Values: `js/data.js` `DISTRICTS`, `DISTRICT_PROPS`, `DISTRICT_RULES`. Spec, read
 | Bloom | half-res mip 0, 5 mips | quarter-res mip 0, 3 mips (round-2 QA VIS-13: CPU headroom; same programs as High) | off → glow quads + emissive +30 % |
 | MSAA | 4 (2 on iOS) on the composer target | 0 | 0; canvas antialias only when the device booted on Low on a hardware GPU (a context-creation flag, fixed for the session; round 7: never on software GL, where it was the largest single cost after resolution) |
 | Render scale (round 7; Auto on software GL only — a hardware GPU always renders at 1) | 1 | 1 | software GL: 1 → 0.85 → 0.7 → 0.6 → 0.5 × the tier DPR, backing store ≥ 300 px tall (it starts at 0.7); the browser upscales the canvas like page zoom, the DOM HUD stays sharp. Hardware GPU: 1 |
-| Visible soldiers Vmax | 200 | 120 | 60 |
+| Soldiers drawn (1.7.2) | every place of the formation, at most 300 | same | same; Auto on a hardware GPU that is still slow: 300 → 160 → 60, kept only if the frame gets at least 10 % shorter; software GL: 60 |
+| of them detailed: Vmax | 200 | 120 | 60 |
 | Particles | 1024 | 512 | 256 |
 | Tracers drawn | 256 | 128 | 64 |
 | Prop density | 1.0 | 0.7 | 0.4 |
@@ -839,3 +840,25 @@ docs/build/r12-release.md.
   changes in the same frame as the digits when a lane goes from 999 to 1000 under fire.
 - **Escort results line.** "Delivered 12 of 14 — lost 2" also stays on one line when the web font fails to load, on devices that have
   Impact or a condensed system face.
+
+## 23. Round 13 (release 1.7.2): the whole army
+
+No level, balance, economy or save change: all 384 rows of the level digest are the same as in 1.7.1, so docs/build/r11/digest-170.json
+stays the reference. Figures, decisions and what is left are in docs/build/r13-release.md.
+
+- **Why.** From 1.4.0 on the rules use up to 300 places, but Medium drew 120 soldiers and Low 60. A big squad had holes on High, was half
+  empty on Medium and nearly empty on Low, and players took it for a bug.
+- **Everybody is there.** Every place of the formation has a soldier, up to 300, on High, Medium and Low (§3.1). The detailed soldiers stand
+  nearest the camera, light ones fill the rest. The light one is the same soldier without the faces no camera of the game sees. Which place
+  is detailed depends on the place alone, so a change of a few soldiers changes the model of a few at most, and nobody sees it.
+- **Bodies.** 400 soldiers exist at most, 300 standing and 100 falling or dissolving, so a big hit never takes a standing soldier's place.
+  If more fall at once, the surplus goes without a body, as hidden soldiers always did.
+- **Big gates.** A big + or × gate grows the squad as one block, with the 40 animated arrivals at its rim. A − or ÷ gate melts it from the
+  rim within 0.8 s while everybody keeps step. Until 1.7.1 the squad opened a ring of empty road in the first case and walked through the leaving
+  soldiers in the second.
+- **Shadows.** The light soldiers cast one too (one more shadow draw). Without it the road beside the front rows turned bright.
+- **Slow phones.** On Auto a phone that is too slow even on Low with 300 soldiers or more tries 160 after 3 s and 60 after 4 s more, and goes
+  back when it holds the frame rate (`QUALITY_TIERS.squadFill`, §16). Each step has 2 s to make the frame at least 10 % shorter. If it does
+  not, everybody comes back and stays until the tier changes. The drop to Low itself is judged in the same way, so a phone that saves
+  power by drawing 30 frames a second keeps its army from the start: nothing the game leaves out makes it faster. All this never delays a
+  change of tier. A quality the player picks always shows the whole army. A computer without a graphics chip keeps the 60 of before.

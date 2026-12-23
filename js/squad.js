@@ -1,45 +1,50 @@
 // js/squad.js — GATE RUSH: the Squad system (ARCHITECTURE §6.5; GDD §3, §4.3, §6.1 bite rules).
 //
-// Owns the logical soldier count C, the hex-lattice formation slot table, the soldier
-// CharacterInstances (capacity SQUAD.slotCapacity = 300), steering smoothing + the gate commit clamp,
+// Owns the logical soldier count C, the hex-lattice formation slot table (SQUAD.slotCapacity = 300 places), the two soldier
+// CharacterInstances (the detailed and the light model), steering smoothing + the gate commit clamp,
 // the spawn / death / dissolve animations, invulnerability and armour plates.
 // It does NOT own the count label (fx, §6.12 — squad only calls fx.label.setWorldPos) nor the lane
 // highlight decal (gates, §6.9 / D4).
 //
-// Reads:  ctx.input.targetX (ONLY — engine integrates the drag, D2), ctx.quality.params.vmax / .shadows,
-//         ctx.world.roadSpeed / .distance, ctx.profile.startSquad, ctx.rngFx (cosmetic rolls),
+// Reads:  ctx.input.targetX (ONLY — engine integrates the drag, D2), ctx.quality.params.vmax / .drawn / .shadows and
+//         ctx.quality.squadFill, ctx.world.roadSpeed / .distance, ctx.profile.startSquad, ctx.rngFx (cosmetic rolls),
 //         ctx.render.uniforms.uTime (hit / recoil time stamps), ctx.time.dt (coasting animations),
 //         ctx.state (complete / gameover coasting), ctx.run.length (squad:dead fraction).
 // Writes: ctx.world.squadX / squadHalfWidth / squadDepth / squadCount / invulnerable.
 // Emits:  squad:count, squad:spawn, squad:loss, squad:dead, squad:invuln, armor:change (§5.1).
 // Listens: gear:start / gear:end (gear.magnet), armor:change, level:start — ONLY to drive the soldier
 //          material's gear glows through models.setGearGlow (GDD §8.2 "helmet rings glow purple" /
-//          "blue shoulder glint"; CHR-2). vmax is read from ctx.quality.params every step, so a tier change
+//          "blue shoulder glint"; CHR-2). The caps are read from ctx.quality every step, so a tier change
 //          re-settles the formation within one step without a subscription.
 //
 // Data model (all pools allocated once in init(), §14 rule 3):
 //   • slot table: `_slotX/_slotZ` (300 lattice points sorted by elliptical norm), `_frontOffset[n]`
 //     (min z among the first n slots → the front row of an n-formation sits at z = 0),
 //     `_halfWidthAt[n]`, `_depthAt[n]`, `_zOrder` (slots by z ascending → front-most shooters).
-//   • soldier records 0..299 (one per rendered soldier, one CharacterInstances instance each):
+//   • soldier records 0..399 (one per rendered soldier, one CharacterInstances instance each):
 //     state FREE / ALIVE (in a slot) / DYING (toppling in world space, drifting with the road) /
-//     DISSOLVE (gate loss: queued rim-inward, then shrinks + sinks in place);
+//     DISSOLVE (gate loss: queued rim-inward, in step with the block, then shrinks + sinks);
 //     `_rx/_rz` formation-local position for ALIVE / DISSOLVE, world position for DYING.
-//   • `_slotRec[slot]` → record or −1; `_instRec[inst]` → record (kept dense through onMove).
+//   • `_slotRec[slot]` → record or −1; `_rPool[rec]` the model (0 detailed, 1 light), `_rInst[rec]` its instance in that
+//     pool and `_instRec[pool][inst]` → record (kept dense through onMove).
 //
 // 1.4.0 logical formation (D5): every tier plays on the first L = min(C, CAP) slots (width, depth, contact box, the 40
-// shooters and muzzles); records only draw — slots [0, L) when V = min(C, vmax) ≥ L, else _syncWant's subset.
+// shooters and muzzles); records only draw: since 1.7.2 all of them (`drawn` 300 on every tier), on a weak device
+// (ctx.quality.squadFill) _syncWant's subset. The vmax places nearest the camera get the detailed model, the others the
+// light one (models.js lightSoldierParts). A soldier whose place changes class changes his model on the spot, so a count
+// change of n moves the border between the two by at most n soldiers.
 // Reconciliation (`_settle`): records occupy exactly the drawn set. Displaced records move to the nearest vacancy, or
-// dissolve rim-first when there is none (gate losses, vmax drops); remaining vacancies are filled by reserve soldiers
-// stepping up from the rear (hidden soldiers when C > vmax, vmax raises). Deaths settle after SQUAD.reflowDelay so a
-// toppling soldier leaves a legible hole; everything else settles at once.
+// dissolve rim-first when there is none (gate losses, a lower cap); remaining vacancies are filled by reserve soldiers
+// stepping up from the rear (hidden soldiers when C > drawn, a higher cap). Deaths settle after SQUAD.reflowDelay so a
+// toppling soldier leaves a legible hole; everything else settles at once. A living soldier always finds a record: 100
+// spare ones carry the falling, removeSoldiers drops no more bodies than fit, and _reclaim takes the most advanced.
 //
 // 1.4.0 hook (ARCH §3): setFormation('wall') swaps in the SQUAD.formations.wall slot table for every query; its anchor
 // (front-row z, firing step) lives in _s, 0 for 'run'. 1.5.0: setFormation('chase') = the run's, the back rows
 // turned round as the REAR GUARD (cosmetic).
 //
 // Matrices: squad composes its own TRS (yaw, pitch = topple, roll = steering lean, scale) straight
-// into `instances.mesh.instanceMatrix.array` (the standard InstancedMesh layout, 16 floats per
+// into each pool's `mesh.instanceMatrix.array` (the standard InstancedMesh layout, 16 floats per
 // instance; commit() uploads it) because CharacterInstances.writeMatrix has no roll parameter and
 // GDD §3.1 asks for a 6° roll into lateral movement. Characters face −Z with feet at y = 0 (models.js).
 
@@ -52,7 +57,8 @@ import { CharacterInstances } from './models.js';
 // ---------------------------------------------------------------------------------------------
 
 const STEP = WORLD.step;                        // fixed simulation step (render clock = _t + alpha·STEP)
-const CAP = SQUAD.slotCapacity;                 // 300 slots = 300 records = 300 instances
+const CAP = SQUAD.slotCapacity;                 // 300 slots
+const REC = SQUAD.recordCapacity;               // 400 records (= instances per model)
 const HALF_PI = Math.PI / 2;                    // topple end angle (flat on the ground)
 const DEG2RAD = Math.PI / 180;
 const DEATH_TOTAL = SQUAD.death.topple + SQUAD.death.sink;   // death01 window (models.js: sinceDeath / (topple + sink))
@@ -64,7 +70,7 @@ const SPAWN_RISE_FRACTION = SQUAD.spawnAnim.riseFraction;                 // sha
 const TINT_JITTER = SQUAD.tintJitter;                        // ± per-soldier uniform brightness jitter (fraction) (data key; wired round-2 cross-group)
 const YAW_JITTER = SQUAD.yawJitter;                         // ± per-soldier facing jitter while marching (rad) (data key; wired round-2 cross-group)
 const BURST_JITTER = SQUAD.slotSpacing;         // spawn-burst footprint jitter = one lattice spacing (m)
-const EDGE_MAX = 10;                            // A13a: row ends drawn per side when V < L
+const EDGE_MAX = 10;                            // A13a: row ends drawn per side when fewer than L are drawn
 const WALL = SQUAD.formations.wall;             // 1.4.0
 const FORM_RUN = 0, FORM_WALL = 1;
 const REAR_EASE_S = 0.4;                        // 1.5.0: the rear guard turns round over this (s)
@@ -74,6 +80,9 @@ const REC_FREE = 0;
 const REC_ALIVE = 1;
 const REC_DYING = 2;
 const REC_DISSOLVE = 3;
+
+// 1.7.2: place classes (_want; 0 = nobody is drawn there); the model of a class is pool class − 1
+const DETAILED = 1, LIGHT = 2;
 
 // ---------------------------------------------------------------------------------------------
 // Module-level scratch (never retained across calls, §14 rule 2) and reused event payloads
@@ -88,7 +97,7 @@ const _edgeL = new Int32Array(CAP), _edgeR = new Int32Array(CAP);   // _syncWant
 // (height now / from / to, back edge z), formation ease (start, seconds; 0 = none)
 const S_T = 0, S_X = 1, S_VX = 2, S_ROLL = 3, S_INV = 4, S_LANE_X = 5, S_COAST = 6, S_SETTLE_AT = 7;
 const S_AZ = 8, S_SY = 9, S_SY0 = 10, S_SY1 = 11, S_SZ = 12, S_FT0 = 13, S_FDUR = 14, S_COUNT = 15;
-const _tmpFree = new Int32Array(CAP);             // records step() frees after stepCore (CHR-13)
+const _tmpFree = new Int32Array(REC);             // records step() frees after stepCore (CHR-13)
 
 const _evCount = { count: 0, prev: 0, delta: 0, reason: 'start' };
 const _evSpawn = { count: 0, x: -0, z: -0 };   // x / z seeded as Doubles (round-2 cross-group: these maps are shared with other modules' { count, x, z, … } payloads)
@@ -192,6 +201,7 @@ function stepCore(s, dt, targetX, laneLocked, roadSpeed, settlePending, L, count
       rz[rec] += roadDz;
       if (t - rDeathT[rec] >= SQUAD.death.free) freeOut[nFree++] = rec;
     } else if (st === REC_DISSOLVE) {
+      rz[rec] += (rFz[rec] - rz[rec]) * k;                    // 1.7.2: in step with the block until it is gone
       if (t >= rDeathT[rec] + DISSOLVE_SECONDS) freeOut[nFree++] = rec;
     }
   }
@@ -206,46 +216,46 @@ function stepCore(s, dt, targetX, laneLocked, roadSpeed, settlePending, L, count
 }
 
 /**
- * render() instance pass (render clock tR = t + alpha·STEP + coast, from s): spawn scale / topple / dissolve per record, the iState.x death progress (stateArr, 4 floats per
- * instance) and the instance TRS straight into the instanceMatrix array (ma): Ry(yaw)·Rx(pitch)·Rz(roll)·S, column-major,
- * = Matrix4.compose of an 'YXZ' Euler (verified by docs/build/qa2/fix-characters/matcheck.mjs). Characters face −Z with
- * feet at the origin: +pitch topples the head toward the body's back (+Z), +roll tips it toward −X.
+ * render() instance pass over one model's n instances (render clock tR = t + alpha·STEP + coast, from s): spawn scale / topple / dissolve per
+ * record, the iState.x death progress (stateArr, 4 floats per instance) and the instance TRS straight into the instanceMatrix array (ma):
+ * Ry(yaw)·Rx(pitch)·Rz(roll)·S, column-major, = Matrix4.compose of an 'YXZ' Euler (verified by docs/build/qa2/fix-characters/matcheck.mjs).
+ * Characters face −Z with feet at the origin: +pitch topples the head toward the body's back (+Z), +roll tips it toward −X.
+ * 1.7.2: the yaw's cos / sin live in the record and the roll's are shared, so only a falling soldier costs trigonometry.
  */
-function writeInstances(s, alpha, list, n, rState, rInst, rx, rz, rs, rYaw, rSpawnT, rDeathT, ma, stateArr, rearZ, rearYaw) {
+function writeInstances(s, alpha, instRec, n, rState, rx, rz, rs, rCos, rSin, rSpawnT, rDeathT, ma, stateArr, rearZ, rearYaw) {
   const tR = s[S_T] + alpha * STEP + s[S_COAST];            // render clock (coasts in complete / gameover)
-  const sx = s[S_X], roll = s[S_ROLL];
+  const sx = s[S_X], cRoll = Math.cos(s[S_ROLL]), sRoll = Math.sin(s[S_ROLL]);
+  const cRear = Math.cos(rearYaw), sRear = Math.sin(rearYaw);
   const stepH = s[S_SY], stepZ = s[S_SZ];                    // 1.4.0: z ≤ stepZ stands on the firing step
   const spawnTime = SQUAD.spawnAnim.time;
   const topple = SQUAD.death.topple;
-  for (let i = 0; i < n; i++) {
-    const rec = list[i];
-    const ii = rInst[rec];
+  for (let ii = 0; ii < n; ii++) {
+    const rec = instRec[ii];
     const state = rState[rec];
-    let wx = 0, wz = 0, scale = 1, pitch = 0, r = roll;
+    const wz = rz[rec];
+    let wx = rx[rec], scale = 1, ca = 1, sa = 0, cr = cRoll, sr = sRoll, cy = rCos[rec], sy = rSin[rec];
     if (state === REC_ALIVE) {
-      wx = sx + rx[rec]; wz = rz[rec];
+      wx = sx + wx;
       const u = tR - rSpawnT[rec];
       scale = u <= 0 ? 0 : (u >= spawnTime ? 1 : spawnScale(u));
-    } else if (state === REC_DYING) {
-      wx = rx[rec]; wz = rz[rec];                                // world coords, drifting with the road
+      if (wz >= rearZ) { const c = cy * cRear - sy * sRear; sy = sy * cRear + cy * sRear; cy = c; }   // 1.5.0: the rear guard faces the horde
+    } else if (state === REC_DYING) {                            // world coords, drifting with the road
       const u = tR - rDeathT[rec];
       const p = u >= topple ? 1 : (u <= 0 ? 0 : u / topple);
-      pitch = ease.outBack(p) * HALF_PI;                         // ease-out-back topple about the foot pivot
+      const pitch = ease.outBack(p) * HALF_PI;                   // ease-out-back topple about the foot pivot
+      ca = Math.cos(pitch); sa = Math.sin(pitch); cr = 1; sr = 0;
       stateArr[ii * 4] = u <= 0 ? 0 : (u >= DEATH_TOTAL ? 1 : u / DEATH_TOTAL);   // shader sinks past the topple fraction + darkens
-      r = 0;
     } else {                                                     // REC_DISSOLVE (gate loss, rim-inward queue)
-      wx = sx + rx[rec]; wz = rz[rec];
+      wx = sx + wx;
       const u = tR - rDeathT[rec];
       if (u > 0) {
         const q = u >= DISSOLVE_SECONDS ? 1 : u / DISSOLVE_SECONDS;
         scale = 1 - ease.outQuad(q);
         stateArr[ii * 4] = q;
-        r = 0;
+        cr = 1; sr = 0;
       }
     }
     rs[rec] = scale;
-    const yaw = rYaw[rec] + (state === REC_ALIVE && wz >= rearZ ? rearYaw : 0);   // 1.5.0: the rear guard faces the horde
-    const ca = Math.cos(pitch), sa = Math.sin(pitch), cy = Math.cos(yaw), sy = Math.sin(yaw), cr = Math.cos(r), sr = Math.sin(r);
     const cyr = cy * cr, cysr = cy * sr, sycr = sy * cr, sysr = sy * sr;
     const o = ii * 16;
     ma[o] = (cyr + sysr * sa) * scale; ma[o + 1] = ca * sr * scale; ma[o + 2] = (cysr * sa - sycr) * scale; ma[o + 3] = 0;
@@ -289,9 +299,9 @@ function bitReversed(zo) {
 function warmHotPaths(w) {
   const N = 12;
   const s = new Float64Array(S_COUNT);
-  const list = new Int32Array(N), rSlot = new Int32Array(N), rInst = new Int32Array(N), freeOut = new Int32Array(N);
+  const list = new Int32Array(N), rSlot = new Int32Array(N), freeOut = new Int32Array(N);
   const rState = new Uint8Array(N);
-  const rx = new Float32Array(N), rz = new Float32Array(N), rs = new Float32Array(N), rYaw = new Float32Array(N);
+  const rx = new Float32Array(N), rz = new Float32Array(N), rs = new Float32Array(N), rCos = new Float64Array(N), rSin = new Float64Array(N);
   const rSpawnT = new Float32Array(N), rDeathT = new Float32Array(N), slotX = new Float32Array(N), slotZ = new Float32Array(N);
   const fo = new Float32Array(N + 1), hw = new Float32Array(N + 1), dp = new Float32Array(N + 1);
   const rFx = new Float32Array(N), rFz = new Float32Array(N);
@@ -300,9 +310,9 @@ function warmHotPaths(w) {
   const ww = w || { squadX: 0, squadHalfWidth: 0, squadDepth: 0, squadCount: 0, invulnerable: false };
   for (let it = 0; it < 240; it++) {
     for (let i = 0; i < N; i++) {
-      list[i] = i; rInst[i] = i; rSlot[i] = i;
+      list[i] = i; rSlot[i] = i;
       rState[i] = i % 4 === 0 ? REC_DYING : (i % 4 === 1 ? REC_DISSOLVE : REC_ALIVE);
-      rx[i] = (i - 6) * 0.3 + it * 1e-3; rz[i] = i * 0.29; rYaw[i] = 0.05 * (i - 6);
+      rx[i] = (i - 6) * 0.3 + it * 1e-3; rz[i] = i * 0.29; rCos[i] = Math.cos(0.05 * (i - 6)); rSin[i] = Math.sin(0.05 * (i - 6));
       slotX[i] = (i - 6) * 0.34; slotZ[i] = (i % 3) * 0.294;
       rSpawnT[i] = s[S_T] + ((i + it) % 3 - 1) * SQUAD.spawnAnim.time * 0.5;          // before / during / after the pop
       rDeathT[i] = s[S_T] - ((i + it) % 5) * 0.4 + 0.1;                              // future, fresh and finished deaths
@@ -316,7 +326,7 @@ function warmHotPaths(w) {
     s[S_AZ] = it % 2 === 0 ? 0 : WALL.frontZ; s[S_SY0] = 0; s[S_SY1] = it % 2 === 0 ? 0 : WALL.stepY; s[S_SZ] = WALL.stepBackZ;
     stepCore(s, WORLD.step, (it % 5 - 2) * 1.3, it % 2 === 0, 9.5 + it * 0.01, it % 3 !== 0, N - (it % 3), N - 1,
       fo, hw, dp, ww, list, N, rState, rSlot, rx, rz, rSpawnT, rDeathT, slotX, slotZ, freeOut, rFx, rFz);
-    writeInstances(s, (it % 10) * 0.1, list, N, rState, rInst, rx, rz, rs, rYaw, rSpawnT, rDeathT, ma, stateArr, it % 2 === 0 ? 1e9 : 1.2, Math.PI * (it % 3) / 2);
+    writeInstances(s, (it % 10) * 0.1, list, N, rState, rx, rz, rs, rCos, rSin, rSpawnT, rDeathT, ma, stateArr, it % 2 === 0 ? 1e9 : 1.2, Math.PI * (it % 3) / 2);
   }
   if (saved) {
     w.squadX = saved[0]; w.squadHalfWidth = saved[1]; w.squadDepth = saved[2]; w.squadCount = saved[3]; w.invulnerable = saved[4];
@@ -333,12 +343,13 @@ export class Squad {
     /** CHR-13: per-step scalars (S_T … S_SETTLE_AT), a Float64Array so the hot passes read / write them unboxed */
     this._s = new Float64Array(S_COUNT);
 
-    /** @type {CharacterInstances|null} soldiers; shadows on (built in init) */
-    this.instances = null;
+    /** @type {CharacterInstances[]} the two soldier models (built in init): [0] detailed, [1] light */
+    this.pools = [];
 
     // logical / steering state
     this._count = 0;
-    this._vmax = QUALITY_TIERS.high.vmax;
+    this._vmax = QUALITY_TIERS.high.vmax;      // detailed soldiers
+    this._cap = QUALITY_TIERS.high.drawn;      // 1.7.2: all soldiers drawn (_syncCaps)
     this._laneLocked = false;                  // squadX, lateral velocity, roll, lane x and invulnerability live in _s
     this._plates = 0;
     // CHR-10: true from squad:dead until reset() (GDD §7 / §10: the count is final once the squad died — a gate or a
@@ -355,7 +366,6 @@ export class Squad {
     // cached references (init)
     this._label = null;
     this._uTime = null;
-    this._matArr = null;
     this._absorbs = null;
     this._blobFn = false;
 
@@ -367,11 +377,11 @@ export class Squad {
     // typed-array pools are allocated in init()
     this._slotX = null; this._slotZ = null; this._frontOffset = null; this._halfWidthAt = null; this._depthAt = null;
     this._zOrder = null; this._shooterSlots = null; this._slotRec = null;
-    this._slotRow = null; this._prio = null; this._want = null; this._wantL = -1; this._wantV = -1; this._shooterL = -1;
+    this._slotRow = null; this._prio = null; this._want = null; this._wantL = -1; this._wantD = -1; this._wantV = -1; this._shooterL = -1;
     this._rx = null; this._rz = null; this._rs = null; this._rSpawnT = null; this._rDeathT = null;
-    this._rYaw = null; this._rPhase = null; this._rTint = null; this._rRear = null;
+    this._rCos = null; this._rSin = null; this._rRear = null;
     this._rearOn = false; this._rearN = 0; this._rearT0 = 0.5; this._rearT0 = 0;   // 1.5.0: the rear guard (setFormation('chase'))
-    this._rState = null; this._rSlot = null; this._rInst = null; this._instRec = null;
+    this._rState = null; this._rSlot = null; this._rPool = null; this._rInst = null; this._instRec = null;
     // 1.4.0: formation, the two slot tables (the active one's arrays are the _slot* fields), positions when an ease began
     this._form = FORM_RUN;
     this._run = null; this._wall = null;
@@ -397,42 +407,44 @@ export class Squad {
     this._slotRec = new Int32Array(CAP).fill(-1);
     this._want = new Uint8Array(CAP);
     this._shooterSlots = new Int32Array(FIRE.shooters);
-    this._rx = new Float32Array(CAP);
-    this._rz = new Float32Array(CAP);
-    this._rs = new Float32Array(CAP);
-    this._rSpawnT = new Float32Array(CAP);
-    this._rDeathT = new Float32Array(CAP);
-    this._rYaw = new Float32Array(CAP);
-    this._rRear = new Uint8Array(CAP);   // 1.5.0: the record walks backward as the rear guard
-    this._rPhase = new Float32Array(CAP);
-    this._rTint = new Float32Array(CAP);
-    this._rState = new Uint8Array(CAP);
-    this._rSlot = new Int32Array(CAP).fill(-1);
-    this._rInst = new Int32Array(CAP).fill(-1);
-    this._instRec = new Int32Array(CAP).fill(-1);
-    this._rFx = new Float32Array(CAP);
-    this._rFz = new Float32Array(CAP);
-    this._recList = new Int32Array(CAP);
-    this._recPos = new Int32Array(CAP);
-    this._freeRec = new Int32Array(CAP);
+    this._rx = new Float32Array(REC);
+    this._rz = new Float32Array(REC);
+    this._rs = new Float32Array(REC);
+    this._rSpawnT = new Float32Array(REC);
+    this._rDeathT = new Float32Array(REC);
+    this._rCos = new Float64Array(REC);  // of the soldier's yaw
+    this._rSin = new Float64Array(REC);
+    this._rRear = new Uint8Array(REC);   // 1.5.0: the record walks backward as the rear guard
+    this._rState = new Uint8Array(REC);
+    this._rSlot = new Int32Array(REC).fill(-1);
+    this._rPool = new Uint8Array(REC);
+    this._rInst = new Int32Array(REC).fill(-1);
+    this._instRec = [new Int32Array(REC), new Int32Array(REC)];
+    this._rFx = new Float32Array(REC);
+    this._rFz = new Float32Array(REC);
+    this._recList = new Int32Array(REC);
+    this._recPos = new Int32Array(REC);
+    this._freeRec = new Int32Array(REC);
     this._resetRecordPool();
 
-    // GPU objects: one InstancedMesh of 300 soldiers, shadows on (§9.1 / §9.3)
-    this.instances = new CharacterInstances(ctx, 'soldier', CAP, { castShadow: true, receiveShadow: false });
-    const mesh = this.instances.mesh;
-    if (!mesh.material && ctx.models && typeof ctx.models.makeCharacterMaterial === 'function') {
-      mesh.material = ctx.models.makeCharacterMaterial('soldier');
-    }
+    // GPU objects: one InstancedMesh per model, the same material (§9.1 / §9.3). The light one is created last, so it draws after
+    // the soldiers in front of it on the screen (early depth test). Both cast: without the light ones' shadows (+1 shadow draw)
+    // the road beside the front rows went bright, and a soldier changing model would have lost his.
+    this.pools = [
+      new CharacterInstances(ctx, 'soldier', REC, { castShadow: true, receiveShadow: false }),
+      new CharacterInstances(ctx, 'soldier', REC, { castShadow: true, receiveShadow: false, geo: 'soldierLight' }),
+    ];
     const scene = ctx.render ? ctx.render.scene : null;
-    if (scene && mesh.parent !== scene) scene.add(mesh);
-    this._matArr = mesh.instanceMatrix.array;
-    const self = this;
-    this.instances.onMove = function onMove(from, to) { self._onMove(from, to); };   // one closure, created at init
+    for (let p = 0; p < this.pools.length; p++) {
+      if (scene) scene.add(this.pools[p].mesh);
+      const ir = this._instRec[p], rInst = this._rInst;
+      this.pools[p].onMove = (from, to) => { ir[to] = ir[from]; rInst[ir[to]] = to; };   // swap-remove (its matrix and attributes moved along)
+    }
 
     this._uTime = ctx.render && ctx.render.uniforms ? ctx.render.uniforms.uTime : { value: 0 };
     this._label = ctx.fx && ctx.fx.label ? ctx.fx.label : null;
     this._blobFn = !!(ctx.render && typeof ctx.render.blobShadowSlot === 'function');
-    this._vmax = ctx.quality && ctx.quality.params ? ctx.quality.params.vmax : QUALITY_TIERS.high.vmax;
+    this._syncCaps();
 
     // reasons whose losses armour plates absorb 1:1 (GEAR.armor.absorbs = ['bite', 'spit'])
     const absorbs = {};
@@ -494,22 +506,16 @@ export class Squad {
     }
     const w = ctx.world;
     if (w) { w.squadX = 0; w.squadHalfWidth = 0; w.squadDepth = 0; w.squadCount = 0; w.invulnerable = false; }
-    if (ctx.quality && ctx.quality.params) this._vmax = ctx.quality.params.vmax;
+    this._syncCaps();
     this._count = 0;
     this._dead = false;
     const start = ctx.profile ? ctx.profile.startSquad : UPGRADES.squad.effect(0);
     this.setCount(start, 'start');
   }
 
-  /** Removes the mesh from the scene; geometry and material belong to ModelLibrary (shared, not disposed). */
+  /** Removes the meshes from the scene; geometry and material belong to ModelLibrary (shared, not disposed). */
   dispose() {
-    const inst = this.instances;
-    if (inst && inst.mesh) {
-      const mesh = inst.mesh;
-      if (mesh.parent) mesh.parent.remove(mesh);
-      if (typeof inst.dispose === 'function') inst.dispose();
-      else if (typeof mesh.dispose === 'function') mesh.dispose();
-    }
+    for (let p = 0; p < this.pools.length; p++) this.pools[p].dispose();
     this._label = null;
     if (this._unsub !== null) { for (let i = 0; i < this._unsub.length; i++) this._unsub[i](); this._unsub = null; }
     this._magnetOn = false;
@@ -604,8 +610,10 @@ export class Squad {
 
   /** C: the logical count (all combat maths). */
   get count() { return this._count; }
-  /** V = min(C, Vmax): the rendered count. */
+  /** V = min(C, vmax): what the camera dolly and the label height read (1.7.2: no longer the drawn count). */
   get visible() { return this._count < this._vmax ? this._count : this._vmax; }
+  /** 1.7.2: D = min(L, cap): the soldiers drawn (min(L, vmax) of them detailed). */
+  get drawn() { const L = this.logicalCount; return L < this._cap ? L : this._cap; }
   /** squadX (mirrored to ctx.world.squadX every step). */
   get x() { return this._s[S_X]; }
   /** L = min(C, CAP): the logical formation (D5). */
@@ -627,9 +635,7 @@ export class Squad {
 
   step(dt) {
     const ctx = this._ctx;
-    // --- visible cap from the live tier (read every step; a change re-settles the formation)
-    const params = ctx.quality ? ctx.quality.params : null;
-    if (params && params.vmax !== this._vmax) { this._vmax = params.vmax; this._requestSettle(0); }
+    if (this._syncCaps()) this._requestSettle(0);
     const L = this._count < CAP ? this._count : CAP;
     // CHR-13: steering, invulnerability countdown, record motion and the ctx.world mirrors run in stepCore, a module
     // function over typed arrays (it stays optimised, so it allocates nothing); the rare side effects it reports
@@ -655,20 +661,10 @@ export class Squad {
 
   render(alpha) {
     const ctx = this._ctx;
-    const inst = this.instances;
     // death / dissolve animations keep playing in complete / gameover, where no step runs (§4.2)
     const st = ctx.state;
     if (st && (st.is('complete') || st.is('gameover'))) this._s[S_COAST] += ctx.time.dt;
 
-    const V = this.visible;
-    const blob = this._blobFn && !!ctx.quality && !!ctx.quality.params && ctx.quality.params.shadows === false;
-    const blobBase = RENDER.blobShadow.slots.squad;
-    const render = ctx.render;
-    const rx = this._rx, rz = this._rz, rs = this._rs, rState = this._rState, rSpawnT = this._rSpawnT, rDeathT = this._rDeathT;
-    const rYaw = this._rYaw, rInst = this._rInst;
-    const ma = this._matArr;
-    const n = this._recCount;
-    // CHR-13: the per-soldier pass is a module function over typed arrays only (see writeInstances)
     // 1.5.0: the rear guard: the back rows, ≤ CHASE.rearRows[tier] soldiers, turned round over REAR_EASE_S
     let rearZ = 1e9, rearYaw = 0;
     if (this._rearOn && this._form === FORM_RUN) {
@@ -678,31 +674,41 @@ export class Squad {
       const u = (this._s[S_T] - this._rearT0) / REAR_EASE_S;
       rearYaw = Math.PI * (u >= 1 ? 1 : (u <= 0 ? 0 : u * u * (3 - 2 * u)));
     }
-    writeInstances(this._s, alpha, this._recList, n, rState, rInst, rx, rz, rs, rYaw, rSpawnT, rDeathT, ma, inst.attrs.iState.array, rearZ, rearYaw);
     if (this._rearOn || this._rearN > 0) this._rearGait(rearZ);
-    if (blob) {
-      for (let i = 0; i < n; i++) {
-        const rec = this._recList[i];
-        const ii = rInst[rec];
-        render.blobShadowSlot(blobBase + ii, ma[ii * 16 + 12], ma[ii * 16 + 14], rs[rec]);
-      }
+    // CHR-13: the per-soldier pass is a module function over typed arrays only (see writeInstances)
+    for (let p = 0; p < this.pools.length; p++) {
+      const pool = this.pools[p];
+      writeInstances(this._s, alpha, this._instRec[p], pool.count, this._rState, this._rx, this._rz, this._rs, this._rCos, this._rSin,
+        this._rSpawnT, this._rDeathT, pool.mesh.instanceMatrix.array, pool.attrs.iState.array, rearZ, rearYaw);
+      pool.commit();
     }
-    inst.commit();
-
-    // Low tier blob shadows: hide the discs of instances freed since the last frame
-    if (blob) {
-      for (let ii = this._recCount; ii < this._blobCount; ii++) render.blobShadowSlot(blobBase + ii, 0, 0, 0);
-      this._blobCount = this._recCount;
-    } else if (this._blobCount > 0) {
-      if (this._blobFn) for (let ii = 0; ii < this._blobCount; ii++) render.blobShadowSlot(blobBase + ii, 0, 0, 0);
-      this._blobCount = 0;
-    }
+    this._blobDiscs(this._blobFn && !!ctx.quality && !!ctx.quality.params && ctx.quality.params.shadows === false);
 
     // the ONLY label call squad makes (D3): world anchor at (x, label.y + label.yPerSqrt * sqrt(V), label.z)
     if (this._label !== null) {
       if (this._form === FORM_WALL) this._label.setWorldPos(WALL.label[0], WALL.label[1], WALL.label[2]);   // 1.4.0
-      else this._label.setWorldPos(this._s[S_X], SQUAD.label.y + SQUAD.label.yPerSqrt * Math.sqrt(V), SQUAD.label.z);
+      else this._label.setWorldPos(this._s[S_X], SQUAD.label.y + SQUAD.label.yPerSqrt * Math.sqrt(this.visible), SQUAD.label.z);
     }
+  }
+
+  /** Low tier: one shadow disc per soldier in the squad's CAP slots, the standing ones first (1.7.2), the rest of last frame's hidden. */
+  _blobDiscs(on) {
+    if (!on && this._blobCount === 0) return;
+    const render = this._ctx.render, base = RENDER.blobShadow.slots.squad;
+    const list = this._recList, rState = this._rState, rx = this._rx, rz = this._rz, rs = this._rs, sx = this._s[S_X];
+    let k = 0;
+    if (on) {
+      for (let i = 0; i < this._recCount; i++) {
+        const rec = list[i];
+        if (rState[rec] === REC_ALIVE) render.blobShadowSlot(base + k++, sx + rx[rec], rz[rec], rs[rec]);
+      }
+      for (let i = 0; i < this._recCount && k < CAP; i++) {
+        const rec = list[i], st = rState[rec];
+        if (st !== REC_ALIVE) render.blobShadowSlot(base + k++, st === REC_DYING ? rx[rec] : sx + rx[rec], rz[rec], rs[rec]);
+      }
+    }
+    for (let i = k; i < this._blobCount; i++) render.blobShadowSlot(base + i, 0, 0, 0);
+    this._blobCount = k;
   }
 
   // ------------------------------------------------------------------------------------------
@@ -718,7 +724,7 @@ export class Squad {
     const prev = this._count;
     this._count = n;
     if (n > 0) this._dead = false;                                // debug / QA revive (gates and additions stay blocked while dead)
-    if (n > prev) this._spawnVisible(this._s[S_X], this.centerZ, reason !== 'start');
+    if (n > prev) this._spawnVisible(this._s[S_X], this.centerZ, reason !== 'start', prev);
     else if (n < prev) this._requestSettle(0);
     this._emitCount(prev, reason);
     if (n === 0 && prev > 0) this._emitDead();
@@ -734,7 +740,7 @@ export class Squad {
     const prev = this._count;
     this._count = clamp(prev + n, 0, SQUAD.countCap);
     if (this._count === prev) return;
-    this._spawnVisible(originX, originZ, true);
+    this._spawnVisible(originX, originZ, true, prev);
     _evSpawn.count = this._count - prev; _evSpawn.x = originX; _evSpawn.z = originZ;
     this._ctx.events.emit('squad:spawn', _evSpawn);
     this._emitCount(prev, reason);
@@ -771,11 +777,12 @@ export class Squad {
     }
     if (n > this._count) n = this._count;
     const prev = this._count;
+    const bodies = this._bodyRoom(prev - n);
     for (let k = 0; k < n; k++) {
       this._count--;
-      const slot = this.nearestSoldierIndex(x, z);
+      const slot = k < bodies ? this.nearestSoldierIndex(x, z) : -1;
       if (slot >= 0) this._killRecord(this._slotRec[slot], x, z);   // writes the victim's world position into _evLoss
-      else { _evLoss.x = x; _evLoss.z = z; }                        // C > Vmax with no visible soldier left: no body
+      else { _evLoss.x = x; _evLoss.z = z; }                        // a hidden soldier (C > drawn), or no room for a body: none falls
       _evLoss.count = this._count; _evLoss.cause = reason;
       events.emit('squad:loss', _evLoss);
     }
@@ -872,12 +879,12 @@ export class Squad {
 
   /** 1.5.0: the walk cycle backward behind rearZ (a backpedal), forward elsewhere (written on change). */
   _rearGait(rearZ) {
-    const list = this._recList, rState = this._rState, rz = this._rz, flag = this._rRear, inst = this.instances;
+    const list = this._recList, rState = this._rState, rz = this._rz, flag = this._rRear;
     let n = 0;
     for (let i = 0; i < this._recCount; i++) {
       const rec = list[i];
       const want = rState[rec] === REC_ALIVE && rz[rec] >= rearZ ? 1 : 0;
-      if (want !== flag[rec] && rState[rec] === REC_ALIVE) { flag[rec] = want; inst.setSpeed(this._rInst[rec], want ? -1 : 1); }
+      if (want !== flag[rec] && rState[rec] === REC_ALIVE) { flag[rec] = want; this.pools[this._rPool[rec]].setSpeed(this._rInst[rec], want ? -1 : 1); }
       n += flag[rec];
     }
     this._rearN = n;
@@ -964,7 +971,7 @@ export class Squad {
   setFireVisual(k) {
     if (k < 0 || k >= this._shooterCount) return;
     const rec = this._slotRec[this._shooterSlots[k]];
-    if (rec >= 0 && this._rState[rec] === REC_ALIVE) this.instances.setFire(this._rInst[rec], this._uTime.value);
+    if (rec >= 0 && this._rState[rec] === REC_ALIVE) this.pools[this._rPool[rec]].setFire(this._rInst[rec], this._uTime.value);
   }
 
   // ------------------------------------------------------------------------------------------
@@ -987,11 +994,6 @@ export class Squad {
     ctx.events.emit('squad:dead', _evDead);
   }
 
-  _dropped() {
-    const dbg = this._ctx.debug;
-    if (dbg && dbg.dropped) dbg.dropped.squad = (dbg.dropped.squad | 0) + 1;
-  }
-
   // ------------------------------------------------------------------------------------------
   // Private: reconciliation (occupied slots == the drawn set)
   // ------------------------------------------------------------------------------------------
@@ -1007,29 +1009,31 @@ export class Squad {
     const L = this.logicalCount;
     const nv = this._relocate(this._frontOffset[L], true);
 
-    // remaining vacancies: reserve soldiers step up from behind the rear row (hidden count, Vmax raise)
+    // remaining vacancies: reserve soldiers step up from behind the rear row (hidden count, a higher cap)
     if (nv > 0) {
       const rearZ = this._s[S_AZ] + this._depthAt[L] + SQUAD.rowPitch;
       for (let j = 0; j < nv; j++) {
         const v = _tmpVacant[j];
         const spawnT = this._s[S_T] + (j < SQUAD.spawnAnim.maxVisible ? j * SQUAD.spawnAnim.stagger : 0);
-        if (this._spawnRecord(v, this._slotX[v], rearZ, spawnT, true) < 0) { this._requestSettle(STEP); break; }   // pool full: retry next step
+        this._spawnRecord(v, this._slotX[v], rearZ, spawnT, true);
       }
     }
   }
 
   /**
    * Displaced records (rim first) walk to the nearest vacant drawn slot; with none left they dissolve rim-inward,
-   * SQUAD.dissolvePer100ms per DISSOLVE_WINDOW (or stay, without `dissolve`). Returns the vacancies left (_tmpVacant).
+   * SQUAD.dissolvePer100ms per DISSOLVE_WINDOW, more for a big loss (all have started within SQUAD.dissolveWithin), or stay
+   * (without `dissolve`). Then every soldier has the model of his place's class (1.7.2). Returns the vacancies left (_tmpVacant).
    */
   _relocate(fo, dissolve) {
     this._syncWant();
     const want = this._want, slotRec = this._slotRec, slotX = this._slotX, slotZ = this._slotZ, rx = this._rx, rz = this._rz, rSlot = this._rSlot;
     fo -= this._s[S_AZ];                                          // 1.4.0: slot z − fo = local z
     let nv = 0;
-    for (let s = 0; s < CAP; s++) if (want[s] === 1 && slotRec[s] < 0) _tmpVacant[nv++] = s;
+    for (let s = 0; s < CAP; s++) if (want[s] !== 0 && slotRec[s] < 0) _tmpVacant[nv++] = s;
     let nd = 0;
     for (let s = CAP - 1; s >= 0; s--) if (want[s] === 0 && slotRec[s] >= 0) _tmpDisplaced[nd++] = s;
+    const per = Math.max(SQUAD.dissolvePer100ms, Math.ceil((nd - nv) * DISSOLVE_WINDOW / SQUAD.dissolveWithin));
     let dissolveK = 0;
     for (let i = 0; i < nd; i++) {
       const s = _tmpDisplaced[i];
@@ -1047,43 +1051,36 @@ export class Squad {
         _tmpVacant[best] = _tmpVacant[--nv];
         slotRec[s] = -1; slotRec[v] = rec; rSlot[rec] = v;
       } else if (dissolve) {
-        this._dissolveRecord(rec, this._s[S_T] + Math.floor(dissolveK / SQUAD.dissolvePer100ms) * DISSOLVE_WINDOW);
+        this._dissolveRecord(rec, this._s[S_T] + Math.floor(dissolveK / per) * DISSOLVE_WINDOW, slotZ[s] - fo);
         dissolveK++;
       }
     }
+    for (let s = 0; s < CAP; s++) if (want[s] !== 0 && slotRec[s] >= 0) this._setModel(slotRec[s], want[s] - 1);
     return nv;
   }
 
   /**
-   * Fills every vacant drawn slot with a new soldier. fromOrigin: the first spawnAnim.maxVisible
-   * burst from the world origin (ox, oz) with the stagger; the rest appear instantly in place.
-   * Without an origin ('start') they pop in place with the stagger.
+   * Fills every vacant drawn slot with a new soldier. fromOrigin: the outermost spawnAnim.maxVisible burst from the world
+   * origin (ox, oz) with the stagger; the others appear at once, where the slot is for the `prev` soldiers still on their way
+   * to the longer formation's places: all of them walk there in step, so a big gate opens no moat around the old block (1.7.2;
+   * before, the innermost ones burst). Without an origin ('start') they pop in place with the stagger.
    */
-  _spawnVisible(ox, oz, fromOrigin) {
-    const fo = this._frontOffset[this.logicalCount] - this._s[S_AZ];   // 1.4.0: slot z − fo = local z
-    this._relocate(this._frontOffset[this.logicalCount], false);
+  _spawnVisible(ox, oz, fromOrigin, prev) {
+    const L = this.logicalCount, T = this._s[S_T], fo = this._frontOffset[L] - this._s[S_AZ];   // 1.4.0: slot z − fo = local z
+    const foPrev = prev > 0 && prev < L ? this._frontOffset[prev] - this._s[S_AZ] : fo;
+    const maxVis = SQUAD.spawnAnim.maxVisible, stagger = SQUAD.spawnAnim.stagger;
+    let k = Math.min(0, maxVis - this._relocate(this._frontOffset[L], false));   // each one's turn in the burst, < 0 = at once
     const want = this._want, slotRec = this._slotRec, slotX = this._slotX, slotZ = this._slotZ;
     const rng = this._ctx.rngFx;
-    const maxVis = SQUAD.spawnAnim.maxVisible, stagger = SQUAD.spawnAnim.stagger;
     const lox = ox - this._s[S_X];
-    let k = 0;
     for (let s = 0; s < CAP; s++) {
       if (want[s] === 0 || slotRec[s] >= 0) continue;
-      const animated = k < maxVis;
-      let lx, lz, spawnT;
-      if (animated) {
-        spawnT = this._s[S_T] + k * stagger;
-        if (fromOrigin) {
-          lx = lox + (rng.next() * 2 - 1) * BURST_JITTER;
-          lz = oz + (rng.next() * 2 - 1) * BURST_JITTER;
-        } else {
-          lx = slotX[s]; lz = slotZ[s] - fo;
-        }
-      } else {
-        spawnT = this._s[S_T] - SQUAD.spawnAnim.time;                 // already past the animation: appears instantly
-        lx = slotX[s]; lz = slotZ[s] - fo;
+      let lx = slotX[s], lz = slotZ[s] - (k < 0 ? foPrev : fo);
+      if (k >= 0 && fromOrigin) {
+        lx = lox + (rng.next() * 2 - 1) * BURST_JITTER;
+        lz = oz + (rng.next() * 2 - 1) * BURST_JITTER;
       }
-      if (this._spawnRecord(s, lx, lz, spawnT, animated) < 0) { this._requestSettle(STEP); break; }
+      this._spawnRecord(s, lx, lz, k < 0 ? T - SQUAD.spawnAnim.time : T + k * stagger, k >= 0);   // at once = already past the animation
       k++;
     }
   }
@@ -1100,18 +1097,38 @@ export class Squad {
     this._shooterCount = c;
   }
 
+  /** 1.7.2: the live caps (detailed soldiers, all drawn) from the tier and the weak-device fill (squadFill); true when one changed. */
+  _syncCaps() {
+    const q = this._ctx.quality, p = q ? q.params : null;
+    if (!p) return false;
+    const cap = Math.max(p.vmax, Math.min(p.drawn, q.squadFill));
+    if (p.vmax === this._vmax && cap === this._cap) return false;
+    this._vmax = p.vmax; this._cap = cap;
+    return true;
+  }
+
   /**
-   * Drawn set for (L, V < L), A13a: the shooters, ≤ min(EDGE_MAX, 1/6 of the rest) row ends per side, the rest by the
-   * interior priority — sparser but filled, never a hollow U. Event time, no allocation.
+   * Who is drawn where (_want): the drawn set, its vmax places nearest the camera DETAILED, the others LIGHT (1.7.2). By place, so
+   * a count change of n moves the border between the two by at most n places. Event time, no allocation.
    */
   _syncWant() {
-    const L = this.logicalCount, V = this.visible;
-    if (L === this._wantL && V === this._wantV) return;
-    this._wantL = L; this._wantV = V;
+    const L = this.logicalCount, D = this.drawn, V = this._vmax;
+    if (L === this._wantL && D === this._wantD && V === this._wantV) return;
+    this._wantL = L; this._wantD = D; this._wantV = V;
     this._syncShooters();
-    const want = this._want, zo = this._zOrder, x = this._slotX, row = this._slotRow, pr = this._prio;
+    const want = this._want, zo = this._zOrder;
     want.fill(0);
-    if (V >= L) { want.fill(1, 0, L); return; }
+    if (D >= L) want.fill(DETAILED, 0, L);
+    else this._thinOut(L, D);
+    for (let i = CAP - 1, n = 0; i >= 0; i--) if (want[zo[i]] !== 0 && ++n > V) want[zo[i]] = LIGHT;   // zOrder ends at the back row
+  }
+
+  /**
+   * Drawn set for D < L, A13a: the shooters, ≤ min(EDGE_MAX, 1/6 of the rest) row ends per side, the rest by the
+   * interior priority — sparser but filled, never a hollow U.
+   */
+  _thinOut(L, D) {
+    const want = this._want, zo = this._zOrder, x = this._slotX, row = this._slotRow, pr = this._prio;
     let n = this._shooterCount;
     for (let k = 0; k < n; k++) want[this._shooterSlots[k]] = 1;
     let nl = 0, nr = 0, r = -1e9, lo = -1, hi = -1, xl = 0, xr = 0;
@@ -1129,10 +1146,10 @@ export class Squad {
         r = row[s]; lo = hi = s;
       } else { if (x[s] < x[lo]) lo = s; if (x[s] > x[hi]) hi = s; }
     }
-    let e = Math.floor((V - n) / 6);
+    let e = Math.floor((D - n) / 6);
     if (e > EDGE_MAX) e = EDGE_MAX;
     n += pickEnds(_edgeL, nl, x, -xl - 1e-3, -1, e, want) + pickEnds(_edgeR, nr, x, xr - 1e-3, 1, e, want);
-    for (let i = 0; i < CAP && n < V; i++) { const s = pr[i]; if (s < L && want[s] === 0) { want[s] = 1; n++; } }
+    for (let i = 0; i < CAP && n < D; i++) { const s = pr[i]; if (s < L && want[s] === 0) { want[s] = 1; n++; } }
   }
 
   // ------------------------------------------------------------------------------------------
@@ -1141,19 +1158,15 @@ export class Squad {
 
   _resetRecordPool() {
     this._recCount = 0;
-    this._freeCount = CAP;
-    for (let i = 0; i < CAP; i++) {
-      this._freeRec[i] = CAP - 1 - i;                             // pop order: record 0 first
-      this._rState[i] = REC_FREE; this._rSlot[i] = -1; this._rInst[i] = -1; this._instRec[i] = -1;
-    }
+    this._freeCount = REC;
+    for (let i = 0; i < REC; i++) this._freeRec[i] = REC - 1 - i;   // pop order: record 0 first
   }
 
-  _allocRecord() {
-    if (this._freeCount === 0) { this._dropped(); return -1; }
-    const ii = this.instances.alloc();
-    if (ii < 0) { this._dropped(); return -1; }
-    const rec = this._freeRec[--this._freeCount];
-    this._rInst[rec] = ii; this._instRec[ii] = rec;
+  /** A record with an instance of model p. There is always one: at most CAP soldiers stand, the others can go (_reclaim). */
+  _allocRecord(p) {
+    if (this._freeCount === 0) this._reclaim();
+    const rec = this._freeRec[--this._freeCount], ii = this.pools[p].alloc();
+    this._rPool[rec] = p; this._rInst[rec] = ii; this._instRec[p][ii] = rec;
     this._recPos[rec] = this._recCount; this._recList[this._recCount++] = rec;
     return rec;
   }
@@ -1166,15 +1179,40 @@ export class Squad {
     this._recList[p] = moved; this._recPos[moved] = p;
     this._rState[rec] = REC_FREE;
     this._freeRec[this._freeCount++] = rec;
-    const ii = this._rInst[rec];
+    this.pools[this._rPool[rec]].free(this._rInst[rec]);          // swap-remove -> onMove(last, freed)
     this._rInst[rec] = -1;
-    if (ii >= 0) { this._instRec[ii] = -1; this.instances.free(ii); }   // swap-remove -> _onMove(last, ii)
+  }
+
+  /** Seconds until a falling or dissolving record is out of sight (sunk under the road, shrunk to nothing). */
+  _sightLeft(rec) {
+    return this._rDeathT[rec] + (this._rState[rec] === REC_DYING ? DEATH_TOTAL : DISSOLVE_SECONDS) - this._s[S_T];
+  }
+
+  /** 1.7.2: every record is taken and a soldier needs one: frees the falling / dissolving one that is out of sight first. */
+  _reclaim() {
+    let best = -1, bestT = Infinity;
+    for (let i = 0; i < this._recCount; i++) {
+      const rec = this._recList[i];
+      if (this._rState[rec] === REC_ALIVE) continue;
+      const left = this._sightLeft(rec);
+      if (left < bestT) { bestT = left; best = rec; }
+    }
+    this._freeRecord(best);
+  }
+
+  /** 1.7.2: how many more soldiers can fall in sight when `count` are left: the records less the standing and the bodies still in sight. */
+  _bodyRoom(count) {
+    let n = REC - Math.min(count, this._cap);
+    for (let i = 0; i < this._recCount; i++) {
+      const rec = this._recList[i];
+      if (this._rState[rec] !== REC_ALIVE && this._sightLeft(rec) > 0) n--;
+    }
+    return n;
   }
 
   /** New ALIVE soldier in `slot` at formation-local (lx, lz); animated = scale-in from spawnT. */
   _spawnRecord(slot, lx, lz, spawnT, animated) {
-    const rec = this._allocRecord();
-    if (rec < 0) return -1;
+    const rec = this._allocRecord(this._want[slot] - 1);
     const rng = this._ctx.rngFx;
     this._rState[rec] = REC_ALIVE;
     this._rSlot[rec] = slot; this._slotRec[slot] = rec;
@@ -1183,24 +1221,22 @@ export class Squad {
     this._rs[rec] = animated ? 0 : 1;
     this._rSpawnT[rec] = spawnT;
     this._rDeathT[rec] = 0;
-    this._rPhase[rec] = rng.next();                              // de-synchronised walk cycles
-    this._rYaw[rec] = (rng.next() * 2 - 1) * YAW_JITTER;
-    this._rTint[rec] = 1 + (rng.next() * 2 - 1) * TINT_JITTER;
     this._rRear[rec] = 0;
-    this._applyStatics(rec, this._rInst[rec]);
-    return rec;
+    const pool = this.pools[this._rPool[rec]], ii = this._rInst[rec];   // alloc() left speed 1, no hit, no shot, death 0
+    pool.setPhase(ii, rng.next());                               // de-synchronised walk cycles
+    this._setYaw(rec, (rng.next() * 2 - 1) * YAW_JITTER);
+    const t = 1 + (rng.next() * 2 - 1) * TINT_JITTER;
+    pool.setTint(ii, t, t, t);
   }
 
-  /** Per-instance attributes that do not change every frame (also re-applied after an onMove). */
-  _applyStatics(rec, ii) {
-    const inst = this.instances;
-    const st = this._rState[rec];
-    const marching = st === REC_ALIVE || (st === REC_DISSOLVE && this._rs[rec] >= 1);
-    inst.setPhase(ii, this._rPhase[rec]);
-    inst.setSpeed(ii, marching ? (this._rRear[rec] ? -1 : 1) : 0);   // 1.5.0: a rear guard backpedals
-    const t = this._rTint[rec];
-    inst.setTint(ii, t, t, t);
-    inst.setDeath(ii, 0);                                         // dying / dissolving records rewrite death01 every render
+  _setYaw(rec, yaw) { this._rCos[rec] = Math.cos(yaw); this._rSin[rec] = Math.sin(yaw); }
+
+  /** 1.7.2: the record goes on in model p, exactly as it is (matrix, walk phase, speed, tint, hit and fire times). */
+  _setModel(rec, p) {
+    const from = this._rPool[rec];
+    if (from === p) return;
+    const ii = this.pools[from].moveTo(this._rInst[rec], this.pools[p]);
+    this._rPool[rec] = p; this._rInst[rec] = ii; this._instRec[p][ii] = rec;
   }
 
   /** ALIVE -> DYING: leaves its slot, freezes in world space, faces the attacker and topples away from it. */
@@ -1210,31 +1246,25 @@ export class Squad {
     const wx = this._s[S_X] + this._rx[rec], wz = this._rz[rec];
     this._rx[rec] = wx; this._rz[rec] = wz;
     const dx = ax - wx, dz = az - wz;
-    this._rYaw[rec] = (dx * dx + dz * dz) > 1e-6 ? Math.atan2(-dx, -dz) : 0;   // facing (-sin yaw, -cos yaw) points at the attacker
+    this._setYaw(rec, (dx * dx + dz * dz) > 1e-6 ? Math.atan2(-dx, -dz) : 0);   // facing (-sin yaw, -cos yaw) points at the attacker
     this._rState[rec] = REC_DYING;
     this._rDeathT[rec] = this._s[S_T];
-    const ii = this._rInst[rec];
-    this.instances.setSpeed(ii, 0);                               // limbs freeze (iAnim.y scales the walk clock)
-    this.instances.setHit(ii, this._uTime.value);                 // white flash on the bite
+    const pool = this.pools[this._rPool[rec]], ii = this._rInst[rec];
+    pool.setSpeed(ii, 0);                                         // limbs freeze (iAnim.y scales the walk clock)
+    pool.setHit(ii, this._uTime.value);                           // white flash on the bite
     _evLoss.x = wx; _evLoss.z = wz;
   }
 
-  /** ALIVE -> DISSOLVE (gate loss): leaves its slot now, keeps marching in place until startT, then shrinks + sinks. */
-  _dissolveRecord(rec, startT) {
+  /**
+   * ALIVE -> DISSOLVE (gate loss): leaves its slot now, keeps marching until startT, then shrinks + sinks. z: its old slot in the
+   * shorter formation (1.7.2): it walks there with the others, so the block melts from its rim (they walked through it before).
+   */
+  _dissolveRecord(rec, startT, z) {
     const slot = this._rSlot[rec];
     if (slot >= 0) { this._slotRec[slot] = -1; this._rSlot[rec] = -1; }
     this._rState[rec] = REC_DISSOLVE;
     this._rDeathT[rec] = startT;
-  }
-
-  /** CharacterInstances swap-remove callback: the record at instance `from` now lives at `to`. */
-  _onMove(from, to) {
-    const rec = this._instRec[from];
-    if (rec < 0) return;
-    this._instRec[to] = rec;
-    this._instRec[from] = -1;
-    this._rInst[rec] = to;
-    this._applyStatics(rec, to);
+    this._rFz[rec] = z;
   }
 
 }

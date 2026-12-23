@@ -57,9 +57,11 @@
 //            31 modules). v11 shipped in the 1.6.0 dist/.
 //   v12 → v13: release 1.7.1 (round 12: files without comments, the smaller three.js build, an install that downloads nothing
 //            twice; 31 modules). v12 shipped in the 1.7.0 dist/.
+//   v13 → v14: release 1.7.2 (round 13: a soldier on every place of the formation, on every quality tier; 31 modules). v13 shipped
+//            in the 1.7.1 dist/.
 'use strict';
 
-const VERSION = 'v13';
+const VERSION = 'v14';
 const APP_CACHE = 'gaterush-' + VERSION;          // §15.4 cache names gaterush-<VERSION> / gaterush-cdn-<VERSION>
 const CDN_CACHE = 'gaterush-cdn-' + VERSION;
 const CACHE_PREFIX = 'gaterush-';

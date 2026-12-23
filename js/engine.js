@@ -37,6 +37,7 @@ const STEER = SQUAD.steer;                      // k, kFraction, deadZonePx, smo
 const KB_LEAD = STEER.maxSpeed / STEER.smoothRate;
 const SCALER = QUALITY_TIERS.scaler;            // window, dropFactor, dropAfter, raiseFactor, raiseJsMs, raiseAfter, hysteresis, refreshSamples, refreshSnap, targetMinMs, refreshMinSamples, refreshProbeMs, windowSec, windowMin, hitchFactor, hitchMaxMs, emergencyFactor, emergencyHysteresis
 const RS = QUALITY_TIERS.renderScale;           // r7 (perf-render:1): ladder, softwareStart, dropAfter, raiseAfter, hysteresis, raiseMargin, minBackingPx (software GL only, r7 final fix)
+const FILL = QUALITY_TIERS.squadFill;           // 1.7.2: ladder, dropAfter, raiseAfter, hysteresis, judgeAfter, minGain (hardware GPUs at Low, Auto)
 const TIER_ORDER = QUALITY_TIERS.order;         // ['low', 'med', 'high']
 const PAUSE_FRAME_MS = 1000 / QUALITY_TIERS.pauseFps;   // 33 ms redraw gate while paused on High
 // r7 (perf-render:9): the paused High redraw gate runs only on a device that held ≥ 15 fps (sustained frame time ≤ two
@@ -540,6 +541,14 @@ export class Engine {
     this._rsChangedAt = -Infinity;   // time.now of the last rung change (RS.hysteresis)
     this._rsFastSince = -1;          // the raise condition holds since (ms), -1 = not
     this._rsDrops = new Uint8Array(RS.ladder.length);   // auto drops FROM each rung this session (raise back-off)
+    // 1.7.2: the squad fill at Low on a hardware GPU (_sampleSquadFill): rung, time.now of its last change, at the frame target since, drops per rung
+    this._fillRung = 0;
+    this._fillChangedAt = -Infinity;
+    this._fillFastSince = -1;
+    this._fillSlowSince = -1;                       // slow with the rung full since
+    this._fillDrops = new Uint8Array(FILL.ladder.length);
+    this._fillBefore = 0.5; this._fillBefore = 0;   // mean interval (ms) before the last step down, until it is judged (0 = none to judge)
+    this._fillOff = false;                          // a step did not pay: no other until the tier changes
     // r7 final fix (lead decision 5): real-clock time (nowMs) of the last trusted player input — a pointer press or a steering
     // drag's move, a key, a gamepad stick or button. ui marks a once-ever lesson done only while the last input is at most
     // JUICE.ui.hintIdleS s old (inputIdleS): a lesson shown to an idle screen comes back. −Infinity until the first input
@@ -718,7 +727,7 @@ export class Engine {
       const tier = detectTier(null, null, cfgQuality);
       // dpr / renderScale hold fractions: created from 0.5 (ARCH §14 rule 11), then set
       ctx.quality = { tier, initialTier: tier, maxAutoTier: maxAutoTierFor(null, tier), auto: cfgQuality == null, params: QUALITY_TIERS[tier], dpr: 0.5, frozenUntil: 0,
-        renderScale: 0.5, software: false };
+        renderScale: 0.5, software: false, squadFill: FILL.ladder[0] };
       ctx.quality.dpr = 1;
       ctx.quality.renderScale = 1;
       warnOnce('engine.qualityStub', 'ctx.quality was missing at Engine.init(); created a fallback (render stubbed?)');
@@ -742,6 +751,7 @@ export class Engine {
     // r7 (perf-render:1): the render-scale rungs belong to Auto; a manual tier (saved or ?quality=) renders at scale 1.
     // The init quality:change that follows re-sizes the canvas (render.applyQuality → _applySize) before anything draws.
     if (!q.auto) q.renderScale = 1;
+    this._applyFill();
   }
 
   /**
@@ -1989,6 +1999,8 @@ export class Engine {
     this._sumJs = 0;
     this._slowSince = -1;
     this._fastSince = -1;
+    this._fillFastSince = -1;
+    this._fillSlowSince = -1;
   }
 
   // ---- refresh probe (CORE-6) ---------------------------------------------------------------
@@ -2139,6 +2151,7 @@ export class Engine {
     // and recover on 1.2.2's timing (see _sampleRenderScale)
     if (idx === 0 && q.software && this._sampleRenderScale(now, meanInt, rf)) return;
     if (q.renderScale < 1) return;
+    if (idx === 0 && !q.software) this._sampleSquadFill(now, meanInt, rf);   // 1.7.2: beside the tier ladder, on clocks of its own
 
     const slow = this._slowSince >= 0 && now - this._slowSince >= SCALER.dropAfter * 1000 && idx > 0 && this.scalerGuard.dropOk;
     // r7 (perf-render:3c): an emergency drop (under ≈ 20 fps at a 60 Hz target) waits emergencyHysteresis, not 15 s
@@ -2147,6 +2160,7 @@ export class Engine {
     if (slow) {
       if (this._autoDrops[idx] < 255) this._autoDrops[idx]++;
       this._applyTier(TIER_ORDER[idx - 1], 'auto');
+      this._fillBefore = meanInt; this._fillChangedAt = now;   // 1.7.2: the fill judges a tier drop like a step of its own
     } else if (this._fastSince >= 0 && idx < TIER_ORDER.length - 1
       && now - this._fastSince >= SCALER.raiseAfter * 1000 * Math.pow(SCALER.raiseBackoff, this._autoDrops[idx + 1])) {
       this._applyTier(TIER_ORDER[idx + 1], 'auto');
@@ -2218,11 +2232,56 @@ export class Engine {
     if (ctx.events) ctx.events.emit('quality:scale', _scalePayload);
   }
 
+  /**
+   * 1.7.2: how many soldiers a weak hardware GPU draws at Low (QUALITY_TIERS.squadFill). One rung down after FILL.dropAfter s of the
+   * tier "slow" rule with the rung full (with fewer soldiers the step removes nobody and shows nothing); one up after FILL.raiseAfter s ×
+   * raiseBackoff^(drops from that rung this session) at the frame target; FILL.hysteresis s between two such steps.
+   * A step down is judged FILL.judgeAfter s later, and so is the tier drop to Low: if the mean interval is not FILL.minGain shorter,
+   * everybody comes back and no step follows until the tier changes. Behind a browser's 30 fps cap no step ever pays.
+   * It keeps the scaler's window and clocks as they are, so a tier raise comes when it would come without it.
+   */
+  _sampleSquadFill(now, meanInt, rf) {
+    const k = this._fillRung, before = this._fillBefore, since = now - this._fillChangedAt, squad = this._ctx.squad;
+    if (meanInt > SCALER.raiseFactor * rf) this._fillFastSince = -1;
+    else if (this._fillFastSince < 0) this._fillFastSince = now;
+    if (this._slowSince < 0 || !squad || squad.drawn < FILL.ladder[k]) this._fillSlowSince = -1;
+    else if (this._fillSlowSince < 0) this._fillSlowSince = now;
+    if (since < (before > 0 ? FILL.judgeAfter : FILL.hysteresis) * 1000) return;
+    let to = k;
+    if (before > 0) {
+      this._fillBefore = 0;
+      if (meanInt <= (1 - FILL.minGain) * before) return;
+      to = 0;
+      this._fillOff = true;
+      this._diag('squad fill off until the tier changes (auto, mean ' + before.toFixed(1) + ' → ' + meanInt.toFixed(1) + ' ms)');
+    } else if (!this._fillOff && k < FILL.ladder.length - 1 && this._fillSlowSince >= 0
+      && now - this._fillSlowSince >= FILL.dropAfter * 1000 && this.scalerGuard.dropOk) {
+      to = k + 1;
+      this._fillBefore = meanInt;
+      if (this._fillDrops[k] < 255) this._fillDrops[k]++;
+    } else if (k > 0 && this._fillFastSince >= 0
+      && now - this._fillFastSince >= FILL.raiseAfter * 1000 * Math.pow(SCALER.raiseBackoff, this._fillDrops[k - 1])) to = k - 1;
+    if (to === k) return;
+    this._fillRung = to;
+    this._fillChangedAt = now;
+    this._fillFastSince = -1;
+    this._applyFill();
+    this._diag('squad fill ' + FILL.ladder[to] + ' (auto, mean ' + meanInt.toFixed(1) + ' ms)');
+  }
+
+  /** 1.7.2: ctx.quality.squadFill for the live tier: Auto at Low on a hardware GPU has the scaler's rung, software GL none (its vmax), all else the full army. */
+  _applyFill() {
+    const q = this._ctx.quality;
+    q.squadFill = q.software ? 0 : FILL.ladder[q.auto && q.tier === TIER_ORDER[0] ? this._fillRung : 0];
+  }
+
   _applyTier(tier, reason) {
     const q = this._ctx.quality;
     if (TIER_ORDER.indexOf(tier) === -1) return;
     q.tier = tier;
     q.params = QUALITY_TIERS[tier];
+    this._fillBefore = 0; this._fillOff = false;
+    this._applyFill();
     this._lastChangeAt = this._ctx.time.now;
     this._resetScalerWindow();
     this._emitQuality(reason);
@@ -2280,7 +2339,7 @@ export class Engine {
     text += 'sustained ' + susMs.toFixed(1) + ' ms | dt clamp ' + clampMs.toFixed(0) + ' ms\n';
 
     const squad = ctx.squad, zombies = ctx.zombies, weapons = ctx.weapons, fx = ctx.fx;
-    text += 'squad ' + (squad ? squad.count + '/' + squad.visible : '-')
+    text += 'squad ' + (squad ? squad.count + '/' + squad.drawn : '-')
       + ' | zombies ' + (zombies ? zombies.alive : '-')
       + ' | bullets ' + (weapons ? weapons.liveBullets : '-')
       // WPN-7: trigger pulls per second (weapons refreshes it each second) and live laser beams
@@ -2514,6 +2573,10 @@ export class Engine {
       q.auto = true;
       this._autoDrops.fill(0);   // a fresh opt-in to auto starts without raise back-off
       this._rsDrops.fill(0);
+      this._fillDrops.fill(0);
+      this._fillRung = 0;
+      this._fillBefore = 0; this._fillOff = false;
+      this._applyFill();
       this._diag('quality auto (from ' + q.tier + ', detected ' + q.initialTier + ')');
       if (tierIndex(q.tier) > tierIndex(q.initialTier)) this._applyTier(q.initialTier, 'auto');
       this._setRenderScale(q.software ? RS.softwareStart : 1, 'auto', 0);
@@ -2526,6 +2589,7 @@ export class Engine {
     }
     q.auto = false;
     this._setRenderScale(1, 'manual', 0);   // the rungs belong to Auto
+    this._applyFill();                      // … and so do the fill's
     if (tier === q.tier) return;
     this._applyTier(tier, 'manual');
   }

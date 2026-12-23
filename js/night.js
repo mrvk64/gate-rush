@@ -309,7 +309,7 @@ export class NightSystem {
     this._muzzle = 0.5;
     this._flareEnd = -1; this._flareD0 = 0.5; this._flareX = 0.5; this._sparkT = 0.5;
     this._cap = 30; this._flareS = 8; this._gainNear = 1;   // per level (enable)
-    this._lessonEyes = false; this._bedPending = false; this._castWas = true;
+    this._lessonEyes = false; this._bedPending = false;
     this._groanTick = -1; this._gTick = 0; this._gPick = -1; this._gH = 0.5; this._gX = 0.5; this._gZ = 0.5;
     this._near = 1e9;   // nearest pair (m ahead of the squad)
     this._ann = new Int32Array(ANN).fill(-1); this._annAt = 0; this._idle = 0;
@@ -410,7 +410,7 @@ export class NightSystem {
   /** render.setNight: on → variant v (prepared by then), the per-level constants (reach cap, flare seconds, eye gain), night:on and
    *  the click at every night start; off → day programs, hidden meshes, the bed loop off, night:on. Idempotent. */
   enable(on, v, blackout) {
-    const ctx = this.ctx, sq = ctx.squad, mesh = sq && sq.instances ? sq.instances.mesh : null;
+    const ctx = this.ctx, pools = ctx.squad ? ctx.squad.pools : [];
     if (on) {
       const L = ctx.level ? Math.max(1, ctx.level.level | 0) : 1, V = NIGHT.vision, E = NIGHT.eyes;
       this._cap = L > V.capFrom ? Math.max(V.capFloor, V.max - V.capPerLevel * (L - V.capFrom)) : V.max;
@@ -418,11 +418,11 @@ export class NightSystem {
       this._gainNear = E.intensity * (E.gainBloom + (E.gainBloomLate - E.gainBloom) * clamp((L - E.late[0]) / (E.late[1] - E.late[0]), 0, 1));
       this.attach(ctx.render.scene);
       if (this.variant !== v) this.setVariant(v);
-      if (!this.on && mesh) { this._castWas = mesh.castShadow; mesh.castShadow = false; }   // no moon shadows
+      for (let i = 0; i < pools.length; i++) pools[i].mesh.castShadow = false;   // no moon shadows
       this._flareEnd = -1; this._muzzle = 0; this._ann.fill(-1); this._lessonEyes = false; this._bedPending = true;
     } else {
       if (!this.on && this.variant === 0) return;
-      if (this.on && mesh) mesh.castShadow = this._castWas;
+      for (let i = 0; i < pools.length; i++) pools[i].mesh.castShadow = true;    // as squad.init made them
       if (this.variant !== 0) this.setVariant(0);
       if (this.beams) { this.beams.visible = false; this.beams.count = 0; this.eyes.visible = false; this.eyes.geometry.setDrawRange(0, 0); }
       this._loop(false);

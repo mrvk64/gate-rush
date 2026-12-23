@@ -1796,7 +1796,7 @@ export class RenderSystem {
     ctx.quality = {
       tier, initialTier: tier, maxAutoTier: software && cfgQuality == null ? TIER_LOW : maxAutoTierFor(gpu, tier), auto: cfgQuality == null,
       params: QUALITY_TIERS[tier], dpr: 0.5, frozenUntil: 0,
-      renderScale: 0.5, software,
+      renderScale: 0.5, software, squadFill: QUALITY_TIERS.squadFill.ladder[0],   // squadFill: soldiers drawn, engine moves it (1.7.2)
     };
     ctx.quality.dpr = 1;
     ctx.quality.renderScale = software && cfgQuality == null ? QUALITY_TIERS.renderScale.softwareStart : 1;

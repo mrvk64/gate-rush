@@ -4,7 +4,7 @@ The zombie gate-runner from the mobile ads, built as the real game. Your squad m
 
 It runs in any modern phone or desktop browser and installs to the home screen like an app. Everything is generated in code: the 3D models, textures, effects and sound. There are no image, model or audio files to download.
 
-This is version 1.7.1.
+This is version 1.7.2.
 
 ## What's in the game
 
@@ -29,6 +29,7 @@ This is version 1.7.1.
 - **Endless mode.** It unlocks after level 10. The road is generated as you go, rotates through all six districts, and sends a mini-boss every fifth stretch of road. While a mini-boss is alive, the next gates and waves wait. The horde keeps growing, in numbers more than toughness, until it overruns your squad. How far you get is your score.
 - **A shop with permanent upgrades.** Start squad, fire rate, damage, coin multiplier and boss damage, ten ranks each. Each card says what a rank buys, the price of the rank after it, and how many runs away an upgrade is. The results screen shows what you earned and how many survivors each star needs. Your progress is saved on the device. Once every line is at rank 10, HARD is where the challenge and the coins are.
 - **Juice everywhere.** Muzzle flashes, tracers, bloom, screen shake, a slot-machine count ticker, gate pops, coin flights, haptics, synthesized sound effects and a live music track.
+- **Your whole army on the road.** Every place in the formation has a soldier you can see, up to 300, on every quality setting. Bigger squads keep counting. Only a device that is still too slow on the lowest setting shows fewer.
 - **Automatic quality scaling.** On Auto (the default) the game drops to a lighter quality tier on slower phones, and on a computer with no graphics chip it also renders at a lower resolution, so Auto is the fastest choice there; a manual Low keeps the full resolution. A Low saved by an earlier version on such a computer becomes Auto once. It runs at full speed down to 5 frames per second instead of slowing down. Settings has manual quality, fullscreen, reduced motion, high-contrast gates, large text, drag sensitivity and volume.
 
 ## Controls

@@ -1,4 +1,4 @@
-/* Gate Rush 1.7.1 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.7.2 (c) 2026 mrvk64. All rights reserved. */
 
 
 
@@ -69,7 +69,8 @@ const GUARANTEED_MAX_ATTRIBUTES = 16;
 
 const SOLDIER_CLASSES = Object.freeze({ soldier: true, sniper: true, flamer: true, medic: true });
 const ZOMBIE_CLASSES = Object.freeze({ walker: true, runner: true, crawler: true, brute: true, spitter: true });
-const CHARACTER_CLASSES = ['soldier', 'sniper', 'flamer', 'medic', 'walker', 'runner', 'crawler', 'brute', 'spitter', 'survivor'];
+const CHARACTER_CLASSES = ['soldier', 'sniper', 'flamer', 'medic', 'walker', 'runner', 'crawler', 'brute', 'spitter', 'survivor',
+'soldierLight'];
 
 
 
@@ -453,6 +454,23 @@ return g;
 }
 
 
+function boxFaces(g, mask) {
+const p = g.attributes.position.array, n = g.attributes.normal.array, pos = [], nrm = [], idx = [];
+for (let f = 0; f < 6; f++) {
+if (!(mask & (1 << f))) continue;
+const v = pos.length / 3;
+for (let k = f * 12; k < f * 12 + 12; k++) { pos.push(p[k]); nrm.push(n[k]); }
+idx.push(v, v + 2, v + 1, v + 2, v + 3, v + 1);
+}
+const out = new BufferGeometry();
+out.setAttribute('position', new Float32BufferAttribute(pos, 3));
+out.setAttribute('normal', new Float32BufferAttribute(nrm, 3));
+out.setIndex(idx);
+g.dispose();
+return out;
+}
+
+
 function P(geo, part, pivot, hex, emis = false, tag = TAG.NONE) {
 return { geo, part, pivot, hex, emis, tag };
 }
@@ -710,6 +728,58 @@ return parts;
 
 
 
+
+function lightSoldierParts() {
+const d = DIMS.soldier;
+const reshape = (g, make) => {
+g.computeBoundingBox();
+const out = make(g.boundingBox.getCenter(new Vector3()), g.boundingBox.getSize(new Vector3()));
+g.dispose();
+return out;
+};
+
+const leg = (g) => {
+const p = g.attributes.position;
+for (let i = 0; i < p.count; i++) if (p.getY(i) > d.hipY / 2) p.setY(i, p.getY(i) + 0.085);
+return boxFaces(g, 51);
+};
+const bedroll = (g) => reshape(g, (c, s) => new CylinderGeometry(s.z / 2, s.z / 2, s.x, 3, 1, false, -Math.PI / 3, Math.PI)
+.rotateZ(Math.PI / 2).translate(c.x, c.y, c.z));
+const dome = (g) => reshape(g, (c, s) => {
+const out = sphere(d.helmetR, 8, 2, 0, 0, 0, Math.PI / 2), p = out.attributes.position;
+for (let i = 9; i < 18; i++) p.setXYZ(i, p.getX(i) * 1.03, p.getY(i) * 1.03, p.getZ(i) * 1.03);
+return out.translate(c.x, c.y - s.y / 2, c.z);
+});
+const brim = (g) => reshape(g, (c) => {
+const out = cyl(d.brimR - 0.02, d.brimR, d.brimH, 8, c.x, c.y, c.z, 0, 0, 0, true);
+for (let i = 0; i < 9; i++) out.attributes.normal.setXYZ(i, 0, 1, 0);
+return out;
+});
+
+const light = [
+leg, 54, leg, 53,
+55, 55, 55,
+54, 4, 53, 4,
+23, bedroll,
+55, dome, brim,
+43, 16, 0, 58, 50, 4,
+5, 0, 0, 5, 4,
+];
+const full = soldierParts('soldier'), out = [];
+if (full.length !== light.length) throw new Error('models: lightSoldierParts lists ' + light.length + ' parts, soldierParts has ' + full.length);
+for (let i = 0; i < full.length; i++) {
+const p = full[i], keep = light[i];
+if (keep === 0) { p.geo.dispose(); continue; }
+p.geo = typeof keep === 'function' ? keep(p.geo) : boxFaces(p.geo, keep);
+out.push(p);
+}
+return out;
+}
+
+
+
+
+
 function bipedZombieParts(d, col) {
 const parts = [];
 const legTop = d.legLen;
@@ -882,6 +952,7 @@ return parts;
 function characterParts(classId) {
 if (SOLDIER_CLASSES[classId]) return soldierParts(classId);
 if (classId === 'survivor') return survivorParts();
+if (classId === 'soldierLight') return lightSoldierParts();
 if (!ZOMBIE_CLASSES[classId]) throw new Error('models: unknown character class "' + classId + '"');
 const parts = rawZombieParts(classId);
 const top = partsTop(parts);
@@ -2373,6 +2444,7 @@ export class CharacterInstances {
 
 
 
+
 constructor(ctx, classId, capacity, opts) {
 this.ctx = ctx;
 this.classId = classId;
@@ -2381,17 +2453,18 @@ this.count = 0;
 
 this.onMove = null;
 const models = ctx ? ctx.models : null;
-if (!models || !models.geo || !models.geo[classId]) {
-throw new Error('models: CharacterInstances needs ctx.models.geo.' + classId + ' (ModelLibrary.init first)');
+const key = (opts && opts.geo) || classId;
+if (!models || !models.geo || !models.geo[key]) {
+throw new Error('models: CharacterInstances needs ctx.models.geo.' + key + ' (ModelLibrary.init first)');
 }
-const base = models.geo[classId];
+const base = models.geo[key];
 
 const g = new BufferGeometry();
 g.setIndex(base.index);
 for (const name in base.attributes) g.setAttribute(name, base.attributes[name]);
 g.boundingBox = base.boundingBox.clone();
 g.boundingSphere = base.boundingSphere.clone();
-g.name = classId + '.instances';
+g.name = key + '.instances';
 const anim = new InstancedBufferAttribute(new Float32Array(this.capacity * 4), 4);
 const state = new InstancedBufferAttribute(new Float32Array(this.capacity * 4), 4);
 anim.setUsage(DynamicDrawUsage);
@@ -2414,7 +2487,7 @@ mesh.instanceMatrix.setUsage(DynamicDrawUsage);
 mesh.customDepthMaterial = models.makeCharacterDepthMaterial(classId);
 mesh.castShadow = !!(opts && opts.castShadow);
 mesh.receiveShadow = !!(opts && opts.receiveShadow);
-mesh.name = 'characters.' + classId;
+mesh.name = 'characters.' + key;
 this.mesh = mesh;
 this._matrix = mesh.instanceMatrix.array;
 
@@ -2457,6 +2530,17 @@ for (let k = 0; k < 4; k++) { a[o + k] = a[ol + k]; s[o + k] = s[ol + k]; }
 this.count = last;
 this.mesh.count = last;
 if (i !== last && this.onMove) this.onMove(last, i);
+}
+
+
+moveTo(i, to) {
+const j = to.alloc();
+if (j < 0) return -1;
+const m = this._matrix, a = this._anim, s = this._state, tm = to._matrix, ta = to._anim, ts = to._state;
+for (let k = 0; k < 16; k++) tm[j * 16 + k] = m[i * 16 + k];
+for (let k = 0; k < 4; k++) { ta[j * 4 + k] = a[i * 4 + k]; ts[j * 4 + k] = s[i * 4 + k]; }
+this.free(i);
+return j;
 }
 
 

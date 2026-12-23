@@ -1,4 +1,4 @@
-/* Gate Rush 1.7.1 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.7.2 (c) 2026 mrvk64. All rights reserved. */
 
 
 
@@ -1796,7 +1796,7 @@ if (software && cfgQuality == null) tier = TIER_LOW;
 ctx.quality = {
 tier, initialTier: tier, maxAutoTier: software && cfgQuality == null ? TIER_LOW : maxAutoTierFor(gpu, tier), auto: cfgQuality == null,
 params: QUALITY_TIERS[tier], dpr: 0.5, frozenUntil: 0,
-renderScale: 0.5, software,
+renderScale: 0.5, software, squadFill: QUALITY_TIERS.squadFill.ladder[0],
 };
 ctx.quality.dpr = 1;
 ctx.quality.renderScale = software && cfgQuality == null ? QUALITY_TIERS.renderScale.softwareStart : 1;

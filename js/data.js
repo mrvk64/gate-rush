@@ -127,13 +127,15 @@ export const SQUAD = deepFreeze({
   rowOffset: 0.17,              // extra: alternate rows offset (m) — GDD §3.1
   halfWidthCap: 1.8,            // |x| ≤ 1.8 m (10–11 columns)
   ellipseZ: 1.6,                // sort key sqrt(x² + (z/1.6)²)
-  slotCapacity: 300,            // slot table size (= soldier instance capacity)
+  slotCapacity: 300,            // slot table size (= the most soldiers standing)
+  recordCapacity: 400,          // 1.7.2: soldiers alive in memory: the standing ones and 100 falling or dissolving (= instances per soldier model)
   slotLerpRate: 8,              // soldier → slot lerp 1 − exp(−8·dt)
   reflowDelay: 0.2,             // s after a death before the formation re-flows
   spawnAnim: { time: 0.3, overshoot: 1.15, stagger: 0.04, maxVisible: 40,   // scale 0 → 1.15 → 1
                riseFraction: 0.6 },   // extra: share of spawnAnim.time spent growing 0 → overshoot
   death: { topple: 0.55, sink: 0.3, free: 1.4 },   // s; ease-out-back topple about the foot pivot
-  dissolvePer100ms: 12,         // gate losses dissolve rim-inward, 12 soldiers per 100 ms
+  dissolvePer100ms: 12,         // gate losses dissolve rim-inward, 12 soldiers per 100 ms …
+  dissolveWithin: 0.5,          // 1.7.2: … or as many as it takes for the last one to start within this (s; GDD §12 J8): 300 → 150 took 1.2 s
   dissolveAnim: { time: 0.3 },  // extra: one soldier's shrink + sink for a gate-loss dissolve (= death.sink)
   tintJitter: 0.06,             // extra: ± per-soldier brightness jitter (fraction, ctx.rngFx)
   yawJitter: 0.06,              // extra: ± per-soldier facing jitter while marching (rad, ctx.rngFx)
@@ -1187,13 +1189,15 @@ export function lateRise(L, key) {
 // ==== QUALITY_TIERS ==========================================================================
 // GDD §16; ARCHITECTURE §6.2 (detectTier, auto-scaler) / §8.8 / §9.3–§9.5.
 // Every pool is allocated at the High capacity; the live tier only sets the active caps (ARCH §14 rule 3).
+// 1.7.2: vmax = the DETAILED soldiers (what the camera dolly and the label height read), drawn = all soldiers drawn: the places beyond vmax
+// get the light model (models.js lightSoldierParts), so on every tier each place of the formation is filled.
 export const QUALITY_TIERS = deepFreeze({
   order: ['low', 'med', 'high'],
   pixelCap: 1.0e6,                        // render-target pixel cap (lowers DPR first, never below 1.0)
-  high: { dpr: 2.0, shadowMap: 2048, shadows: true,  shadowType: 'pcf',     bloom: 'half',    msaa: 4, msaaIOS: 2, vmax: 200, particles: 1024, tracers: 256, propDensity: 1.0, dust: 300, smoke: true,  fogFar: 100, hpBars: 'all',     blur: true,  shadowCasters: 400, anisotropy: 8 },
-  med:  { dpr: 1.5, shadowMap: 1024, shadows: true,  shadowType: 'pcf',     bloom: 'quarter', msaa: 0, msaaIOS: 0, vmax: 120, particles: 512,  tracers: 128, propDensity: 0.7, dust: 150, smoke: true,  fogFar: 100, hpBars: 'all',     blur: false, shadowCasters: 150, anisotropy: 4,
+  high: { dpr: 2.0, shadowMap: 2048, shadows: true,  shadowType: 'pcf',     bloom: 'half',    msaa: 4, msaaIOS: 2, vmax: 200, drawn: 300, particles: 1024, tracers: 256, propDensity: 1.0, dust: 300, smoke: true,  fogFar: 100, hpBars: 'all',     blur: true,  shadowCasters: 400, anisotropy: 8 },
+  med:  { dpr: 1.5, shadowMap: 1024, shadows: true,  shadowType: 'pcf',     bloom: 'quarter', msaa: 0, msaaIOS: 0, vmax: 120, drawn: 300, particles: 512,  tracers: 128, propDensity: 0.7, dust: 150, smoke: true,  fogFar: 100, hpBars: 'all',     blur: false, shadowCasters: 150, anisotropy: 4,
           bloomMips: 3 },   // extra (round-2 QA VIS-13): Medium blurs 3 bloom mips (High / absent = UnrealBloomPass's 5; same programs)
-  low:  { dpr: 1.0, shadowMap: 0,    shadows: false, shadowType: 'none',    bloom: 'off',     msaa: 0, msaaIOS: 0, vmax: 60,  particles: 256,  tracers: 64,  propDensity: 0.4, dust: 0,   smoke: false, fogFar: 90,  hpBars: 'damaged', blur: false, shadowCasters: 0,   anisotropy: 1 },
+  low:  { dpr: 1.0, shadowMap: 0,    shadows: false, shadowType: 'none',    bloom: 'off',     msaa: 0, msaaIOS: 0, vmax: 60,  drawn: 300, particles: 256,  tracers: 64,  propDensity: 0.4, dust: 0,   smoke: false, fogFar: 90,  hpBars: 'damaged', blur: false, shadowCasters: 0,   anisotropy: 1 },
   // bloom: 'half' = UnrealBloomPass at rt (mip 0 = rt/2), 'quarter' = at rt/2 (mip 0 = rt/4); mips: 5, or tier.bloomMips (Medium 3, VIS-13)
   // shadowType: PCF on High too (VIS-1; render scales the PCF radius with shadowMap), so High ⇄ Medium never changes a shader program
   heuristics: [
@@ -1242,6 +1246,14 @@ export const QUALITY_TIERS = deepFreeze({
   // pixels, yet sank to 0.5 for whole sessions at unchanged fps, and after a transient load the four-rung climb back kept
   // the tiers at Low ≈ 50 s longer than 1.2.2 (perf verifier, cpusession / recover runs)
   renderScale: { ladder: [1, 0.85, 0.7, 0.6, 0.5], softwareStart: 0.7, dropAfter: 2, raiseAfter: 5, hysteresis: 3, raiseMargin: 0.85, minBackingPx: 300 },
+  // 1.7.2: how many soldiers a weak device draws (ctx.quality.squadFill). Auto on a hardware GPU at Low: one rung down after dropAfter s of the
+  // tier "slow" rule with the rung full, one up after raiseAfter s (× raiseBackoff^n, n = drops from that rung this session) at the frame
+  // target, hysteresis s between two such steps. A step down has to pay, and so has the tier drop to Low: if the mean interval is not minGain
+  // shorter judgeAfter s later, everybody comes back and no step follows until the tier changes. (A browser that caps the page at 30 fps to
+  // save power keeps it "slow" for good, however few soldiers there are.) The fill runs beside the tier ladder and touches none of its
+  // clocks, so it never delays a tier raise (the lesson of renderScale above). A manual tier, Medium and High: the first rung.
+  // Software GL: 0, i.e. the tier's vmax alone (its frame time is all fill).
+  squadFill: { ladder: [300, 160, 60], dropAfter: 3, raiseAfter: 6, hysteresis: 4, judgeAfter: 2, minGain: 0.1 },
   pauseFps: 30,                           // paused redraw rate on High (33 ms gate); r7 (perf-render:9): not on software / below 15 fps
   // round 7 (r7, flow-coins:1): on a slow device (software GL, or a sustained frame time above menuLiteFrameMs when the
   // menu opens) the results / shop / levels screens stop redrawing the 3D scene menuSettleMs (real time; r7 fix: was the

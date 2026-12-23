@@ -1,4 +1,4 @@
-/* Gate Rush 1.7.1 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.7.2 (c) 2026 mrvk64. All rights reserved. */
 
 
 
@@ -128,12 +128,14 @@ rowOffset: 0.17,
 halfWidthCap: 1.8,
 ellipseZ: 1.6,
 slotCapacity: 300,
+recordCapacity: 400,
 slotLerpRate: 8,
 reflowDelay: 0.2,
 spawnAnim: { time: 0.3, overshoot: 1.15, stagger: 0.04, maxVisible: 40,
 riseFraction: 0.6 },
 death: { topple: 0.55, sink: 0.3, free: 1.4 },
 dissolvePer100ms: 12,
+dissolveWithin: 0.5,
 dissolveAnim: { time: 0.3 },
 tintJitter: 0.06,
 yawJitter: 0.06,
@@ -1187,13 +1189,15 @@ return Math.min(cap - cap0, per * (L - lt.from));
 
 
 
+
+
 export const QUALITY_TIERS = deepFreeze({
 order: ['low', 'med', 'high'],
 pixelCap: 1.0e6,
-high: { dpr: 2.0, shadowMap: 2048, shadows: true, shadowType: 'pcf', bloom: 'half', msaa: 4, msaaIOS: 2, vmax: 200, particles: 1024, tracers: 256, propDensity: 1.0, dust: 300, smoke: true, fogFar: 100, hpBars: 'all', blur: true, shadowCasters: 400, anisotropy: 8 },
-med: { dpr: 1.5, shadowMap: 1024, shadows: true, shadowType: 'pcf', bloom: 'quarter', msaa: 0, msaaIOS: 0, vmax: 120, particles: 512, tracers: 128, propDensity: 0.7, dust: 150, smoke: true, fogFar: 100, hpBars: 'all', blur: false, shadowCasters: 150, anisotropy: 4,
+high: { dpr: 2.0, shadowMap: 2048, shadows: true, shadowType: 'pcf', bloom: 'half', msaa: 4, msaaIOS: 2, vmax: 200, drawn: 300, particles: 1024, tracers: 256, propDensity: 1.0, dust: 300, smoke: true, fogFar: 100, hpBars: 'all', blur: true, shadowCasters: 400, anisotropy: 8 },
+med: { dpr: 1.5, shadowMap: 1024, shadows: true, shadowType: 'pcf', bloom: 'quarter', msaa: 0, msaaIOS: 0, vmax: 120, drawn: 300, particles: 512, tracers: 128, propDensity: 0.7, dust: 150, smoke: true, fogFar: 100, hpBars: 'all', blur: false, shadowCasters: 150, anisotropy: 4,
 bloomMips: 3 },
-low: { dpr: 1.0, shadowMap: 0, shadows: false, shadowType: 'none', bloom: 'off', msaa: 0, msaaIOS: 0, vmax: 60, particles: 256, tracers: 64, propDensity: 0.4, dust: 0, smoke: false, fogFar: 90, hpBars: 'damaged', blur: false, shadowCasters: 0, anisotropy: 1 },
+low: { dpr: 1.0, shadowMap: 0, shadows: false, shadowType: 'none', bloom: 'off', msaa: 0, msaaIOS: 0, vmax: 60, drawn: 300, particles: 256, tracers: 64, propDensity: 0.4, dust: 0, smoke: false, fogFar: 90, hpBars: 'damaged', blur: false, shadowCasters: 0, anisotropy: 1 },
 
 
 heuristics: [
@@ -1242,6 +1246,14 @@ windowSec: 1, windowMin: 8, hitchFactor: 3, hitchMaxMs: 1000, emergencyFactor: 3
 
 
 renderScale: { ladder: [1, 0.85, 0.7, 0.6, 0.5], softwareStart: 0.7, dropAfter: 2, raiseAfter: 5, hysteresis: 3, raiseMargin: 0.85, minBackingPx: 300 },
+
+
+
+
+
+
+
+squadFill: { ladder: [300, 160, 60], dropAfter: 3, raiseAfter: 6, hysteresis: 4, judgeAfter: 2, minGain: 0.1 },
 pauseFps: 30,
 
 
