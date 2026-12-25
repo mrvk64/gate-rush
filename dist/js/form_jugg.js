@@ -1,4 +1,4 @@
-/* Gate Rush 1.9.0 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.9.1 (c) 2026 mrvk64. All rights reserved. */
 import{BufferGeometry,Float32BufferAttribute,Vector3 as s}from'three';
 import{Sculpt}from'./bosskit.js';
 import{mats,SKIN as a,PALE as f,MUSCLE,BONE as H,CLOTH as u,DARK as l,GOO,PAINT as d,RUST as C,STEEL as e,THREAD as o}from'./bossforms.js';

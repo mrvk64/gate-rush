@@ -26,7 +26,7 @@ import {
   starNeed,                                               // round 7 (r7, explain:0): the star thresholds the results print
   CODEX,                                                  // round 7 (r7, teaching:5): FIELD GUIDE entries met in play (_codexSeen)
   LEVEL_TYPES, HORDE_GEN, levelTypeOf, starThreeOf,       // r8 (P1T): level types
-  HARD, hardPay, hardHp, BOSS_LOOK,
+  HARD, hardPay, hardOf, BOSS_LOOK,
 } from './data.js';
 import { generateLevel, levelGenerator, generateChunk, solveWaveHp, gateDefaults, endlessGateGuard, eventWorstCase, leakCalib, endlessPressure, endlessParams, endlessDesignMult, endlessHpCap, endlessPoolReserve, profileExpOf, shopOf } from './levelgen.js';
 
@@ -1085,13 +1085,12 @@ export class LevelRunner {
   /** HARD mods of the menus' next start (0 = normal). */
   setHard(mask) { this._hardSet = (mask | 0) & ((1 << HARD.mods.length) - 1); }
 
-  /** ctx.hard for this run (FUSE needs a boss; THICK by level; chase: surges only). */
+  /** ctx.hard for this run (FUSE needs a boss; the steps by level and type: data.hardOf). */
   _applyHard(mask) {
     const h = this.ctx.hard, base = this._type.base;
     if (HARD.noBoss.indexOf(base) >= 0) mask &= 7;
     h.on = mask > 0; h.mask = mask;
-    for (const k in HARD.bit) h[k] = mask & HARD.bit[k] ? HARD[k] : 1;
-    if (h.hp > 1) h.hp = base === 'chase' ? 1 : hardHp(this._level, base);
+    for (const k in HARD.bit) h[k] = mask & HARD.bit[k] ? hardOf(k, this._level, base) : 1;
     h.fuseS = mask & 8 ? HARD.fuseS : 0;
     this._hardPay = hardPay(mask);
   }

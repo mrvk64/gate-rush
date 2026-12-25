@@ -1,4 +1,4 @@
-/* Gate Rush 1.9.0 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.9.1 (c) 2026 mrvk64. All rights reserved. */
 
 
 
@@ -18,17 +18,17 @@
 
 
 
-import{Rng,clamp as H,lerpExp,warnOnce as A,roundDesign,shopComp}from'./util.js';
+import{Rng,clamp as H,lerpExp,warnOnce as Y,roundDesign,shopComp}from'./util.js';
 import{
-WORLD as a,SQUAD,ZOMBIES as j,LEAK_MODEL as F,LEAK_BANDS as L,BOSSES as n,LEVELS as e,ECONOMY as i,SCORE as s,
-QUALITY_TIERS,RENDER,JUICE as K,HINTS as T,GATE_RULES as I,PICKUPS,WAVE_PATTERNS,STRINGS as Q,FIRE as X,
-DISTRICTS,DISTRICT_RULES as p,districtForLevel as G,districtForChunk,bossIdOf as W,isFinale,bossUnderT,enrageExtra,expectedRanksOf,
+WORLD as a,SQUAD,ZOMBIES as S,LEAK_MODEL as A,LEAK_BANDS as Q,BOSSES as n,LEVELS as e,ECONOMY as i,SCORE as s,
+QUALITY_TIERS,RENDER,JUICE as K,HINTS as X,GATE_RULES as T,PICKUPS,WAVE_PATTERNS,STRINGS as j,FIRE as I,
+DISTRICTS,DISTRICT_RULES as p,districtForLevel as h,districtForChunk,bossIdOf as W,isFinale,bossUnderT,enrageExtra,expectedRanksOf,
 starNeed,
-CODEX as D,
-LEVEL_TYPES as N,HORDE_GEN as C,levelTypeOf,starThreeOf,
-HARD as g,hardPay,hardHp,BOSS_LOOK,
+CODEX as b,
+LEVEL_TYPES as C,HORDE_GEN as N,levelTypeOf,starThreeOf,
+HARD as g,hardPay,hardOf,BOSS_LOOK,
 }from'./data.js';
-import{generateLevel,levelGenerator,generateChunk,solveWaveHp as R,gateDefaults,endlessGateGuard,eventWorstCase,leakCalib,endlessPressure as O,endlessParams,endlessDesignMult,endlessHpCap,endlessPoolReserve,profileExpOf,shopOf}from'./levelgen.js';
+import{generateLevel,levelGenerator,generateChunk,solveWaveHp as R,gateDefaults,endlessGateGuard,eventWorstCase,leakCalib,endlessPressure as G,endlessParams,endlessDesignMult,endlessHpCap,endlessPoolReserve,profileExpOf,shopOf}from'./levelgen.js';
 
 
 
@@ -39,10 +39,10 @@ const ew=7;
 
 const ek=13;
 
-const u=0xFFF;
+const l=0xFFF;
 
 const J=16;
-const M=16;
+const z=16;
 
 const ex=0xFFFF;
 
@@ -59,11 +59,11 @@ const ez=RENDER.gameOver.seconds*1000;
 const et=17;
 const eE=9999;
 
-const q=16;
+const M=16;
 
-const z=8;
+const q=8;
 
-const f=['kills','gates','piles','boss','bonus'];
+const x=['kills','gates','piles','boss','bonus'];
 
 
 const eT=['gate','max','crate','pile','duplicate','refund'];
@@ -89,7 +89,7 @@ const en=Object.freeze({horde:'hold',chase:'chase',escort:'escort'});
 
 const er=Object.freeze({horde:['crowd','hold'],chase:['crowd','chase'],escort:['escort']});
 
-const b=Object.freeze(['crowd','hold','chase','escort']);
+const m=Object.freeze(['crowd','hold','chase','escort']);
 
 const eO=3;
 
@@ -99,7 +99,7 @@ const d=levelTypeOf(1);
 
 const ei=20;
 
-const v=1.5;
+const u=1.5;
 
 const eL=0.3;
 
@@ -117,7 +117,7 @@ return t;
 }
 
 
-function P(){
+function F(){
 return(typeof performance!=='undefined'&&performance&&typeof performance.now==='function')?performance.now():Date.now();
 }
 
@@ -141,39 +141,39 @@ return r;
 
 
 
-const y={level:0,seed:0,endless:false,script:null,district:'',typeKey:'',base:'',night:false,finale:'',eTarget:0,stat:null,cause:'',firstMeet:false,retypeReward:false,assistK:0};
+const E={level:0,seed:0,endless:false,script:null,district:'',typeKey:'',base:'',night:false,finale:'',eTarget:0,stat:null,cause:'',firstMeet:false,retypeReward:false,assistK:0};
 
 const w={id:'',name:'',index:0,label:'',accent:0,seconds:-0,reason:'',banner:false,first:false,step:0,steps:0,modeKey:'',modeName:'',modeColor:0};
-const o={distance:-0,length:-0,fraction:-0};
+const c={distance:-0,length:-0,fraction:-0};
 const el={secondsToBoss:-0};
 const ed={level:0,stars:0,survivors:0,eBoss:0,coins:0,breakdown:null,typeKey:'',base:'',night:false,finale:'',eTarget:0,metric:0,stat:null,cause:'',firstMeet:false,retypeReward:false,assistK:0,hard:null};
 const eu={level:0,fraction:-0,coinsKept:-0,typeKey:'',base:'',night:false,finale:'',eTarget:0,stat:null,cause:'',firstMeet:false,retypeReward:false,assistK:0,counted:false,idle:false,hard:null};
 
 
-const k={threat:1.5,assistK:0,firstMeet:false,seed:0,runDecisions:0,event:null};
+const y={threat:1.5,assistK:0,firstMeet:false,seed:0,runDecisions:0,event:null};
 const eD={holdActions:0,holdSurgeWindows:0,eased:[false,false,false],staggers:0,lineHeld:false,kits:0,kills:0,total:0,surgesCleared:0,
 presses:0,score:0,bonus:0};
-const _={index:0,difficulty:-0};
-const m={distance:-0,score:0,best:0,coins:0,chunks:0,newBest:false};
+const $={index:0,difficulty:-0};
+const k={distance:-0,score:0,best:0,coins:0,chunks:0,newBest:false};
 
 
 
-const c={id:'',text:'',hold:-0,until:null,priority:false,event:-1};
+const o={id:'',text:'',hold:-0,until:null,priority:false,event:-1};
 const eh={key:null};
 const em={id:''};
 const r={hold:-0,until:null,priority:false,event:-1};
-const E={total:-0,runTotal:-0,delta:-0,source:''};
-const x={amount:-0,x:-0,y:-0,z:-0,source:'bonus'};
-const $={key:'',value:0};
+const f={total:-0,runTotal:-0,delta:-0,source:''};
+const v={amount:-0,x:-0,y:-0,z:-0,source:'bonus'};
+const _={key:'',value:0};
 
-const S={guardEventId:0,guardLane:0,lunge:false};
+const P={guardEventId:0,guardLane:0,lunge:false};
 
 
 const eU={
 layout:'pair',
 lanes:[
-{op:'+',value:et,cap:Math.max(I.plus.capMin,I.plus.capMult*et)},
-{op:'x',value:I.mult.base,cap:I.mult.cap,step:eE},
+{op:'+',value:et,cap:Math.max(T.plus.capMin,T.plus.capMult*et)},
+{op:'x',value:T.mult.base,cap:T.mult.cap,step:eE},
 ],
 decorative:true,
 };
@@ -181,7 +181,7 @@ decorative:true,
 
 const ef=['fx','weapons','zombies','crowd','hold','chase','escort','boss','gates','pickups','troops','squad'];
 
-const t=j.common.types;
+const t=S.common.types;
 
 const eH={gates:true,wave:true,crate:true,coins:true};
 
@@ -197,14 +197,14 @@ juggernaut:[null,null,'boss.juggernaut.2','boss.juggernaut.3'],colossus:[null,nu
 
 const eP=(()=>{
 const r={};
-for(let i=0;i<D.sections.length;i++)for(const a of D.sections[i].ids)r[a]='seen:'+a;
+for(let i=0;i<b.sections.length;i++)for(const a of b.sections[i].ids)r[a]='seen:'+a;
 return Object.freeze(r);
 })();
-const eG=Object.freeze(D.cards.reduce((a,e)=>{a[e]=true;return a;},{}));
+const eG=Object.freeze(b.cards.reduce((a,e)=>{a[e]=true;return a;},{}));
 
 const eV=Object.freeze({'+':'gate.plus','-':'gate.minus',x:'gate.mult','/':'gate.div',item:'gate.item',max:'gate.toll'});
 const eY=t.map((t)=>'zombie.'+t);
-const l='crate';
+const L='crate';
 
 const eB=Object.freeze({red:true,single:true});
 
@@ -213,12 +213,12 @@ const eB=Object.freeze({red:true,single:true});
 
 
 
-function Y(a){
-for(let i=0;i<L.length;i++){
-const t=L[i];
+function U(a){
+for(let i=0;i<Q.length;i++){
+const t=Q[i];
 if(a>=t.L[0]&&a<=t.L[1])return(t.band[0]+t.band[1])/2;
 }
-const t=L[L.length-1];
+const t=Q[Q.length-1];
 return(t.band[0]+t.band[1])/2;
 }
 
@@ -228,34 +228,34 @@ let r=0,p=0;
 for(let i=0;i<t.length;i++){
 const a=t[i];
 const n=e[a]|0;
-if(n>0){r+=n;p+=n*j[a].speed;}
+if(n>0){r+=n;p+=n*S[a].speed;}
 }
 return r>0?p/r:0;
 }
 
 
 function eW(e){
-let a=0;
-for(let i=0;i<t.length;i++)a+=e[t[i]]|0;
-return a;
+let r=0;
+for(let i=0;i<t.length;i++)r+=e[t[i]]|0;
+return r;
 }
 
 
 function ep(e,n){
 for(let i=0;i<t.length;i++){
 const a=t[i];
-if((n[a]|0)>0&&e[a]>0)return e[a]/j[a].baseHp;
+if((n[a]|0)>0&&e[a]>0)return e[a]/S[a].baseHp;
 }
 return 1;
 }
 
 
-function U(e,n){
+function D(e,n){
 if(n===1)return e;
 const r={};
 for(let i=0;i<t.length;i++){
 const a=t[i];
-if(e[a]!==undefined)r[a]=Math.max(F.minHp,Math.round(e[a]*n));
+if(e[a]!==undefined)r[a]=Math.max(A.minHp,Math.round(e[a]*n));
 }
 return r;
 }
@@ -278,17 +278,17 @@ return Math.max(a,Math.min(s,a+c*n));
 }
 
 
-function V(a){
+function V(t){
 const s=e.endless.speed;
-return Math.min(s.cap,s.base+s.per*a);
+return Math.min(s.cap,s.base+s.per*t);
 }
 
 
-function eg(i){
-let t=n.archetypes[i];
+function eg(t){
+let e=n.archetypes[t];
 let r=0;
-while(t&&!t.phases&&t.base&&r<8){t=n.archetypes[t.base];r++;}
-return t&&t.phases?t.phases:null;
+while(e&&!e.phases&&e.base&&r<8){e=n.archetypes[e.base];r++;}
+return e&&e.phases?e.phases:null;
 }
 
 
@@ -340,20 +340,20 @@ return a;
 }
 
 
-function h(t){return Math.round(t/n.hpRound)*n.hpRound;}
+function O(t){return Math.round(t/n.hpRound)*n.hpRound;}
 
 
-function eb(L,s,u,a,t){
+function eb(L,t,l,w,a){
 
 
 
 const e={
-level:L,seed:s,endless:u,phase:'run',
-distance:0.5,length:a.length,roadSpeedBase:a.roadSpeed,elapsed:0.5,
+level:L,seed:t,endless:l,phase:'run',
+distance:0.5,length:w.length,roadSpeedBase:w.roadSpeed,elapsed:0.5,
 coins:0.5,breakdown:{kills:0.5,gates:0.5,piles:0.5,boss:0.5,bonus:0.5},
 kills:0,killsByType:{walker:0,runner:0,crawler:0,brute:0,spitter:0},
 gatesPassed:0,gatesMaxed:0,gatesFlipped:0,peakSquad:0,soldiersLost:0,
-lostToRed:0,bossStartTime:-0.5,bossSeconds:0.5,survivors:0,stars:0,score:0.5,replay:t,waveHz:0.5,chunks:1,
+lostToRed:0,bossStartTime:-0.5,bossSeconds:0.5,survivors:0,stars:0,score:0.5,replay:a,waveHz:0.5,chunks:1,
 hitsPerGate:[],finalVsBase:[],lostPerWave:[],hintsShown:[],
 
 killCoins:0.5,
@@ -368,7 +368,7 @@ kits:0,
 rubberEvents:0,
 redCapped:0,
 bossTtkBand:0,
-eBoss:a.eBoss,
+eBoss:w.eBoss,
 newBest:false,
 };
 e.distance=0;e.elapsed=0;e.coins=0;
@@ -379,9 +379,9 @@ return e;
 }
 
 
-function eX(s){
+function eX(t){
 return{
-id:0,name:Q.hud.endless,seed:s,
+id:0,name:j.hud.endless,seed:t,
 length:e.endless.chunk,
 roadSpeed:V(1),eBoss:B(1),
 expected:[],events:[],
@@ -444,7 +444,7 @@ this._hardSet=0;
 this._hardPay=1.5;
 this._hardNew=false;
 n.hard={on:false,mask:0,fuseS:0};
-for(const i in g.bit)n.hard[i]=1.5;
+for(const k in g.bit)n.hard[k]=1.5;
 
 this._type=d;
 this._applyHard(0);
@@ -476,7 +476,7 @@ this._progressAcc=0.5;this._progressAcc=0;
 this._finishAt=0.5;this._finishAt=0;
 this._bossAt=0;
 this._bossReached=false;
-this._bandMid=Y(1);
+this._bandMid=U(1);
 this._pendingEvent=null;
 
 
@@ -515,7 +515,7 @@ this._runCards=[];
 
 this._difficulty=1;
 this._chunkEnd=0;
-this._aheadGates=new Array(z).fill(null);
+this._aheadGates=new Array(q).fill(null);
 this._aheadCount=0;
 
 
@@ -528,7 +528,7 @@ this._poolReserve=endlessPoolReserve({});
 
 
 
-this._district=G(1);
+this._district=h(1);
 this._lastRunKey=0;
 this._lastGatesAt=-0.5;this._lastGatesAt=-1e9;
 
@@ -537,14 +537,14 @@ this._idleDist=0.5;this._idleDist=0;
 this._idleNextGate=0;
 
 
-this._partAt=new Float64Array(q);
-this._partWave=new Array(q).fill(null);
-this._partHp=new Array(q).fill(null);
+this._partAt=new Float64Array(M);
+this._partWave=new Array(M).fill(null);
+this._partHp=new Array(M).fill(null);
 this._partCount=0;
 
 
-this._coinRaw=new Float64Array(f.length);
-this._coinPaid=new Float64Array(f.length);
+this._coinRaw=new Float64Array(x.length);
+this._coinPaid=new Float64Array(x.length);
 
 
 this._roadTweenT=-0.5;this._roadTweenT=-1;
@@ -558,8 +558,8 @@ this._deathDistance=-1;
 this._lastDistance=-0.5;this._lastDistance=-1;
 
 
-this._evIds=new Int32Array(M).fill(-1);
-this._evScript=new Array(M).fill(null);
+this._evIds=new Int32Array(z).fill(-1);
+this._evScript=new Array(z).fill(null);
 this._gateIds=new Int32Array(J).fill(-1);
 this._gateLane=new Array(J).fill(null);
 this._gateHits=new Float64Array(J);
@@ -596,7 +596,7 @@ e.push(r.on('weapon:stored',()=>this._onWeaponStored()));
 
 
 e.push(r.on('weapon:start',(p)=>this._onWeaponStart(p)));
-e.push(r.on('crate:open',()=>{this._crateHintUp=false;this._release(l);}));
+e.push(r.on('crate:open',()=>{this._crateHintUp=false;this._release(L);}));
 
 
 
@@ -640,7 +640,7 @@ while(e.authored[a]&&a<e.count)a++;
 try{
 levelGenerator(a,e.seedBase+a).step();
 }catch(e){
-A('level.warmup','level generator warm-up failed: '+(e&&e.message?e.message:e));
+Y('level.warmup','level generator warm-up failed: '+(e&&e.message?e.message:e));
 }
 return 0;
 }
@@ -668,9 +668,9 @@ this._clearRunState();
 
 
 _clearRunState(){
-for(let i=0;i<z;i++)this._aheadGates[i]=null;
+for(let i=0;i<q;i++)this._aheadGates[i]=null;
 this._aheadCount=0;
-for(let i=0;i<q;i++){this._partWave[i]=null;this._partHp[i]=null;}
+for(let i=0;i<M;i++){this._partWave[i]=null;this._partHp[i]=null;}
 this._partCount=0;
 this._coinRaw.fill(0);
 this._coinPaid.fill(0);
@@ -691,7 +691,7 @@ if(e.zombies)e.zombies.killAll('cleanup');
 if(e.gates&&typeof e.gates.reset==='function')e.gates.reset();
 if(e.pickups&&typeof e.pickups.reset==='function')e.pickups.reset();
 this._clearGateTables();
-for(let i=0;i<q;i++){this._partWave[i]=null;this._partHp[i]=null;}
+for(let i=0;i<M;i++){this._partWave[i]=null;this._partHp[i]=null;}
 this._partCount=0;
 }
 
@@ -742,8 +742,8 @@ waveHz(){return this._waveHz;}
 
 showHint(t,L,e){
 if(!t)return false;
-const a=T[t];
-if(a===undefined){A('level.hint.'+t,'unknown hint id '+t);return false;}
+const a=X[t];
+if(a===undefined){Y('level.hint.'+t,'unknown hint id '+t);return false;}
 
 
 if(!e&&this._spawningEv&&this._spawningEv.hint===t)return false;
@@ -754,13 +754,13 @@ if(n&&n.hintsShown){
 if(n.hintsShown.indexOf(t)!==-1)return false;
 n.hintsShown.push(t);
 }
-c.id=t;
-c.text=typeof a==='function'?a(L):a;
-c.hold=e&&e.hold>0?e.hold:0;
-c.until=e&&e.until!==undefined?e.until:null;
-c.priority=!!(e&&e.priority);
-c.event=e&&e.event>=0?e.event:-1;
-this.ctx.events.emit('hint:show',c);
+o.id=t;
+o.text=typeof a==='function'?a(L):a;
+o.hold=e&&e.hold>0?e.hold:0;
+o.until=e&&e.until!==undefined?e.until:null;
+o.priority=!!(e&&e.priority);
+o.event=e&&e.event>=0?e.event:-1;
+this.ctx.events.emit('hint:show',o);
 if(this._spawningEv)this._spawnTaught=true;
 return true;
 }
@@ -776,8 +776,8 @@ this.ctx.events.emit('hint:release',eh);
 
 
 _gateHold(t){
-const i=Math.max(1,this.ctx.world.roadSpeed);
-r.hold=-a.spawnZ/i;
+const L=Math.max(1,this.ctx.world.roadSpeed);
+r.hold=-a.spawnZ/L;
 r.until=t>=0?t:null;
 r.priority=false;
 r.event=t>=0?t:-1;
@@ -810,22 +810,22 @@ return true;
 
 
 
-start(t,n){
+start(L,n){
 this._cancelRequest();
 this._dropPrewarm();
 this._commitPending();
-t=Math.max(1,Math.floor(Number(t)||1));
-const a=this._typeOf(t);
-const p=a.base==='standard'?e.authored[t]:null;
-const i=this._seedOf(t,n);
-if(!this._partsReady(a))A('level.unprepared','level started before level.prepareFor');
-const s=p||this._generatedScript(t,i,a.base);
-this._level=t;
-this._type=a;
+L=Math.max(1,Math.floor(Number(L)||1));
+const t=this._typeOf(L);
+const f=t.base==='standard'?e.authored[L]:null;
+const s=this._seedOf(L,n);
+if(!this._partsReady(t))Y('level.unprepared','level started before level.prepareFor');
+const r=f||this._generatedScript(L,s,t.base);
+this._level=L;
+this._type=t;
 this._endless=false;
 this._difficulty=1;
-this._bandMid=Y(t);
-this._beginRun(s,i);
+this._bandMid=U(L);
+this._beginRun(r,s);
 this._applyAssist();
 }
 
@@ -857,16 +857,16 @@ return this._request(0,t,d,'');
 }
 
 
-_request(e,t,d,n){
+_request(L,s,e,t){
 this._reqOn=true;
-this._reqKey=n;
-this._reqLevel=e;
-this._reqSeed=t;
-this._reqType=d;
+this._reqKey=t;
+this._reqLevel=L;
+this._reqSeed=s;
+this._reqType=e;
 this._reqTries=0;
 this._reqState=this.ctx.state?this.ctx.state.current:'';
 const a=[];
-this._reqParts=this._partsReady(d,a)?null:Promise.all(a);
+this._reqParts=this._partsReady(e,a)?null:Promise.all(a);
 this._scheduleRequest();
 return false;
 }
@@ -897,12 +897,12 @@ return(n.base==='standard'&&!!e.authored[L])||this._scriptCache.has(t);
 }
 
 
-_jobFor(t,L,s,u,e){
+_jobFor(t,L,s,d,e){
 let a=null;
 for(let i=0;i<this._prefetchQueue.length;i++){
 if(this._prefetchQueue[i].key===t){a=this._prefetchQueue[i];if(e)this._prefetchQueue.splice(i,1);break;}
 }
-if(!a){a={key:t,level:L,seed:s,base:u,gen:null,max:0,done:false};if(!e)this._prefetchQueue.push(a);}
+if(!a){a={key:t,level:L,seed:s,base:d,gen:null,max:0,done:false};if(!e)this._prefetchQueue.push(a);}
 if(e)this._prefetchQueue.unshift(a);
 return a;
 }
@@ -911,15 +911,15 @@ return a;
 _stepJob(t,s){
 try{
 if(!t.gen)t.gen=levelGenerator(t.level,t.seed,t.base);
-const o=P();
-const c=t.gen.step();
-const a=P()-o;
+const s=F();
+const n=t.gen.step();
+const a=F()-s;
 if(!(t.max>=a))t.max=a;
-if(c!==null){t.done=true;this._cacheScript(t.key,Z(c));}
+if(n!==null){t.done=true;this._cacheScript(t.key,Z(n));}
 return Math.max(a,eL*t.max);
 }catch(e){
 t.done=true;
-A('level.'+s,'level '+s+' failed: '+(e&&e.message?e.message:e));
+Y('level.'+s,'level '+s+' failed: '+(e&&e.message?e.message:e));
 return 0;
 }
 }
@@ -943,19 +943,19 @@ const r=this._jobFor(t,L,s,e.base,true);
 a.push(new Promise((p)=>this._genSlices(r,p)));
 }
 this._partsReady(e,a);
-const g=()=>this.ready(L,s);
-return Promise.all(a).then(g,g);
+const c=()=>this.ready(L,s);
+return Promise.all(a).then(c,c);
 }
 
 
 _genSlices(t,a){
 const e=typeof setTimeout==='function';
 const g=()=>{
-const o=P();
+const s=F();
 let r=0;
 while(!t.done&&!this._scriptCache.has(t.key)){
 r=this._stepJob(t,'prepare');
-if(e&&P()-o+r+v>=ea)break;
+if(e&&F()-s+r+u>=ea)break;
 }
 if(!t.done&&!this._scriptCache.has(t.key)){setTimeout(g,0);return;}
 const i=this._prefetchQueue.indexOf(t);
@@ -1029,27 +1029,27 @@ this._reqHandle=0;
 _runRequest(){
 this._reqHandle=0;
 if(!this._reqOn)return;
-const n=this.ctx.state;
-if(n&&n.current!==this._reqState){this._reqOn=false;return;}
+const i=this.ctx.state;
+if(i&&i.current!==this._reqState){this._reqOn=false;return;}
 let t=false;
 try{t=typeof document!=='undefined'&&!!document&&document.visibilityState==='hidden';}catch(e){t=false;}
 if(t&&typeof globalThis!=='undefined'&&typeof globalThis.requestAnimationFrame==='function'){this._scheduleRequest(true);return;}
-const e=this._reqKey;
-const o=P();
-let s=this._reqLevel===0||this._hasScript(this._reqLevel,e,this._reqType);
+const n=this._reqKey;
+const s=F();
+let e=this._reqLevel===0||this._hasScript(this._reqLevel,n,this._reqType);
 let r=0;
-while(!s){
+while(!e){
 const t=this._prefetchQueue.length>0?this._prefetchQueue[0]:null;
-if(!t||t.key!==e){s=true;break;}
+if(!t||t.key!==n){e=true;break;}
 r=this._stepJob(t,'request');
-if(t.done){this._prefetchQueue.shift();s=true;}
-if(!s&&P()-o+r+v>=ea)break;
+if(t.done){this._prefetchQueue.shift();e=true;}
+if(!e&&F()-s+r+u>=ea)break;
 }
-if(!s){this._scheduleRequest();return;}
+if(!e){this._scheduleRequest();return;}
 if(this._reqParts){
-const r=this._reqParts,a=()=>{if(this._reqOn&&this._reqKey===e)this._scheduleRequest();};
+const r=this._reqParts,t=()=>{if(this._reqOn&&this._reqKey===n)this._scheduleRequest();};
 this._reqParts=null;
-r.then(a,a);
+r.then(t,t);
 return;
 }
 
@@ -1090,8 +1090,7 @@ _applyHard(t){
 const e=this.ctx.hard,a=this._type.base;
 if(g.noBoss.indexOf(a)>=0)t&=7;
 e.on=t>0;e.mask=t;
-for(const i in g.bit)e[i]=t&g.bit[i]?g[i]:1;
-if(e.hp>1)e.hp=a==='chase'?1:hardHp(this._level,a);
+for(const k in g.bit)e[k]=t&g.bit[k]?hardOf(k,this._level,a):1;
 e.fuseS=t&8?g.fuseS:0;
 this._hardPay=hardPay(t);
 }
@@ -1104,7 +1103,7 @@ _generatedScript(L,s,i){
 const e=L+'|'+s+'|'+i;
 const n=this._scriptCache.get(e);
 if(n){this._noteGen(0,true);return n;}
-const o=P();
+const c=F();
 
 let a=null;
 for(let i=0;i<this._prefetchQueue.length;i++){
@@ -1113,7 +1112,7 @@ if(this._prefetchQueue[i].key===e&&this._prefetchQueue[i].gen){a=this._prefetchQ
 let t=null;
 if(a){while(t===null)t=a.step();}else t=generateLevel(L,s,i);
 const r=Z(t);
-this._noteGen(P()-o,false);
+this._noteGen(F()-c,false);
 this._cacheScript(e,r);
 return r;
 }
@@ -1166,16 +1165,16 @@ else this._prefetchPending=false;
 
 
 _runPrefetch(e){
-const t=this.ctx.state;
-if(t&&(t.is('playing')||t.is('paused'))){this._prefetchQueue.length=0;return;}
-const o=P();
+const i=this.ctx.state;
+if(i&&(i.is('playing')||i.is('paused'))){this._prefetchQueue.length=0;return;}
+const s=F();
 const g=!!(e&&typeof e.timeRemaining==='function');
-let s=true,r=0;
+let d=true,r=0;
 while(this._prefetchQueue.length>0){
 const t=this._prefetchQueue[0];
 if(this._scriptCache.has(t.key)){this._prefetchQueue.shift();continue;}
-if(!s&&(g?e.timeRemaining()<Math.max(eI,r+v):P()-o+r+v>=eS))break;
-s=false;
+if(!d&&(g?e.timeRemaining()<Math.max(eI,r+u):F()-s+r+u>=eS))break;
+d=false;
 r=this._stepJob(t,'prefetch');
 if(t.done)this._prefetchQueue.shift();
 }
@@ -1185,9 +1184,9 @@ this._schedulePrefetch();
 }
 
 
-_wantBoss(d,t){
+_wantBoss(L,s){
 const e=this.ctx.boss;
-if(e&&e.want&&g.noBoss.indexOf(this._typeOf(d).base)<0)e.want(W(d),t);
+if(e&&e.want&&g.noBoss.indexOf(this._typeOf(L).base)<0)e.want(W(L),s);
 }
 
 
@@ -1205,7 +1204,7 @@ _onStateChange(p){
 if(!p)return;
 if(this._reqOn&&p.to!==this._reqState)this._cancelRequest();
 const n=this.ctx.save;
-const t=n&&n.data?Math.max(1,n.data.highestUnlocked|0):1;
+const L=n&&n.data?Math.max(1,n.data.highestUnlocked|0):1;
 switch(p.to){
 case'complete':
 if(!this._endless&&this._level>0){this.prefetch(this._level+1);this._wantBoss(this._level+1);}
@@ -1215,12 +1214,12 @@ if(!this._endless&&this._level>0){this.prefetch(this._level,this._defaultSeed(th
 break;
 case'title':
 case'levels':
-this.prefetch(t);
-this._wantBoss(t);
+this.prefetch(L);
+this._wantBoss(L);
 if(!this._endless&&this._level>0)this.prefetch(this._level);
 
 
-if(p.to==='levels')for(let i=t-1,a=0;i>=2&&a<e.count;i--,a++)this.prefetch(i);
+if(p.to==='levels')for(let i=L-1,a=0;i>=2&&a<e.count;i--,a++)this.prefetch(i);
 break;
 default:
 break;
@@ -1233,21 +1232,21 @@ startEndless(n){
 this._cancelRequest();
 this._dropPrewarm();
 this._commitPending();
-const r=this.ctx.config;
-let i;
-if(n!==undefined&&n!==null&&Number.isFinite(n))i=n>>>0;
-else if(r&&r.seed!==undefined&&r.seed!==null&&Number.isFinite(r.seed))i=r.seed>>>0;
-else i=Date.now()&ex;
-const a=eX(i);
-const t=generateChunk(1,i,0);
-for(let i=0;i<t.length;i++)a.events.push(t[i]);
+const i=this.ctx.config;
+let s;
+if(n!==undefined&&n!==null&&Number.isFinite(n))s=n>>>0;
+else if(i&&i.seed!==undefined&&i.seed!==null&&Number.isFinite(i.seed))s=i.seed>>>0;
+else s=Date.now()&ex;
+const r=eX(s);
+const t=generateChunk(1,s,0);
+for(let i=0;i<t.length;i++)r.events.push(t[i]);
 this._type=d;
 this._level=eo(1);
 this._endless=true;
 this._difficulty=1;
 this._chunkEnd=e.endless.chunk;
-this._bandMid=Y(Math.min(this._level,e.endless.bandMaxLevel||Infinity));
-this._beginRun(a,i);
+this._bandMid=U(Math.min(this._level,e.endless.bandMaxLevel||Infinity));
+this._beginRun(r,s);
 }
 
 
@@ -1266,9 +1265,9 @@ this._cancelRequest();
 this._commitPending();
 
 const n=e.save;
-const r=n&&n.data?Math.max(1,n.data.highestUnlocked|0):1;
-const t=e.scenes?e.scenes.next(r,true):null;
-this._district=t?DISTRICTS[t.place]:G(r);
+const L=n&&n.data?Math.max(1,n.data.highestUnlocked|0):1;
+const t=e.scenes?e.scenes.next(L,true):null;
+this._district=t?DISTRICTS[t.place]:h(L);
 this._undoRuntimeState(a.idleRoadSpeed);
 this._applyHard(0);
 this._applyDistrict(0,false);
@@ -1336,39 +1335,39 @@ if(e&&typeof e.setNight==='function')e.setNight(!!a,t);
 
 
 
-_emitDistrict(n,L,s,i){
-const t=this._district;
-if(!t)return;
+_emitDistrict(L,n,s,i){
+const e=this._district;
+if(!e)return;
 const a=p.levelsPerDistrict>0?p.levelsPerDistrict:5;
-w.id=t.id;
-w.name=t.name;
-w.index=t.index;
-w.label=t.label;
-w.accent=t.accent;
-w.seconds=n;
-w.reason=L;
+w.id=e.id;
+w.name=e.name;
+w.index=e.index;
+w.label=e.label;
+w.accent=e.accent;
+w.seconds=L;
+w.reason=n;
 w.banner=!!s;
 w.first=!!i;
-w.step=this._endless||L==='title'?0:((Math.max(1,this._level)-1)%a)+1;
+w.step=this._endless||n==='title'?0:((Math.max(1,this._level)-1)%a)+1;
 w.steps=a;
-const e=L==='title'?'':this._type.key;
-w.modeKey=e;
-w.modeName=e&&Q.modes&&typeof Q.modes[e]==='string'?Q.modes[e]:'';
-w.modeColor=e?N[e].color:0;
+const t=n==='title'?'':this._type.key;
+w.modeKey=t;
+w.modeName=t&&j.modes&&typeof j.modes[t]==='string'?j.modes[t]:'';
+w.modeColor=t?C[t].color:0;
 this.ctx.events.emit('district:change',w);
 }
 
 
 _districtFogNear(s){
-const t=this._district?this._district.fog:null;
-if(s)return t&&t.runupNear>0?t.runupNear:a.fog.runupNear;
-return t&&t.near>0?t.near:a.fog.near;
+const e=this._district?this._district.fog:null;
+if(s)return e&&e.runupNear>0?e.runupNear:a.fog.runupNear;
+return e&&e.near>0?e.near:a.fog.near;
 }
 
 
 _districtFogFar(){
-const t=this._district?this._district.fog:null;
-return this._fogFar()*(t&&t.farScale>0?t.farScale:1);
+const e=this._district?this._district.fog:null;
+return this._fogFar()*(e&&e.farScale>0?e.farScale:1);
 }
 
 
@@ -1468,10 +1467,10 @@ return q&&q.params?q.params.propDensity:QUALITY_TIERS.high.propDensity;
 }
 
 
-_beginRun(t,e){
+_beginRun(t,s){
 const r=this.ctx;
 this._script=t;
-this._seed=e;
+this._seed=s;
 this.activity.decisions=0;this.activity.eventsReached=0;
 this._fires=0;this._actM0=r.input?r.input.activityM:0;
 this._actEv=-1;this._actTravel=0;this._actLane=-1;this._actMoved=false;this._actDone=false;
@@ -1479,10 +1478,10 @@ this._actEv=-1;this._actTravel=0;this._actLane=-1;this._actMoved=false;this._act
 
 
 
-this._district=this._endless?districtForChunk(1):G(this._level);
+this._district=this._endless?districtForChunk(1):h(this._level);
 const c=this._endless?-1:this._level;
-const k=p.levelsPerDistrict>0?p.levelsPerDistrict:5;
-const d=c!==this._lastRunKey&&(this._endless||(this._level-1)%k===0);
+const q=p.levelsPerDistrict>0?p.levelsPerDistrict:5;
+const L=c!==this._lastRunKey&&(this._endless||(this._level-1)%q===0);
 this._lastRunKey=c;
 this._spawningEv=null;
 this._gateEv.fill(-1);
@@ -1498,13 +1497,13 @@ this._applyDistrict(0,a.night);
 
 
 const g=er[a.base];
-for(let i=0;i<b.length;i++){
-if(g&&g.indexOf(b[i])>=0)continue;
-const e=r[b[i]];
+for(let i=0;i<m.length;i++){
+if(g&&g.indexOf(m[i])>=0)continue;
+const e=r[m[i]];
 if(e&&typeof e.cancelPrepare==='function')e.cancelPrepare();
 }
 
-r.rng=new Rng(e);
+r.rng=new Rng(s);
 r.rngFx=r.rng.fork(ew);
 r.rngShot=r.rng.fork(ek);
 
@@ -1515,19 +1514,19 @@ this._mode=i&&r[i]?r[i]:null;
 this._modeOn=false;
 this._cause='';
 const n=r.save;
-const o=(!this._endless&&n&&n.data&&n.data.levels)?n.data.levels[this._level]:null;
+const l=(!this._endless&&n&&n.data&&n.data.levels)?n.data.levels[this._level]:null;
 this._applyHard(this._endless?0:this._hardSet);
-const s=r.hard,w=s.on&&n?n.hardOf(this._level):null;
-this._hardNew=s.on&&(!w||n.markOf(s.mask)>n.markOf(w.m));
-const u=!!o&&n.isReplay(this._level,a.key),S=u&&!this._hardNew;
-this._retype=!!o&&o.clears>0&&!u;
-const f=this._endless||!n?null:n.meetType(a.key);
-this._firstMeet=!!f&&f.clears===0&&f.metAtFrontier>=N[a.key].debut+N.meetAfter;
-this._assistK=s.on?0:this._assistSteps();
-r.run=eb(this._level,e,this._endless,t,S);
+const e=r.hard,w=e.on&&n?n.hardOf(this._level):null;
+this._hardNew=e.on&&(!w||n.markOf(e.mask)>n.markOf(w.m));
+const y=!!l&&n.isReplay(this._level,a.key),d=y&&!this._hardNew;
+this._retype=!!l&&l.clears>0&&!y;
+const v=this._endless||!n?null:n.meetType(a.key);
+this._firstMeet=!!v&&v.clears===0&&v.metAtFrontier>=C[a.key].debut+C.meetAfter;
+this._assistK=e.on?0:this._assistSteps();
+r.run=eb(this._level,s,this._endless,t,d);
 r.run.assistK=this._assistK;
 
-if(r.render&&r.render.env)r.render.env.setLevel(e,this._propDensity());
+if(r.render&&r.render.env)r.render.env.setLevel(s,this._propDensity());
 this._resetSystems();
 
 
@@ -1563,24 +1562,24 @@ this._setPhase('run');
 if(r.engine)r.engine.freezeQuality(QUALITY_TIERS.scaler.freezeLevelStart);
 r.state.set('playing');
 
-y.level=this._level;
-y.seed=e;
-y.endless=this._endless;
-y.script=t;
-y.district=this._district.id;
-this._typeData(y,null);
-r.events.emit('level:start',y);
-this._emitDistrict(0,'start',true,d);
+E.level=this._level;
+E.seed=s;
+E.endless=this._endless;
+E.script=t;
+E.district=this._district.id;
+this._typeData(E,null);
+r.events.emit('level:start',E);
+this._emitDistrict(0,'start',true,L);
 
 this._codexSeen('ctl.steer',false);this._codexSeen('ctl.pause',false);this._codexSeen('ctl.mute',false);
 if(!this._endless)this._codexSeen('hud.progress',false);
 }
 
 
-_findBossAt(a){
-const t=a.events,e=a.finale||'boss';
-for(let i=0;i<t.length;i++)if(t[i].type===e)return t[i].at;
-return a.length;
+_findBossAt(e){
+const t=e.events,s=e.finale||'boss';
+for(let i=0;i<t.length;i++)if(t[i].type===s)return t[i].at;
+return e.length;
 }
 
 _clearGateTables(){
@@ -1603,29 +1602,29 @@ if(e)e.phase=t;
 
 
 
-_expectedAt(p){
+_expectedAt(c){
 if(this._endless){
 
 
 
-const i=Math.max(1,Math.floor((p-this._holdShiftM)/e.endless.chunk)+1);
-return B(i);
+const L=Math.max(1,Math.floor((c-this._holdShiftM)/e.endless.chunk)+1);
+return B(L);
 }
 const s=this._script;
 if(!s)return 1;
 const t=s.expected;
-const q=t?t.length:0;
-if(q===0)return s.eBoss||1;
-if(p<=t[0].at)return t[0].e;
-const a=t[q-1];
-if(p>=a.at)return a.e;
-for(let i=1;i<q;i++){
-const a=t[i];
-if(p<=a.at){
-const e=t[i-1];
-const r=a.at-e.at;
-if(r<=0)return a.e;
-return e.e+(a.e-e.e)*((p-e.at)/r);
+const n=t?t.length:0;
+if(n===0)return s.eBoss||1;
+if(c<=t[0].at)return t[0].e;
+const a=t[n-1];
+if(c>=a.at)return a.e;
+for(let i=1;i<n;i++){
+const e=t[i];
+if(c<=e.at){
+const a=t[i-1];
+const l=e.at-a.at;
+if(l<=0)return e.e;
+return a.e+(e.e-a.e)*((c-a.at)/l);
 }
 }
 return a.e;
@@ -1641,7 +1640,7 @@ _baseSpeed(){return this.ctx.world.roadSpeedBase;}
 step(t){
 const r=this.ctx;
 const w=r.world;
-const o=r.run;
+const k=r.run;
 const a=this._script;
 if(!a)return;
 this._trackActivity();
@@ -1650,16 +1649,16 @@ this._trackActivity();
 
 if(this._roadTweenT>=0){
 this._roadTweenT+=t;
-const e=this._roadTweenDur;
-const a=this._roadTweenT>=e?1:this._roadTweenT/e;
-w.roadSpeed=this._roadTweenFrom+(this._roadTweenTo-this._roadTweenFrom)*a;
-if(a>=1)this._roadTweenT=-1;
+const r=this._roadTweenDur;
+const e=this._roadTweenT>=r?1:this._roadTweenT/r;
+w.roadSpeed=this._roadTweenFrom+(this._roadTweenTo-this._roadTweenFrom)*e;
+if(e>=1)this._roadTweenT=-1;
 }else{
 w.roadSpeed=lerpExp(w.roadSpeed,this._roadTarget,e.curve.roadLerpRate,t);
 }
 w.distance+=w.roadSpeed*t;
-o.distance=w.distance;
-o.elapsed+=t;
+k.distance=w.distance;
+k.elapsed+=t;
 
 const n=r.time&&r.time.scale>0?r.time.scale:1;
 this._theatreMs+=(t/n)*1000;
@@ -1698,7 +1697,7 @@ if(this._runupActive)this._stepRunup(t);
 
 if(this._crateHintUp){
 const e=r.pickups;
-if(!e||!e.hasClosedCrateAhead()){this._crateHintUp=false;this._release(l);}
+if(!e||!e.hasClosedCrateAhead()){this._crateHintUp=false;this._release(L);}
 }
 
 
@@ -1724,29 +1723,29 @@ this.finish(this._phase==='won');
 
 
 _theatreNow(){
-const r=this.ctx.time;
-return(r&&Number.isFinite(r.theatre))?r.theatre:this._theatreMs;
+const t=this.ctx.time;
+return(t&&Number.isFinite(t.theatre))?t.theatre:this._theatreMs;
 }
 
 _emitProgress(){
 const w=this.ctx.world;
-const f=this._script;
+const t=this._script;
 
 
 const a=(this._phase==='lost'&&this._deathDistance>=0)?Math.round(this._deathDistance):w.distance;
 if(this._endless){
 
-const t=e.endless.chunk;
-const g=(this._difficulty-1)*t;
-o.distance=a;
-o.length=this._difficulty*t;
-o.fraction=H((a-g)/t,0,1);
+const n=e.endless.chunk;
+const t=(this._difficulty-1)*n;
+c.distance=a;
+c.length=this._difficulty*n;
+c.fraction=H((a-t)/n,0,1);
 }else{
-o.distance=a;
-o.length=f.length;
-o.fraction=f.length>0?H(a/f.length,0,1):0;
+c.distance=a;
+c.length=t.length;
+c.fraction=t.length>0?H(a/t.length,0,1):0;
 }
-this.ctx.events.emit('level:progress',o);
+this.ctx.events.emit('level:progress',c);
 }
 
 
@@ -1762,7 +1761,7 @@ if(c!==this._difficulty){
 this._difficulty=c;
 this._level=eo(c);
 a.level=this._level;
-this._bandMid=Y(Math.min(this._level,e.endless.bandMaxLevel||Infinity));
+this._bandMid=U(Math.min(this._level,e.endless.bandMaxLevel||Infinity));
 w.roadSpeedBase=V(c);
 a.roadSpeedBase=w.roadSpeedBase;
 this._script.roadSpeed=w.roadSpeedBase;
@@ -1790,13 +1789,13 @@ a.score+=w.roadSpeed*t*i.metre*a.streakMult*this._scorePressure();
 
 
 _scorePressure(){
-return s.endless.pressure?O(this._difficulty):1;
+return s.endless.pressure?G(this._difficulty):1;
 }
 
 
 _appendChunk(){
 const r=this.ctx;
-const o=r.run;
+const k=r.run;
 const c=Math.floor(this._chunkEnd/e.endless.chunk)+1;
 
 const t=generateChunk(c,this._seed,this._chunkEnd+this._holdShiftM);
@@ -1807,11 +1806,11 @@ if(this._bossWarmAt<0)this._armBossWarm(t,0);
 this._wantEndless(t);
 this._chunkEnd+=e.endless.chunk;
 this._script.length=this._chunkEnd;
-o.length=this._chunkEnd;
-o.chunks++;
-_.index=c-1;
-_.difficulty=c;
-r.events.emit('endless:chunk',_);
+k.length=this._chunkEnd;
+k.chunks++;
+$.index=c-1;
+$.difficulty=c;
+r.events.emit('endless:chunk',$);
 }
 
 
@@ -1834,9 +1833,9 @@ if(!a||Object.isFrozen(a))return;
 const d=B(i);
 const c=V(i);
 const L=Math.max(n.lowBase,Math.round(n.lowFrac*d));
-const p=gateDefaults('+',L,d,c);
+const w=gateDefaults('+',L,d,c);
 a.layout='pair';
-a.lanes=[{op:'+',value:L,cap:p.cap},{op:'+',value:L,cap:p.cap}];
+a.lanes=[{op:'+',value:L,cap:w.cap},{op:'+',value:L,cap:w.cap}];
 a.guards=undefined;
 }
 
@@ -1853,11 +1852,11 @@ _releaseHold(){
 if(!this._holdOn)return;
 this._holdOn=false;
 const n=e.endless.miniBossHold;
-const r=n&&n.releaseM>=0?n.releaseM:0;
+const L=n&&n.releaseM>=0?n.releaseM:0;
 const t=this._script?this._script.events:null;
 const a=this._cursor;
 if(!t||a>=t.length||Object.isFrozen(t[a]))return;
-const s=this.ctx.world.distance+r-t[a].at;
+const s=this.ctx.world.distance+L-t[a].at;
 if(!(s>0))return;
 for(let i=a;i<t.length;i++)t[i].at+=s;
 this._holdShiftM+=s;
@@ -1868,16 +1867,16 @@ if(i)i.holdShiftM=Math.round(this._holdShiftM);
 }
 
 
-_stepParts(a,t){
-const s=this.ctx.zombies;
-let e=0;
-while(e<this._partCount){
-if(this._partAt[e]>a){e++;continue;}
-if(s&&a-this._partAt[e]<=t)s.spawnWave(this._partWave[e],this._partHp[e]);
+_stepParts(a,s){
+const t=this.ctx.zombies;
+let k=0;
+while(k<this._partCount){
+if(this._partAt[k]>a){k++;continue;}
+if(t&&a-this._partAt[k]<=s)t.spawnWave(this._partWave[k],this._partHp[k]);
 const i=this._partCount-1;
-this._partAt[e]=this._partAt[i];
-this._partWave[e]=this._partWave[i];
-this._partHp[e]=this._partHp[i];
+this._partAt[k]=this._partAt[i];
+this._partWave[k]=this._partWave[i];
+this._partHp[k]=this._partHp[i];
 this._partWave[i]=null;
 this._partHp[i]=null;
 this._partCount=i;
@@ -1897,21 +1896,21 @@ if(this._runupIndex>=this._runupBursts)this._runupActive=false;
 
 
 _spawnRunupBurst(p){
-const s=this.ctx.zombies;
+const i=this.ctx.zombies;
 const r=this._runupWave;
 const e=this._runupUnits;
-const a=this._runupBursts;
-if(!s||!r||!e)return;
+const l=this._runupBursts;
+if(!i||!r||!e)return;
 let n=0;
 for(let i=0;i<t.length;i++){
-const b=t[i];
-const z=e[b]|0;
-if(r.units[b]===undefined)continue;
-const c=Math.floor((z*(p+1))/a)-Math.floor((z*p)/a);
-r.units[b]=c;
+const a=t[i];
+const s=e[a]|0;
+if(r.units[a]===undefined)continue;
+const c=Math.floor((s*(p+1))/l)-Math.floor((s*p)/l);
+r.units[a]=c;
 n+=c;
 }
-if(n>0)s.spawnWave(r,this._runupHp);
+if(n>0)i.spawnWave(r,this._runupHp);
 }
 
 
@@ -1951,7 +1950,7 @@ case'boss':this._fireBoss(e);break;
 default:
 
 if(this._mode&&e.type===this._script.finale)this._beginMode(e);
-else if(!(this._mode&&this._mode.fireEvent(e)))A('level.event.'+e.type,'unknown script event type '+e.type);
+else if(!(this._mode&&this._mode.fireEvent(e)))Y('level.event.'+e.type,'unknown script event type '+e.type);
 break;
 }
 }
@@ -1966,19 +1965,19 @@ this._bossReached=true;
 this._runupActive=false;
 this._setPhase(en[this._type.base]);
 }
-k.threat=this.ctx.hard.surge;
-k.assistK=this._assistK;k.firstMeet=this._firstMeet;k.seed=this._seed;
-k.runDecisions=this.activity.decisions;k.event=t;
-this._mode.begin(this._script,k);
-k.event=null;
+y.threat=this.ctx.hard.surge;
+y.assistK=this._assistK;y.firstMeet=this._firstMeet;y.seed=this._seed;
+y.runDecisions=this.activity.decisions;y.event=t;
+this._mode.begin(this._script,y);
+y.event=null;
 }
 
 
 stopRoad(t,a){
 const w=this.ctx.world;
-const i=a>w.distance&&w.roadSpeed>0?2*(a-w.distance)/w.roadSpeed:t;
+const s=a>w.distance&&w.roadSpeed>0?2*(a-w.distance)/w.roadSpeed:t;
 this._roadTarget=0;
-this._roadTween(0,i);
+this._roadTween(0,s);
 }
 
 
@@ -2006,15 +2005,15 @@ return!!(this._mode&&this._modeOn&&this._mode.debugSkip(t));
 
 
 
-_fireHint(e){
-if(e.id!=='crate'){this.showHint(e.id);return;}
-const t=this.ctx.pickups;
-if(t&&!t.hasClosedCrateAhead())return;
+_fireHint(t){
+if(t.id!=='crate'){this.showHint(t.id);return;}
+const e=this.ctx.pickups;
+if(e&&!e.hasClosedCrateAhead())return;
 r.hold=K.ui.crateHintHoldSeconds>0?K.ui.crateHintHoldSeconds:0;
-r.until=l;
+r.until=L;
 r.priority=false;
 r.event=-1;
-if(this.showHint(e.id,undefined,r))this._crateHintUp=true;
+if(this.showHint(t.id,undefined,r))this._crateHintUp=true;
 }
 
 
@@ -2026,31 +2025,31 @@ if(this.showHint(e.id,undefined,r))this._crateHintUp=true;
 
 _guardEndlessGate(t){
 const r=this.ctx;
-const s=r.squad;
-if(!s||Object.isFrozen(t))return;
+const n=r.squad;
+if(!n||Object.isFrozen(t))return;
 const w=r.world;
 
 const i=Math.max(1,Math.floor((t.at-this._holdShiftM)/e.endless.chunk)+1);
 const d=B(i);
 const c=V(i);
 
-const v=-a.spawnZ;
-let u=0;
+const l=-a.spawnZ;
+let p=0;
 for(let i=0;i<this._aheadCount;i++){
 const e=this._aheadGates[i];
-if(e&&e.at+v>=w.distance)this._aheadGates[u++]=e;
+if(e&&e.at+l>=w.distance)this._aheadGates[p++]=e;
 }
-for(let i=u;i<this._aheadCount;i++)this._aheadGates[i]=null;
-this._aheadCount=u;
-const n=s.count;
-let L=n;
-for(let i=0;i<this._aheadCount;i++)L=eventWorstCase(this._aheadGates[i],L,c);
-const y=L;
-L=eventWorstCase(t,L,c);
-const o=r.profile&&r.profile.fireRate>0?r.profile.fireRate:F.fireRate;
-const l=endlessGateGuard(t,n,L,d,c,o,y,endlessParams(i).gainCap);
-if(l)this.ctx.run.rubberEvents=(this.ctx.run.rubberEvents|0)+1;
-if(this._aheadCount<z)this._aheadGates[this._aheadCount++]=t;
+for(let i=p;i<this._aheadCount;i++)this._aheadGates[i]=null;
+this._aheadCount=p;
+const L=n.count;
+let s=L;
+for(let i=0;i<this._aheadCount;i++)s=eventWorstCase(this._aheadGates[i],s,c);
+const y=s;
+s=eventWorstCase(t,s,c);
+const k=r.profile&&r.profile.fireRate>0?r.profile.fireRate:A.fireRate;
+const o=endlessGateGuard(t,L,s,d,c,k,y,endlessParams(i).gainCap);
+if(o)this.ctx.run.rubberEvents=(this.ctx.run.rubberEvents|0)+1;
+if(this._aheadCount<q)this._aheadGates[this._aheadCount++]=t;
 }
 
 
@@ -2069,7 +2068,7 @@ if(!n||!r||e.authored[this._level]||!t.lanes)return t;
 const s=t.layout==='single'?n.single:n.multi;
 if(!(s>0))return t;
 if(n.scope==='single'&&t.layout!=='single')return t;
-const L=Math.max(I.generation.minValue,roundDesign(s*r.count));
+const L=Math.max(T.generation.minValue,roundDesign(s*r.count));
 let a=null;
 for(let i=0;i<t.lanes.length;i++){
 const e=t.lanes[i];
@@ -2098,60 +2097,60 @@ this._spawnTaught=false;
 const n=s.spawnEvent(e);
 this._spawningEv=null;
 this._pendingEvent=null;
-const z=n!==undefined&&n!==null&&n>=0;
-if(z)this._bindEvent(n,e);
+const c=n!==undefined&&n!==null&&n>=0;
+if(c)this._bindEvent(n,e);
 
 
 
 
 
-const c=z?n:-1;
-let i=this._spawnTaught;
-if(e.hint)i=this.showHint(e.hint,undefined,eB[e.hint]?this._gateHold(c):undefined)||i;
-if(!i&&this._lesserEvil(e)&&this.showHint('lesser',undefined,this._gateHold(c)))this._lesserEv=c;
+const L=c?n:-1;
+let d=this._spawnTaught;
+if(e.hint)d=this.showHint(e.hint,undefined,eB[e.hint]?this._gateHold(L):undefined)||d;
+if(!d&&this._lesserEvil(e)&&this.showHint('lesser',undefined,this._gateHold(L)))this._lesserEv=L;
 
 
 if(this._hasItemLane(e))this._specialsHint();
 if(e.layout==='single')this._codexSeen('gate.single',false);
 if(e.guards&&e.guards.length>0)this._codexSeen('gate.guards',false);
 
-const f=e.guards;
-if(!f||f.length===0||!r.zombies)return;
+const x=e.guards;
+if(!x||x.length===0||!r.zombies)return;
 const w=r.world;
 const v=this._baseSpeed();
 const p=a.laneCenters[e.layout]||a.laneCenters.pair;
-const y=a.laneWidth[e.layout]||a.laneWidth.pair;
-const L=a.spawnZ+a.guardOffset;
+const z=a.laneWidth[e.layout]||a.laneWidth.pair;
+const f=a.spawnZ+a.guardOffset;
 const g=this._lowSideMult(this._expectedAt(w.distance));
-for(let i=0;i<f.length;i++){
-const s=f[i];
+for(let i=0;i<x.length;i++){
+const s=x[i];
 const e=s.units;
 if(!e)continue;
 if(this._endless)this._clampEndlessUnits(e);
-const x=H(s.lane|0,0,p.length-1);
-const k=p[x];
-const l=ee(e);
-const q=w.distance+((-a.spawnZ-a.guardOffset)*v)/(v+l);
+const k=H(s.lane|0,0,p.length-1);
+const y=p[k];
+const o=ee(e);
+const q=w.distance+((-a.spawnZ-a.guardOffset)*v)/(v+o);
 
 
-const c=this._expectedAt(q);
-let d=U(s.hp||R(c,v,e,this._bandMid),this._liveHpMult(s.hp?c:0)*g*r.hard.hp);
-if(this._endless)d=this._capEndlessHp(d,e,c);
-S.guardEventId=z?n:-1;
-S.guardLane=x;
-S.lunge=false;
-const o=eW(e);
+const l=this._expectedAt(q);
+let d=D(s.hp||R(l,v,e,this._bandMid),this._liveHpMult(s.hp?l:0)*g*r.hard.hp);
+if(this._endless)d=this._capEndlessHp(d,e,l);
+P.guardEventId=c?n:-1;
+P.guardLane=k;
+P.lunge=false;
+const L=eW(e);
 let u=0;
 for(let i=0;i<t.length;i++){
-const b=t[i];
-const z=e[b]|0;
-for(let i=0;i<z;i++){
+const k=t[i];
+const n=e[k]|0;
+for(let i=0;i<n;i++){
 
-const i=Math.max(0,y-2*j[b].radius);
-const s=o>1?k-i/2+(i*(u+0.5))/o:k;
-const e=L+r.rng.range(-a.guardOffset*0.1,a.guardOffset*0.1);
-const t=d[b]!==undefined?d[b]:j[b].baseHp;
-r.zombies.spawn(b,s,e,t,S);
+const i=Math.max(0,z-2*S[k].radius);
+const s=L>1?y-i/2+(i*(u+0.5))/L:y;
+const e=f+r.rng.range(-a.guardOffset*0.1,a.guardOffset*0.1);
+const t=d[k]!==undefined?d[k]:S[k].baseHp;
+r.zombies.spawn(k,s,e,t,P);
 u++;
 }
 }
@@ -2159,32 +2158,32 @@ u++;
 }
 
 
-_fireWave(s){
+_fireWave(e){
 const r=this.ctx;
-const e=r.zombies;
-const t=s.units;
-if(!e||!t)return;
+const i=r.zombies;
+const t=e.units;
+if(!i||!t)return;
 if(this._endless)this._crowdEndlessWave(t);
 if(this._endless)this._clampEndlessUnits(t);
 const v=this._baseSpeed();
-const l=ee(t);
-const i=r.world.distance+(-a.spawnZ*v)/(v+l);
+const o=ee(t);
+const c=r.world.distance+(-a.spawnZ*v)/(v+o);
 
 
 
 
 
-const c=this._expectedAt(i);
-const n=s.hp?s.hp:R(c,v,t,this._bandMid);
-let d=U(n,(s.hpMult||1)*this._liveHpMult(s.hp?c:0)*this._lowSideMult(this._expectedAt(r.world.distance))*r.hard.hp);
-if(this._endless)d=this._capEndlessHp(d,t,c);
-if(s.lag)this._spawnStaggered(s,d);
-else e.spawnWave(s,d);
+const l=this._expectedAt(c);
+const s=e.hp?e.hp:R(l,v,t,this._bandMid);
+let d=D(s,(e.hpMult||1)*this._liveHpMult(e.hp?l:0)*this._lowSideMult(this._expectedAt(r.world.distance))*r.hard.hp);
+if(this._endless)d=this._capEndlessHp(d,t,l);
+if(e.lag)this._spawnStaggered(e,d);
+else i.spawnWave(e,d);
 this._noteWaveSpawned(ep(d,t));
-if(s.hint)this.showHint(s.hint);
+if(e.hint)this.showHint(e.hint);
 
 
-if(s.hintOnLoss)this._lossHint=s.hintOnLoss;
+if(e.hintOnLoss)this._lossHint=e.hintOnLoss;
 }
 
 
@@ -2206,7 +2205,7 @@ for(let i=0;i<t.length;i++){
 const e=t[i];
 const r=a[e]|0;
 if(r<=0)continue;
-a[e]=Math.max(r,Math.min(Math.floor(j[e].pool/n),Math.round(r*p)));
+a[e]=Math.max(r,Math.min(Math.floor(S[e].pool/n),Math.round(r*p)));
 }
 }
 
@@ -2227,11 +2226,11 @@ for(let i=0;i<t.length;i++){
 const e=t[i];
 const r=a[e]|0;
 if(r<=0)continue;
-const s=j[e].pool-w.aliveOfType(e)-this._poolReserve[e];
+const s=S[e].pool-w.aliveOfType(e)-this._poolReserve[e];
 if(r>s){
-const d=s>0?s:0;
-n+=r-d;
-a[e]=d;
+const t=s>0?s:0;
+n+=r-t;
+a[e]=t;
 }
 }
 if(n>0){
@@ -2251,18 +2250,18 @@ if(e&&e.dropped)e.dropped['level.waveClamp']=(e.dropped['level.waveClamp']|0)+n;
 
 _capEndlessHp(e,n,a){
 const i=this.ctx.profile;
-const z=i&&i.fireRate>0?(i.fireRate/X.rateBase)*i.damage:1;
-const l=endlessHpCap(a,z,this._hpCap);
-let s=false;
+const s=i&&i.fireRate>0?(i.fireRate/I.rateBase)*i.damage:1;
+const o=endlessHpCap(a,s,this._hpCap);
+let p=false;
 for(let i=0;i<t.length;i++){
 const a=t[i];
-if((n[a]|0)>0&&e[a]>l[a]){s=true;break;}
+if((n[a]|0)>0&&e[a]>o[a]){p=true;break;}
 }
-if(!s)return e;
+if(!p)return e;
 const r={};
 for(let i=0;i<t.length;i++){
 const a=t[i];
-if(e[a]!==undefined)r[a]=Math.min(e[a],l[a]);
+if(e[a]!==undefined)r[a]=Math.min(e[a],o[a]);
 }
 return r;
 }
@@ -2272,38 +2271,38 @@ return r;
 
 
 
-_spawnStaggered(s,d){
-const e=this.ctx.zombies;
+_spawnStaggered(s,c){
+const i=this.ctx.zombies;
 const n=s.units;
-const L=s.lag;
+const d=s.lag;
 let a=null;
 for(let i=0;i<t.length;i++){
-const b=t[i];
-const p=n[b]|0;
-if(p<=0)continue;
-const r=L[b]>0?L[b]:0;
-if(r<=0||this._partCount>=q){
+const e=t[i];
+const r=n[e]|0;
+if(r<=0)continue;
+const l=d[e]>0?d[e]:0;
+if(l<=0||this._partCount>=M){
 if(!a)a={};
-a[b]=p;
+a[e]=r;
 continue;
 }
-const c={pattern:s.pattern,units:{},spread:s.spread,x:s.x};
-c.units[b]=p;
-const e=this._partCount++;
-this._partAt[e]=s.at+r;
-this._partWave[e]=c;
-this._partHp[e]=d;
+const L={pattern:s.pattern,units:{},spread:s.spread,x:s.x};
+L.units[e]=r;
+const k=this._partCount++;
+this._partAt[k]=s.at+l;
+this._partWave[k]=L;
+this._partHp[k]=c;
 }
-if(a)e.spawnWave({pattern:s.pattern,units:a,spread:s.spread,x:s.x},d);
+if(a)i.spawnWave({pattern:s.pattern,units:a,spread:s.spread,x:s.x},c);
 }
 
 
 _noteWaveSpawned(t){
-const n=this.ctx.run;
+const e=this.ctx.run;
 this._waveHz=t;
-n.waveHz=t;
+e.waveHz=t;
 if(this._waveCount>0){
-n.lostPerWave.push(this._lossesThisWave);
+e.lostPerWave.push(this._lossesThisWave);
 this._histogram('lostPerWave',this._lossesThisWave);
 }
 this._lossesThisWave=0;
@@ -2360,19 +2359,19 @@ r.events.emit('level:runup',el);
 if(!n||!r.zombies)return;
 
 const w=e.curve.runup;
-const l=ee(n);
-const i=r.world.distance+(-a.spawnZ*v)/(v+l);
-const d=U(s.hp||R(this._expectedAt(i),v,n,this._bandMid),
-(s.hpMult||1)*this._liveHpMult(s.hp?this._expectedAt(i):0)*this._lowSideMult(this._expectedAt(r.world.distance))*r.hard.hp);
+const o=ee(n);
+const c=r.world.distance+(-a.spawnZ*v)/(v+o);
+const d=D(s.hp||R(this._expectedAt(c),v,n,this._bandMid),
+(s.hpMult||1)*this._liveHpMult(s.hp?this._expectedAt(c):0)*this._lowSideMult(this._expectedAt(r.world.distance))*r.hard.hp);
 
-const c={};
+const L={};
 for(let i=0;i<t.length;i++){
 const a=t[i];
-if((n[a]|0)>0)c[a]=0;
+if((n[a]|0)>0)L[a]=0;
 }
 this._runupUnits=n;
 this._runupHp=d;
-this._runupWave={pattern:s.pattern||w.pattern,units:c,spread:ej};
+this._runupWave={pattern:s.pattern||w.pattern,units:L,spread:ej};
 this._runupBursts=Math.max(1,s.bursts!==undefined?s.bursts|0:w.bursts);
 this._runupGap=s.burstGap!==undefined?s.burstGap:w.burstGap;
 this._runupIndex=0;
@@ -2386,9 +2385,9 @@ this._lossHint=s.hintOnLoss||this._lossHint;
 _fireBoss(t){
 const r=this.ctx;
 if(this._bossWarmEv===t){this._bossWarmAt=-1;this._bossWarmEv=null;}
-const L=r.boss;
+const q=r.boss;
 const w=r.world;
-const o=r.run;
+const k=r.run;
 const s=this._endless||!!t.mini;
 if(!s){
 this._setPhase('bossIntro');
@@ -2401,7 +2400,7 @@ this._bossReached=true;
 }else if(this._phase==='run'||this._phase==='runup'){
 this._setPhase('boss');
 }
-if(!L)return;
+if(!q)return;
 const c=t.archetype||W(this._level);
 const l=t.phases||eg(c);
 const i=this._endless?B(this._difficulty):this._script.eBoss;
@@ -2409,61 +2408,61 @@ const z=ev(l);
 
 
 
-const b=U(t.minionHp||R(i,w.roadSpeedBase,z,this._bandMid),
-(this._endless?this._miniMinionMult():this._liveHpMult(i)*this._lowSideMult(i))*(t.minionHp?1:(F.minionScale>0?F.minionScale:1)));
+const x=D(t.minionHp||R(i,w.roadSpeedBase,z,this._bandMid),
+(this._endless?this._miniMinionMult():this._liveHpMult(i)*this._lowSideMult(i))*(t.minionHp?1:(A.minionScale>0?A.minionScale:1)));
 let u=t.hp;
-if(!(u>0))u=h((this._endless?e.endless.miniBossHpPerE:n.hpPerE)*i);
+if(!(u>0))u=O((this._endless?e.endless.miniBossHpPerE:n.hpPerE)*i);
 
 
 
 
 const d=this._bossHpScale(i);
 const g=n.squadScale;
-u=(g&&g.minMult>0&&g.minMult<1&&!this._endless)?h(u*d):Math.max(u,h(u*d));
-const f=t.hp>0?t.hp:h(n.hpPerE*i);
+u=(g&&g.minMult>0&&g.minMult<1&&!this._endless)?O(u*d):Math.max(u,O(u*d));
+const f=t.hp>0?t.hp:O(n.hpPerE*i);
 u=this._bossUnderFloor(u,f,s,i);
 const v=this._bossTtkBand(u,s,i);
-o.bossTtkBand=v>u?1:0;
+k.bossTtkBand=v>u?1:0;
 u=v;
-o.bossHpScale=d;
+k.bossHpScale=d;
 this._histogram('bossHpScale',d);
 
 
-let y=t.phases;
+let L=t.phases;
 if(this._endless){
 const n=e.endless;
-const s=O(this._difficulty);
-const a=Math.pow(s,n.miniBossHpShare>=0?n.miniBossHpShare:1);
-const i=Math.pow(s,n.miniBossKillsShare>=0?n.miniBossKillsShare:1);
-if(a>1)u=h(u*a);
-if(i>1)y=ey(t.phases||l,i);
+const s=G(this._difficulty);
+const i=Math.pow(s,n.miniBossHpShare>=0?n.miniBossHpShare:1);
+const c=Math.pow(s,n.miniBossKillsShare>=0?n.miniBossKillsShare:1);
+if(i>1)u=O(u*i);
+if(c>1)L=ey(t.phases||l,c);
 }
 
 this._bossArch=c;
 this._codexSeen('boss.'+c,false);
 this._codexSeen('hud.bossbar',false);
 
-const m={id:t.id||('boss.'+c),archetype:c,hp:u,phases:y,minionHp:b,mini:s};
+const o={id:t.id||('boss.'+c),archetype:c,hp:u,phases:L,minionHp:x,mini:s};
 const p=n.valve&&n.valve.campaign;
 if(p&&!s){
 const s=isFinale(this._level);
-m.enrageExtra=enrageExtra(p,c,(this.ctx.squad?this.ctx.squad.count:0)/(i*(this._script.toll?n.tollRef:1)));
-m.valveAfter=(s&&p.afterMilestone>0?p.afterMilestone:p.after)+m.enrageExtra-r.hard.fuseS;
-m.chew=Math.max(n.valve.perSec,Math.round((p.perSecFrac||0)*i));
-m.chewRamp=p.rampPerSec>0?p.rampPerSec:0;
+o.enrageExtra=enrageExtra(p,c,(this.ctx.squad?this.ctx.squad.count:0)/(i*(this._script.toll?n.tollRef:1)));
+o.valveAfter=(s&&p.afterMilestone>0?p.afterMilestone:p.after)+o.enrageExtra-r.hard.fuseS;
+o.chew=Math.max(n.valve.perSec,Math.round((p.perSecFrac||0)*i));
+o.chewRamp=p.rampPerSec>0?p.rampPerSec:0;
 }
 
 
-const k=(r.squad?r.squad.count:0)/i;
-if(!s)m.capHp=Math.max(1,f*this._bossHpScale(i,Math.max(1,k))*Math.min(1,k));
-if(t.x!==undefined)m.x=t.x;
-if(t.z!==undefined)m.z=t.z;
-L.spawn(m);
+const y=(r.squad?r.squad.count:0)/i;
+if(!s)o.capHp=Math.max(1,f*this._bossHpScale(i,Math.max(1,y))*Math.min(1,y));
+if(t.x!==undefined)o.x=t.x;
+if(t.z!==undefined)o.z=t.z;
+q.spawn(o);
 
 if(s&&this._endless&&e.endless.miniBossHold&&e.endless.miniBossHold.releaseM>=0)this._holdOn=true;
-const q=r.squad;
-o.countAtBoss=q?q.count:0;
-this._histogram('countAtBoss',o.countAtBoss);
+const E=r.squad;
+k.countAtBoss=E?E.count:0;
+this._histogram('countAtBoss',k.countAtBoss);
 }
 
 
@@ -2495,12 +2494,12 @@ const c=t.archetype||W(this._level);
 const l=t.phases||eg(c);
 const i=this._endless?B(this._difficulty):this._script.eBoss;
 const z=ev(l);
-U(t.minionHp||R(i,w.roadSpeedBase,z,this._bandMid),this._endless?this._miniMinionMult():this._liveHpMult(i)*this._lowSideMult(i));
-const e=t.hp>0?t.hp:h(n.hpPerE*i);
-this._bossTtkBand(this._bossUnderFloor(h(e*this._bossHpScale(i)),e,this._endless||!!t.mini,i),this._endless||!!t.mini,i);
+D(t.minionHp||R(i,w.roadSpeedBase,z,this._bandMid),this._endless?this._miniMinionMult():this._liveHpMult(i)*this._lowSideMult(i));
+const s=t.hp>0?t.hp:O(n.hpPerE*i);
+this._bossTtkBand(this._bossUnderFloor(O(s*this._bossHpScale(i)),s,this._endless||!!t.mini,i),this._endless||!!t.mini,i);
 if(this._endless)ey(l,2);
 }catch(e){
-A('level.bossWarm','boss warm-up failed: '+(e&&e.message?e.message:e));
+Y('level.bossWarm','boss warm-up failed: '+(e&&e.message?e.message:e));
 }
 }
 
@@ -2515,15 +2514,15 @@ A('level.bossWarm','boss warm-up failed: '+(e&&e.message?e.message:e));
 
 
 
-_bossHpScale(c,i){
+_bossHpScale(L,i){
 const r=this.ctx;
 const e=n.squadScale,t=n.shopScale;
 let a=1;
-const s=i>0?i:Math.max(0,r.squad?r.squad.count:0)/Math.max(1,c);
+const s=i>0?i:Math.max(0,r.squad?r.squad.count:0)/Math.max(1,L);
 if(e)a*=H(Math.pow(s,e.exp),(e.minMult>0&&!this._endless)?e.minMult:1,e.maxMult);
 if(t){
 const i=r.profile;
-const p=i?(i.fireRate/X.rateBase)*i.damage*i.bossDamage:1;
+const p=i?(i.fireRate/I.rateBase)*i.damage*i.bossDamage:1;
 
 
 
@@ -2533,21 +2532,21 @@ return a;
 }
 
 
-_bossUnderFloor(t,p,f,a){
+_bossUnderFloor(a,p,f,d){
 const e=n.ttkBand;
-const r=e&&e.under;
-if(!r||!(bossUnderT(this._level)>0)||f||this._endless)return t;
+const t=e&&e.under;
+if(!t||!(bossUnderT(this._level)>0)||f||this._endless)return a;
 const i=this.ctx.profile;
-const s=this.ctx.squad?this.ctx.squad.count:0;
-const d=a*(this._script.toll?n.tollRef:1);
-if(!i||!(s>0)||!(a>0)||s>=d)return t;
-const L=Math.max(r.minRatio>0?r.minRatio:0.25,s/d);
-const o=p>0?p/(n.hpPerE*a):1;
-const u=d*i.fireRate*i.damage*i.bossDamage*e.acc;
+const r=this.ctx.squad?this.ctx.squad.count:0;
+const s=d*(this._script.toll?n.tollRef:1);
+if(!i||!(r>0)||!(d>0)||r>=s)return a;
+const L=Math.max(t.minRatio>0?t.minRatio:0.25,r/s);
+const g=p>0?p/(n.hpPerE*d):1;
+const u=s*i.fireRate*i.damage*i.bossDamage*e.acc;
 
-const l=r.effStatic>1&&!this._runCounted()?r.effStatic:1;
-const c=h(u*bossUnderT(this._level)*o*Math.pow(1/L,(r.k>0?r.k:2)-1)*l);
-return c>t?c:t;
+const l=t.effStatic>1&&!this._runCounted()?t.effStatic:1;
+const c=O(u*bossUnderT(this._level)*g*Math.pow(1/L,(t.k>0?t.k:2)-1)*l);
+return c>a?c:a;
 }
 
 
@@ -2572,7 +2571,7 @@ const r=this.ctx;
 const i=r.profile;
 const s=r.squad?r.squad.count:0;
 if(!i||!(s>0))return t;
-const p=(i.fireRate/X.rateBase)*i.damage*i.bossDamage;
+const p=(i.fireRate/I.rateBase)*i.damage*i.bossDamage;
 const L=Math.pow(p>0?p:1,-e.shopExp);
 const u=s*i.fireRate*i.damage*i.bossDamage*e.acc;
 
@@ -2583,15 +2582,15 @@ const u=s*i.fireRate*i.damage*i.bossDamage*e.acc;
 
 let a=t;
 if(e.weakMin>0){
-const c=h(u*e.weakMin*L);
+const c=O(u*e.weakMin*L);
 if(c>a)a=c;
 }
 if(s<e.fromRatio*d)return a;
-const o=(isFinale(this._level)?e.milestoneMin:e.min)*L;
-const c=h(u*o);
+const v=(isFinale(this._level)?e.milestoneMin:e.min)*L;
+const c=O(u*v);
 if(!(c>a))return a;
 const w=e.fadeWidth>0?(s/d-e.fromRatio)/e.fadeWidth:1;
-return w>=1?c:h(a+(c-a)*w);
+return w>=1?c:O(a+(c-a)*w);
 }
 
 
@@ -2605,10 +2604,10 @@ _miniMinionMult(){
 const t=e.endless.miniMinions;
 if(!t)return this._liveHpMult(B(this._difficulty));
 let a=t.hpMult>0?t.hpMult:1;
-if(t.pressureShare>0)a*=Math.pow(O(this._difficulty),t.pressureShare);
+if(t.pressureShare>0)a*=Math.pow(G(this._difficulty),t.pressureShare);
 const i=this.ctx.profile;
 if(i&&t.profileExp>0){
-const e=(i.fireRate/X.rateBase)*i.damage;
+const e=(i.fireRate/I.rateBase)*i.damage;
 if(e>0)a*=Math.pow(e,t.profileExp);
 }
 return a;
@@ -2627,32 +2626,32 @@ const t=e.endless;
 let a=1;
 
 
-let d=this._endless&&t.profileExp>=0?t.profileExp:F.profileExp;
+let d=this._endless&&t.profileExp>=0?t.profileExp:A.profileExp;
 if(!this._endless)d=profileExpOf(this._level);
 const i=r.profile;
 if(i&&d>0){
-const e=(i.fireRate/X.rateBase)*i.damage;
+const e=(i.fireRate/I.rateBase)*i.damage;
 
 if(e>0&&this._endless)a*=Math.pow(e,d);
 else if(e>0){
 if(this._pExpLevel!==this._level){this._pExpLevel=this._level;this._pExp=shopOf(expectedRanksOf(this._level)).p;}
-a*=shopComp(e,this._pExp,d,F.surplusExp);
+a*=shopComp(e,this._pExp,d,A.surplusExp);
 }
 }
 if(this._endless){
-const o=p>0?p:B(this._difficulty);
+const g=p>0?p:B(this._difficulty);
 const i=r.squad?r.squad.count:0;
 
 const s=t.liveExp>=0?t.liveExp:1;
-if(i>o&&s>0)a*=Math.pow(i/o,s);
+if(i>g&&s>0)a*=Math.pow(i/g,s);
 a*=endlessDesignMult(this._difficulty);
 const n=eK(this._difficulty,this._bandMid);
 
-const c=F.leakExp>0?F.leakExp:1;
+const c=A.leakExp>0?A.leakExp:1;
 a*=Math.pow((1-this._bandMid)/Math.max(0.05,1-n),c)*leakCalib(n)/leakCalib(this._bandMid);
 
 const e=t.pressure;
-a*=Math.pow(O(this._difficulty),e&&e.hpShare>=0?e.hpShare:1);
+a*=Math.pow(G(this._difficulty),e&&e.hpShare>=0?e.hpShare:1);
 }
 return a;
 }
@@ -2664,12 +2663,12 @@ return a;
 
 
 
-_lowSideMult(a){
-const t=F.lowSide;
-if(!t||this._endless||e.authored[this._level]||!(a>0))return 1;
-const s=this.ctx.squad?this.ctx.squad.count:0;
-if(!(s<a))return 1;
-return Math.pow(Math.max(t.floor,s/a),t.exp);
+_lowSideMult(s){
+const t=A.lowSide;
+if(!t||this._endless||e.authored[this._level]||!(s>0))return 1;
+const r=this.ctx.squad?this.ctx.squad.count:0;
+if(!(r<s))return 1;
+return Math.pow(Math.max(t.floor,r/s),t.exp);
 }
 
 
@@ -2677,23 +2676,23 @@ return Math.pow(Math.max(t.floor,s/a),t.exp);
 
 
 _bindEvent(t,a){
-const e=t&u;
-if(e>=M)return;
+const e=t&l;
+if(e>=z)return;
 this._evIds[e]=t;
 this._evScript[e]=a;
 }
 
 
 _scriptEventFor(t){
-const e=t&u;
-if(e<M&&this._evIds[e]===t)return this._evScript[e];
+const e=t&l;
+if(e<z&&this._evIds[e]===t)return this._evScript[e];
 return this._pendingEvent;
 }
 
 
 _gateSlot(e){
 if(!e)return-1;
-const t=e.id&u;
+const t=e.id&l;
 if(t>=J||this._gateIds[t]!==e.id)return-1;
 return t;
 }
@@ -2725,7 +2724,7 @@ _onGateSpawn(p){
 if(this._phase==='idle')return;
 const e=p.gate;
 if(!e)return;
-const t=e.id&u;
+const t=e.id&l;
 if(t>=J)return;
 const r=this._scriptEventFor(p.eventId);
 const s=r?r.lanes:null;
@@ -2738,14 +2737,14 @@ this._gateEv[t]=p.eventId>=0?p.eventId:-1;
 
 
 if(e.op==='/'){
-const s=this._gateLane[t];
-if(!s||!(s.cap<=1))this.showHint('div',e.base,this._gateHold(p.eventId));
+const i=this._gateLane[t];
+if(!i||!(i.cap<=1))this.showHint('div',e.base,this._gateHold(p.eventId));
 }
 if(e.op==='max')this.showHint('toll',undefined,this._gateHold(p.eventId));
 
 
-const a=eV[e.op];
-if(a)this._codexSeen(a,false);
+const c=eV[e.op];
+if(c)this._codexSeen(c,false);
 if(e.op==='item'&&e.item)this._codexSeen(e.item,true);
 }
 
@@ -2875,61 +2874,61 @@ if(e&&e.kits>0)this.ctx.run.kits+=e.kits;
 
 
 
-_addCoins(d,t){
+_addCoins(L,s){
 const r=this.ctx;
 const n=r.run;
 let a=1;
-const s=i.coinMultSources;
-for(let i=0;i<s.length;i++){
-if(s[i]===t){a*=r.profile?r.profile.coinMult:1;break;}
+const t=i.coinMultSources;
+for(let i=0;i<t.length;i++){
+if(t[i]===s){a*=r.profile?r.profile.coinMult:1;break;}
 }
 if(this._endless)a*=i.endlessPayout;
 else if(n.replay)a*=i.replayPayout;
 a*=this._hardPay;
 
-if(!this._endless&&t==='kill'&&(this._phase==='boss'||this._phase==='bossIntro')&&i.bossFightKillMult>=0)a*=i.bossFightKillMult;
-const u=d*a;
-if(!(u>0))return;
-const b=i.breakdownOf[t];
-let e=f.indexOf(b!==undefined&&n.breakdown[b]!==undefined?b:'bonus');
-if(e<0)e=f.length-1;
-this._coinRaw[e]+=u;
+if(!this._endless&&s==='kill'&&(this._phase==='boss'||this._phase==='bossIntro')&&i.bossFightKillMult>=0)a*=i.bossFightKillMult;
+const p=L*a;
+if(!(p>0))return;
+const k=i.breakdownOf[s];
+let e=x.indexOf(k!==undefined&&n.breakdown[k]!==undefined?k:'bonus');
+if(e<0)e=x.length-1;
+this._coinRaw[e]+=p;
 const c=Math.floor(this._coinRaw[e]+1e-9);
-const p=c-this._coinPaid[e];
-if(p<=0)return;
+const l=c-this._coinPaid[e];
+if(l<=0)return;
 this._coinPaid[e]=c;
-this._creditCoins(e,p,t);
+this._creditCoins(e,l,s);
 }
 
 
-_creditCoins(d,t,a){
+_creditCoins(L,t,a){
 const r=this.ctx;
 const e=r.run;
 e.coins+=t;
-e.breakdown[f[d]]+=t;
+e.breakdown[x[L]]+=t;
 const n=r.save;
-E.total=(n&&n.data?n.data.coins:0)+e.coins;
-E.runTotal=e.coins;
-E.delta=t;
-E.source=a;
-r.events.emit('coins:change',E);
+f.total=(n&&n.data?n.data.coins:0)+e.coins;
+f.runTotal=e.coins;
+f.delta=t;
+f.source=a;
+r.events.emit('coins:change',f);
 }
 
 
 _settleCoins(){
 let r=0,p=0;
-for(let i=0;i<f.length;i++){r+=this._coinRaw[i];p+=this._coinPaid[i];}
-let a=Math.round(r)-p;
-while(a>0){
+for(let i=0;i<x.length;i++){r+=this._coinRaw[i];p+=this._coinPaid[i];}
+let i=Math.round(r)-p;
+while(i>0){
 let e=-1,p=0;
-for(let i=0;i<f.length;i++){
+for(let i=0;i<x.length;i++){
 const a=this._coinRaw[i]-this._coinPaid[i];
 if(a>p+1e-9){p=a;e=i;}
 }
 if(e<0)break;
 this._coinPaid[e]+=1;
-this._creditCoins(e,1,f[e]==='bonus'?'bonus':'settle');
-a--;
+this._creditCoins(e,1,x[e]==='bonus'?'bonus':'settle');
+i--;
 }
 }
 
@@ -2976,32 +2975,32 @@ this._attackLesson('dodge.acid',e.duration);
 }
 
 
-_attackLesson(t,s){
-if(!t)return;
+_attackLesson(e,s){
+if(!e)return;
 const a=this.ctx;
-const p=a.save,n=a.run,e=a.fx;
-const d=s>0?s:0;
-const f=K.slowmo.bossTutorial;
-const u=!!(p&&!p.hintDone(t)&&n&&n.hintsShown&&n.hintsShown.indexOf(t)===-1);
-const z=u&&!!f&&f[0]>0&&f[0]<1&&d>0&&!!e&&typeof e.slowmo==='function';
-const L=z?d/f[0]+f[1]:d;
+const p=a.save,n=a.run,m=a.fx;
+const t=s>0?s:0;
+const l=K.slowmo.bossTutorial;
+const g=!!(p&&!p.hintDone(e)&&n&&n.hintsShown&&n.hintsShown.indexOf(e)===-1);
+const c=g&&!!l&&l[0]>0&&l[0]<1&&t>0&&!!m&&typeof m.slowmo==='function';
+const L=c?t/l[0]+l[1]:t;
 r.hold=L+(K.ui.hintHoldPadSeconds>0?K.ui.hintHoldPadSeconds:0);
 r.until=null;
 r.priority=true;
 r.event=-1;
 
-if(this.showHint(t,this._storedCount(),r)&&z)e.slowmo(f[0],d/f[0]+f[1]);
+if(this.showHint(e,this._storedCount(),r)&&c)m.slowmo(l[0],t/l[0]+l[1]);
 }
 
 
 _onBossPhase(p){
 if(this._phase==='idle'||this._finished||!p)return;
-let i=this._bossArch;
-const e=n.archetypes[i];
-if(e&&e.base)i=e.base;
-const r=eF[i];
-const t=r?r[p.phase|0]:null;
-if(t&&T[t]!==undefined)this.showHint(t);
+let t=this._bossArch;
+const e=n.archetypes[t];
+if(e&&e.base)t=e.base;
+const r=eF[t];
+const a=r?r[p.phase|0]:null;
+if(a&&X[a]!==undefined)this.showHint(a);
 }
 
 
@@ -3023,16 +3022,16 @@ this._codexSeen(eY[e],false);
 _onItemPickup(p){
 if(this._phase==='idle'||!p)return;
 this._crateHintUp=false;
-this._release(l);
+this._release(L);
 if(p.duplicate){this._codexSeen('pickup.duplicate',false);return;}
 const t=p.item;
 if(typeof t!=='string')return;
 this._codexSeen(t,true);
-if(t.indexOf('weapon.')===0||T[t]===undefined)return;
+if(t.indexOf('weapon.')===0||X[t]===undefined)return;
 if(this._runCards.indexOf(t)!==-1){
-const e=this.ctx.save,n=this.ctx.engine;
+const e=this.ctx.save,a=this.ctx.engine;
 
-if(e&&typeof e.markHint==='function'&&!(n&&typeof n.inputIdleS==='function'&&n.inputIdleS()>K.ui.hintIdleS))e.markHint(t);
+if(e&&typeof e.markHint==='function'&&!(a&&typeof a.inputIdleS==='function'&&a.inputIdleS()>K.ui.hintIdleS))e.markHint(t);
 return;
 }
 this.showHint(t);
@@ -3055,7 +3054,7 @@ _onWeaponStart(e){
 if(this._phase==='idle'||!e||typeof e.id!=='string')return;
 this._fires++;
 this._codexSeen('hud.pills',false);
-if(T[e.id]===undefined)return;
+if(X[e.id]===undefined)return;
 
 r.hold=0;
 r.until=e.id;
@@ -3131,9 +3130,9 @@ if(p.count>e.peakSquad)e.peakSquad=p.count;
 _histogram(t,a){
 const e=this.ctx.debug;
 if(!e||!e.enabled)return;
-$.key=t;
-$.value=a;
-this.ctx.events.emit('debug:histogram',$);
+_.key=t;
+_.value=a;
+this.ctx.events.emit('debug:histogram',_);
 }
 
 
@@ -3176,12 +3175,12 @@ this._commit(this._phase==='won');
 }
 
 
-_commit(e){
+_commit(t){
 if(this._committed)return;
-const n=this.ctx.run;
+const e=this.ctx.run;
 
 if(this._waveCount>0){
-n.lostPerWave.push(this._lossesThisWave);
+e.lostPerWave.push(this._lossesThisWave);
 this._histogram('lostPerWave',this._lossesThisWave);
 this._lossesThisWave=0;
 this._waveCount=0;
@@ -3189,7 +3188,7 @@ this._waveCount=0;
 this._committing=true;
 try{
 if(this._endless)this._commitEndless();
-else if(e)this._commitWon();
+else if(t)this._commitWon();
 else this._commitLost();
 }finally{
 this._committing=false;
@@ -3230,12 +3229,12 @@ return{runs:1,kills:w.kills,gatesPassed:w.gatesPassed,coinsEarned:t,playSeconds:
 
 _emitBonus(t,a){
 const e=this.ctx.squad;
-x.source=a||'bonus';
-x.amount=t;
-x.x=e?e.x:0;
-x.y=SQUAD.label.y;
-x.z=0;
-this.ctx.events.emit('coin:pickup',x);
+v.source=a||'bonus';
+v.amount=t;
+v.x=e?e.x:0;
+v.y=SQUAD.label.y;
+v.z=0;
+this.ctx.events.emit('coin:pickup',v);
 }
 
 _commitWon(){
@@ -3243,44 +3242,44 @@ const r=this.ctx;
 const e=r.run;
 const n=r.save;
 const t=this._level;
-const f=this._script.eBoss;
+const y=this._script.eBoss;
 const a=this._type;
 
-const d=this._script.eTarget>0?this._script.eTarget:f;
-const y=e.survivors;
+const d=this._script.eTarget>0?this._script.eTarget:y;
+const z=e.survivors;
 const g=this._modeOn?this._modeStat():null;
-const c=this._modeOn?Math.round(this._mode.metric()):y;
+const c=this._modeOn?Math.round(this._mode.metric()):z;
 
 
-let u=1;
-if(c>=starNeed(d,2,t))u=2;
-if(c>=starNeed(d,3,t,starThreeOf(t,a.key)))u=3;
-e.stars=u;
+let L=1;
+if(c>=starNeed(d,2,t))L=2;
+if(c>=starNeed(d,3,t,starThreeOf(t,a.key)))L=3;
+e.stars=L;
 
 
 
-const L=Math.max(0,y-(i.survivorFrom>0?i.survivorFrom:0)*d);
-const b=i.levelBonus(t)*(1+i.starBonus[u])*N[a.key].bonusMult;
-const v=L*(i.survivorCoins>0?i.survivorCoins:0);
-this._emitBonus(Math.round(b+v));
+const f=Math.max(0,z-(i.survivorFrom>0?i.survivorFrom:0)*d);
+const m=i.levelBonus(t)*(1+i.starBonus[L])*C[a.key].bonusMult;
+const o=f*(i.survivorCoins>0?i.survivorCoins:0);
+this._emitBonus(Math.round(m+o));
 
-const z=g?(g.lineHeld?C.coins.lineHeldPerL*t:0)+(g.bonus>0?g.bonus:0):0;
-if(z>0)this._emitBonus(Math.round(z));
-if(g&&g.kits>0)this._emitBonus(Math.round(g.kits*C.coins.kitRefund),'refund');
+const u=g?(g.lineHeld?N.coins.lineHeldPerL*t:0)+(g.bonus>0?g.bonus:0):0;
+if(u>0)this._emitBonus(Math.round(u));
+if(g&&g.kits>0)this._emitBonus(Math.round(g.kits*N.coins.kitRefund),'refund');
 this._settleCoins();
 
-e.score=s.kill*e.killCoins+s.peak*e.peakSquad+s.survivor*y
+e.score=s.kill*e.killCoins+s.peak*e.peakSquad+s.survivor*z
 +s.flipped*e.gatesFlipped+(e.lostToRed===0?s.noRedLoss:0)+this._modeScore(g,true);
 const l=e.coins;
 if(n){
 n.addCoins(l);
-n.recordLevel(t,{stars:u,survivors:y,score:e.score,coins:l,typeKey:a.key,metric:c});
+n.recordLevel(t,{stars:L,survivors:z,score:e.score,coins:l,typeKey:a.key,metric:c});
 n.recordModeRun(a.key,e.kills);
 n.setLastIncome(l);
 n.addStats(this._statsPartial(l));
 }
 const p=r.hard;
-const k=p.on&&!!n&&n.recordHard(t,u,p.mask,c);
+const q=p.on&&!!n&&n.recordHard(t,L,p.mask,c);
 this._failStreak.delete(p.on?t+1e4:t);
 if(!p.on)this._assistStreak.delete(t);
 const w=e.breakdown;
@@ -3288,14 +3287,14 @@ const w=e.breakdown;
 
 
 
-const o=(e.replay?i.replayPayout:1)*this._hardPay;
-const x=H(Math.round(b*o),0,w.bonus);
-const q=H(Math.round(z*o),0,w.bonus-x);
+const v=(e.replay?i.replayPayout:1)*this._hardPay;
+const k=H(Math.round(m*v),0,w.bonus);
+const x=H(Math.round(u*v),0,w.bonus-k);
 
 this._resultData=this._typeData({
-level:t,stars:u,coins:l,survivors:y,eBoss:f,score:e.score,endless:false,metric:c,
-breakdown:{kills:w.kills,gates:w.gates,piles:w.piles,boss:w.boss,bonus:w.bonus,bonusStars:x,bonusSurvivors:w.bonus-x-q,bonusMode:q},
-hard:p.on?{mask:p.mask,pct:Math.round(this._hardPay*100-100),newMark:k}:null,
+level:t,stars:L,coins:l,survivors:z,eBoss:y,score:e.score,endless:false,metric:c,
+breakdown:{kills:w.kills,gates:w.gates,piles:w.piles,boss:w.boss,bonus:w.bonus,bonusStars:k,bonusSurvivors:w.bonus-k-x,bonusMode:x},
+hard:p.on?{mask:p.mask,pct:Math.round(this._hardPay*100-100),newMark:q}:null,
 },g);
 }
 
@@ -3318,22 +3317,22 @@ _commitLost(){
 const r=this.ctx;
 const e=r.run;
 const n=r.save;
-const f=this._script;
+const v=this._script;
 const t=this._level;
 const a=this._type;
 this._settleCoins();
 const w=this._deathDistance>=0?this._deathDistance:r.world.distance;
-const d=f.length>0?H(w/f.length,0,1):0;
+const d=v.length>0?H(w/v.length,0,1):0;
 
 
-const u=N[a.key].runShare>0?N[a.key].runShare:1;
-const v=!this._mode||this._mode.keepsRun===true?d
+const u=C[a.key].runShare>0?C[a.key].runShare:1;
+const k=!this._mode||this._mode.keepsRun===true?d
 :(this._modeOn?u+(1-u)*H(this._mode.fraction(),0,1):u*d);
 const c=this._modeOn?this._modeStat():null;
 const y=!this._runTouched();
-const q=y?0:Math.round(i.levelBonus(t)*i.failBonusFrac*v*N[a.key].bonusMult);
-if(q>0){
-this._emitBonus(q);
+const L=y?0:Math.round(i.levelBonus(t)*i.failBonusFrac*k*C[a.key].bonusMult);
+if(L>0){
+this._emitBonus(L);
 this._settleCoins();
 }
 const l=y?0:Math.floor(e.coins*i.gameOverKeep+1e-9);
@@ -3347,10 +3346,10 @@ n.addStats(this._statsPartial(l));
 
 
 const g=this._runCounted();
-const o=r.hard.on,p=o?t+1e4:t;
-this._failStreak.set(p,(this._failStreak.get(p)|0)+1);
-if(g&&!o)this._assistStreak.set(t,(this._assistStreak.get(t)|0)+1);
-this._resultData=this._typeData({level:t,fraction:v,coinsKept:l,idle:y,endless:false,counted:g,hard:o},c);
+const p=r.hard.on,J=p?t+1e4:t;
+this._failStreak.set(J,(this._failStreak.get(J)|0)+1);
+if(g&&!p)this._assistStreak.set(t,(this._assistStreak.get(t)|0)+1);
+this._resultData=this._typeData({level:t,fraction:k,coinsKept:l,idle:y,endless:false,counted:g,hard:p},c);
 }
 
 
@@ -3381,28 +3380,28 @@ const a=Math.round(e.score);
 e.score=a;
 const l=e.coins;
 const t=(n&&n.data&&n.data.endless)?n.data.endless.bestScore|0:0;
-const i=a>t;
+const s=a>t;
 const L=Math.max(t,a);
-e.newBest=i;
+e.newBest=s;
 if(n){
 n.addCoins(l);
 n.recordEndless({distance:c,score:a});
 n.addStats(this._statsPartial(l));
 }
-this._resultData={endless:true,distance:c,score:a,best:L,coins:l,chunks:e.chunks,newBest:i};
+this._resultData={endless:true,distance:c,score:a,best:L,coins:l,chunks:e.chunks,newBest:s};
 }
 
 _presentEndless(){
 const e=this._resultData;
 if(!e)return;
 this.ctx.state.set('complete',e);
-m.distance=e.distance;
-m.score=e.score;
-m.best=e.best;
-m.coins=e.coins;
-m.chunks=e.chunks;
-m.newBest=e.newBest;
-this.ctx.events.emit('endless:end',m);
+k.distance=e.distance;
+k.score=e.score;
+k.best=e.best;
+k.coins=e.coins;
+k.chunks=e.chunks;
+k.newBest=e.newBest;
+this.ctx.events.emit('endless:end',k);
 }
 
 
@@ -3460,8 +3459,8 @@ if(this._endless)return 0;
 const t=e.curve;
 const i=this._assistStreak.get(this._level)|0;
 if(!(t.assistAfterFails>0)||i<t.assistAfterFails)return 0;
-const a=N[this._type.key].assist;
-const p=a==='kits'?C.assist.maxSteps:(a==='soldiers'?t.assistMaxSteps:eO);
+const a=C[this._type.key].assist;
+const p=a==='kits'?N.assist.maxSteps:(a==='soldiers'?t.assistMaxSteps:eO);
 return Math.min(p>0?p:1,i-t.assistAfterFails+1);
 }
 
@@ -3477,20 +3476,20 @@ const t=e.curve;
 
 
 const s=this._assistK;
-if(!(s>0)||N[this._type.key].assist!=='soldiers')return;
-const a=Math.ceil(t.assistStartFrac*this._script.eBoss*s);
+if(!(s>0)||C[this._type.key].assist!=='soldiers')return;
+const L=Math.ceil(t.assistStartFrac*this._script.eBoss*s);
 const n=this.ctx.squad;
-if(!n||!(a>0))return;
-n.addSoldiers(a,'assist');
-this._assistSoldiers=a;
-this.ctx.run.assist=a;
+if(!n||!(L>0))return;
+n.addSoldiers(L,'assist');
+this._assistSoldiers=L;
+this.ctx.run.assist=L;
 
 
 if(typeof t.assistHint==='function'){
-c.id='assist';
-c.text=t.assistHint(a);
-c.hold=0;c.until=null;c.priority=false;c.event=-1;
-this.ctx.events.emit('hint:show',c);
+o.id='assist';
+o.text=t.assistHint(L);
+o.hold=0;o.until=null;o.priority=false;o.event=-1;
+this.ctx.events.emit('hint:show',o);
 }
 }
 }

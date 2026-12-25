@@ -709,7 +709,7 @@ notes (P1 hooks, P2 chase, P3 escort, P4 integration).
 
 ## 20. Round 10 (release 1.6.0): 1.6 Challenge
 
-The values are in `js/data.js` (HARD, hardPay, hardHp, HARD_TEXT, HORDE_GEN.rho, HORDE.fire.twinLane, CHASE_GEN.starThreeAt);
+The values are in `js/data.js` (HARD, hardPay, hardOf (1.9.1; hardHp before), HARD_TEXT, HORDE_GEN.rho, HORDE.fire.twinLane, CHASE_GEN.starThreeAt);
 the design is the round-10 plan PLAN-1.6.0 (revision 2, sections 2.8 and 2.9; kept with the build evidence, not in the repo), the package notes are docs/build/r10/ (P1 small items,
 P3 HARD, P4 integration).
 
@@ -732,6 +732,7 @@ P3 HARD, P4 integration).
   - THICK +0.30: wave, guard and run-up HP x1.40 at L30 and below, falling 0.01 a level to x1.25 at L45 and x1.10 at L60+; escort
     waves x1.10; hold surges x1.15; chase surges x1.2. Never more bodies. The sheet prints the level's figure.
   - FUSE +0.20: the boss enrages 3 s sooner (campaign and hold bosses); greyed "No boss here" on chase / escort.
+  - 1.9.1: on every chase and on escorts from L45 the first three are milder, for the same pay (§26).
   - All four x2.20 (x2.00 on chase / escort).
 - **Pay, marks, stars.** Every coin of a HARD run is multiplied; a HARD replay pays x0.6 unless it beats the level's best mark
   (strictly more mods), which pays the first-clear rate. Stars use the normal needs. A HARD clear of the frontier is also its
@@ -974,3 +975,35 @@ seen. Figures, decisions and what is left are in docs/build/r15-release.md, the 
 
   Without HARD the same strong bots win 20 of 24 on CHASE (L57, 62, 69) and 14 of 16 on ESCORT (L54, 67). With one modifier alone (CHASE,
   ESCORT): GLASS 8, 4; TIGHT 6, 6; THICK 16, 8. HARD on these levels was the same in 1.8.1. All tables: docs/build/r15/boss66.md.
+
+## 26. Round 16 (release 1.9.1): a milder HARD on chases and escorts
+
+Asked for by the owner ("yes make easier"), after §25 had measured HARD on L51–70. Only HARD on CHASE levels and on ESCORT levels from 45 has
+changed. Figures and checks: docs/build/r16-release.md.
+
+- **Why.** HARD was tuned in 1.6.0 on L42 (ESCORT) and L44 (CHASE). There it was fair, elsewhere it was not: with every modifier on and every
+  upgrade at rank 10, a strong bot won 11 of 96 on CHASE L12–82 (4 of the 11 on L44) and 5 of 40 on ESCORT L48–79. A squad that falls behind
+  on these two types loses more every second, because the horde bites its back rows and the truck is stripped. Four in five of the late
+  escorts and about half of the chases were lost before half way.
+- **The numbers.** The pay stays (×2.00 for all three), and so do the marks, the stars and the roads.
+
+  | Modifier | CHASE before | CHASE now | ESCORT before | ESCORT from L45 now |
+  |---|---|---|---|---|
+  | GLASS | claws ×1.5, acid ×1.6 | claws ×1.25, acid as on normal | grabs ×1.25, acid ×1.6 | grabs ×1.1, acid as on normal |
+  | TIGHT | `+` fills to 3×, `x` step ×1.15 | 3.5×, ×1.08 | 3×, ×1.15 | 3.75×, ×1.04 |
+  | THICK | surges ×1.2 | surges ×1.1 | zombie HP ×1.1 | zombie HP ×1.05 |
+
+- **Acid.** The sheet names the claws and the grabs as what GLASS does on these types. It never said that a spitter's acid took 3 soldiers
+  instead of 2 as well; on the chases acid was 43 % of all losses. It is the normal acid now, so there the sheet tells the whole of GLASS.
+  ESCORT up to L42 keeps the 3 (it plays as before), and its sheet does not say so.
+- **The card's THICK line** said "Zombies tougher" on a chase too. There THICK never touched the zombies on the road, only the surges of the
+  horde behind, so the card says "Surges 10 % stronger" now.
+- **The result.** Wins of tries, all three modifiers, rank 10, 16 roads a level, eight of them never used for tuning: a strong bot 122 of 192
+  on CHASE L12–82 and 44 of 80 on ESCORT L48–79; without HARD 41 of 48 on CHASE L12–44. That is the band HARD was made for (§20). ESCORT to
+  L42 was in it already and stays as it was.
+- **Left as it is.** L12 and L22 are hard for a squad with every upgrade also without HARD (docs/build/r10-release.md, known issues), so they
+  stay the steepest chases. CHASE L94–124 is in the band as well (21 of 40, before 1 of 40), and so is ESCORT L89 (6 of 8).
+  ESCORT from L92 on is close to the limit without HARD already (10 of 24 on L92, 98, 104), and HARD is very hard there (3 of 24).
+- **Results of an escort.** "Best" and NEW BEST! compare people delivered now; they compared them with soldiers (`rec.metric`, not
+  `rec.bestSurvivors`).
+- **For later.** On a chase TIGHT carries most of the difficulty and pays the least of the three; GLASS alone costs a strong player almost nothing.

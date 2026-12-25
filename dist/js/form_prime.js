@@ -1,4 +1,4 @@
-/* Gate Rush 1.9.0 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.9.1 (c) 2026 mrvk64. All rights reserved. */
 import{IcosahedronGeometry,Quaternion,SphereGeometry,Vector3}from'three';
 import{C as l}from'./bossacts.js';
 import{Sculpt,tube as c}from'./bosskit.js';

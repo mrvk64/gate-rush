@@ -1,4 +1,4 @@
-/* Gate Rush 1.9.0 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.9.1 (c) 2026 mrvk64. All rights reserved. */
 
 
 
@@ -29,7 +29,7 @@ import{EscortSystem}from'./escort.js';
 import{Scenes}from'./scenes.js';
 import{LevelRunner}from'./level.js';
 
-const VERSION='1.9.0';
+const VERSION='1.9.1';
 const q=1;
 const j=7;
 const l=999;

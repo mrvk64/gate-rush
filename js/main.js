@@ -29,7 +29,7 @@ import { EscortSystem } from './escort.js';     // 1.5.0 (P3)
 import { Scenes } from './scenes.js';           // 1.9.0
 import { LevelRunner } from './level.js';
 
-const VERSION = '1.9.0';            // ARCHITECTURE §3 ctx.version (= package.json version; round-15 release 1.9.0, sw.js v17)
+const VERSION = '1.9.1';            // ARCHITECTURE §3 ctx.version (= package.json version; round-16 release 1.9.1, sw.js v18)
 const RNG_BOOT_SEED = 1;            // §4.1 step 1: boot RNG for the title idle scene
 const RNG_FX_FORK = 7;              // §3: ctx.rngFx = ctx.rng.fork(7) — cosmetics never perturb gameplay
 const MAX_LEVEL_PARAM = 999;        // ?level= sanity cap (the campaign loops beyond LEVELS.count, §6.16)

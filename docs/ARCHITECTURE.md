@@ -93,7 +93,7 @@ Created by `main.js` as a plain object; every system is attached by main in boot
 
 | Field | Type | Created by | Notes |
 |---|---|---|---|
-| `ctx.version` | string | main | `'1.9.0'` (= `package.json` `version`; the title's `#version` shows it as "v1.9.0"; `sw.js` `VERSION` `'v17'`, whose head lists which release shipped with which) |
+| `ctx.version` | string | main | `'1.9.1'` (= `package.json` `version`; the title's `#version` shows it as "v1.9.1"; `sw.js` `VERSION` `'v18'`, whose head lists which release shipped with which) |
 | `ctx.config` | `{ debug:boolean, level:number\|null, seed:number\|null, quality:'low'\|'med'\|'high'\|null, nomusic:boolean, endless:boolean, reset:boolean, isArtifact:boolean }` | main | parsed from URL params; `isArtifact = document.getElementById('app')?.dataset.shell === 'artifact'` (both shells put `data-shell` on `#app`; the artifact shell has no `<html>` of its own, so nothing ever reads `documentElement.dataset`) |
 | `ctx.app` | HTMLElement | main (`#app`) | root element: input listeners (§6.2), size source (§9.5), `tabindex="-1"` focus target |
 | `ctx.canvas` | HTMLCanvasElement | main (`#gl-canvas`) | render creates the WebGL 2 context on it |
@@ -1672,8 +1672,8 @@ HORDE_GEN.rho).
 
 - **HARD data (data.js).** `HARD` (mods GLASS / TIGHT / THICK / FUSE in bit order 1 / 2 / 4 / 8, `bit` maps each ctx.hard factor to
   its mod, `pay`, `base` 0.15, `hpRamp`, `fuseS` 3, `unlock` 30, `from` 10, `noBoss` chase / escort), `hardPay(mask)`,
-  `hardHp(L, base)` and the `HARD_TEXT` block (after ESCORT_TEXT). The sheet's chip lines in index.html repeat 1.6x / 3x / 3 s as
-  static copy (ui.js rewrites the GLASS and THICK lines per level): change both together.
+  `hardOf(k, L, base)` = what factor k is on level L of that type (1.9.1: `HARD.soft` has milder steps for a chase and for an escort from L45,
+  §22; `hardHp` before) and the `HARD_TEXT` block (after ESCORT_TEXT), which has the copy of every chip.
 - **ctx.hard.** `{ on, mask, fuseS, kill, claw, ring, fill, step, hp, surge, chase }`, written by `level._applyHard(mask)` at every
   start (FUSE dropped on chase / escort) and reset to off (all factors 1, fuseS 0) at quitToTitle. `level.setHard(mask)` sets the
   next start's mods (menus pass 0, the sheet its set; RETRY / REPLAY / RESTART keep it; NORMAL on the game-over card clears it).
@@ -1690,8 +1690,8 @@ HORDE_GEN.rho).
   SaveStore keep h and hardMods (tools/check-save.js H-a..H-g).
 - **UI (ui.js, index.html, css block 1.6.0 P3).** Overlays 'hard' (the bottom sheet) and 'hardnew' (the one-time card, hint
   'hard.unlock'; its GOT IT button is data-back data-keep, so the BACK relabel in ui.js skips it), the title PLAY HARD pill, the LEVELS HARD toggle (aria-pressed; tiles HARD cannot play are disabled), tile marks
-  (.tile-hard, .iron), results line #complete-hard and chip .bd-hard, game-over NORMAL. The sheet's THICK line is rewritten per
-  level from hardHp.
+  (.tile-hard, .iron), results line #complete-hard and chip .bd-hard, game-over NORMAL. The sheet's lines are written per
+  level, with the numbers of hardOf.
 - **P1 changes.** hold.js _shot: a Twin's in-lane boss share only within HORDE.fire.twinLane (0.8 m) of that Twin (tools/holdsim.js
   mirrors it); HORDE_GEN.rho to the ceiling map; escort.js loss notice (fx labels, the HUD counter's red LOST n, roll line) and the
   count label's tailgate slide (to a side where it fits, held as long as it does; always inside the picture); chase.js SURGE! as hud:banner { top: true } while a gate event
@@ -1828,3 +1828,14 @@ from 1.8.1.
 - **Save.** Unchanged, v2; one more hint id, `scene.morning`. Tests and tools: §13.
 - **Budgets.** The shipped js at most 2,100,000 B raw and 600,000 B gzip (`tools/package.js --lint`): 1.9.0 is 1,641,417 / 540,234 (1.8.1:
   1,849,400 / 594,178). `sw.js` v17 stores 41 scripts.
+
+## 22. Round 16 (release 1.9.1): what was added
+
+Why and how it plays: GDD §26. Figures: docs/build/r16-release.md. No new module, no level script, save or look has changed.
+
+- **`HARD.soft` (data.js).** `soft[base] = { from, ...factors }`: from level `from` on, a factor named there replaces HARD's own on levels of that
+  type (`chase` from 10, so every chase; `escort` from 45). A factor that is not named keeps HARD's value.
+- **`hardOf(k, L, base)`** is the one place that says what a modifier does on a level. `level._applyHard` fills `ctx.hard` from it, and the sheet
+  (`ui._fillHard`) prints from it, so the two cannot differ. A new number in `HARD.soft` needs no other change, except that the Field Guide's
+  `+N GATE` line prints the span of `fill` over both types.
+- **Budgets.** 1.9.1 is 1,641,723 B raw / 540,381 B gzip as shipped (caps 2,100,000 / 600,000). `sw.js` v18.

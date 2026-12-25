@@ -65,9 +65,11 @@
 //            v15 shipped in the 1.8.0 dist/.
 //   v16 → v17: release 1.9.0 (round 15: two new places, the morning after level 60, LEVELS in pages, the Hulk on level 66; the shipped scripts
 //            have short local names: 9 % less js to download than 1.8.1; 41 modules). v16 shipped in the 1.8.1 dist/.
+//   v17 → v18: release 1.9.1 (round 16: HARD is milder on CHASE levels and on ESCORT levels from 45; 41 modules). v17 shipped in the
+//            1.9.0 dist/.
 'use strict';
 
-const VERSION = 'v17';
+const VERSION = 'v18';
 const APP_CACHE = 'gaterush-' + VERSION;          // §15.4 cache names gaterush-<VERSION> / gaterush-cdn-<VERSION>
 const CDN_CACHE = 'gaterush-cdn-' + VERSION;
 const CACHE_PREFIX = 'gaterush-';

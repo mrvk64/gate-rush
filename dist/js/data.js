@@ -1,4 +1,4 @@
-/* Gate Rush 1.9.0 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.9.1 (c) 2026 mrvk64. All rights reserved. */
 
 
 
@@ -28,20 +28,20 @@
 
 
 
-function J(e){
-if(e===null||typeof e!=='object')return e;
-if(e instanceof RegExp)return e;
-if(Object.isFrozen(e))return e;
-const t=Object.getOwnPropertyNames(e);
+function J(n){
+if(n===null||typeof n!=='object')return n;
+if(n instanceof RegExp)return n;
+if(Object.isFrozen(n))return n;
+const t=Object.getOwnPropertyNames(n);
 for(let i=0;i<t.length;i++){
-const a=e[t[i]];
-if(a!==null&&typeof a==='object')J(a);
+const e=n[t[i]];
+if(e!==null&&typeof e==='object')J(e);
 }
-return Object.freeze(e);
+return Object.freeze(n);
 }
 
 
-function O(e){return Math.round(e/10)*10;}
+function Q(e){return Math.round(e/10)*10;}
 
 
 function V(e){return 440*Math.pow(2,(e-69)/12);}
@@ -919,7 +919,7 @@ bossDamage:{name:'Boss damage',desc:'Every shot at a boss hits harder',base:180,
 });
 
 
-export const upgradeCost=(e,n)=>O(UPGRADES[e].base*Math.pow(ECONOMY.upgradeGrowth,n-1));
+export const upgradeCost=(e,n)=>Q(UPGRADES[e].base*Math.pow(ECONOMY.upgradeGrowth,n-1));
 
 
 
@@ -1219,11 +1219,11 @@ if(!(e.post&&n>e.post.from))return t;
 return Math.min(e.post.eBossCap,t+e.post.eBossPer*(n-e.post.from))+lateRise(n,'eBoss');
 }
 
-export function enrageExtra(e,i,n){
-const a=e&&e.extraByArchetype?(e.extraByArchetype[i]||0):0;
+export function enrageExtra(e,k,n){
+const a=e&&e.extraByArchetype?(e.extraByArchetype[k]||0):0;
 if(!(a>0))return 0;
-const t=e.extraFrom>=0?e.extraFrom:0.8,l=e.extraFull>t?e.extraFull:1;
-return a*Math.min(1,Math.max(0,(n-t)/(l-t)));
+const t=e.extraFrom>=0?e.extraFrom:0.8,i=e.extraFull>t?e.extraFull:1;
+return a*Math.min(1,Math.max(0,(n-t)/(i-t)));
 }
 
 export function bossUnderT(n){
@@ -1618,7 +1618,7 @@ rubber:{roughness:0.95,metalness:0.0},
 
 
 
-const F=['barricade','sandbags','car','building','tree','rubble','lamppost','smoke'];
+const K=['barricade','sandbags','car','building','tree','rubble','lamppost','smoke'];
 
 
 
@@ -1729,7 +1729,7 @@ colors:{trunk:0x5A3E38,crown:[0xFF6FA4,0xFFD6E0]}},
 
 
 export const DISTRICT_RULES=J({
-slots:F,
+slots:K,
 firstCount:6,
 levelsPerDistrict:5,
 endlessChunksPerDistrict:3,
@@ -2021,8 +2021,8 @@ zombie:{eyesEmissive:1.5},
 
 export function districtForLevel(D){
 const n=Number.isFinite(D)&&D>=1?Math.floor(D):1;
-const a=Math.floor((n-1)/DISTRICT_RULES.levelsPerDistrict),t=DISTRICT_RULES.firstCount,i=a-2*t;
-return DISTRICTS[i>=0&&i<DISTRICTS.length-t?t+i:a%t];
+const t=Math.floor((n-1)/DISTRICT_RULES.levelsPerDistrict),i=DISTRICT_RULES.firstCount,e=t-2*i;
+return DISTRICTS[e>=0&&e<DISTRICTS.length-i?i+e:t%i];
 }
 
 
@@ -2351,7 +2351,7 @@ codes:{S:'standard',H:'horde',C:'chase',E:'escort'},
 const f={horde:'nightHorde',chase:'nightChase',escort:'nightEscort'};
 const E=new Map();
 
-function A(n){
+function O(n){
 const p=LEVEL_ROTATION,l=p.cycle1[0].length,i=p.cycle1.length;
 const e=(n-1)%l,k=Math.floor((n-1)/l)%i,a=Math.floor((n-1)/(l*i))+1;
 if(a<=2)return(a===1?p.cycle1:p.cycle2)[k][e];
@@ -2365,7 +2365,7 @@ return!r&&e===p.nightSlot-1?(t[e]==='S'?'N':'N'+t[e]):t[e];
 
 function N(n,e){return e&&e[n]!==undefined?!!e[n]:!!LEVEL_TYPES[n].enabled;}
 
-function Q(L,n){
+function A(L,n){
 const t=L.charAt(0)==='N';
 let e=LEVEL_ROTATION.codes[(t?L.slice(1):L)||'S'];
 if(e!=='standard'&&!N(e,n))e='standard';
@@ -2380,18 +2380,18 @@ return(n&&n.combos!==undefined?n.combos:LEVEL_TYPES.combos)&&N(f[e],n)?f[e]:p.of
 
 export function levelTypeOf(L,e,r){
 const n=Math.max(1,Math.floor(Number.isFinite(L)?L:1));
-const G=typeof e==='string'&&LEVEL_TYPES[e]&&LEVEL_TYPES[e].base?e:'';
-const p=!G&&!r;
+const i=typeof e==='string'&&LEVEL_TYPES[e]&&LEVEL_TYPES[e].base?e:'';
+const p=!i&&!r;
 if(p&&E.has(n))return E.get(n);
-const a=A(n),i=G||Q(a,r),c=LEVEL_TYPES[i],l=LEVEL_ROTATION.cycle1[0].length;
-const t=Object.freeze({key:i,base:c.base,night:c.night,slot:(n-1)%l+1,cycle:Math.floor((n-1)/(l*LEVEL_ROTATION.cycle1.length))+1,finale:(n-1)%l===l-1,code:a});
+const a=O(n),k=i||A(a,r),c=LEVEL_TYPES[k],l=LEVEL_ROTATION.cycle1[0].length;
+const t=Object.freeze({key:k,base:c.base,night:c.night,slot:(n-1)%l+1,cycle:Math.floor((n-1)/(l*LEVEL_ROTATION.cycle1.length))+1,finale:(n-1)%l===l-1,code:a});
 if(p)E.set(n,t);
 return t;
 }
 
-export function eTargetOf(L,i,n){
+export function eTargetOf(L,k,n){
 const t=eBossOf(L);
-const e=levelTypeOf(L,i,n).base;
+const e=levelTypeOf(L,k,n).base;
 if(e==='horde')return Math.round(HORDE_GEN.eHoldShare*t/5)*5;
 
 if(e==='chase'&&CHASE.eTargetFrac>0)return Math.round(CHASE.eTargetFrac*t/5)*5;
@@ -2406,9 +2406,9 @@ for(let i=0;t&&i<t.length&&t[i][0]<=L;i++)r=t[i][1];
 return r;
 }
 
-export function nextLevelOfType(e,L,r){
+export function nextLevelOfType(t,L,r){
 const n=Math.max(1,Math.floor(Number.isFinite(L)?L:1));
-for(let t=n;t<n+60;t++)if(levelTypeOf(t,null,r).key===e)return t;
+for(let i=n;i<n+60;i++)if(levelTypeOf(i,null,r).key===t)return i;
 return 0;
 }
 
@@ -2418,15 +2418,15 @@ return 0;
 
 
 const m=String.fromCharCode(0xA0);
-const I=m+'—';
+const S=m+'—';
 const q=(f)=>Math.round(f*100);
 
 const a=ECONOMY.gameOverKeep===0.5?'Half':`${q(ECONOMY.gameOverKeep)} %`;
 export const TYPES_TEXT=J({
 hints:{
 
-'boss.enrage':(e)=>(e>0?`ENRAGED! IT EATS MORE SOLDIERS EVERY SECOND${I} FIRE YOUR STORED WEAPON`
-:`ENRAGED! IT EATS MORE SOLDIERS EVERY SECOND${I} A BIGGER SQUAD KILLS IT IN TIME`),
+'boss.enrage':(e)=>(e>0?`ENRAGED! IT EATS MORE SOLDIERS EVERY SECOND${S} FIRE YOUR STORED WEAPON`
+:`ENRAGED! IT EATS MORE SOLDIERS EVERY SECOND${S} A BIGGER SQUAD KILLS IT IN TIME`),
 },
 strings:{
 
@@ -2439,14 +2439,14 @@ aria:{retype:'new way to play',play:(n)=>`Play · ${n}`,next:(n)=>`Next · ${n}`
 brief:{
 goal:(n)=>`★★★ at ${n} survivors`,
 horde:{tagline:'RUN, THEN HOLD THE LINE',
-rows:[`RUN THE GATES${I} GROW YOUR SQUAD`,`DRAG TO SWEEP YOUR FIRE${I} HOLD STILL TO FOCUS`,'TAP REPAIR TO PATCH THE WALL']},
+rows:[`RUN THE GATES${S} GROW YOUR SQUAD`,`DRAG TO SWEEP YOUR FIRE${S} HOLD STILL TO FOCUS`,'TAP REPAIR TO PATCH THE WALL']},
 night:{tagline:'THEY COME OUT OF THE DARK',
-rows:[`WATCH FOR GLOWING EYES${I} RED = RUNNER`,'MORE SOLDIERS = LONGER FLASHLIGHTS','CRATES LAUNCH FLARES AT NIGHT']},
+rows:[`WATCH FOR GLOWING EYES${S} RED = RUNNER`,'MORE SOLDIERS = LONGER FLASHLIGHTS','CRATES LAUNCH FLARES AT NIGHT']},
 
 chase:{tagline:'OUTRUN THE HORDE TO THE SAFE ZONE',
-rows:[`MORE SOLDIERS${I} THE REAR GUARD HOLDS THEM BACK`,`» GATES SPRINT AHEAD${I} DODGE THE WRECKS`,`PLANK GATES GIVE BARRICADES${I} TAP DROP`]},
+rows:[`MORE SOLDIERS${S} THE REAR GUARD HOLDS THEM BACK`,`» GATES SPRINT AHEAD${S} DODGE THE WRECKS`,`PLANK GATES GIVE BARRICADES${S} TAP DROP`]},
 escort:{tagline:'GET THE SURVIVORS HOME',
-rows:[`STAY BEHIND THE TRUCK${I} SHOOT CLIMBERS OFF`,`LEAVE IT FOR A GATE${I} THEY CLIMB ON`,'TAP PLATE TO ARMOR A SIDE']},
+rows:[`STAY BEHIND THE TRUCK${S} SHOOT CLIMBERS OFF`,`LEAVE IT FOR A GATE${S} THEY CLIMB ON`,'TAP PLATE TO ARMOR A SIDE']},
 },
 
 results:{
@@ -2457,13 +2457,13 @@ tip:'MOVE YOUR FIRE AND REPAIR THE WALL'},
 night:{title:'NIGHT CLEARED',bonus:'Night bonus'},
 
 chase:{title:'ESCAPED',kills:(n)=>`${n} ZOMBIES DOWN`,score:(s)=>`SCORE ${s}`,bonusMode:'Escaped',bonus:'Chase bonus',
-causes:{squad:'CAUGHT'},tip:`GROW YOUR SQUAD${I} THE BACK ROWS HOLD THEM OFF`},
+causes:{squad:'CAUGHT'},tip:`GROW YOUR SQUAD${S} THE BACK ROWS HOLD THEM OFF`},
 
 escort:{title:'SURVIVORS DELIVERED',bonus:'Escort bonus',bonusMode:'Delivered',score:(s)=>`SCORE ${s}`,
 causes:{truck:'TRUCK OVERRUN'},tip:'STAY BEHIND THE TRUCK TO SHOOT THE CLIMBERS'},
 steer:'STEER TO PICK YOUR GATES',
 },
-enrage:{tag:'ENRAGED',aria:(e)=>`Enrage in ${e} s`,ariaTag:'Boss enraged'},
+enrage:{tag:'ENRAGED',aria:(n)=>`Enrage in ${n} s`,ariaTag:'Boss enraged'},
 
 action:(e,n)=>(n>=0?`${e} · ${n}`:e),
 nightBright:{normal:'Normal',bright:'Bright'},
@@ -2724,19 +2724,19 @@ marks:{barY:1.35,barW:1.6,barH:0.16,laneY:0.03,laneLen:38,crateRingY:0.9,ok:0x5F
 
 
 
-const u=String.fromCharCode(0xA0),l=u+'—';
+const u=String.fromCharCode(0xA0),I=u+'—';
 const $=nextLevelOfType('horde',HORDE_GEN.supply.count.find((p)=>p[1]>0)[0],{horde:true})||LEVEL_TYPES.horde.debut;
 const _=nextLevelOfType('horde',HORDE_GEN.supply.airstrikeFrom,{horde:true})||HORDE_GEN.supply.airstrikeFrom;
 export const HORDE_TEXT=J({
 hints:{
 'hold.sweep':'DRAG TO SWEEP YOUR FIRE',
-'hold.focus':`HOLD STILL TO FOCUS${l} FULL FIRE AFTER ${HORDE.fire.focusT}${u}s`,
-'hold.flank':(e)=>`THEY'RE HITTING THE ${e<0?'LEFT':'RIGHT'}${l} SWEEP THERE`,
+'hold.focus':`HOLD STILL TO FOCUS${I} FULL FIRE AFTER ${HORDE.fire.focusT}${u}s`,
+'hold.flank':(e)=>`THEY'RE HITTING THE ${e<0?'LEFT':'RIGHT'}${I} SWEEP THERE`,
 'hold.repair':'TAP REPAIR TO PATCH IT',
-'hold.stagger':`HIT HIM WHILE HE WINDS UP${l} STAGGER HIM!`,
-'hold.brute':`BRUTES SMASH THE WALL${l} FOCUS FIRE ON THEM`,
-'hold.climb':`A BIG PILE CLIMBS THE WALL${l} THIN IT OUT`,
-'hold.breach':`BREACH!${l} CLEAR THE GAP, THEN REPAIR`,
+'hold.stagger':`HIT HIM WHILE HE WINDS UP${I} STAGGER HIM!`,
+'hold.brute':`BRUTES SMASH THE WALL${I} FOCUS FIRE ON THEM`,
+'hold.climb':`A BIG PILE CLIMBS THE WALL${I} THIN IT OUT`,
+'hold.breach':`BREACH!${I} CLEAR THE GAP, THEN REPAIR`,
 'hold.supply':'KEEP YOUR LANE ON THE CRATE TO OPEN IT',
 'hold.airstrike':'AIRSTRIKE DOWN YOUR LANE!',
 'hold.weapons':'WEAPONS FIRE DOWN YOUR LANE',
@@ -2750,8 +2750,8 @@ surge:(i,n)=>`SURGE ${i}/${n}`,
 next:(n)=>`NEXT SURGE ${n}`,
 boss:'BOSS',
 left:(n)=>`${n.toLocaleString('en-US')} LEFT`,
-collapsing:(e)=>`LINE COLLAPSING ${e}…`,
-reinforcements:(n)=>`REINFORCEMENTS: +${n} REPAIR KIT${n===1?'':'S'}${l} TAP REPAIR`,
+collapsing:(n)=>`LINE COLLAPSING ${n}…`,
+reinforcements:(n)=>`REINFORCEMENTS: +${n} REPAIR KIT${n===1?'':'S'}${I} TAP REPAIR`,
 breach:'BREACH!',
 stagger:'STAGGER!',
 repair:'REPAIR',
@@ -2880,17 +2880,17 @@ const Z=(v)=>(v<0.04045?v*0.0773993808:Math.pow(v*0.9478672986+0.0521327014,2.4)
 const ee=(v)=>(v<0.0031308?v*12.92:1.055*Math.pow(v,0.41666)-0.055);
 function Y(n,r){
 const G=NIGHT.district;
-let e=0;
+let t=0;
 for(let i=16;i>=0;i-=8){
-let t=Z(((n>>i)&255)/255);
-t+=(Z(((G.tint>>i)&255)/255)-t)*G.tintMix;
-e=e*256+Math.round(Math.min(1,Math.max(0,ee(t*r)))*255);
+let e=Z(((n>>i)&255)/255);
+e+=(Z(((G.tint>>i)&255)/255)-e)*G.tintMix;
+t=t*256+Math.round(Math.min(1,Math.max(0,ee(e*r)))*255);
 }
-return e;
+return t;
 }
 
 function et(c){
-const G=NIGHT.district,e=c.sky,K=G.grade;
+const G=NIGHT.district,e=c.sky,d=G.grade;
 return{
 ...c,nightOf:c.id,
 sky:{...e,zenith:Y(e.zenith,G.skyK),upper:Y(e.upper,G.skyK),horizon:Y(e.horizon,G.horizonK),
@@ -2902,8 +2902,8 @@ sun:{...G.moon,titleAzimuthDeg:c.sun.titleAzimuthDeg},
 hemi:{...c.hemi,...G.hemi},
 exposure:G.exposure,
 bloom:{...c.bloom,...G.bloom},
-grade:{...c.grade,shadowTint:K.shadowTint,shadowMix:K.shadowMix,highlightTint:K.highlightTint,
-saturation:Math.max(K.saturation,c.grade.saturation),vignette:{...c.grade.vignette,strength:K.vignette}},
+grade:{...c.grade,shadowTint:d.shadowTint,shadowMix:d.shadowMix,highlightTint:d.highlightTint,
+saturation:Math.max(d.saturation,c.grade.saturation),vignette:{...c.grade.vignette,strength:d.vignette}},
 road:{...c.road,puddles:Math.max(c.road.puddles,G.puddles),pools:null},
 building:{...c.building,litFraction:G.litFraction,windowEmissive:c.building.windowEmissive*G.windowK},
 lamps:{...c.lamps,lit:'none'},
@@ -3014,22 +3014,22 @@ narrows:{spans:[[-4.4,-1.5],[1.5,4.4]]},
 },
 pool:8,barricades:2,
 });
-const S=String.fromCharCode(0xA0)+'—';
+const l=String.fromCharCode(0xA0)+'—';
 const L=LEVEL_TYPES.chase.debut;
 export const CHASE_TEXT=J({
 hints:{
 'chase.gap':`THEY'RE CLOSE! TAKE A » GATE OR TAP DROP`,
-'chase.sprint':`» GATE: SPRINT AHEAD${S} SHOOT IT FOR MORE METRES`,
+'chase.sprint':`» GATE: SPRINT AHEAD${l} SHOOT IT FOR MORE METRES`,
 'chase.wall':'PLANK GATE: A BARRICADE FOR DROP',
 'chase.drop':'TAP DROP!',
-'chase.wreck':`STEER AROUND WRECKS${S} THEY TRIP YOU`,
+'chase.wreck':`STEER AROUND WRECKS${l} THEY TRIP YOU`,
 },
 strings:{
 chase:{
 run:'RUN!',loose:'THE HORDE IS LOOSE',surge:'SURGE!',caught:'CAUGHT!',safeAhead:'SAFE ZONE AHEAD',escaped:'ESCAPED!',
 toSafety:(n)=>`${n} M TO SAFETY`,drop:'DROP',tripped:'TRIPPED!',metres:(n)=>`+${n} M`,
 barricade:(n)=>`+${n} BARRICADE${n===1?'':'S'}`,
-reinforcements:(n)=>`REINFORCEMENTS: +${n} BARRICADE${n===1?'':'S'}${S} TAP DROP`,
+reinforcements:(n)=>`REINFORCEMENTS: +${n} BARRICADE${n===1?'':'S'}${l} TAP DROP`,
 },
 },
 codex:{
@@ -3097,7 +3097,7 @@ plates:{start:1,debutStart:2,checkpoint:1,perStep:1,hp:[[18,4],[30,3],[50,2]],br
 brute:{from:28},
 
 survivors:[[18,8,6],[30,10,6],[45,10,8],[60,12,8],[120,14,10]],
-survivorsOf:(e)=>{const t=ea(en,e);return t[1]+t[2];},
+survivorsOf:(n)=>{const t=ea(en,n);return t[1]+t[2];},
 
 coins:{perSurvivorL:0.5},
 score:{delivered:150,noLoss:500},
@@ -3183,14 +3183,25 @@ entries:{
 
 
 
+
+
 export const HARD=J({
 unlock:30,from:10,base:0.15,
 mods:['GLASS','TIGHT','THICK','FUSE'],pay:[0.3,0.25,0.3,0.2],
 kill:1.6,claw:1.5,ring:1.25,fill:3,step:1.15,hp:1.25,hpRamp:{at:45,perL:-0.01,min:1.1,max:1.4},surge:1.15,chase:1.2,fuseS:3,
+soft:{
+chase:{from:10,kill:1,claw:1.25,fill:3.5,step:1.08,chase:1.1},
+escort:{from:45,kill:1,ring:1.1,fill:3.75,step:1.04,hp:1.05},
+},
 bit:{kill:1,claw:1,ring:1,fill:2,step:2,hp:4,surge:4,chase:4},
 noBoss:['chase','escort'],
 });
-export function hardHp(n,e){const c=HARD.hpRamp;return e==='chase'?HARD.chase:e==='escort'?c.min:Math.min(c.max,Math.max(c.min,HARD.hp+c.perL*(n-c.at)));}
+
+export function hardOf(i,k,n){
+const t=HARD.soft[n],e=HARD.hpRamp;
+if(t&&k>=t.from&&t[i])return t[i];
+return i!=='hp'?HARD[i]:n==='chase'?1:n==='escort'?e.min:Math.min(e.max,Math.max(e.min,HARD.hp+e.perL*(k-e.at)));
+}
 export function hardPay(p){let t=p?1+HARD.base:1;for(let i=0;i<HARD.pay.length;i++)if(p&(1<<i))t+=HARD.pay[i];return t;}
 
 
@@ -3198,9 +3209,9 @@ export function hardPay(p){let t=p?1+HARD.base:1;for(let i=0;i<HARD.pay.length;i
 export const HARD_TEXT=J({
 strings:{
 hard:{
-pay:(n,v)=>`${n}${D}· PAY${D}×${v.toFixed(2)}`,newMark:`${D}· NEW${D}MARK`,chip:(n)=>`HARD +${n}%`,thick:(e)=>`Zombies ${e} % tougher`,glass:(e)=>e==='chase'?`Claws bite ${HARD.claw}× harder`:e==='escort'?`Grabs fill ${HARD.ring}× faster`:`Hazards hit ${HARD.kill}× harder`,
+pay:(n,v)=>`${n}${D}· PAY${D}×${v.toFixed(2)}`,newMark:`${D}· NEW${D}MARK`,chip:(n)=>`HARD +${n}%`,thick:(n,p)=>n==='chase'?`Surges ${p} % stronger`:`Zombies ${p} % tougher`,glass:(n,p)=>n==='chase'?`Claws bite ${p}× harder`:n==='escort'?`Grabs fill ${p}× faster`:`Hazards hit ${p}× harder`,
 shop:`Rank 10 is the standard from L${HARD.unlock}. HARD levels leave a mark and pay more.`,
-tight:`+ gates fill to ${HARD.fill}× (not ${GATE_RULES.plus.capMult}×)`,fuse:`Boss enrages ${HARD.fuseS} s sooner`,view:(e,n)=>`HARD ${e} · IRON ${n}`,
+tight:(n)=>`+ gates fill to ${n}× (not ${GATE_RULES.plus.capMult}×)`,fuse:`Boss enrages ${HARD.fuseS} s sooner`,view:(e,n)=>`HARD ${e} · IRON ${n}`,
 },
 },
 });
@@ -3235,8 +3246,8 @@ layers:[{src:'triangle',f:V(e.E5),ms:80,attack:3,gain:0.35}]},
 export const TEXT_REGIONS=Object.freeze({TYPES_TEXT,HORDE_TEXT,NIGHT_TEXT,CHASE_TEXT,ESCORT_TEXT,HARD_TEXT});
 export const AUDIO_REGIONS=Object.freeze({HORDE_AUDIO,NIGHT_AUDIO,CHASE_AUDIO,ESCORT_AUDIO});
 const H=(i,n)=>Object.values(TEXT_REGIONS).map((t)=>(n?t[i]&&t[i][n]:t[i])||[]);
-const g=(i,n)=>Object.assign({},...H(i,n));
-const M=(i,n)=>[].concat(...H(i,n));
+const g=(k,n)=>Object.assign({},...H(k,n));
+const M=(k,n)=>[].concat(...H(k,n));
 
 
 
@@ -3494,8 +3505,8 @@ const c=BOSSES.archetypes;
 const b=i(BOSSES.phaseThresholds[0]);
 const j=i(BOSSES.phaseThresholds[1]);
 
-function w(e,i,n){
-const p=c[e]&&c[e].phases?c[e].phases[i]:null;
+function w(e,k,n){
+const p=c[e]&&c[e].phases?c[e].phases[k]:null;
 const t=p&&p.onEnter?p.onEnter:null;
 if(!t)return null;
 for(let i=0;i<t.length;i++)if(t[i][n]!==undefined)return t[i];
@@ -3506,7 +3517,7 @@ const T=(e,n)=>c[e].phases[n].interval;
 const n=String.fromCharCode(0xA0);
 
 
-const h=n+'—';
+const p=n+'—';
 export const HINTS=J({
 ...g('hints'),
 steer:'DRAG TO STEER',
@@ -3520,7 +3531,7 @@ x2:v=>`×${v>1?v:2} MULTIPLIES YOUR SQUAD`,
 tryx2:'TRY THE ×2 NEXT TIME',
 crate:'GRAB THE CRATE',
 
-red:`RED TAKES SOLDIERS${h} SHOOT IT TO TURN IT BLUE`,
+red:`RED TAKES SOLDIERS${p} SHOOT IT TO TURN IT BLUE`,
 
 
 
@@ -3530,13 +3541,13 @@ div:(v)=>{
 const t=GATE_RULES.div.ladder;
 let e=t.indexOf(v>1?v:2);
 if(e<0)e=0;
-const a=[];
-for(let i=e;i<t.length;i++)a.push((t[i]>1?'÷':'×')+t[i]);
-return`SHOOT${n}÷${n}TO${n}CANCEL${n}IT: ${a.join(n+'→'+n)}${n}(NO${n}LOSS)`;
+const p=[];
+for(let i=e;i<t.length;i++)p.push((t[i]>1?'÷':'×')+t[i]);
+return`SHOOT${n}÷${n}TO${n}CANCEL${n}IT: ${p.join(n+'→'+n)}${n}(NO${n}LOSS)`;
 },
 
 
-boss:`YOUR SQUAD SHOOTS THE BOSS${h} DODGE ITS ATTACKS`,
+boss:`YOUR SQUAD SHOOTS THE BOSS${p} DODGE ITS ATTACKS`,
 bossFire:'FIRE YOUR STORED WEAPON AT THE BOSS!',
 
 
@@ -3548,15 +3559,15 @@ bossFire:'FIRE YOUR STORED WEAPON AT THE BOSS!',
 
 
 
-'boss.stomp':(e)=>(e>0?`STOMPS HIT EVERYONE${h} FIRE A STORED WEAPON AT HIM`:`STOMPS HIT EVERYONE${h} THEY CANNOT BE DODGED`),
+'boss.stomp':(e)=>(e>0?`STOMPS HIT EVERYONE${p} FIRE A STORED WEAPON AT HIM`:`STOMPS HIT EVERYONE${p} THEY CANNOT BE DODGED`),
 
-'boss.hulk.2':`PHASE 2: HE CHARGES${h} WATCH THE RED STRIPE`,
+'boss.hulk.2':`PHASE 2: HE CHARGES${p} WATCH THE RED STRIPE`,
 'boss.hulk.3':`PHASE 3: HE SLAMS EVERY ${s(T('hulk',2))} SECONDS`,
-'boss.spitterQueen.2':`PHASE 2: ACID RAIN${h} KEEP MOVING`,
+'boss.spitterQueen.2':`PHASE 2: ACID RAIN${p} KEEP MOVING`,
 'boss.spitterQueen.3':(()=>{
 const e=w('spitterQueen',2,'spawn');
 const a=e&&e.spawn?e.spawn.crawler|0:0;
-return a>0?`PHASE 3: ${a} CRAWLERS${h} SHE SPITS FASTER`:'PHASE 3: SHE SPITS FASTER';
+return a>0?`PHASE 3: ${a} CRAWLERS${p} SHE SPITS FASTER`:'PHASE 3: SHE SPITS FASTER';
 })(),
 'boss.juggernaut.2':'PHASE 2: LANE CHARGES AND A THROWN CAR',
 'boss.juggernaut.3':(()=>{
@@ -3565,22 +3576,22 @@ return`ARMOR OFF! HE TAKES ${s(e&&e.damageMult>0?e.damageMult:1)}× DAMAGE`;
 })(),
 
 
-'boss.colossus.2':`SHIELD UP! YOUR SQUAD'S FIRE BREAKS IT${h} A STORED WEAPON HELPS`,
+'boss.colossus.2':`SHIELD UP! YOUR SQUAD'S FIRE BREAKS IT${p} A STORED WEAPON HELPS`,
 'boss.colossus.3':`PHASE 3: AN ATTACK EVERY ${s(T('colossus',2))} SECONDS`,
 
-spitter:`SPITTERS LOB ACID${h} GREEN CIRCLES MARK WHERE IT LANDS`,
-single:`NO WAY AROUND${h} SHOOT IT DOWN`,
+spitter:`SPITTERS LOB ACID${p} GREEN CIRCLES MARK WHERE IT LANDS`,
+single:`NO WAY AROUND${p} SHOOT IT DOWN`,
 
-brute:`BRUTES KEEP SWINGING${h} FOCUS FIRE`,
-
-
-runner:`RUNNERS ARE FAST AND CHASE YOU${h} SHOOT THEM FIRST`,
-crawler:`CRAWLERS STAY LOW${h} THEY LUNGE THE LAST ${s(ZOMBIES.crawler.lunge.dist)}${n}M`,
+brute:`BRUTES KEEP SWINGING${p} FOCUS FIRE`,
 
 
+runner:`RUNNERS ARE FAST AND CHASE YOU${p} SHOOT THEM FIRST`,
+crawler:`CRAWLERS STAY LOW${p} THEY LUNGE THE LAST ${s(ZOMBIES.crawler.lunge.dist)}${n}M`,
 
-lesser:`BOTH LANES HURT${h} TAKE THE SMALLER LOSS, OR SHOOT ONE TO CANCEL IT`,
-toll:`BOSS TOLL${h} MAX CUTS YOUR SQUAD DOWN TO IT. PAY THE ONE THAT COSTS LESS`,
+
+
+lesser:`BOTH LANES HURT${p} TAKE THE SMALLER LOSS, OR SHOOT ONE TO CANCEL IT`,
+toll:`BOSS TOLL${p} MAX CUTS YOUR SQUAD DOWN TO IT. PAY THE ONE THAT COSTS LESS`,
 
 
 
@@ -3598,7 +3609,7 @@ specials:'A GOLD DIAMOND ON THE BAR = A SPECIAL IS COMING',
 'gear.booster':'DAMAGE BOOST! BULLETS HIT HARDER',
 'troop.sniper':'A SNIPER JOINS YOUR SQUAD!',
 
-'troop.medic':`A MEDIC JOINS${h} +${i(TROOPS.medic.pct)}${n}% SOLDIERS EVERY ${s(TROOPS.medic.every)}${n}S WHILE YOU ARE LOW`,
+'troop.medic':`A MEDIC JOINS${p} +${i(TROOPS.medic.pct)}${n}% SOLDIERS EVERY ${s(TROOPS.medic.every)}${n}S WHILE YOU ARE LOW`,
 'troop.flamer':'A FLAMETHROWER JOINS YOUR SQUAD!',
 'troop.drone':'A DRONE TURRET JOINS YOUR SQUAD!',
 
@@ -3627,22 +3638,22 @@ fireDesktop:'CLICK FIRE OR PRESS SPACE TO USE IT',
 
 
 
-const K=Object.freeze({
+const d=Object.freeze({
 weapons:['weapon.shotgun','weapon.minigun','weapon.rocket','weapon.railgun','weapon.laser'],
 gear:['gear.armor','gear.magnet','gear.chip','gear.booster'],
 troops:['troop.sniper','troop.medic','troop.flamer','troop.drone','troop.apc'],
 });
-const d=['hulk','spitterQueen','juggernaut','colossus','hulkTwins','colossusPrime'];
+const F=['hulk','spitterQueen','juggernaut','colossus','hulkTwins','colossusPrime'];
 
 function er(L){
 const t=L.indexOf('.');
-const e=L.slice(0,t),i=L.slice(t+1);
-return e==='weapon'?WEAPONS[i]:e==='gear'?GEAR[i]:e==='troop'?TROOPS[i]:null;
+const n=L.slice(0,t),i=L.slice(t+1);
+return n==='weapon'?WEAPONS[i]:n==='gear'?GEAR[i]:n==='troop'?TROOPS[i]:null;
 }
 const z={};
-for(const k in K)for(const e of K[k])z[e]=er(e).unlock;
+for(const k in d)for(const e of d[k])z[e]=er(e).unlock;
 for(const e of ZOMBIES.common.types)z['zombie.'+e]=ZOMBIES[e].unlock;
-for(const e of d){const n=BOSSES.rotation.indexOf(e);if(n>=0)z['boss.'+e]=n+1;}
+for(const e of F){const n=BOSSES.rotation.indexOf(e);if(n>=0)z['boss.'+e]=n+1;}
 
 z['item.kit']=LEVEL_TYPES.horde.debut;
 z['item.kit2']=nextLevelOfType('horde',HORDE_GEN.run.kitsLaneFrom,{horde:true});
@@ -3653,35 +3664,35 @@ const P={
 'gate.div':['div'],'gate.single':['single'],'pickup.crate':['crate'],'zombie.walker':['bite'],'zombie.brute':['brute'],
 'zombie.spitter':['spitter'],'boss.hulk':['boss'],
 };
-for(const k in K)for(const e of K[k])P[e]=[e];
+for(const k in d)for(const e of d[k])P[e]=[e];
 export const CODEX=J({
 sections:[
 {id:'controls',ids:['ctl.steer','ctl.fire','ctl.pause','ctl.mute']},
 {id:'gates',ids:['gate.plus','gate.max','gate.minus','gate.mult','gate.div','gate.zero','gate.item','gate.single','gate.guards','gate.toll']},
 {id:'pickups',ids:['pickup.crate','pickup.coins','coins','pickup.duplicate','item.kit','item.kit2']},
-{id:'weapons',ids:K.weapons.slice()},
-{id:'gear',ids:K.gear.slice()},
-{id:'troops',ids:K.troops.slice()},
+{id:'weapons',ids:d.weapons.slice()},
+{id:'gear',ids:d.gear.slice()},
+{id:'troops',ids:d.troops.slice()},
 {id:'zombies',ids:ZOMBIES.common.types.map((t)=>'zombie.'+t)},
-{id:'bosses',ids:d.map((t)=>'boss.'+t).concat(['boss.valve','mode.hard'])},
+{id:'bosses',ids:F.map((t)=>'boss.'+t).concat(['boss.valve','mode.hard'])},
 {id:'hud',ids:['hud.progress','hud.bossbar','hud.stars','hud.fire','hud.shield','hud.pills']},
 ...M('codex','sections'),
 ],
 unlock:{...g('codex','unlock'),...z},
 legacy:{...g('codex','legacy'),...P},
-cards:K.weapons.concat(K.gear,K.troops,['coins','gate.max','gate.zero','item.kit','item.kit2'],M('codex','cards')),
+cards:d.weapons.concat(d.gear,d.troops,['coins','gate.max','gate.zero','item.kit','item.kit2'],M('codex','cards')),
 });
 
 
 
-const p={slam:'SLAM',spit3:'ACID',rain:'ACID RAIN',charge:'CHARGE',lane:'CHARGE',stomp:'STOMP',car:'CAR'};
+const t={slam:'SLAM',spit3:'ACID',rain:'ACID RAIN',charge:'CHARGE',lane:'CHARGE',stomp:'STOMP',car:'CAR'};
 const ei={
 hulk:'DODGE HIS SLAM · HE CHARGES LATER',
 spitterQueen:'ACID FROM ABOVE · STEER OUT OF THE CIRCLES',
 juggernaut:'ARMORED · STOMPS HIT EVERYONE',
 colossus:(()=>{
-const e=(c.colossus.cycle||[]).map((k)=>p[k]||k.toUpperCase()).join(' · ');
-return w('colossus',1,'shield')?`${e}${h} A SHIELD AT ${b}${n}%`:e;
+const e=(c.colossus.cycle||[]).map((k)=>t[k]||k.toUpperCase()).join(' · ');
+return w('colossus',1,'shield')?`${e}${p} A SHIELD AT ${b}${n}%`:e;
 })(),
 hulkTwins:'TWO HULKS · ONE HP BAR',
 colossusPrime:(c.colossusPrime.shieldHits||0)>(c.colossus.shieldHits||0)
@@ -3690,16 +3701,16 @@ colossusPrime:(c.colossusPrime.shieldHits||0)>(c.colossus.shieldHits||0)
 
 
 
-const o=WEAPONS,r=GEAR,k=TROOPS,v=ZOMBIES,C=GATE_RULES;
+const o=WEAPONS,r=GEAR,v=TROOPS,C=ZOMBIES,h=GATE_RULES;
 const es=c.hulk.phases[0];
 const eo=(v)=>`a red ring (${s(v.radius)} m) fills for ${s(v.telegraph)} s — steer out of it`;
-const ec=(k)=>(k.killsPct>0?`${i(k.killsPct)} % of your squad (at least ${k.min|0})`:`${k.kills|0}`);
-const U=v.brute.swing;
+const ec=(v)=>(v.killsPct>0?`${i(v.killsPct)} % of your squad (at least ${v.min|0})`:`${v.kills|0}`);
+const U=C.brute.swing;
 const el=U.killsFrac>0
-?`${i(U.killsFrac)} % of your squad (1–${v.brute.bite})`
-:`${v.brute.bite} soldiers`;
-const ed=`${v.spitter.spit.kills} soldier${v.spitter.spit.kills===1?'':'s'} (${v.spitter.spit.kills2} from level ${v.spitter.spit.kills2FromLevel})`;
-const eu=C.div.ladder.map((t)=>(t>1?'÷':'×')+t).join(' → ');
+?`${i(U.killsFrac)} % of your squad (1–${C.brute.bite})`
+:`${C.brute.bite} soldiers`;
+const ed=`${C.spitter.spit.kills} soldier${C.spitter.spit.kills===1?'':'s'} (${C.spitter.spit.kills2} from level ${C.spitter.spit.kills2FromLevel})`;
+const eu=h.div.ladder.map((t)=>(t>1?'÷':'×')+t).join(' → ');
 const eh={
 title:'FIELD GUIDE',
 kicker:'NEW',
@@ -3724,18 +3735,18 @@ entries:{
 'ctl.mute':{name:'SOUND',line:'M mutes everything. Volumes are in Settings.',
 nameFs:'SOUND · SCREEN',lineFs:'M mutes everything; F toggles fullscreen. Volumes are in Settings.'},
 
-'gate.plus':{name:'+N GATE',line:`Adds N soldiers. Each hit adds 1, up to MAX: ${C.plus.capMult}× its start (${HARD.fill}× on HARD TIGHT; at least ${C.plus.capMin}).`},
+'gate.plus':{name:'+N GATE',line:`Adds N soldiers. Each hit adds 1, up to MAX: ${h.plus.capMult}× its start (${HARD.fill}× to ${Math.max(HARD.soft.chase.fill,HARD.soft.escort.fill)}× on HARD TIGHT; at least ${h.plus.capMin}).`},
 'gate.max':{name:'MAX',card:'EXTRA HITS PAY COINS',
-line:`A gate at MAX pays ${C.plus.coinPerHit} coin per extra hit (up to ${C.plus.maxCoins}) and ${C.coins.max} coins to pass instead of ${C.coins.pass}.`},
+line:`A gate at MAX pays ${h.plus.coinPerHit} coin per extra hit (up to ${h.plus.maxCoins}) and ${h.coins.max} coins to pass instead of ${h.coins.pass}.`},
 
 
 'gate.minus':{name:'−N GATE',line:'Takes N soldiers (never your last one). Each hit takes 1 off; at 0 it flips blue and keeps climbing as a + gate. A pulsing blue ring means it will flip in time.'},
-'gate.mult':{name:'×N GATE',line:`Multiplies your squad. Hits fill its ring; a full ring adds 1, up to ×${C.mult.cap}. Starts at ×${C.mult.base} (×${C.mult.base+1} too from level ${C.mult.base3FromLevel}).`},
-'gate.div':{name:'÷N GATE',line:`Divides your squad, rounded up. Shoot it to cancel it: ${eu} (no change). ÷3 from level ${C.generation.patterns.find((p)=>p.id==='minusDiv').divThreeFrom}.`},
+'gate.mult':{name:'×N GATE',line:`Multiplies your squad. Hits fill its ring; a full ring adds 1, up to ×${h.mult.cap}. Starts at ×${h.mult.base} (×${h.mult.base+1} too from level ${h.mult.base3FromLevel}).`},
+'gate.div':{name:'÷N GATE',line:`Divides your squad, rounded up. Shoot it to cancel it: ${eu} (no change). ÷3 from level ${h.generation.patterns.find((p)=>p.id==='minusDiv').divThreeFrom}.`},
 'gate.zero':{name:'×1',card:'NO CHANGE, NOTHING LOST',line:'No change, nothing lost — the top of a shot ÷ gate. Take it over a red one.'},
 'gate.item':{name:'PURPLE GATE',line:'Gives the special it shows. It cannot be shot: take it, or the gate beside it.'},
 'gate.single':{name:'SINGLE GATE',line:'Spans the whole road: no way around it. Shoot a red one down before you reach it.'},
-'gate.guards':{name:'GUARDS',line:`${C.generation.guards.min}–${C.generation.guards.max} zombies stand ${WORLD.guardOffset} m in front of the richer gate.`},
+'gate.guards':{name:'GUARDS',line:`${h.generation.guards.min}–${h.generation.guards.max} zombies stand ${WORLD.guardOffset} m in front of the richer gate.`},
 'gate.toll':{name:'BOSS TOLL',line:'MAX: a squad above it drops to it; below it, it is free. Compare your count minus MAX with the red number.'},
 
 'pickup.crate':{name:'CRATE',line:`Opens after ${PICKUPS.crate.hitsToOpen} hits or a touch and gives its special.`},
@@ -3769,22 +3780,22 @@ line:`+${i(r.chip.rateBonus)} % fire rate for ${r.chip.duration} s (cyan tracers
 line:`+${i(r.booster.dmgBonus)} % damage for ${r.booster.duration} s (orange numbers; gate hits stay the same).`},
 
 'troop.sniper':{name:'SNIPER',card:'SHOOTS THE TOUGHEST ZOMBIE',
-line:`Rides a crate on your left flank: every ${s(k.sniper.every)} s a ${k.sniper.dmg}× shot at the toughest zombie in sight. Bosses take half.`},
-'troop.medic':{name:'MEDIC',card:`+${i(k.medic.pct)}${n}% SOLDIERS EVERY ${s(k.medic.every)}${n}S (UP TO +${k.medic.capPerLevel})`,
-line:`Every ${s(k.medic.every)} s, +${i(k.medic.pct)} % soldiers (at least ${k.medic.min}) while your squad is below the level's par; up to +${k.medic.capPerLevel} per level.`},
+line:`Rides a crate on your left flank: every ${s(v.sniper.every)} s a ${v.sniper.dmg}× shot at the toughest zombie in sight. Bosses take half.`},
+'troop.medic':{name:'MEDIC',card:`+${i(v.medic.pct)}${n}% SOLDIERS EVERY ${s(v.medic.every)}${n}S (UP TO +${v.medic.capPerLevel})`,
+line:`Every ${s(v.medic.every)} s, +${i(v.medic.pct)} % soldiers (at least ${v.medic.min}) while your squad is below the level's par; up to +${v.medic.capPerLevel} per level.`},
 'troop.flamer':{name:'FLAMETHROWER',card:'BURNS ZOMBIES AHEAD (NEVER YOU)',
-line:`Burns a ${k.flamer.coneDeg}° cone ${k.flamer.range} m ahead; burning zombies take +${i(k.flamer.burnBonus)} % bullet damage. The fire never hurts your squad.`},
+line:`Burns a ${v.flamer.coneDeg}° cone ${v.flamer.range} m ahead; burning zombies take +${i(v.flamer.burnBonus)} % bullet damage. The fire never hurts your squad.`},
 'troop.drone':{name:'DRONE',card:'AN EXTRA GUN ABOVE YOUR SQUAD',
-line:`${k.drone.rate} shots a second from above, runners first. It never shoots gates.`},
+line:`${v.drone.rate} shots a second from above, runners first. It never shoots gates.`},
 'troop.apc':{name:'APC',card:'SOAKS BITES, CRUSHES CRAWLERS',
-line:`Drives ${s(k.apc.ahead)} m ahead and soaks ${k.apc.poolBase} + ${k.apc.poolPerLevel}×level bites; it crushes the crawlers it touches and explodes when used up.`},
+line:`Drives ${s(v.apc.ahead)} m ahead and soaks ${v.apc.poolBase} + ${v.apc.poolPerLevel}×level bites; it crushes the crawlers it touches and explodes when used up.`},
 
-'zombie.walker':{name:'WALKER',line:`Walks straight down the road. A touch kills ${v.walker.bite} soldier; a walker that misses your squad does nothing.`},
+'zombie.walker':{name:'WALKER',line:`Walks straight down the road. A touch kills ${C.walker.bite} soldier; a walker that misses your squad does nothing.`},
 
-'zombie.runner':{name:'RUNNER',line:`${s(v.runner.speed)} m/s (a walker: ${s(v.walker.speed)} m/s), zig-zags and re-aims at you; screeches at ${-v.runner.screechZ} m. Shoot runners first.`},
-'zombie.crawler':{name:'CRAWLER',line:`Packs of ${v.crawler.pack[0]}–${v.crawler.pack[1]}; under your bullets until ${-v.crawler.hittableZ} m, then lunges the last ${s(v.crawler.lunge.dist)} m.`},
-'zombie.brute':{name:'BRUTE',line:`${s(v.brute.baseHp/v.walker.baseHp)}× a walker's HP. A mark on the road warns of his swing; a swing every ${s(U.cooldown)} s kills ${el}. Focus fire.`},
-'zombie.spitter':{name:'SPITTER',line:`Stops ${-v.spitter.hold.z} m out and spits every ${s(v.spitter.spit.every)} s. A green circle marks where it lands — steer out. Kills ${ed}.`},
+'zombie.runner':{name:'RUNNER',line:`${s(C.runner.speed)} m/s (a walker: ${s(C.walker.speed)} m/s), zig-zags and re-aims at you; screeches at ${-C.runner.screechZ} m. Shoot runners first.`},
+'zombie.crawler':{name:'CRAWLER',line:`Packs of ${C.crawler.pack[0]}–${C.crawler.pack[1]}; under your bullets until ${-C.crawler.hittableZ} m, then lunges the last ${s(C.crawler.lunge.dist)} m.`},
+'zombie.brute':{name:'BRUTE',line:`${s(C.brute.baseHp/C.walker.baseHp)}× a walker's HP. A mark on the road warns of his swing; a swing every ${s(U.cooldown)} s kills ${el}. Focus fire.`},
+'zombie.spitter':{name:'SPITTER',line:`Stops ${-C.spitter.hold.z} m out and spits every ${s(C.spitter.spit.every)} s. A green circle marks where it lands — steer out. Kills ${ed}.`},
 
 'boss.hulk':{name:c.hulk.name,line:`Slam: ${eo(es)}. At ${b} % HP he charges down a red stripe; at ${j} % he slams every ${s(T('hulk',2))} s.`},
 'boss.spitterQueen':{name:c.spitterQueen.name,
@@ -3792,7 +3803,7 @@ line:`Spits 3 acid globs every ${s(T('spitterQueen',0))} s — green circles sho
 'boss.juggernaut':{name:c.juggernaut.name,
 line:`Armored. Stomps every ${s(T('juggernaut',0))} s, killing ${ec(c.juggernaut.phases[0])} — no dodging it: a stored weapon fired at him ends the fight sooner. At ${b} %: lane charges and a thrown car. At ${j} %: armor off.`},
 'boss.colossus':{name:c.colossus.name,
-line:`${(c.colossus.cycle||[]).map((k)=>(p[k]||k).toLowerCase()).join(' → ').replace(/^./,(e)=>e.toUpperCase())}, one every ${s(T('colossus',0))} s. At ${b} % a shield goes up — ${c.colossus.shieldHits} hits break it. At ${j} %: an attack every ${s(T('colossus',2))} s.`},
+line:`${(c.colossus.cycle||[]).map((k)=>(t[k]||k).toLowerCase()).join(' → ').replace(/^./,(n)=>n.toUpperCase())}, one every ${s(T('colossus',0))} s. At ${b} % a shield goes up — ${c.colossus.shieldHits} hits break it. At ${j} %: an attack every ${s(T('colossus',2))} s.`},
 'boss.hulkTwins':{name:c.hulkTwins.name,line:`Two Hulks at ${i(c.hulkTwins.hpSplit)} % HP each, one HP bar; the fight ends when both fall.`},
 'boss.colossusPrime':{name:c.colossusPrime.name,line:`A Colossus whose shield takes ${c.colossusPrime.shieldHits} hits.`},
 'boss.valve':{name:'ENRAGE',line:`The clock beside the boss bar counts down: after ${BOSSES.valve.campaign.after} s of fight (${BOSSES.valve.campaign.afterMilestone} s on a finale; slow bosses may wait a bit longer) the boss walks in and eats more soldiers every second. Endless: ${BOSSES.valve.after} s, ${BOSSES.valve.perSec} a second.`},
@@ -3813,7 +3824,7 @@ line:`${(c.colossus.cycle||[]).map((k)=>(p[k]||k).toLowerCase()).join(' → ').r
 
 
 
-const t=n=>`LEVEL ${n}`;
+const k=n=>`LEVEL ${n}`;
 export const STRINGS=J({
 ...g('strings'),
 scene:{morning:['THE SNOW IS BEHIND YOU.','THE LAST SHIP LEAVES FROM THE HARBOR.'],skip:'TAP TO SKIP',aria:'Skip the scene'},
@@ -3831,11 +3842,11 @@ steps:['Building the apocalypse…','Painting the road…','Raising the dead…'
 title:{play:'PLAY',shop:'SHOP',levels:'LEVELS',endless:'ENDLESS',
 
 
-caption:(a,e,n)=>t(a)
+caption:(a,e,n)=>k(a)
 +(e>0?` · Best ${'★'.repeat(e)}${'☆'.repeat(3-e)}`:'')
 +(e<3&&n>0?(e>0?` · ★★★ at ${n}`:` · ★★★ at ${n} survivors`):''),
 version:n=>`v${n}`},
-hud:{level:t,endless:'ENDLESS',shield:n=>`${n}`,infinity:'∞',seconds:n=>`${n}s`},
+hud:{level:k,endless:'ENDLESS',shield:n=>`${n}`,infinity:'∞',seconds:n=>`${n}s`},
 pause:{title:'PAUSED',resume:'RESUME',restart:'RESTART',settings:'SETTINGS',quit:'QUIT',
 
 
@@ -3881,7 +3892,7 @@ range:(e,n)=>`${e}–${n}`,page:(e,n)=>`Levels ${e} to ${n}`,prev:'Previous leve
 
 
 
-complete:{title:e=>`${t(e)} CLEAR`,coins:c=>`Earned +${c}`,
+complete:{title:n=>`${k(n)} CLEAR`,coins:c=>`Earned +${c}`,
 breakdown:{kills:'Kills',gates:'Gates',piles:'Pickups',boss:'Boss',bonus:'Bonus',survivors:'Survivors'},
 breakdownLine:(e,n)=>`${e} +${n}`,
 goal:(e,n)=>`${'★'.repeat(e)} at ${n}`,
@@ -3890,7 +3901,7 @@ newBest:'NEW BEST!',
 next:'NEXT',replay:'REPLAY',shop:'SHOP'},
 
 
-gameover:{title:'SQUAD LOST',level:t,info:(e,n)=>`Reached ${e} % · ${a} kept +${n}`,
+gameover:{title:'SQUAD LOST',level:k,info:(e,n)=>`Reached ${e} % · ${a} kept +${n}`,
 idle:(e)=>`Reached ${e} % · No input: 0 coins`,
 retry:'RETRY',shop:'SHOP',home:'HOME',
 retryNote:'New road each retry'},
@@ -3906,11 +3917,11 @@ tagline:ei},
 
 
 
-district:{kicker:e=>`NEW DISTRICT ${e}`,endless:'ENDLESS RUN',tag:(e,i,n)=>`${e} · ${i}/${n}`,finale:e=>`${e} · FINALE`},
+district:{kicker:n=>`NEW DISTRICT ${n}`,endless:'ENDLESS RUN',tag:(e,i,n)=>`${e} · ${i}/${n}`,finale:e=>`${e} · FINALE`},
 
 codex:eh,
 errors:{loadError:'Load error',fatal:'Something broke. Reload to continue.',generic:'Something went wrong',
-listener:e=>`Listener error in ${e}`,reload:'RELOAD',contextLost:'Reloading graphics…',
+listener:n=>`Listener error in ${n}`,reload:'RELOAD',contextLost:'Reloading graphics…',
 
 gpuGone:'Graphics stopped working. Your coins and levels are saved — reload to continue.'},
 update:{ready:'Update — tap to reload',aria:'Update ready. Reload to update the game'},
@@ -3919,7 +3930,7 @@ guide:'Field guide',guideNew:'Field guide, new entries',finale:'District finale'
 
 
 
-fire:{label:'FIRE',badge:e=>`×${e}`,aria:e=>`Fire ${e}`,ariaBusy:e=>`${e} firing`,
+fire:{label:'FIRE',badge:n=>`×${n}`,aria:n=>`Fire ${n}`,ariaBusy:e=>`${e} firing`,
 empty:'EMPTY',ariaEmpty:'No weapon stored',key:'SPACE'},
 common:{back:'BACK',ok:'OK',coins:'coins',star:'★',starEmpty:'☆',separator:' · ',plus:n=>`+${n}`,minus:n=>`−${n}`,times:n=>`x${n}`},
 });

@@ -3183,14 +3183,25 @@ export const ESCORT_TEXT = deepFreeze({
 //
 //
 // ---- HARD (1.6.0, P3): mods[i] = mask bit i ----
+// 1.9.1: `soft` = the steps on a CHASE and, from level `from`, on an ESCORT. A squad that falls behind there loses more every second (the
+// horde bites, the truck is stripped), and the full steps, tuned on L42 / L44 only, let a strong player home in 1 try of 10; acid is normal.
 export const HARD = deepFreeze({
   unlock: 30, from: 10, base: 0.15,
   mods: ['GLASS', 'TIGHT', 'THICK', 'FUSE'], pay: [0.3, 0.25, 0.3, 0.2],
   kill: 1.6, claw: 1.5, ring: 1.25, fill: 3, step: 1.15, hp: 1.25, hpRamp: { at: 45, perL: -0.01, min: 1.1, max: 1.4 }, surge: 1.15, chase: 1.2, fuseS: 3,
+  soft: {
+    chase: { from: 10, kill: 1, claw: 1.25, fill: 3.5, step: 1.08, chase: 1.1 },
+    escort: { from: 45, kill: 1, ring: 1.1, fill: 3.75, step: 1.04, hp: 1.05 },
+  },
   bit: { kill: 1, claw: 1, ring: 1, fill: 2, step: 2, hp: 4, surge: 4, chase: 4 },   // the mod bit each factor needs
   noBoss: ['chase', 'escort'],
 });
-export function hardHp(L, base) { const r = HARD.hpRamp; return base === 'chase' ? HARD.chase : base === 'escort' ? r.min : Math.min(r.max, Math.max(r.min, HARD.hp + r.perL * (L - r.at))); }
+/** What factor k is on level L of type base with its mod on (THICK's HP goes by level; a chase has THICK in its surges only). */
+export function hardOf(k, L, base) {
+  const s = HARD.soft[base], r = HARD.hpRamp;
+  if (s && L >= s.from && s[k]) return s[k];
+  return k !== 'hp' ? HARD[k] : base === 'chase' ? 1 : base === 'escort' ? r.min : Math.min(r.max, Math.max(r.min, HARD.hp + r.perL * (L - r.at)));
+}
 export function hardPay(m) { let p = m ? 1 + HARD.base : 1; for (let i = 0; i < HARD.pay.length; i++) if (m & (1 << i)) p += HARD.pay[i]; return p; }
 //
 //
@@ -3198,9 +3209,9 @@ export function hardPay(m) { let p = m ? 1 + HARD.base : 1; for (let i = 0; i < 
 export const HARD_TEXT = deepFreeze({
   strings: {
     hard: {
-      pay: (k, x) => `${k}${ESC_NB}· PAY${ESC_NB}×${x.toFixed(2)}`, newMark: `${ESC_NB}· NEW${ESC_NB}MARK`, chip: (p) => `HARD +${p}%`, thick: (p) => `Zombies ${p} % tougher`, glass: (b) => b === 'chase' ? `Claws bite ${HARD.claw}× harder` : b === 'escort' ? `Grabs fill ${HARD.ring}× faster` : `Hazards hit ${HARD.kill}× harder`,
+      pay: (k, x) => `${k}${ESC_NB}· PAY${ESC_NB}×${x.toFixed(2)}`, newMark: `${ESC_NB}· NEW${ESC_NB}MARK`, chip: (p) => `HARD +${p}%`, thick: (b, p) => b === 'chase' ? `Surges ${p} % stronger` : `Zombies ${p} % tougher`, glass: (b, x) => b === 'chase' ? `Claws bite ${x}× harder` : b === 'escort' ? `Grabs fill ${x}× faster` : `Hazards hit ${x}× harder`,
       shop: `Rank 10 is the standard from L${HARD.unlock}. HARD levels leave a mark and pay more.`,
-      tight: `+ gates fill to ${HARD.fill}× (not ${GATE_RULES.plus.capMult}×)`, fuse: `Boss enrages ${HARD.fuseS} s sooner`, view: (n, k) => `HARD ${n} · IRON ${k}`,   // 1.7.1
+      tight: (x) => `+ gates fill to ${x}× (not ${GATE_RULES.plus.capMult}×)`, fuse: `Boss enrages ${HARD.fuseS} s sooner`, view: (n, k) => `HARD ${n} · IRON ${k}`,   // 1.7.1
     },
   },
 });
@@ -3724,7 +3735,7 @@ const CODEX_STRINGS = {
     'ctl.mute': { name: 'SOUND', line: 'M mutes everything. Volumes are in Settings.',
                   nameFs: 'SOUND · SCREEN', lineFs: 'M mutes everything; F toggles fullscreen. Volumes are in Settings.' },
     // gates
-    'gate.plus': { name: '+N GATE', line: `Adds N soldiers. Each hit adds 1, up to MAX: ${GR.plus.capMult}× its start (${HARD.fill}× on HARD TIGHT; at least ${GR.plus.capMin}).` },
+    'gate.plus': { name: '+N GATE', line: `Adds N soldiers. Each hit adds 1, up to MAX: ${GR.plus.capMult}× its start (${HARD.fill}× to ${Math.max(HARD.soft.chase.fill, HARD.soft.escort.fill)}× on HARD TIGHT; at least ${GR.plus.capMin}).` },
     'gate.max': { name: 'MAX', card: 'EXTRA HITS PAY COINS',
                   line: `A gate at MAX pays ${GR.plus.coinPerHit} coin per extra hit (up to ${GR.plus.maxCoins}) and ${GR.coins.max} coins to pass instead of ${GR.coins.pass}.` },
     // r7 INT: 'keeps climbing', not '+N' — a campaign red lane capped at spawn (WP-B, LEVELS.curve.redCap) shows the capped −N and

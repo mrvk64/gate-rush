@@ -49,7 +49,7 @@ import {
   starNeed, isFinale,                                             // round 7 (r7, explain:0): star thresholds on the results / title captions
   CODEX, GATE_RULES,                                    // round 7 (r7, teaching:5): the FIELD GUIDE and its gate chips
   LEVEL_TYPES, levelTypeOf, eTargetOf, starThreeOf, nextLevelOfType, HORDE_GEN, NIGHT,   // r8 (P7)
-  HARD, hardPay, hardHp,
+  HARD, hardPay, hardOf,
 } from './data.js';
 
 // ---------------------------------------------------------------------------------------------
@@ -2883,7 +2883,8 @@ export class UI {
     const r0 = !this._runEndless && d0 && d0.levels ? d0.levels[this._runLevel] : null;
     // r8 (P7, D21): only a best earned in this run's type compares
     const t0 = p.typeKey || 'standard';
-    this._prevBest = r0 && Number.isFinite(r0.bestSurvivors) && (typeof r0.t === 'string' && r0.t ? r0.t : 'standard') === t0 ? r0.bestSurvivors : -1;
+    // 1.9.1: rec.metric, what the level counts: on an escort the people delivered, not the soldiers
+    this._prevBest = r0 && Number.isFinite(r0.metric) && (typeof r0.t === 'string' && r0.t ? r0.t : 'standard') === t0 ? r0.metric : -1;
     // progress ticks: special deliveries (crates, gate events with an item lane) at at/length (§10.3)
     let n = 0;
     const script = p.script;
@@ -5039,9 +5040,9 @@ export class UI {
     const el = this._el, n = this._hardL, all = this._hardAll(n), m = this._hardMods & all, mk = this._markOf(n), c = el.hardChips.children;
     el.hardKicker.textContent = STRINGS.hud.level(n);
     el.hardMark.lastChild.textContent = STRINGS.hard.pay(this.ctx.save.markOf(m), hardPay(m));
-    const base = levelTypeOf(n, null, this._typesOn).base;
-    // release check: GLASS is x1.5 claws on chase, x1.25 grab rings on escort; 1.7.1: every chip's copy comes from data.js
-    const line = [STRINGS.hard.glass(base), STRINGS.hard.tight, STRINGS.hard.thick(Math.round((hardHp(n, base) - 1) * 100)), STRINGS.hard.fuse];
+    const base = levelTypeOf(n, null, this._typesOn).base, x = (k) => hardOf(k, n, base), ch = base === 'chase';
+    // GLASS is the claws on a chase, the grab rings on an escort, THICK the horde's surges on a chase; 1.7.1: every chip's copy comes from data.js; 1.9.1: with this level's numbers
+    const line = [STRINGS.hard.glass(base, x(ch ? 'claw' : base === 'escort' ? 'ring' : 'kill')), STRINGS.hard.tight(x('fill')), STRINGS.hard.thick(base, Math.round((x(ch ? 'chase' : 'hp') - 1) * 100)), STRINGS.hard.fuse];
     for (let i = 0; i < c.length; i++) {
       const ok = (all >> i) & 1, on = ok && (m >> i) & 1;
       c[i].children[1].textContent = HARD.mods[i]; c[i].lastChild.textContent = line[i];
@@ -5335,7 +5336,7 @@ export class UI {
     if (el.completeBest) {
       const d = this._saveData();
       const rec = d && d.levels ? d.levels[c.level] : null;
-      const best = rec && Number.isFinite(rec.bestSurvivors) ? rec.bestSurvivors : c.survivors;
+      const best = rec && Number.isFinite(rec.metric) ? rec.metric : c.metric;
       const sep = STRINGS.common.separator;
       // round-3 FTUE: a first clear prints its survivors alone (the "best" was this very run: "239 survivors · Best survivors
       // at boss: 239"); beating an earlier best says NEW BEST!; otherwise the best stays the target to beat

@@ -1,4 +1,4 @@
-/* Gate Rush 1.9.0 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.9.1 (c) 2026 mrvk64. All rights reserved. */
 import{SphereGeometry}from'three';
 import{Sculpt}from'./bosskit.js';
 import{mats,foot,SKIN as o,PALE as n,MUSCLE as C,BONE as h,CLOTH as l,DARK as i,GOO as v,THREAD as t}from'./bossforms.js';
