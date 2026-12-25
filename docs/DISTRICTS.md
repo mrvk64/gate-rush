@@ -1,6 +1,6 @@
 # GATE RUSH — Visual Districts (DISTRICTS.md)
 
-Status: IMPLEMENTED, round 5 (art direction + tech art), revised by the round-5 tech-art / UX review (§12 lists every change and why) and amended by the round-5 integration (§13) and the round-5 art review (§14). `js/data.js` exports `DISTRICTS`, `DISTRICT_PROPS`, `DISTRICT_RULES`, `districtForLevel(L)` and `districtForChunk(D)`; render.js, environment.js, models.js, level.js, ui.js, fx.js, index.html and css implement them (reports: `docs/build/r5-render-core.md`, `r5-env-art.md`, `r5-level-balance.md`, `r5-ui-sw.md`, `r5-integrate.md`). This document is the contract for those modules. Ownership follows ARCHITECTURE §1.
+Status: IMPLEMENTED, round 5 (art direction + tech art), revised by the round-5 tech-art / UX review (§12 lists every change and why) and amended by the round-5 integration (§13) and the round-5 art review (§14). Release 1.9.0 added the places 7 and 8 (§0, §7, §15) and the light of a film (§16). `js/data.js` exports `DISTRICTS`, `DISTRICT_PROPS`, `DISTRICT_RULES`, `districtForLevel(L)` and `districtForChunk(D)`; render.js, environment.js, models.js, level.js, ui.js, fx.js, index.html and css implement them (reports: `docs/build/r5-render-core.md`, `r5-env-art.md`, `r5-level-balance.md`, `r5-ui-sw.md`, `r5-integrate.md`). This document is the contract for those modules. Ownership follows ARCHITECTURE §1.
 
 Evidence lives under `E:/Temp/claude/gate-rush-evidence/r5/artdir/`, written `EV/` below. It has the live prototype screenshots, the measured readability tables and the tools (§11). The review's independent checks and the current validator live under `E:/Temp/claude/gate-rush-evidence/r5/techart-review/`, written `TR/` below.
 
@@ -18,8 +18,9 @@ Screenshots of the six districts, with their lighting, fog, sky, grade, road and
 | 4 | TOXIC INDUSTRIAL | L16–20 | 10–12 | Sickly yellow-olive smog, chemical glow | #6E6A2E (#79740C) | drifting pale spores | chemical barrels with glowing ooze, shipping containers, smokestacks with plumes, pipe racks, glowing puddles |
 | 5 | ASH WASTELAND | L21–25 | 13–15 | Blood-red sky over grey-black ash land, fires | #4A403C (#42342E) | rising embers | burning wrecks (ember glow + fire plume), dunes, rocks, charred trees, dead lamps |
 | 6 | FROZEN OUTSKIRTS | L26–30 | 16–18 | Pale blue-white sky, snowfields, cold haze | #909A98 (#9CA6A4) | snow | snowbanks, pines, frozen cars, snow roofs, barricades |
+| 7 | BLOSSOM VALLEY | L61–65 only | none | Clear spring morning: green meadow, blue sky over lilac hills, light cherry-pink haze far up the road | #D695AC (#D6A3B6) | drifting petals | avenue of round cherry trees, wooden fence, flowers, barricades |
 
-The "on screen" colour is the fog after ACES, exposure, grade and sRGB, which is what the player sees at the horizon.
+The "on screen" colour is the fog after ACES, exposure, grade and sRGB, which is what the player sees at the horizon. LOW TIDE ROAD (L66–70, campaign only) is described in §15.
 
 **What the camera actually sees of the sky.** The portrait preset (vertical FOV ≈ 55° on 390 × 844, pitch −18.8°) shows the sky up to +8.7° above the horizon; the landscape preset up to +2.9°. The top ≈ 60–130 CSS px of that band is HUD. In gameplay the sky is therefore the horizon band, the skyline silhouettes (≤ 4.9°) and the fog blend; sun / moon discs above ≈ 6°, the zenith colours and the stars are title-rig dressing (title view: up to +12.8°). Far gates (z −70) sit 4.3° *below* the horizon and are always seen against fog, never against sky.
 
@@ -32,10 +33,10 @@ The "on screen" colour is the fog after ACES, exposure, grade and sRGB, which is
 3. **Values that are fixed across districts on purpose:**
    - `bloom.threshold` equals `RENDER.bloom.threshold` (0.85). The value glyph's emissive 0.82 sits just under it (GAT-7). The count-label halo ceiling in fx is computed from it.
    - `grade.saturation` is at least 1.12, because hue is a gate-type cue. The mood comes from the palette, never from desaturation.
-   - `fog.near` is at least 38, so the 36 px gate at z = −26 (view depth 37.4 m) stays unfogged.
+   - `fog.near` is at least 38, so the 36 px gate at z = −26 (view depth 37.4 m) stays unfogged. Further out is allowed: at L61+ (150 men, camera pulled back) the spawn line lies 88 m away, and a far gate gets clearer. The limit is the entrance: zombies must still fade in, not pop (BLOSSOM VALLEY: near 64, far 98, 21 % visible in their first frame; the old places 10–20 %). On Low the see-through panels need some mist behind them, so a row that goes past about 52 gives Low its own `fog.nearLow` (gate meter, − against ÷ at 29 px).
    - `fog.farScale` is between 0.95 and 1.05, so zombies at the 70 m spawn line keep their warning distance.
    - The road stays dark asphalt in every district, so the count label and the zombies read against it.
-   - The shoulder colour (`ground.shoulder`) stays mid-dark, because the gates' outer frame posts are seen against it. GROUND_FRAG blends shoulder → `ground.ground` across |x| 5.0 → 7.2 m (± 0.6 m noise), so the beyond-the-ditch colour is already ≈ 18 % present at |x| 5.7 (where the view ray past the top of an outer post at the 36 px point lands) and 50 % at |x| 6.1. The glyph plates see |x| ≤ 4.5 (gutter / shoulder) at every distance. Frozen's white `ground.ground` is the case this bounds; its frames were measured with this blend (§4.4). Do not move the bands per district.
+   - The shoulder colour (`ground.shoulder`) stays mid-dark, because the gates' outer frame posts are seen against it. GROUND_FRAG blends shoulder → `ground.ground` across |x| 5.0 → 7.2 m (± 0.6 m noise), so the beyond-the-ditch colour is already ≈ 18 % present at |x| 5.7 (where the view ray past the top of an outer post at the 36 px point lands) and 50 % at |x| 6.1. The glyph plates see |x| ≤ 4.5 (gutter / shoulder) at every distance. Frozen's white `ground.ground` is the case this bounds; its frames were measured with this blend (§4.4). A row may move the bands outwards with `ground.band` ([inner, outer] in m, default 5.0 → 7.2), when its shoulder is the calmer backdrop: BLOSSOM VALLEY keeps its dark moss verge out to 6.4 → 7.6 m, so a green gate in a side lane never stands against the bright meadow. Never nearer to the road than 5.0 → 7.2 for a colour like Frozen's, and never without the gate meter in the side lane (`gates.mjs --lane side`, High and Medium).
    - `sun.offset` is a direction and a distance: its azimuth stays within ±31° of −z, and its length keeps the shadow camera's near plane behind z ≈ −23 m (§6.1 shadow box), so shadows reach as far up the road as in District 1 (validator, §10.4).
    - Weather never outshines the value glyph (§2, weather rule).
    - No non-builtin prop footprint, and no prop glow, comes nearer than `DISTRICT_RULES.edgeClearX` (4.5 m) to the road centre line (§7.2). The lanes and the curb (|x| ≤ 4.3) only ever show gates, zombies, pickups, the squad and their effects.
@@ -53,7 +54,7 @@ The "on screen" colour is the fog after ACES, exposure, grade and sRGB, which is
 
 ## 2. District values (`js/data.js`)
 
-These tables mirror `js/data.js` (regenerate with `EV/tools/doc-tables.mjs` after updating it for the §12 schema changes; until then they are hand-maintained). Colours are sRGB hex; gains and intensities are linear.
+These tables mirror `js/data.js` (regenerate with `EV/tools/doc-tables.mjs` after updating it for the §12 schema changes; until then they are hand-maintained). They show the six places of round 5; the values of 7 and 8 stand in `js/data.js`, the reasons for LOW TIDE ROAD's in §15. Colours are sRGB hex; gains and intensities are linear.
 
 **Sky dome (env.sky uniforms)**
 
@@ -219,12 +220,12 @@ Lamps (`lamps.layout`, `lamps.lit`, `lamps.gain`) describe the `lamppost` kind o
 
 ### 3.1 Campaign
 
-- **Mapping:** `districtForLevel(L)` gives district ⌊(L − 1) / 5⌋ mod 6 + 1. L31+ cycles: L31 maps to Sunset Boulevard, L36 to Overcast Highway.
+- **Mapping:** `districtForLevel(L)`: five levels a place. The first six places (`DISTRICT_RULES.firstCount`) are the round, district ⌊(L − 1) / 5⌋ mod 6 + 1: L1–30, and L31–60 once more (L31 maps to Sunset Boulevard, L36 to Overcast Highway). 1.9.0: the places after them come once each, right after the second round: BLOSSOM VALLEY L61–65, LOW TIDE ROAD L66–70. From L71 on the formula of the round holds again: L71 maps to Night City.
 - **At level start** the district snaps with `seconds = 0`, under the boot / level-start hitch budget. RESTART, RETRY and NEXT go through the same path.
 
 ### 3.2 Endless rotation
 
-- **Mapping:** `districtForChunk(D)` gives district ⌊(D − 1) / 3⌋ mod 6 + 1, where D is the 1-based chunk (difficulty) index. A run starts in Sunset Boulevard (chunks 1–3) and rotates every 3 chunks (900 m, about 80 s). A strong player (chunks 9–14) sees four or five districts.
+- **Mapping:** `districtForChunk(D)` gives district ⌊(D − 1) / 3⌋ mod 6 + 1 (6 = `DISTRICT_RULES.firstCount`: the places 7 and 8 are not in the rotation), where D is the 1-based chunk (difficulty) index. A run starts in Sunset Boulevard (chunks 1–3) and rotates every 3 chunks (900 m, about 80 s). A strong player (chunks 9–14) sees four or five districts.
 - **Trigger:** `LevelRunner.step` checks it every step while a rotation is due. A rotation starts at the first step where all hold:
   - (a) `distance ≥ (D_new − 1) × LEVELS.endless.chunk`;
   - (b) no live gate event is between the spawn line and the 36 px point: `distance − lastGatesAt ≥ −WORLD.spawnZ + DISTRICT_RULES.fadeGateClearZ` (70 − 26 = 44 m), where `lastGatesAt` is the `at` of the last fired `'gates'` event (an event spawned at `s` sits at z = −70 + (distance − s); no gates API is needed);
@@ -284,14 +285,14 @@ This is used at level start (campaign and endless run start) and at the title. I
 
 ### 3.5 Title rule
 
-The title idle scene shows `districtForLevel(save.data.highestUnlocked)`: a returning player at L14 sees Night City behind the logo. `level.quitToTitle()` calls `render.setDistrict(d, 0)` and emits `district:change { reason: 'title', banner: false }`.
+The title idle scene shows `districtForLevel(save.data.highestUnlocked)`: a returning player at L14 sees Night City behind the logo. `level.quitToTitle()` calls `render.setDistrict(d, 0)` and emits `district:change { reason: 'title', banner: false }`. 1.9.0: when a film is due (§16), the title opens in the film's first place, and for the rest of that visit it stands in the film's last one, whatever the player's level is.
 
 The title rig's light uses the district's values. The hemisphere eases from `hemi.intensity` to `hemi.title`, and the sun swings `sun.titleAzimuthDeg` about +Y. For District 1 these equal today's `RENDER.title`.
 
 ### 3.6 Boot and warm-up (zero first-use hitches)
 
-- **Step 5:** `Environment.build` builds the District 1 look exactly as today, with environment.js's own built-in geometries. The tree slot is built at capacity 60 (was 40).
-- **Step 6:** `ModelLibrary.init` builds the 16 new kind geometries (§7): about 4 k triangles, roughly 0.3–0.5 MB of vertex and index data in total.
+- **Step 5:** `Environment.build` builds the District 1 look exactly as today, with environment.js's own built-in geometries. The tree slot is built at capacity 60 (was 40; 1.9.0: 72, and the sandbags slot 42, §6.2).
+- **Step 6:** `ModelLibrary.init` builds the new kind geometries (§7): 16 of about 4 k triangles together, since 1.9.0 23 of about 5.6 k, roughly 0.3–0.5 MB of vertex and index data in total.
 - **First need:** Environment adopts them lazily, either at `districtWarmList` or at the first `setDistrict`. For each new kind it makes a view geometry that shares models' BufferAttributes and index, plus the slot's shared `iEmit` InstancedBufferAttribute on the two emissive slots. Models' geometries are never mutated.
 - **Step 6 (as built):** `ModelLibrary.init` also calls `env.warmDistricts()`, which parks one hidden InstancedMesh proxy per (slot, alternative kind) — the kind's view geometry with the slot's material, depth material and shared instance buffers. Hidden objects draw nothing; every "draw each renderable once" pass draws them out of sight: render.warmup at boot and `_warmHiddenChunked` after a tier change (a session that boots on Low and later gains shadows gets the depth-pass VAOs then).
 - **Step 9b:** `render.warmup()` appends `env.districtWarmList(out)`, which lists every (slot mesh, alternative geometry) pair. Each pair is drawn once out of sight with the geometry temporarily assigned and then restored, inside the existing `_warmDrawChunked` budget, on a tier with shadows when the session has them (so the depth-pass VAOs exist too). This uploads every buffer and creates every VAO with the real instance buffers, so a later swap is a pointer change.
@@ -505,7 +506,7 @@ These uniforms are new (each line's D1 value is in parentheses):
 - `uCloudOff` vec2 (as built, r5-env-art): the cirrus position offset, integrated on the CPU across a drift change so the clouds never race during a fade. (D1: 0, 0.)
 
 **Ground** (`GROUND_FRAG`).
-- `uGrGround`, `uGrShoulder` and `uGrGrass` lerp from `d.ground`. The bands (`uGrBands`) never change.
+- `uGrGround`, `uGrShoulder` and `uGrGrass` lerp from `d.ground`, and so do the bands (`uGrBands`) from `ground.band`. A row without it has the shipped 5.0 → 7.2 m (rule 3 of §1).
 - Night City pools on the shoulder: `uGrPool` (rgb × intensity; D1 0), `uGrPoolK` (radius x, radius z, lamp-head |x|, pitch) and `uGrLampPhase`, updated in `_sync()` as (RING_START + lamp offset + _dist) mod pitch.
 - These shade |x| > 4.3 with the same pool term as the road, in world z. Curbs get no pool, which is accepted.
 
@@ -548,13 +549,13 @@ These uniforms are new (each line's D1 value is in parentheses):
   - Drift becomes `(uTime·uSpeed + sin(…)·0.6·uSway, uFall·uTime + sin(…)·0.35·uSway, uScroll + cos(…)·0.6·uSway)`.
   - Twinkle becomes `mix(1, 0.55 + 0.45 sin(…), uFlicker)`.
   - `gl_PointSize` is unchanged. For streak kinds, `size` is the streak length (the sprite edge); the line inside it is thin. Rain at 0.22 m makes sprites of ≈ 29 px on average and ≤ 145 px near the camera on Medium (≤ 209 px on High): under every GPU's point-size limit (iOS reports 511).
-- **Fragment shader.** When `uStreak > 0`: a slanted thin line, `(1 − smoothstep(0, uStreak, |p.x|)) × (1 − smoothstep(0.3, 0.5, |p.y|))` with `p` = gl_PointCoord − 0.5 rotated by `uSlant`. Otherwise today's disc.
+- **Fragment shader.** When `uStreak > 0`: a slanted thin line, `(1 − smoothstep(0, uStreak, |p.x|)) × (1 − smoothstep(0.3, 0.5, |p.y|))` with `p` = gl_PointCoord − 0.5 rotated by `uSlant`. When `uStreak < 0` (`petals`): a petal shape that turns and tumbles by its own phase. Otherwise today's disc.
 - **Blending:** `material.blending` = Additive or Normal.
 - **drawRange** = round(`params.dust` × `density`), also in `applyQuality` (today it writes `params.dust`).
 - **D1:** fall 0, sway 1, flicker 1, streak 0, density 1. The output is identical.
 
 **Prop slots** (§3.3, §7).
-- Slot capacity = max(`RENDER.env.props[slot]`, 6 × max `per` of the slot's kinds). The tree slot grows from 40 to 60; every other slot keeps today's capacity.
+- Slot capacity = max(`RENDER.env.props[slot]`, 6 × max `per` of the slot's kinds). The tree slot grows from 40 to 60; every other slot keeps today's capacity. 1.9.0: `blossom` (per 12) takes the tree slot to 72, `fence` (per 7) the sandbags slot from 32 to 42.
 - A slot's instance stride and `mesh.count` = 6 × the active kind's `per`. For D1 the visible result is identical, because today's extra capacity is always hidden. (Hidden instances still run the vertex shader: vertex work = 6 × per × tris per slot, §9.)
 - `mesh.castShadow` = `kind.castShadow !== false` (smokestack and puddle cast none; the slot keeps today's flag otherwise). Set at a snap and at a swap.
 - **D1 keeps today's placement byte for byte:** the same per-segment seed (`levelSeed·propSeedMult + index`), the same single RNG stream, the same placer order, and the same per-segment counts (`per` = floor(RENDER.env.props / 6)).
@@ -572,7 +573,7 @@ These uniforms are new (each line's D1 value is in parentheses):
 
 ## 7. models.js: new prop geometries
 
-All 16 follow the environment-prop convention:
+All of them (16 in round 5, 23 since 1.9.0) follow the environment-prop convention:
 - merged primitives (`mergeProps`), indexed;
 - attributes `position`, `normal`, `uv` (kept, unused) and `color` (linear, itemSize 3);
 - no uv1, tangent or morph attributes;
@@ -598,6 +599,9 @@ Shape counts are approximate triangle budgets. Colours come from `DISTRICT_PROPS
 | `rock` | rubble | cluster within r 1.0 m | 3 boulders (IcosahedronGeometry(r, 0), fixed-seed scale and rotation) plus 2 stones, one rock colour per boulder | 140 | rock [#6A5E54, #7A6E62, #54504C] |
 | `snowbank` | sandbags | 4.5 (x) × 0.9 × 1.6 m | 3 overlapping flattened half-ellipsoids along x; white tops, blue-grey shaded flanks, a grey slush band at the base | 100 | snow #E4ECF4, shade #B8C6D4, dirt #6E7884 |
 | `frozenCar` | car | as the car: 4.2 (z) | The environment car parts (same proportions) plus snow caps on the roof, hood, trunk and bumpers (roof cap ≤ 0.15 m: on its roof it rests at y 1.52), and 4–6 icicles along the roof edge. Body near-white 0.95; the placer writes frost(paint) = mix(paint, frost, 0.6) so the snow stays near-white | 560 | snow #F0F4F8, ice #B8D0E0, frost #E4ECF4 (plus PALETTE.props car parts) |
+| `fence` | sandbags | 3.0 (x, along the road) × 1.0 m | Two posts and two rails of a wooden meadow fence; pieces 3 m apart join up | 48 | wood #C8A684 |
+| `flowers` | rubble | within r 0.95, 0.4 m high | Three leaf tufts with 12 open five-petal flowers lying on them, each with a yellow heart | 192 | leaf #6E9A3E, heart #F09A10, flower white / pink / yellow |
+| `blossom` | tree | 5.6 m tall before scale, crown r 2.3 | Forked trunk, crown of round balls (smooth shading, deep pink below, pale on top) | 313 | trunk #5A3E38, crown [#FF6FA4, #FFD6E0] |
 | `pine` | tree | about 6.5 m tall before scale, crown r 1.6 | Trunk (r 0.12 → 0.2, h 1.2, 7 seg); 4 stacked cones (r 1.6 → 0.6, h 1.6, 9 seg) in alternating needle greens, each with a white snow cap cone | 200 | trunk #4A3A2E, needles [#2E4A3A, #3A5444], snow #EEF4F8 |
 
 `burntTree` reuses `tree` with the Ash Wasteland tint (no new geometry). `streetlight` and the highway lamps reuse `lamppost`.
@@ -632,10 +636,13 @@ Per kind: the slot it may occupy, instances per 30 m segment (`per`), the triang
 | snowbank | sandbags | 4 | 100 | scatter | [2.25, 0.8] | x [5.9, 7.4], yaw along, jitter 0.15, scale [0.9, 1.4] |
 | frozenCar | car | 4 | 560 | cars | [0.9, 2.1] | x [6.7, 9.8], cross 0.15, flipped 0.05, onSide 0.04, yawJitter 0.9, burnt 0, dark [0.72, 1], frost 0.6; poseY [1.52, 0.9] |
 | pine | tree | 10 | 200 | scatter | [1.6, 1.6] | x [7.8, 16], yaw random, lean 0.05, scale [0.8, 1.5] |
+| fence | sandbags | 7 | 48 | chain | [1.5, 0.15] | x [5.15, 5.25], chain 3, yaw along, fence 1 |
+| flowers | rubble | 6 | 192 | scatter | [0.95, 0.8] | x [5.6, 11], bias shoulder, yaw random, scale [0.7, 1.3] |
+| blossom | tree | 12 | 313 | scatter | [2.3, 2.3] | x [6.6, 13], bias shoulder, even 0.3, yaw random, lean 0.06, scale [0.85, 1.2]; titleOut 2.5 |
 
 ### 7.2 Placer contract (non-builtin kinds)
 
-The built-in kinds keep today's routines and `RENDER.env.layout` byte for byte. For the 16 new kinds, each placer reads only the keys below; a key the kind leaves out takes the default in brackets — **never** the `RENDER.env.layout` value of the built-in kind of that slot (e.g. a burning wreck must not inherit the car's `burnt` 0.22 and get repainted in car colours).
+The built-in kinds keep today's routines and `RENDER.env.layout` byte for byte. For all other kinds, each placer reads only the keys below; a key the kind leaves out takes the default in brackets — **never** the `RENDER.env.layout` value of the built-in kind of that slot (e.g. a burning wreck must not inherit the car's `burnt` 0.22 and get repainted in car colours).
 
 **Common to every placer**
 - Instance index range of segment k: `[k × per, (k + 1) × per)`; unused indices are hidden (zero matrix, iEmit 0).
@@ -644,10 +651,12 @@ The built-in kinds keep today's routines and `RENDER.env.layout` byte for byte. 
 - **Edge clearance:** after choosing x, yaw and scale, the placer clamps |x| ≥ `DISTRICT_RULES.edgeClearX` + across × scale, where across = |cos yaw| × hx + |sin yaw| × hz (local x maps to world (cos yaw, 0, −sin yaw), local z to (sin yaw, 0, cos yaw)): an 'along' chain / scatter kind (yaw π/2) gives hz, a car-frame kind along the road (yaw 0 or π) gives hx, a crossed one ≈ hz. Random-yaw kinds use max(hx, hz) (their footprint is a circle). Poses on a side or roof swap the across extent for the matching height (poseY) — use max(across, poseY[1]) for on-side poses. The data bands are set so the clamp only acts on outliers (validator).
 - **Tint:** today's `_tintJitter(LAYOUT.tintJitter)` per instance, then × the slot's `tint` when present.
 - **iEmit** (emissive slots only): 1 with probability `emitOn` [0], except toppled / on-side / on-roof poses (0).
+- **Empty slots:** a slot that never places anything in a row (weight 0, a building slot also `layout.far` 0, smoke with chance 0) has `mesh.count` 0, so its hidden instances cost no vertex work. During a fade every slot keeps its full count.
+- **`titleOut`** (tree slot, m) [0]: on the landscape title, whose camera stands at x 4, the trees on the right step this far outwards, eased with `render.titleBlend`; a crown of 2.3 m would fill a third of the picture there. Play and the portrait title keep the layout.
 
-**chain** (barricade routine): `x` band, `chain` spacing (m) [2], `maxChain` [1], `yaw` 'along' (long axis along the road: π/2) | 'face' (front +z toward the camera: 0) | 'random' (U(0, 2π)) ['along'], `jitter` = yaw jitter, full range (rnd − 0.5) × jitter (rad) [0], `diagonal` = share of 'along' chains turned 0.7 rad toward the road side [0; ignored for other yaws], `toppled` share [0] (pose: lying on its side, y = hz, pitch ±π/2), `emitOn`. Chain members are offset along the chain's local x by `(c − (n − 1) / 2) × chain`, plus today's ±0.075 m position jitter.
+**chain** (barricade routine): `x` band, `chain` spacing (m) [2], `maxChain` [1], `yaw` 'along' (long axis along the road: π/2) | 'face' (front +z toward the camera: 0) | 'random' (U(0, 2π)) ['along'], `jitter` = yaw jitter, full range (rnd − 0.5) × jitter (rad) [0], `diagonal` = share of 'along' chains turned 0.7 rad toward the road side [0; ignored for other yaws], `toppled` share [0] (pose: lying on its side, y = hz, pitch ±π/2), `emitOn`. Chain members are offset along the chain's local x by `(c − (n − 1) / 2) × chain`, plus today's ±0.075 m position jitter. `fence` [0]: all pieces of a segment form one run on one side of the road, inside the segment; a `barricade` whose slot layout has `fence` stands on the other side, so the two never cross, and every chain of the segment gets its own stretch of it, so no barrier stands in another. The side comes from the seed and the segment (`_fenceSide`), not from the random stream.
 
-**scatter** (sandbags / tree / rubble routine): `x` band, `bias` 'shoulder' (today's rubble x² bias toward the inner edge) [none: uniform], `yaw` as above ['random'], `jitter` [0], `scale` [1, 1] uniform, `squash` [1, 1] (y scale × U(squash)), `lean` [0] (pitch / roll ± lean / 2, the tree rule), `chance` [none], `emitOn`. A kind with `colors.paint` (the container) takes the cars rule's paint: one paint from the list × U(`dark`) per instance (integration amendment, r5-env-art decision 4: without it the near-white container body rendered white).
+**scatter** (sandbags / tree / rubble routine): `x` band, `bias` 'shoulder' (today's rubble x² bias toward the inner edge) [none: uniform], `yaw` as above ['random'], `jitter` [0], `scale` [1, 1] uniform, `squash` [1, 1] (y scale × U(squash)), `lean` [0] (pitch / roll ± lean / 2, the tree rule), `chance` [none], `emitOn`, `even` [0: fully random z] (left and right take turns, equal steps along z, `even` = the share of a step that stays random: an avenue without two trunks in one hole). A kind with `colors.paint` (the container) takes the cars rule's paint: one paint from the list × U(`dark`) per instance (integration amendment, r5-env-art decision 4: without it the near-white container body rendered white).
 
 **cars** (car routine): `x` band, `cross` share (yaw π/2 ± 0.3) [0], `flipped` share (on its roof: roll π, y = poseY[0]) [0], `onSide` share (roll ±π/2, y = poseY[1]) [0], `yawJitter` (rad, full range, along-road poses at yaw 0 or π) [0], `chance` [none], `emitOn`. Instance colour, in this order:
 - kind has `colors.paint` (truck): one paint from the list × U(`dark`) [dark [1, 1]], or the burnt rust tint with probability `burnt` [0];
@@ -667,21 +676,21 @@ The built-in kinds keep today's routines and `RENDER.env.layout` byte for byte. 
 ### 8.1 data.js (in the tree)
 
 ```js
-export const DISTRICTS: readonly District[6];            // deep-frozen; index 1..6; DISTRICTS[0] reads WORLD / RENDER / PALETTE
-export const DISTRICT_PROPS: Record<kind, PropKind>;     // the 8 built-in kinds + 16 new
-export const DISTRICT_RULES: { slots: string[8], levelsPerDistrict: 5, endlessChunksPerDistrict: 3, fadeSeconds: 4,
+export const DISTRICTS: readonly District[8];            // deep-frozen; index 1..8 (6 until 1.8.1); DISTRICTS[0] reads WORLD / RENDER / PALETTE
+export const DISTRICT_PROPS: Record<kind, PropKind>;     // the 8 built-in kinds + 23 (16 until 1.8.1)
+export const DISTRICT_RULES: { slots: string[8], firstCount: 6 /* 1.9.0 */, levelsPerDistrict: 5, endlessChunksPerDistrict: 3, fadeSeconds: 4,
   fadeGateClearZ: -26, fadeDeferMaxM: 150, fadeNextGateFrac: 0.8, swapDip: [0.45, 0.55], hiddenBeyondZ: -100, edgeClearX: 4.5,
   puddleReflect: 0.3,                                    // round-5 integration: the uGrWet puddle reflection gain (§6.2 Road; 0.5 → 0.3, §13)
   puddleReflectFloor: 0.3, puddleFloorFadeM: [18, 35],   // round-5 art review: reflection floor near the camera, faded out by 35 m (§6.2 Road, §14)
   poolPuddleGlint: 0.12,                                 // round-5 art review: a puddle inside a light pool adds pool radiance × this (§14)
   banner: { seconds: 1.6, inSeconds: 0.22, outSeconds: 0.3, risePx: 6 } };
-export function districtForLevel(L: number): District;   // ⌊(L−1)/5⌋ mod 6; non-finite or < 1 → DISTRICTS[0]
-export function districtForChunk(D: number): District;   // ⌊(D−1)/3⌋ mod 6; non-finite or < 1 → DISTRICTS[0]
+export function districtForLevel(L: number): District;   // §3.1; non-finite or < 1 → DISTRICTS[0]
+export function districtForChunk(D: number): District;   // §3.2; non-finite or < 1 → DISTRICTS[0]
 
 PropKind = { slot, per, placer: 'chain'|'scatter'|'cars'|'buildings'|'lamps'|'smoke', builtin: true }
          | { slot, per, placer, tris, half: [hx, hz], layout, colors, emissive?, poseY?: [roofY, sideY], smokeY?, castShadow?: false }
 
-District = { id: 'sunset'|'overcast'|'night'|'toxic'|'ash'|'frozen', index, name, label, levels: [first, last], accent,
+District = { id: 'sunset'|'overcast'|'night'|'toxic'|'ash'|'frozen'|'blossom'|'tide', index, name, label, levels: [first, last], accent,
   sky: { zenith, upper, horizon, glow, stops[4], fogMix, disc: { color, azimuthDeg, elevationDeg, edge[2], boost, haloWide, haloTight, mottle },
          horizonWarm, awayDarken, cloud: { opacity, cover, drift[2] }, stars: { density, gain },
          skyline: { mix, dark, cols, lit, litDensity, litColor } },
@@ -698,7 +707,16 @@ District = { id: 'sunset'|'overcast'|'night'|'toxic'|'ash'|'frozen', index, name
   zombie: { eyesEmissive } }
 ```
 
-Every district has exactly District 1's key tree. `node TR/tools/validate-districts.mjs js/data.js` checks the schema, District 1 identity, mapping, capacities and the review's rules (weather brightness, light azimuth, pools vs lamps, smoke anchors, kind extents and edge clearance); `EV/tools/validate-districts.mjs` predates the §12 schema and fails on it.
+Keys a row may add; a row without them looks exactly as it did before they existed:
+- `fog.nearLow`: the fog near on Low (m), read by `env._fogNear()` wherever the row's own near is meant; the run-up and the camera rigs keep theirs.
+- `fog.night`: the haze colour of the row's night version (without it `nightHex(fog.color, NIGHT.district.fogK)`, too red under the pink haze).
+- `sky.skyline.shape`: `'hills'` = three rows of soft hills instead of towers, in the haze colour × `litColor` × `lit`; `'none'` = an empty horizon.
+- `ground.band`: [inner, outer] of the shoulder blend (m), §1 rule 3.
+- `ground.rough`: the roughness of the ground (LOW TIDE ROAD 0.85; without it that of the asphalt). `ground.wave`, `ground.wade`, `wallAt`: §15.
+- `weather.kind` `'petals'` with `streak: -1`, §6.2 Weather.
+- `props[slot].layout.fence` for the built-in barricades, §7.2.
+
+Apart from these every district has exactly District 1's key tree. `node TR/tools/validate-districts.mjs js/data.js` checks the schema, District 1 identity, mapping, capacities and the review's rules (weather brightness, light azimuth, pools vs lamps, smoke anchors, kind extents and edge clearance); `EV/tools/validate-districts.mjs` predates the §12 schema and fails on it.
 
 ### 8.2 render.js
 
@@ -707,6 +725,8 @@ setDistrict(district, seconds = 0): void   // §6.1; theatre clock (0 = snap bef
 get district(): District                   // the target district (DISTRICTS[0] until the first call)
 get bloomBase(): number                    // _cur.bloom.strength
 get titleBlend(): number                   // art review (§14): eased title idle-rig weight (0 in play) — read by env's title-rig lamp clearance
+filmLight(table): { d, e }                 // 1.9.0 (§16): a film's table resolved once, d = render's part, e = env.filmLight(table)
+mixDistrict(a, b, k): void                 // 1.9.0 (§16): this frame's light, the share k of the way from a to b; ends a running fade; calls env.mix(a.e, b.e, k)
 setBloomStrength(v?): void                 // unchanged; non-finite v → bloomBase (was RENDER.bloom.strength); finite v holds for the frame
 warmup(onProgress): Promise<void>          // also draws env.districtWarmList() pairs once (§3.6)
 rebuild(): void                            // re-applies _cur (no setDistrict, no layout) (§3.4)
@@ -721,6 +741,8 @@ get district(): District
 setFog(near, far, lerpSeconds)             // unchanged; a call during a district fade takes near / far over
 setLevel(seed, propDensity)                // unchanged; lays the ring out with the active district's kinds
 applyQuality(params)                       // fog far × district farScale, dust drawRange × weather density (§6.2)
+filmLight(table): resolved                 // 1.9.0 (§16): resolveDistrict of a film's table
+mix(A, B, k): void                         // 1.9.0 (§16): sky, ground, road, props' light, the weather's colour and opacity, fog near / far between two of them, straight into the uniforms
 ```
 
 Art review (§14): every frame `_titleClear()` reads `render.titleBlend` and the camera's x and writes `uGrLampRow` (vec2, left / right lamp row, 1 = shown): a row within [1.8, 2.8] m of the camera's x is scaled to its feet by the lamp material (`LAMP_VERT_ROW`; the beacon material never clears), its light pools fade with it (road and ground) and the lamp slot casts no shadow meanwhile. Only the landscape / desktop title rig (camera x 4, 0.75 m inside the right row) clears a row; play and the portrait title see (1, 1).
@@ -730,6 +752,7 @@ Art review (§14): every frame `_titleClear()` reads `render.titleBlend` and the
 ```js
 geo.barrier, geo.cones, geo.billboard, geo.truck, geo.neon, geo.barrel, geo.container, geo.smokestack, geo.pipe, geo.puddle,
 geo.burningWreck, geo.dune, geo.rock, geo.snowbank, geo.frozenCar, geo.pine   // §7, built in ModelLibrary.init()
+geo.blossom, geo.fence, geo.flowers, geo.lighthouse, geo.reef, geo.buoy, geo.boat   // 1.9.0, §7 and §15
 setEyeGlow(v: number): void                // §6.3: the five zombie classes' uEyeEmissive (eyes + sacs); bosses untouched
 ```
 
@@ -741,7 +764,7 @@ setEyeGlow(v: number): void                // §6.3: the five zombie classes' uE
   2. Set `P_START.district = d.id` and emit `level:start`.
   3. Emit `district:change` with `reason 'start'`.
 - **Run-up:** `env.setFog(d.fog.runupNear, params.fogFar × d.fog.farScale, 1)`.
-- **`quitToTitle()`:** `render.setDistrict(districtForLevel(save.data.highestUnlocked), 0)` and `district:change` with `reason 'title'`, `banner: false`.
+- **`quitToTitle()`:** `render.setDistrict(districtForLevel(save.data.highestUnlocked), 0)` and `district:change` with `reason 'title'`, `banner: false`. 1.9.0: with a film due, in the film's first place; `arrive(d)` gives the title its last one when the film is over (§16).
 - **Endless `step()`:** the rotation of §3.2. level tracks `lastGatesAt` (set in `_fireGates`) and finds `nextGatesAt` by scanning forward from `_cursor` for the first `'gates'` event (a short scan, only while a rotation is due).
 
 | Event | Emitter | Payload |
@@ -773,7 +796,7 @@ The boss-death bloom pulse (fx.js ≈ 1454, ≈ 2727) peaks at `render.bloomBase
 
 | Moment | Order |
 |---|---|
-| Boot | step 5 `Environment.build` (District 1, tree capacity 60) → step 6 models (16 geometries) → step 9b `render.warmup` (+ `districtWarmList`) → step 10 `quitToTitle` → `render.setDistrict(title district, 0)` |
+| Boot | step 5 `Environment.build` (District 1, tree capacity 60, 1.9.0: 72) → step 6 models (16 geometries, 1.9.0: 23) → step 9b `render.warmup` (+ `districtWarmList`) → step 10 `quitToTitle` → `render.setDistrict(title district, 0)` |
 | Level start | `_undoRuntimeState` → `render.setDistrict(d, 0)` (→ `env.setDistrict(d, 0)`) → `env.setLevel(seed, density)` → system resets → `state 'playing'` → `level:start { district }` → `district:change` |
 | Endless rotation | `step()`: boundary reached, gates clear, next gate far enough, no live boss (or 150 m past the boundary) → `render.setDistrict(next, 4)` → `district:change { reason 'rotate' }` → fades over 4 s (swap dip 0.45–0.55, lamps lit at 0.5); changing slots empty from ≈ 60 m to ≈ 180 m after the call, refilling from the fog |
 | Title | `quitToTitle()` → `render.setDistrict(districtForLevel(highestUnlocked), 0)` → `district:change { reason 'title', banner: false }` |
@@ -791,7 +814,7 @@ The boss-death bloom pulse (fx.js ≈ 1454, ≈ 2727) peaks at `render.bloomBase
 | Prop instances × tris (vertex work, incl. manhole and curbs; hidden instances run the vertex shader too) | about 63 k tris (Sunset Boulevard, with the stride = 6 × per rule) | 46–59 k in every other district (Frozen highest: frozen cars 24 × 560, pines 60 × 200); never above Sunset; casting slots run again in the shadow pass, as today |
 | Weather points | 300 / 150 / 0 | ≤ the same (density ≤ 1) |
 | Weather fill (blended sprite area) | dust 0.9 % of a Medium frame | rain 18 % of a Medium frame (36 % High), every other kind ≤ 3.5 %; the rain fragment is a few ALU ops, so the cost is blend bandwidth (≈ 0.13 Mpx on Medium) |
-| Geometry memory | — | + roughly 0.3–0.5 MB (16 kinds, ≈ 4 k tris), uploaded at boot; instance buffers grow by 20 tree matrices (+1.3 KB) |
+| Geometry memory | — | + roughly 0.3–0.5 MB (16 kinds, ≈ 4 k tris; 1.9.0: 23 kinds, ≈ 5.6 k tris), uploaded at boot; instance buffers grow by 20 tree matrices (+1.3 KB; 1.9.0: by 32 tree and 10 sandbags matrices) |
 | Boot | — | models + about 10–20 ms for 16 merges (sliceable through `initStep` if a boot gap nears 300 ms at 4×); warm-up + 16–40 draws |
 | Fade frame | — | about 60 uniform writes, one light-basis rebuild and one shadow projection update; zero allocations; one iEmit upload at the lamps' 0.5 point |
 | Level start | `setLevel` re-layout | + `setDistrict` snap (uniform writes, geometry pointer swaps, one extra `_layoutAll` ≈ 0.3 ms); no uploads, no links (warmed) |
@@ -823,7 +846,7 @@ Test output goes under `E:/Temp/claude/gate-rush-evidence/r5/<your name>/`.
 11. **Edge clearance.** After `setLevel` in each district at High density, no non-builtin instance's footprint (|x| − across × scale) is under 4.5 m (a one-off debug scan of the slot instance matrices with the kinds' `half`).
 12. **Weather cost.** `--quality med --level 6` vs `--level 1` on the round-3 throttle profile (`E:/Temp/claude/gate-rush-evidence/r3/` throttle.mjs): median frame time within +0.5 ms.
 13. **Gate legibility on screenshots** (art review, §14). The tool is `E:/Temp/claude/gate-rush-evidence/r5/art-review/tools/legibility.mjs <tier> <out> "" 4 -36` and `… 3 -26`, then `leg-analyze.mjs`. The check covers every gate type: +, ×, −, ÷, ×1, item, MAX, a flipped −, a flipped ÷ (×2) and a × at its cap. In every district, on Low, Medium and High, at the armed line and the 36 px point, glyph : panel must be ≥ 3 : 1, the item icon judged on its main colour (p90).
-14. **Title clearance** (art review, §14). On the desktop / landscape title rig no lamp crosses the frame (`titles.mjs <out> auto desktop`, second frame of each district). With `render.titleBlend` 0, `env._lampRowU.value` is (1, 1).
+14. **Title clearance** (art review, §14). On the desktop / landscape title rig no lamp crosses the frame (`titles.mjs <out> auto desktop`, second frame of each district), and near trees leave the view open: over 40 moments of the ride, crowns nearer than 8 m cover at most 20 % of the picture (BLOSSOM VALLEY 3.9 %, FROZEN 19.4 %). With `render.titleBlend` 0, `env._lampRowU.value` is (1, 1).
 
 ---
 
@@ -955,3 +978,93 @@ The method is in r5-art §3. In short: each sample is shot twice with time froze
 **Accepted, with numbers:**
 - **Frozen's ×1 panel** melts into the pale haze: panel : surroundings ΔE00 5 on every tier. It reads by its frame, plate and glyph (≥ 4 : 1). The neutral gate is meant to look neutral, and a bluer fog failed the MAX panel on Low (§4.5).
 - **Toxic** is the most saturated district (mean saturation 0.67): that is the brief.
+
+---
+
+## 15. LOW TIDE ROAD (L66–70), round 15
+
+Noon at the sea, low tide: the road is a dark causeway with a stone edge in clear, shallow water, with sandbanks, stranded boats, red buoys and a red-and-white lighthouse. Campaign only; the endless rotation (§3.2) does not come here. Values: the `tide` row of `DISTRICTS` and its kinds in `DISTRICT_PROPS`. Every key named below is optional; a row without it looks exactly as it did before the key existed.
+
+**Values, and what was tried**
+
+| Value | Why |
+|---|---|
+| Haze #4C90A6 (#48A4B9 on screen), near 76, farScale 1.05 | A clear sea blue, far from Frozen's grey-white. Aqua and teal hide the SPRINT gate (panel 6–10, floor 13). Pale greys (#90A8B8) pass everywhere but look like Frozen. With near 62 the far + and SPRINT frames had 10.5 and 11.2 on Low (floor 15); from 74 on they pass (23 at 76). |
+| `sky.glow` = the haze colour, stops [0.9, 0.08, 0.018, 0.008] | Far things stand in front of the lowest strip of sky, and the sky shader always keeps a little of its own colour there. With a lighter strip the top of a far lighthouse hung over the horizon as a faint cap. |
+| `skyline.cols` 0 | No skyline: open sea. |
+| Sun 3.0, `hemi.intensity` 1.3, `hemi.title` 1.7 | At 1.6 instead of 1.3 the PLANK gate leaves the range of the old places. At 2.3 on the title the white bands of the lighthouse burned out into a mist. |
+| Car tint 1.4 | At 2.2 the roofs of yellow cars pass the bloom threshold and glow like a MAX gate. |
+| Lamp tint 1.4 | The camera of a CHASE looks down on the lamps at the lower edge of the picture: at 3 the top of each arm glowed there like a neon tube, at 2 it still had a halo. |
+| `ground.band` [6.0, 7.0], `ground.shoulder` #74706A | The stone edge is the backdrop of a gate in a side lane. With pale sand from 4.6 m on, the gold frame of a MAX gate had 9.4 there (floor 15.4); with stone to 6 m and water right behind it, 21.6. |
+
+**The sea** (`ground.wave` 1: the `uGrWave` branch of GROUND_FRAG). The ground colours change their meaning: `ground` = deep water, `grass` = sand, `shoulder` = stone. From the road outwards: a row of dry and a row of dark, wet stone blocks up to `band[0]` (their outer edge is uneven, up to + 0.4 m), then water with a foam line that moves, turquoise shallows, deep water, and sandbanks from about 8 m on. `band[1]` is not read here, it only has to stay larger than `band[0]`. Small detail ends between 24 and 62 m, before it could flicker. The sun glints get thinner close to the camera and far out to the sides, where only a wide screen looks; none has its middle nearer to the road than `band[0]` + 0.5 m, or stars would twinkle on the dry stone edge.
+
+`ground.wade` (m): zombies of a Horde beside the road stand this much deeper, eased in over |x| 6.2 → 7.4 (`uWade` in crowd.js). Drawing only.
+
+**Placer keys** (they belong to §7.2)
+
+- `sink` [0]: how deep the prop stands in the ground (m).
+- `lean`: also for chain and cars, as in scatter.
+- `every` [none]: `[n, r]`, scatter with `per` 1. One prop in every segment whose number leaves the rest r when divided by n, instead of `chance`. These props take turns between the two sides of the road: the same lighthouse up to 13 times in a row on one side looked copied. With a `keep`, a prop that finds no room on its side in 20 tries may use the other one (62 layouts, 1,138 lighthouses: all placed, never more than 5 in a row on one side).
+- `keep` [0]: the radius of the ground a prop needs for itself (m, × scale). Two props with a `keep` never stand in each other. A prop that finds its spot taken tries other places of its segment (either side, any z, the same |x|), up to 40, and is left out when there is no room (over 600 layouts: 0.4 % of the boats, no lighthouse). Only props of one segment are compared, so a prop also stays its radius away from the ends of the segment. The layout depends on the seed and the segment alone, also during a fade. Do not give a kind both `keep` and anchored smoke (§6.2 Smoke): the smoke would stay at the first spot.
+- `wallAt` [0], a key of the row: the metre at which the army holds in a Horde level (655 in L68, in every try). The two wings of the wall (hold.js) take their ground before the first prop, so no prop with a `keep` stands in them. Checked with the first 12 seeds of L68 on all three qualities.
+
+**Props** (columns as in §7.1; the lamps keep the built-in layout)
+
+| kind | slot | per segment | ≈ tris | placer | half [hx, hz] | layout and extras |
+|---|---|---|---|---|---|---|
+| buoy | barricade | 3 (weight 0.5) | 168 | chain | [0.85, 0.85] | x [7.4, 10], maxChain 1, yaw random, lean 0.5, sink 0.3, emitOn 0.9, keep 1.1 |
+| reef (rocks with old posts) | sandbags | 4 (weight 0.5) | 196 | scatter | [1.7, 1.0] | x [7.8, 13], bias shoulder, yaw random, scale [0.8, 1.5], squash [0.85, 1.15], sink 0.15, keep 1.9 |
+| car (built-in) | car | 4 (weight 0.25) | 200 | cars | — | x [8.3, 10.5], never on its side, roof or burnt, sink 0.55, lean 0.3, keep 2.5 |
+| lighthouse | tree | 1 | 312 | scatter | [2.8, 2.8] | x [9.5, 11.5], scale [0.85, 1], every [3, 0], keep 3; castShadow false. The rhythm puts one 41–75 m ahead of the army at the Horde of L68 and at the bosses of L66 and L70 |
+| boat | rubble | 1 | 440, half of it under the ground | cars | [1.1, 2.7] | x [9, 12], cross 0.35, flipped 0.5 (shows the other hull colour), yawJitter 1.2, sink 0.3, lean 0.4, chance 0.9, keep 2.9 |
+
+The ring has 19,056 prop triangles (Sunset: 24,984). Apart from the lamps nothing above the ground comes nearer than 5.8 m to the road centre (rule 3 of §1: 4.5 m).
+
+**Gates** (r15 gate meter, lowest of four readings). High and Medium pass at 17, 29 and 36 px: bare, full dressing, side lane, night. The tightest cells: − against ÷ at 29 px, 6.9 (High; floor 6.2) and 7.0 (Medium; 6.2), and the SPRINT panel at 17 px, 16.2 and 16.0 (13).
+
+**Low, accepted:** a few cells stay just under the floor. Low has no bloom, so the see-through gold and teal panels show more of the asphalt behind them.
+
+| Low | Value | Floor | Weakest old place |
+|---|---|---|---|
+| MAX panel, 36 px | 12.4 (side lane 12.5; full dressing 13.6) | 15 | 9.6 (Frozen) |
+| MAX panel, 29 px | 13.9 | 14.1 | 15.5 |
+| − against ÷, 29 px | 7.57 | 7.70 | 8.8 |
+| SPRINT panel, 29 px, side lane | 14.5 | 15 | 18.4 |
+
+In these cells the gates read by their frame (27 and more) and their number (5.2 : 1 and more). A more neutral asphalt helps the middle lane and hurts the side lane; a weaker sun (2.7) cures only the 29 px cells and costs the noon.
+
+BLOSSOM VALLEY has one such cell on Low: the MAX panel at 36 px, 13.2 (floor 15). On High and Medium it passes everywhere too.
+
+---
+
+## 16. The light of a film (round 15, `js/scenes.js`)
+
+After level 60 the sun comes up over BLOSSOM VALLEY in 5.8 seconds. What the film tells and when it plays: GDD §25; who starts and ends it: ARCHITECTURE §21. This is its light.
+
+**Tables.** `FILMS[].light` is a list of `[second, table]`. A table is a row of `DISTRICTS` or `NIGHT_DISTRICTS`, or such a row with other values laid over it (`lay(row, values)`), so it has every key. Between two stops each value goes straight from one to the other. The film opens with the row in which the player has just won (`open`: FROZEN OUTSKIRTS by night); on the title the same with more light on the road (`openTitle`), because no torches burn there, and without puddles, in which the low moon would flash. On Low the haze begins at 50 m from the cut on (`fog.nearLow`).
+
+| Second | Laid over | Haze, near | Sun, intensity | Sky light | Sun's disc | Road: roughness, puddles | Picture |
+|---|---|---|---|---|---|---|---|
+| 0.05 | FROZEN, night | #202328, 38 m | #A8BCE8, 0.14 | 0.16 | the moon | 0.8, 0.25 | the snow street, torches on |
+| 0.95 | FROZEN, night + `DARK` | #04060C, 20 m | 0, where the moon stands | 0.06 | −5° | 0.8, 0 | black, stars |
+| 0.95 | BLOSSOM VALLEY + `DARK` | #04060C, 20 m | 0 | 0.06 | −5° | 0.7, 0.42 | the same black, the other place |
+| 1.6 | BLOSSOM VALLEY | #3A2C58, 30 m | #FF8A70, 0.2 | 0.35 | −3° | 0.7, 0.42 | night blue, the last stars |
+| 2.4 | BLOSSOM VALLEY | #A86488, 34 m | #FF9060, 1 | 0.9 | 0.8° | 0.7, 0.42 | rose, first light |
+| 3.5 | BLOSSOM VALLEY | #E09A98, 44 m | #FFBE80, 2.2 | 1.7 | 4.6° | 0.7, 0.42 | gold, the sun over the hills |
+| 4.5 | BLOSSOM VALLEY | #DE9CA6, 56 m | #FFDCB0, 2.9 | 1.95 | 6.2° | 0.82, 0.12 | the road dries |
+| 5.1 | BLOSSOM VALLEY | #DA98A9, 60 m | #FFE6C4, 3 | 2 | 16° | 0.95, 0 | morning |
+| 5.7 | BLOSSOM VALLEY itself | #D695AC, 64 m | #FFF0D8, 3 | 2.1 | 34° | 0.95, 0 | the place as its levels show it |
+
+**Rules**
+
+- **The two tables at the second `cut` (0.95) must agree.** There the place changes in one frame: `setDistrict` puts up its props, skyline and kind of weather. Both tables carry the values of `DARK` (no sun, no clouds, no weather, a sky that is nearly black with a few stars), so nobody sees one become the other. They differ only in what no light shows: the puddles, and the direction of the sun. The first table keeps the moon's: on its way to another one it would sweep the shadows across the road while it goes out. The camera's `dim` keeps the picture fully black from 0.85 to 1.05 s.
+- **What a blend does not touch** stays as `setDistrict` put it up: props, skyline shape, the kind and speed of the weather, where the puddles lie.
+- **`men`** [r, g, b, helmets, shadows], a key only a film's table has: the rim light on the soldiers, the light on their helmets, the depth of every shadow (1 = as always; the film goes down to 0.5, `render.shade`). A stop without it has the game's own values.
+- **The morning's sun** is a disc of 3.5° from its middle to its edge (`SUN_EDGE`). On Low, where no bloom surrounds it, `env.filmLight` makes the two halos of a table with `men` 2.5 times as strong.
+- **The wet road** (`WET`) covers more with puddles than any level (0.42; the levels have 0.25 at most). Their noise jumps at every seam of the road's 30 m segments, which would cut a big puddle off in a straight line. So from a cover of 0.25 on (full from 0.35) the last 1.25 m before a seam run over into the next segment. Levels look as before.
+
+**Functions**
+
+- `render.filmLight(table)` → `{ d, e }` resolves a table, once, when the film starts: `d` = the lights, haze, exposure, bloom and grade (render.js), `e` = `env.filmLight(table)`.
+- `render.mixDistrict(a, b, k)` writes the light of this frame, the share `k` of the way from `a` to `b`: render's own values as at a snap, then `env.mix(a.e, b.e, k)` (sky, ground, road, the light on the props, colour and opacity of the weather, fog near and far). It ends a running cross-fade, allocates nothing and compiles nothing.

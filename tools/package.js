@@ -14,9 +14,11 @@
 //                                           1.7.1: every figure is of the SHIPPED copies; the source size is printed beside.
 // Upload the dist/ folder to any static host with HTTPS (Netlify Drop, GitHub Pages, Cloudflare Pages, Vercel …).
 //
-// 1.7.1: dist/ ships js/*.js, css/*.css and sw.js without comments and indentation (the repo keeps the sources as they are).
-// tools/lib/strip.cjs, started here in its own node, writes the copies and proves each script is the same program with the same
-// line numbers; on any difference, or when this Node has no parser for the proof, the build stops before dist/ is touched.
+// 1.7.1: dist/ ships js/*.js, css/*.css and sw.js without comments and indentation, since 1.9.0 js/*.js also with short names for
+// everything that only one file sees (the repo keeps the sources as they are). tools/lib/strip.cjs, started here in its own node,
+// writes the copies and proves each script is the same program with the same line numbers, up to those names (tools/lib/names.cjs
+// chooses them, tools/lib/proof.cjs checks them); on any difference, or when this Node has no parser for the proof, the build
+// stops before dist/ is touched.
 //
 // Round 5 (r5-ui-sw needsOtherGroup 4) — the release rule is enforced here: sw.js v4 serves every precached file
 // cache-first from its own `gaterush-<VERSION>` cache, so a release whose sw.js is byte-identical never reaches an
@@ -48,12 +50,16 @@ function shipped(files) {
   const app = VERSION_RE.exec(fs.readFileSync(path.join(ROOT, 'js/main.js'), 'utf8'));
   if (!app) { console.error("package: js/main.js has no line const VERSION = '…', which the notice of every shipped file names. dist/ is unchanged."); process.exit(1); }
   const args = ['--expose-internals', path.join(ROOT, 'tools/lib/strip.cjs'), ROOT, `/* Gate Rush ${app[1]} (c) 2026 mrvk64. All rights reserved. */`, ...files];
+  let text;
   try {
-    return JSON.parse(execFileSync(process.execPath, args, { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'inherit'] }));
+    text = JSON.parse(execFileSync(process.execPath, args, { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'inherit'] }));
   } catch (e) {
     console.error(`package: no shipped copies (tools/lib/strip.cjs: ${typeof e.status === 'number' ? 'exit code ' + e.status : e.message}). dist/ is unchanged.`);
     process.exit(1);
   }
+  // the worker answers the title's "which build are you?" (GET_BUILD) with what it finds in the shipped js/main.js
+  if ((VERSION_RE.exec(text['js/main.js']) || [])[1] !== app[1]) { console.error("package: the shipped js/main.js does not show its version as const VERSION = '…', where sw.js looks for it. dist/ is unchanged."); process.exit(1); }
+  return text;
 }
 
 /** --lint: the PRECACHE / modulepreload lists against js/, and the raw / gzip bytes js/ ships. Returns the exit code. */
@@ -172,4 +178,4 @@ if (process.argv.includes('--check')) {
   console.log(`sw.js precache OK (${listed.length} files, all present in dist/; every js/ file listed; cache version ${VERSION}; build ${BUILD.slice(0, 12)})`);
 }
 
-console.log(`dist/ ready: ${SHIP.length} files, ${(bytes / 1024).toFixed(0)} KB; js/, css/ and sw.js without comments and indentation (${Object.keys(text).length} files, every script proven the same program)`);
+console.log(`dist/ ready: ${SHIP.length} files, ${(bytes / 1024).toFixed(0)} KB; js/, css/ and sw.js without comments and indentation, js/ with short local names (${Object.keys(text).length} files, every script proven the same program)`);

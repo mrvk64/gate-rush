@@ -746,6 +746,8 @@ export const BOSS_LOOK = deepFreeze({
     toxic:    { day: [0xF4F0B0, 1.3, 0xE8F48C, 1.1], night: [0xA8B8E8, 1.1, 0x7FA0FF, 1.6] },
     ash:      { day: [0xFFC0A0, 1.4, 0xFF7A40, 1.4], night: [0xA8B8E8, 1.1, 0x7FA0FF, 1.6] },
     frozen:   { day: [0xEAF2FF, 1.1, 0xFFFFFF, 0.9], night: [0xA8B8E8, 1.1, 0x7FA0FF, 1.6] },
+    tide:     { day: [0xF6FBEA, 1.2, 0xCFF4EC, 1.0], night: [0xA8B8E8, 1.1, 0x7FA0FF, 1.6] },
+    blossom:  { day: [0xFFEAD8, 1.2, 0xFFD0DC, 1.0], night: [0xA8B8E8, 1.1, 0x7FA0FF, 1.6] },
   },
 });
 
@@ -1027,6 +1029,7 @@ const LEVEL_1 = {
 
 export const LEVELS = deepFreeze({
   count: 30,
+  map: 70,                                // 1.9.0: the LEVELS screen shows the road up to here (the last place shipped); a release with new places raises it
   endlessUnlock: 10,                      // ENDLESS once highestUnlocked > 10 (i.e. L10 cleared)
   authored: { 1: LEVEL_1 },
   seedBase: 1000,                         // generated level seed = 1000 + L
@@ -1051,7 +1054,9 @@ export const LEVELS = deepFreeze({
       [9,8,8,10,9], [9,9,8,10,9], [10,9,9,10,9]],
     post: { from: 30, eBossPer: 10, eBossCap: 900, speedFrom: 999, speedPer: 0, speedCap: 12, popPer: 0.15, popCap: 28, runupPer: 0.5, runupCap: 45, hpPerEPer: 0, cycleFrom: 21, cycleLen: 10,
       // r8v2: past L60 slowly: E_boss +5 / level to 1 300 (P9: bites are absolute, a bigger squad outlasted them hands-off), population +0.05 to 32, run-up +0.1 to 50
-      late: { from: 60, eBossPer: 5, eBossCap: 1300, popPer: 0.05, popCap: 32, runupPer: 0.1, runupCap: 50 } },
+      late: { from: 60, eBossPer: 5, eBossCap: 1300, popPer: 0.05, popCap: 32, runupPer: 0.1, runupCap: 50 },
+      // 1.9.0: levels past L30 with a boss of their own instead of the cycle's (bossIdOf reads this first; the cycle gives L66 the Queen of L65 again)
+      bossAt: { 66: 'hulk' } },
     introAheadM: 60,                                   // QA LVL-12: a new type's solo introduction spawns 60 m before its first mixed wave (GDD §6.2)
     staleEventSkipM: 40,                               // QA LVL-11: script events more than 40 m behind the distance (a debug jump) are consumed unspawned, except runup / boss
     // (new) QA LVL-35 / round-1 LVL-12 (GDD §6.2): a solo introduction is searched within ±introSearchM of its target spawn;
@@ -1182,11 +1187,12 @@ export function bossCycleLevel(L) {
   return p.cycleFrom + ((n - p.cycleFrom) % p.cycleLen);
 }
 
-/** r8v2: campaign boss of level L — L ≤ 30 the rotation; past L30 a finale cycles the six finale bosses, the rest loop L21–L29. */
+/** r8v2: campaign boss of level L — L ≤ 30 the rotation; past L30 a finale cycles the six finale bosses, the rest loop L21–L29 (1.9.0: post.bossAt before both). */
 export function isFinale(L) { const n = Math.max(1, Math.floor(Number.isFinite(L) ? L : 1)); return n % 5 === 0; }
 export function bossIdOf(L) {
   const n = Math.max(1, Math.floor(Number.isFinite(L) ? L : 1));
   const p = LEVELS.curve.post;
+  if (p && p.bossAt[n]) return p.bossAt[n];
   if (!p || n <= p.from) return BOSSES.rotation[Math.min(n, BOSSES.rotation.length) - 1];
   if (n % 5 === 0) return BOSSES.rotation[5 * (((n / 5) - 1) % 6 + 1) - 1];
   return BOSSES.rotation[bossCycleLevel(n) - 1];
@@ -1626,8 +1632,13 @@ const DISTRICT_SLOTS = ['barricade', 'sandbags', 'car', 'building', 'tree', 'rub
  *               the instance's half extent across the road (random-yaw kinds: max(hx, hz) × scale), so no new prop or
  *               glow ever reaches the curb or the lanes;
  *    poseY      cars placer only: [y on its roof, y on its side] (m) for the flipped / onSide poses (the built-in car's 1.37 / 0.9);
+ *    layout.sink / .lean / .every   optional: metres the instance stands in the ground; a random tilt (rad, full range); [n, i] = one in every
+ *               n-th segment, counted from segment i, at every density (a landmark). Left out = 0 / 0 / none;
  *    smokeY     base height (m, × instance y scale) of a smoke column anchored to this kind (DISTRICTS[i].smoke.anchor);
- *    castShadow false = the slot mesh casts no shadow while this kind is shown (default true). */
+ *    castShadow false = the slot mesh casts no shadow while this kind is shown (default true);
+ *    titleOut   tree slot: on the landscape title the trees on the right step this far outwards (m): its camera stands at x 4.
+ *  Two layout keys draw an avenue: even (scatter) = equal steps along the road instead of random ones, the value is the random
+ *  share of a step; fence (chain) = one straight run per segment on one side, the built-in barricades then keep to the other. */
 export const DISTRICT_PROPS = deepFreeze({
   // ---- built-in (Sunset Boulevard) ----
   barricade:  { slot: 'barricade', builtin: true, per: 8, placer: 'chain' },
@@ -1691,12 +1702,36 @@ export const DISTRICT_PROPS = deepFreeze({
   pine:       { slot: 'tree', per: 10, tris: 200, placer: 'scatter', half: [1.6, 1.6],
                 layout: { x: [7.8, 16], yaw: 'random', lean: 0.05, scale: [0.8, 1.5] },
                 colors: { trunk: 0x4A3A2E, needles: [0x2E4A3A, 0x3A5444], snow: 0xEEF4F8 } },
+  // ---- Low Tide Road ----
+  lighthouse: { slot: 'tree', per: 1, tris: 312, placer: 'scatter', half: [2.8, 2.8], castShadow: false,
+                layout: { x: [9.5, 11.5], yaw: 'random', scale: [0.85, 1], every: [3, 0], keep: 3 },   // so one is in sight at the horde (m 655) and at the bosses (m 1559)
+                colors: { rock: 0x6E6A64, band: [0xD8362A, 0xF4F2EA], cap: 0x2A3440, glass: 0xFFE8A0 } },
+  reef:       { slot: 'sandbags', per: 4, tris: 196, placer: 'scatter', half: [1.7, 1.0],
+                layout: { x: [7.8, 13], bias: 'shoulder', yaw: 'random', scale: [0.8, 1.5], squash: [0.85, 1.15], sink: 0.15, keep: 1.9 },
+                colors: { rock: [0x7C776E, 0x8E887C, 0x6A665F], wood: 0xB8946C, wet: 0x5E4E40 } },
+  buoy:       { slot: 'barricade', per: 3, tris: 168, placer: 'chain', half: [0.85, 0.85],
+                layout: { x: [7.4, 10], chain: 3, maxChain: 1, yaw: 'random', jitter: 0, diagonal: 0, toppled: 0, emitOn: 0.9, sink: 0.3, lean: 0.5, keep: 1.1 },
+                colors: { body: 0xE0301E, band: 0xF4F2EA, lamp: 0xFFC24A }, emissive: 2.4 },
+  boat:       { slot: 'rubble', per: 1, tris: 440, placer: 'cars', half: [1.1, 2.7], poseY: [0, 0.75],   // two boats in one shape, one of them under the ground: about 220 to see
+                layout: { x: [9, 12], cross: 0.35, flipped: 0.5, onSide: 0, yawJitter: 1.2, burnt: 0, chance: 0.9, sink: 0.3, lean: 0.4, keep: 2.9 },
+                colors: { hull: [0x1E78C8, 0xE8452C], keel: 0x7A2A24, deck: 0xB08858, trim: 0xF4F2EA, glass: 0x1C2C3C, crate: 0xF0A020 } },
+  // ---- Blossom Valley ----
+  fence:      { slot: 'sandbags', per: 7, tris: 48, placer: 'chain', half: [1.5, 0.15],
+                layout: { x: [5.15, 5.25], chain: 3, yaw: 'along', fence: 1 },
+                colors: { wood: 0xC8A684 } },
+  flowers:    { slot: 'rubble', per: 6, tris: 192, placer: 'scatter', half: [0.95, 0.8],
+                layout: { x: [5.6, 11], bias: 'shoulder', yaw: 'random', scale: [0.7, 1.3] },
+                colors: { leaf: 0x6E9A3E, heart: 0xF09A10, flower: [0xFFF4F0, 0xFF8FB4, 0xFFF4F0, 0xFF8FB4, 0xFFD24A] } },
+  blossom:    { slot: 'tree', per: 12, tris: 313, placer: 'scatter', half: [2.3, 2.3], titleOut: 2.5,
+                layout: { x: [6.6, 13], bias: 'shoulder', even: 0.3, yaw: 'random', lean: 0.06, scale: [0.85, 1.2] },
+                colors: { trunk: 0x5A3E38, crown: [0xFF6FA4, 0xFFD6E0] } },
 });
 
 /** Rotation, fade, swap and banner rules (docs/DISTRICTS.md §3, §5, §7.2). */
 export const DISTRICT_RULES = deepFreeze({
   slots: DISTRICT_SLOTS,
-  levelsPerDistrict: 5,            // L1–5 → 1, L6–10 → 2 … L26–30 → 6; L31+ cycles (L31 → 1)
+  firstCount: 6,                   // the first journey: L1–60 run through these places twice, endless keeps to them; the places after them come once, from L61 on
+  levelsPerDistrict: 5,            // L1–5 → 1, L6–10 → 2 … L26–30 → 6, L31–60 the same six again; then see districtForLevel
   endlessChunksPerDistrict: 3,     // endless chunks 1–3 → 1, 4–6 → 2 … 16–18 → 6, 19 → 1 …
   fadeSeconds: 4,                  // endless cross-fade (lights, fog, sky, materials); 0 = snap (level start, title)
   fadeGateClearZ: -26,             // an endless rotation waits until no live gate event is at z < this (spawn → 36 px point) …
@@ -1924,20 +1959,77 @@ export const DISTRICTS = deepFreeze([
     weather: { kind: 'snow', color: 0xF4F8FF, gain: 0.5, opacity: 0.85, blend: 'normal', density: 1, size: 0.075, drift: 0.15, fall: -1.1, sway: 0.8, streak: 0, slant: 0, flicker: 0.15, box: [12, 6, 34] },
     zombie: { eyesEmissive: 1.6 },
   },
+  {
+    id: 'blossom', index: 7, name: 'BLOSSOM VALLEY', label: 'DISTRICT 7 · BLOSSOM VALLEY', levels: [61, 65], accent: 0xFFB3C8,
+    sky: {
+      zenith: 0x1566D0, upper: 0x2486F0, horizon: 0x8CC6FC, glow: 0xE8F2FA, stops: [0.55, 0.17, 0.045, 0.0], fogMix: 0.06,
+      disc: { color: 0xC4E2FF, azimuthDeg: 15, elevationDeg: 34, edge: [0.9988, 0.9995], boost: 1.4, haloWide: 0.3, haloTight: 0.4, mottle: 0 },
+      horizonWarm: 0.3, awayDarken: 0.94, cloud: { opacity: 0.55, cover: 0.08, drift: [0.006, 0.002] }, stars: { density: 0, gain: 0 },
+      skyline: { mix: 0.35, dark: 0.8, cols: 22, lit: 1.5, litDensity: 0, litColor: 0x88B4F4, shape: 'hills' },   // hills: the haze colour × litColor × lit = lilac
+    },
+    fog: { color: 0xD695AC, near: 64, nearLow: 50, farScale: 0.98, runupNear: 44, night: 0x281F38 },   // nearLow: near on Low (absent = near); night: the haze by night (absent = NIGHT.district's rule)
+    sun: { color: 0xFFF0D8, intensity: 3.0, offset: [2.6, 11, -15.7], titleAzimuthDeg: 0 },   // no swing on the title: any other angle carries crown shadows over the side of the shadow box, which cuts them off in a straight line
+    hemi: { sky: 0xD2E4F6, ground: 0xA4A888, intensity: 2.1, title: 2.1 },
+    exposure: 1.0,
+    bloom: { strength: 0.5, radius: 0.4, threshold: RENDER.bloom.threshold },
+    grade: { shadowTint: 0x5A3A50, shadowMix: 0.06, shadowLuma: 0.3, highlightTint: 0xFFE8EC, highlightMix: 0.05, highlightLuma: 0.7, saturation: 1.14, vignette: { strength: 0.25, a: 0.5, b: 1.4 } },
+    road: { asphalt: 0x323236, dash: 0xC4B990, edge: 0xB8B4AA, curb: 0x5E6250, roughness: 0.95, puddles: 0, puddleRoughness: 0.32, pools: null },
+    ground: { ground: 0x78A044, shoulder: 0x55621A, grass: 0xE594AC, band: [6.4, 7.6] },   // moss verge out to 6.4 m: a green gate in a side lane has the verge behind it, never the meadow
+    building: { color: 0x9A8272, roofSnow: 1, snowColor: 0xE8AEBE, litFraction: 0.05, windowColor: 0xFFE0B0, windowEmissive: 1.2, darkFraction: 0.3, bounce: 0.35 },
+    props: {
+      barricade: { kind: 'barricade', weight: 0.35, layout: { x: [4.95, 5.6], fence: 1 } }, sandbags: { kind: 'fence', weight: 1 }, car: { kind: 'car', weight: 0 },   // no cars: beside the road a trunk grows through the roof, behind the trees they hang over the grass (the shadow box ends at 14 m)
+      building: { kind: 'building', weight: 0, layout: { far: 0 } }, tree: { kind: 'blossom', weight: 1.6 },
+      rubble: { kind: 'flowers', weight: 1 }, lamppost: { kind: 'lamppost', weight: 0 }, smoke: { kind: 'smoke', weight: 0 },
+    },
+    lamps: { layout: 'mixed', lit: 'none', gain: 1 },
+    beacon: { gain: 1, blinkRate: RENDER.env.lights.blinkRate, blinkDuty: RENDER.env.lights.blinkDuty },
+    smoke: { bottom: 0xA09490, top: 0x6E6668, emberColor: PALETTE.fx.flame, ember: 0.6, alpha: 0.6, glowBounce: 0.05, chance: 0, anchor: null, w: [5.5, 9.5], h: [16, 28] },
+    weather: { kind: 'petals', color: 0xFFA8C4, gain: 0.8, opacity: 0.95, blend: 'normal', density: 0.7, size: 0.13, drift: 0.7, fall: -0.6, sway: 1.4, streak: -1, slant: 0, flicker: 0.1, box: [12, 6, 34] },
+    zombie: { eyesEmissive: 1.6 },
+  },
+  {
+    id: 'tide', index: 8, name: 'LOW TIDE ROAD', label: 'DISTRICT 8 · LOW TIDE ROAD', levels: [66, 70], accent: 0x5FE0D0, wallAt: 655,   // the metre the army holds at in L68, in every try
+    sky: {
+      zenith: 0x1560C0, upper: 0x2E8CE0, horizon: 0x90D4F8, glow: 0x4C90A6, stops: [0.9, 0.08, 0.018, 0.008], fogMix: 0.015,   // glow = fog: a far lighthouse stays unseen until the haze lets it go
+      disc: { color: 0xFFFFF2, azimuthDeg: 26, elevationDeg: 46, edge: [0.999, 0.9996], boost: 2.0, haloWide: 0.12, haloTight: 0.4, mottle: 0 },
+      horizonWarm: 0, awayDarken: 0.92, cloud: { opacity: 0.4, cover: 0, drift: [0.01, 0.003] }, stars: { density: 0, gain: 0 },
+      skyline: { mix: 0, dark: 1, cols: 0, lit: 0, litDensity: 0, litColor: 0xFFE0B0 },   // cols 0 = no skyline: open sea
+    },
+    fog: { color: 0x4C90A6, near: 76, farScale: 1.05, runupNear: 48 },
+    sun: { color: 0xFFF2DC, intensity: 3.0, offset: [7, 15, -13], titleAzimuthDeg: 175 },
+    hemi: { sky: 0xC4D8E4, ground: 0xB0B4A4, intensity: 1.3, title: 1.7 },
+    exposure: 1.05,
+    bloom: { strength: 0.5, radius: 0.4, threshold: RENDER.bloom.threshold },
+    grade: { shadowTint: 0x1E5A66, shadowMix: 0.06, shadowLuma: 0.3, highlightTint: 0xFFF6E0, highlightMix: 0.05, highlightLuma: 0.7, saturation: 1.14, vignette: { strength: 0.3, a: 0.5, b: 1.4 } },
+    road: { asphalt: 0x2E3137, dash: 0xE8D8A0, edge: 0xDCDCD6, curb: 0x9A968C, roughness: 0.8, puddles: 0, puddleRoughness: 0.3, pools: null },
+    ground: { ground: 0x127A92, shoulder: 0x74706A, grass: 0xF0DCAC, band: [6.0, 7.0], rough: 0.85, wave: 1, wade: 0.45 },
+    building: { color: 0x8A9490, roofSnow: 0, snowColor: 0xEEF4F8, litFraction: 0, windowColor: 0xFFE0B0, windowEmissive: 1.2, darkFraction: 0.5, bounce: 0.35 },
+    props: {
+      barricade: { kind: 'buoy', weight: 0.5 }, sandbags: { kind: 'reef', weight: 0.5 }, car: { kind: 'car', weight: 0.25, tint: [1.4, 1.4, 1.4], layout: { x: [8.3, 10.5], flipped: 0, onSide: 0, burnt: 0, sink: 0.55, lean: 0.3, keep: 2.5 } },
+      building: { kind: 'building', weight: 0, layout: { far: 0 } }, tree: { kind: 'lighthouse', weight: 1, tint: [1.15, 1.15, 1.15] },
+      rubble: { kind: 'boat', weight: 1, tint: [1.2, 1.2, 1.2] }, lamppost: { kind: 'lamppost', weight: 0.6, tint: [1.4, 1.45, 1.5] }, smoke: { kind: 'smoke', weight: 0 },
+    },
+    lamps: { layout: 'mixed', lit: 'none', gain: 1 },
+    beacon: { gain: 1, blinkRate: 1.6, blinkDuty: [0.2, 0.7] },
+    smoke: { bottom: 0x9AA8A8, top: 0x64706E, emberColor: PALETTE.fx.flame, ember: 0.6, alpha: 0.6, glowBounce: 0.05, chance: 0, anchor: null, w: [5.5, 9.5], h: [16, 28] },
+    weather: { kind: 'dust', color: 0xF4FBF6, gain: 0.5, opacity: 0.35, blend: 'normal', density: 0.35, size: 0.05, drift: 1.6, fall: -0.1, sway: 0.4, streak: 0, slant: 0, flicker: 0.2, box: [12, 6, 30] },
+    zombie: { eyesEmissive: 1.5 },
+  },
 ]);
 
-/** The district of campaign level L (1-based): DISTRICT_RULES.levelsPerDistrict levels each, cycling past L30
- *  (L31 → SUNSET BOULEVARD again). Non-finite / < 1 → the first district. Returns the frozen DISTRICTS entry. */
+/** The district of campaign level L (1-based): DISTRICT_RULES.levelsPerDistrict levels each, twice round the first six,
+ *  then every later place once (L61–70), then the six again by level number. Non-finite / < 1 → the first district. Returns the frozen DISTRICTS entry. */
 export function districtForLevel(L) {
   const n = Number.isFinite(L) && L >= 1 ? Math.floor(L) : 1;
-  return DISTRICTS[Math.floor((n - 1) / DISTRICT_RULES.levelsPerDistrict) % DISTRICTS.length];
+  const k = Math.floor((n - 1) / DISTRICT_RULES.levelsPerDistrict), f = DISTRICT_RULES.firstCount, past = k - 2 * f;   // past: 0 = L61–65
+  return DISTRICTS[past >= 0 && past < DISTRICTS.length - f ? f + past : k % f];
 }
 
 /** The district of endless chunk D (1-based difficulty index): DISTRICT_RULES.endlessChunksPerDistrict chunks each,
  *  rotating 1 → 6 → 1. Non-finite / < 1 → the first district. Returns the frozen DISTRICTS entry. */
 export function districtForChunk(D) {
   const n = Number.isFinite(D) && D >= 1 ? Math.floor(D) : 1;
-  return DISTRICTS[Math.floor((n - 1) / DISTRICT_RULES.endlessChunksPerDistrict) % DISTRICTS.length];
+  return DISTRICTS[Math.floor((n - 1) / DISTRICT_RULES.endlessChunksPerDistrict) % DISTRICT_RULES.firstCount];
 }
 
 // ==== MUSIC ==================================================================================
@@ -2622,6 +2714,8 @@ export const HORDE = deepFreeze({
     toxic: { plank: 0x6A5A3A, post: 0x3A3A30, sheet: 0x7E7A50, bag: 0x8A8460, accent: 0xE8D23A, debris: 0x4A4838 },
     ash: { plank: 0x4A3A30, post: 0x2A221E, sheet: 0x7A4A36, bag: 0x7A6E62, accent: 0xFF5A2A, debris: 0x3A322E },
     frozen: { plank: 0x8C8A84, post: 0x5E6268, sheet: 0xAEC2D0, bag: 0xC8C4BA, accent: 0xBFE6FF, debris: 0x7E848C },
+    tide: { plank: 0x8E8270, post: 0x5A5448, sheet: 0x8EB0AE, bag: 0xC8B48A, accent: 0xFF5A3A, debris: 0x6A6456 },
+    blossom: { plank: 0x9A7458, post: 0x6A4E3A, sheet: 0xB0A49C, bag: 0xC8B090, accent: 0xFFB3C8, debris: 0x7E6656 },
   },
   // the marks (one instanced draw): section bars (over the planks, m), the lane band, crate rings, colours (sRGB)
   marks: { barY: 1.35, barW: 1.6, barH: 0.16, laneY: 0.03, laneLen: 38, crateRingY: 0.9, ok: 0x5FE07A, warn: 0xFFC23A, bad: 0xFF3B3B, lane: 0xFFE08A, crate: 0x5FD0FF },
@@ -2803,7 +2897,7 @@ function nightDistrict(d) {
            glow: nightHex(S.glow, N.horizonK), disc: { ...S.disc, ...N.disc }, horizonWarm: N.horizonWarm,
            cloud: { ...S.cloud, opacity: S.cloud.opacity * N.cloudK }, stars: N.stars,
            skyline: { ...S.skyline, lit: Math.min(S.skyline.lit, N.skylineLit), litDensity: Math.min(S.skyline.litDensity, N.skylineDensity) } },
-    fog: { ...d.fog, color: nightHex(d.fog.color, N.fogK) },
+    fog: { ...d.fog, color: d.fog.night ?? nightHex(d.fog.color, N.fogK) },
     sun: { ...N.moon, titleAzimuthDeg: d.sun.titleAzimuthDeg },
     hemi: { ...d.hemi, ...N.hemi },
     exposure: N.exposure,
@@ -3368,6 +3462,13 @@ export const AUDIO_CUES = deepFreeze({
           layers: [{ src: 'sawtooth', f: 130, fEnd: 48, ms: 950, decay: 500, filter: { type: 'bandpass', f: 1300, fEnd: 500, q: 0.9 }, gain: 0.7 },
                    { src: 'noise', ms: 950, decay: 500, filter: { type: 'bandpass', f: 2400, fEnd: 900, q: 1 }, gain: 0.4 }] },
   // ---- results / meta ----
+  // 1.9.0 (scenes.js): the sun comes up: fifths and a ninth on A, one voice after another, from dark to bright; no third: neither the results' chime (A major) nor the
+  // menu's pad (A minor), which a skip lets in, rubs against it. Then three birds
+  dawn: { on: 'scene:dawn', noTimeScale: true, layers: [
+    ...[[110, 0, 0.09], [220, 0, 0.1], [329.6, 450, 0.09], [493.9, 950, 0.06], [659.3, 1400, 0.045], [987.8, 1900, 0.02]]
+      .map(([f, delayMs, gain]) => ({ src: 'triangle', f, delayMs, attack: 1100, decay: 1900, ms: 4500 - delayMs, gain, filter: { type: 'lowpass', f: 500, fEnd: 2200, q: 0.5 } })),
+    ...[[3100, 4300, 2300, 0.06], [4300, 3500, 2400, 0.06], [3300, 4600, 2560, 0.06], [2700, 3700, 3250, 0.04], [3900, 3000, 3360, 0.04]]
+      .map(([f, fEnd, delayMs, gain]) => ({ src: 'sine', f, fEnd, delayMs, attack: 12, ms: 70, gain }))] },
   chime3: { noTimeScale: true, layers: [{ src: 'triangle', f: 880, ms: 150, gain: 0.5 }, { src: 'triangle', f: 1109, ms: 150, delayMs: 150, gain: 0.5 }, { src: 'triangle', f: 1319, ms: 150, delayMs: 300, gain: 0.5 }] },
   // drone_down (round 2, AUD-11): low-pass 400 → 1 200 Hz, gain 0.7 → 0.45, + a square an octave up band-passed at 800 Hz so the game-over
   // drop (J18) reads on a phone speaker (−5 dB, was −15)
@@ -3715,6 +3816,7 @@ const CODEX_STRINGS = {
 const LEVEL_NAME = n => `LEVEL ${n}`;
 export const STRINGS = deepFreeze({
   ...textOf('strings'),
+  scene: { morning: ['THE SNOW IS BEHIND YOU.', 'THE LAST SHIP LEAVES FROM THE HARBOR.'], skip: 'TAP TO SKIP', aria: 'Skip the scene' },   // 1.9.0 (scenes.js)
   // contract keys (flat)
   noWebGL2: 'This browser cannot run 3D graphics (WebGL 2). Try Chrome or Safari.',
   noImportMap: 'This browser cannot load the game (no import maps).',
@@ -3771,7 +3873,9 @@ export const STRINGS = deepFreeze({
   // round 7 (r7, explain:3): the skull marks a DISTRICT FINALE (BOSSES.milestones: the 5th level of a district, ×milestoneMult
   // boss HP) — every level has a boss, so "Boss level" contradicted the HUD skull; the legend under the heading says so
   levels: { title: 'LEVELS', endless: 'ENDLESS', locked: 'Locked', finale: 'District finale', back: 'BACK', tile: n => `${n}`,
-            legend: 'DISTRICT FINALE · TOUGHER BOSS' },
+            legend: 'DISTRICT FINALE · TOUGHER BOSS',
+            // 1.9.0: the pages (a, b = a page's first and last level) and the row after the last place
+            range: (a, b) => `${a}–${b}`, page: (a, b) => `Levels ${a} to ${b}`, prev: 'Previous levels', next: 'Next levels', more: 'THE ROAD GOES ON' },
   // r7 (flow-coins:6): "Earned +N" — this run's payout, beside a header that shows the wallet; r7 (explain:7): the level bonus
   // splits into its star part (the chip's label is the stars earned, "★★★ +160") and its survivor part; duplicates and
   // refunds count as "Pickups"; r7 (explain:0): the survivors line names the thresholds — goal(k, n) = "★★★ at 176". The

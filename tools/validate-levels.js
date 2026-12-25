@@ -427,6 +427,11 @@ function teachingRules() {
     ['minusDiv.divThreeFrom', GATE_RULES.generation.patterns.find((p) => p.id === 'minusDiv').divThreeFrom, TEACHING.div3From]];
   for (const [key, got, exp] of want) if (got !== exp) teachFail('data', `${key} = ${got}, the ladder says ${exp}`);
   if (bossIdOf(TEACHING.twinsDebut) !== 'hulkTwins' || BOSSES.rotation.indexOf('hulkTwins') !== TEACHING.twinsDebut - 1) teachFail('data', `the Hulk Twins must debut on L${TEACHING.twinsDebut} (rotation: first at L${BOSSES.rotation.indexOf('hulkTwins') + 1})`);
+  // 1.9.0: a level with a boss of its own (curve.post.bossAt): past L30, a boss that exists, on a level that has one (an entry on a CHASE or an ESCORT would do nothing)
+  for (const [k, id] of Object.entries(LEVELS.curve.post.bossAt)) {
+    const base = levelTypeOf(+k).base;
+    if (!(+k > LEVELS.curve.post.from) || !BOSSES.archetypes[id] || (base !== 'standard' && base !== 'horde') || bossIdOf(+k) !== id) teachFail('data', `curve.post.bossAt L${k} = ${id}: not a boss, or a level (${base}) that has none`);
+  }
   // the pickup schedule: exactly the ladder's NEW cards, each special once, its own unlock = its level
   const isHorde = (L) => TEACHING.hordeLevels.indexOf(L) !== -1;
   const seen = new Set();

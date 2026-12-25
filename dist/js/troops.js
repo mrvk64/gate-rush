@@ -1,4 +1,4 @@
-/* Gate Rush 1.8.1 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.9.0 (c) 2026 mrvk64. All rights reserved. */
 
 
 
@@ -24,79 +24,79 @@
 
 
 
-import{Vector3,MathUtils}from'three';
-import{clamp,lerpExp,scratch}from'./util.js';
-import{TROOPS,FIRE,SQUAD,ZOMBIES,BOSSES,RENDER}from'./data.js';
+import{Vector3 as E,MathUtils}from'three';
+import{clamp as R,lerpExp as W,scratch}from'./util.js';
+import{TROOPS as A,FIRE as U,SQUAD,ZOMBIES as y,BOSSES as k,RENDER}from'./data.js';
 
 
 
 
 
-const SNIPER=0,MEDIC=1,FLAMER=2,DRONE=3,APC=4;
-const COUNT=5;
+const l=0,j=1,b=2,d=3,w=4;
+const L=5;
 
-const KEYS=['sniper','medic','flamer','drone','apc'];
+const q=['sniper','medic','flamer','drone','apc'];
 
-const IDS=[TROOPS.sniper.id,TROOPS.medic.id,TROOPS.flamer.id,TROOPS.drone.id,TROOPS.apc.id];
-
-
-
-
-
-const SNIPER_HIT_Y=TROOPS.sniper.hitY;
-const SNIPER_SHIELD_WEIGHT=TROOPS.sniper.shieldWeight;
-
-
-const SNIPER_BOSS_CAP=TROOPS.sniper.bossCapFrac>0?TROOPS.sniper.bossCapFrac:0;
-const CRUSH_DAMAGE=TROOPS.apc.crushDamage;
-const APC_DESTROYED_REASON=TROOPS.apc.removeReason;
-
-
-const ANIM=TROOPS.anim;
-
-const TWO_PI=Math.PI*2;
-
-const FLAME_HALF_RAD=TROOPS.flamer.coneDeg*0.5*MathUtils.DEG2RAD;
-const FLAME_COS_HALF=Math.cos(FLAME_HALF_RAD);
-
-const Y_AXIS=new Vector3(0,1,0);
+const N=[A.sniper.id,A.medic.id,A.flamer.id,A.drone.id,A.apc.id];
 
 
 
 
 
-const P_ADD={id:''};
-const P_REMOVE={id:'',reason:''};
+const Y=A.sniper.hitY;
+const V=A.sniper.shieldWeight;
 
 
-const P_FIRE={id:'',x:-0,y:-0,z:-0,tx:-0,ty:-0,tz:-0};
-const P_WEAPON_FIRE={id:'',x:-0,z:-0};
-const P_EXPLOSION={x:-0,z:-0,radius:-0,kind:'apc'};
+const O=A.sniper.bossCapFrac>0?A.sniper.bossCapFrac:0;
+const m=A.apc.crushDamage;
+const B=A.apc.removeReason;
 
 
-const Q_HIGHEST={id:-1,x:-0,y:-0,z:-0,hp:-0};
-const Q_NEAREST={id:-1,x:-0,y:-0,z:-0};
-const Q_RUNNER={id:-1,x:-0,y:-0,z:-0};
-const Q_FLAME={id:-1,x:-0,y:-0,z:-0};
-const Q_PROV={id:-1,x:-0,y:-0,z:-0,hp:-0};
-const PLACE={x:-0,y:-0,z:-0,yaw:-0};
+const e=A.anim;
 
+const i=Math.PI*2;
 
-const O_FLAME={vx:-0,vy:-0,vz:-0,spread:-0,size:-0,life:-0,gravity:-0};
-const O_SMOKE={vx:-0,vy:-0,vz:-0,spread:-0,size:-0,life:-0,gravity:-0};
-const O_SPARK={vx:-0,vy:-0,vz:-0,spread:-0,size:-0,life:-0,gravity:-0};
+const G=A.flamer.coneDeg*0.5*MathUtils.DEG2RAD;
+const s=Math.cos(G);
 
-
-const V_A=new Vector3();
-const V_B=new Vector3();
-const V_AIM=new Vector3();
+const K=new E(0,1,0);
 
 
 
 
 
+const M={id:''};
+const C={id:'',reason:''};
 
-const SCAN={
+
+const f={id:'',x:-0,y:-0,z:-0,tx:-0,ty:-0,tz:-0};
+const I={id:'',x:-0,z:-0};
+const S={x:-0,z:-0,radius:-0,kind:'apc'};
+
+
+const u={id:-1,x:-0,y:-0,z:-0,hp:-0};
+const p={id:-1,x:-0,y:-0,z:-0};
+const D={id:-1,x:-0,y:-0,z:-0};
+const n={id:-1,x:-0,y:-0,z:-0};
+const c={id:-1,x:-0,y:-0,z:-0,hp:-0};
+const h={x:-0,y:-0,z:-0,yaw:-0};
+
+
+const o={vx:-0,vy:-0,vz:-0,spread:-0,size:-0,life:-0,gravity:-0};
+const v={vx:-0,vy:-0,vz:-0,spread:-0,size:-0,life:-0,gravity:-0};
+const g={vx:-0,vy:-0,vz:-0,spread:-0,size:-0,life:-0,gravity:-0};
+
+
+const z=new E();
+const r=new E();
+const t=new E();
+
+
+
+
+
+
+const a={
 zombies:null,
 
 flame:false,fx:0,fz:0,dx:0,dz:-1,cosHalf:1,range2:0,near2:0,burnSeconds:0,
@@ -111,31 +111,31 @@ crushed:0,
 
 
 
-function scanZombie(id,type,x,z,hp){
-if(SCAN.flame){
-const dx=x-SCAN.fx;
-const dz=z-SCAN.fz;
-const d2=dx*dx+dz*dz;
+function H(r,i,g,z,o){
+if(a.flame){
+const n=g-a.fx;
+const s=z-a.fz;
+const m=n*n+s*s;
 
-if(d2<=SCAN.near2&&d2>0&&(dx*SCAN.dx+dz*SCAN.dz)>=SCAN.cosHalf*Math.sqrt(d2)){
-SCAN.near++;
-if(d2<=SCAN.range2){
-SCAN.zombies.setBurning(id,SCAN.burnSeconds);
-if(SCAN.dmg>0){
+if(m<=a.near2&&m>0&&(n*a.dx+s*a.dz)>=a.cosHalf*Math.sqrt(m)){
+a.near++;
+if(m<=a.range2){
+a.zombies.setBurning(r,a.burnSeconds);
+if(a.dmg>0){
 
-const def=ZOMBIES[type];
-let a=hp-(def?def.baseHp*SCAN.hz*ANIM.flamerHpFloor:0);
-if(a>SCAN.dmg)a=SCAN.dmg;
-if(a>0)SCAN.zombies.damage(id,a,x,def?def.height*0.6:1,z,'burn');
+const t=y[i];
+let m=o-(t?t.baseHp*a.hz*e.flamerHpFloor:0);
+if(m>a.dmg)m=a.dmg;
+if(m>0)a.zombies.damage(r,m,g,t?t.height*0.6:1,z,'burn');
 }
 }
 }
 }
-if(SCAN.crush&&type==='crawler'){
-const dx=x-SCAN.cx;
-const dz=z-SCAN.cz;
-if(dx*dx+dz*dz<=SCAN.crushR2){
-if(SCAN.zombies.damage(id,CRUSH_DAMAGE,x,SCAN.crushY,z,'crush'))SCAN.crushed++;
+if(a.crush&&i==='crawler'){
+const n=g-a.cx;
+const s=z-a.cz;
+if(n*n+s*s<=a.crushR2){
+if(a.zombies.damage(r,m,g,a.crushY,z,'crush'))a.crushed++;
 }
 }
 }
@@ -145,31 +145,31 @@ if(SCAN.zombies.damage(id,CRUSH_DAMAGE,x,SCAN.crushY,z,'crush'))SCAN.crushed++;
 
 
 
-function wrapAngle(a){
-a=a%TWO_PI;
-if(a>Math.PI)a-=TWO_PI;
-else if(a<-Math.PI)a+=TWO_PI;
-return a;
+function X(t){
+t=t%i;
+if(t>Math.PI)t-=i;
+else if(t<-Math.PI)t+=i;
+return t;
 }
 
 
-function yawToward(dx,dz){
-return Math.atan2(-dx,-dz);
+function T(o,t){
+return Math.atan2(-o,-t);
 }
 
 
-function nameHas(obj,re){
-return typeof obj.name==='string'&&re.test(obj.name);
+function x(o,t){
+return typeof o.name==='string'&&t.test(o.name);
 }
 
-const RE_ROTOR=/rotor|blade|prop/i;
-const RE_WHEEL=/wheel|tyre|tire/i;
-const RE_CROSS=/cross/i;
-const RE_LED=/led|lamp|headlight|light|lens/i;
-const RE_MUZZLE=/muzzle|nozzle|barrel/i;
-const RE_TANK=/tank/i;
-const RE_DISC=/disc/i;
-const RE_LEAN=/ring|lens|headlight|disc|^led/i;
+const _=/rotor|blade|prop/i;
+const F=/wheel|tyre|tire/i;
+const Z=/cross/i;
+const P=/led|lamp|headlight|light|lens/i;
+const Q=/muzzle|nozzle|barrel/i;
+const $=/tank/i;
+const ee=/disc/i;
+const et=/ring|lens|headlight|disc|^led/i;
 
 
 
@@ -177,8 +177,8 @@ const RE_LEAN=/ring|lens|headlight|disc|^led/i;
 
 export class Troops{
 
-constructor(ctx){
-this.ctx=ctx;
+constructor(e){
+this.ctx=e;
 
 this._t=null;
 
@@ -205,21 +205,21 @@ this._leaned=false;
 
 
 
-setPlacement(provider){
-this._placement=provider&&typeof provider.place==='function'?provider:null;
+setPlacement(e){
+this._placement=e&&typeof e.place==='function'?e:null;
 this._lean(this._placement!==null&&this._placement.lean===true);
 }
 
-_lean(on){
-if(on===this._leaned)return;
-this._leaned=on;
-for(let i=0;i<COUNT;i++){
-const st=this._t[i];
-if(!st||!st.mesh)continue;
-st.mesh.traverse((o)=>{
+_lean(e){
+if(e===this._leaned)return;
+this._leaned=e;
+for(let i=0;i<L;i++){
+const a=this._t[i];
+if(!a||!a.mesh)continue;
+a.mesh.traverse((o)=>{
 if(!o.isMesh)return;
-o.castShadow=!on&&!(o.material&&o.material.transparent);
-if(RE_LEAN.test(o.name))o.visible=!on;
+o.castShadow=!e&&!(o.material&&o.material.transparent);
+if(et.test(o.name))o.visible=!e;
 });
 }
 }
@@ -229,16 +229,16 @@ if(RE_LEAN.test(o.name))o.visible=!on;
 
 init(){
 if(this._initialised)return this;
-const ctx=this.ctx;
-const scene=ctx.render&&ctx.render.scene?ctx.render.scene:null;
-this._t=new Array(COUNT);
-for(let i=0;i<COUNT;i++){
-const mesh=this._buildMesh(i);
-const st={
-index:i,
-id:IDS[i],
-key:KEYS[i],
-mesh,
+const a=this.ctx;
+const m=a.render&&a.render.scene?a.render.scene:null;
+this._t=new Array(L);
+for(let g=0;g<L;g++){
+const a=this._buildMesh(g);
+const e={
+index:g,
+id:N[g],
+key:q[g],
+mesh:a,
 present:false,
 
 x:0,y:0,z:0,yaw:0,
@@ -248,7 +248,7 @@ recoil:0,
 flash:0,
 timer:0,
 aimHold:0,
-phase:(i*1.37)%TWO_PI,
+phase:(g*1.37)%i,
 rotorAngle:0,
 wheelAngle:0,
 
@@ -264,15 +264,15 @@ wheelQ:[],
 glows:[],
 glowBase:[],
 };
-this._findParts(st);
-if(mesh){
-const sc=TROOPS[KEYS[i]].scale;
-if(sc>0&&sc!==1)mesh.scale.setScalar(sc);
-mesh.visible=false;
-mesh.matrixAutoUpdate=true;
-if(scene)scene.add(mesh);
+this._findParts(e);
+if(a){
+const r=A[q[g]].scale;
+if(r>0&&r!==1)a.scale.setScalar(r);
+a.visible=false;
+a.matrixAutoUpdate=true;
+if(m)m.add(a);
 }
-this._t[i]=st;
+this._t[g]=e;
 }
 this._initialised=true;
 return this;
@@ -284,77 +284,77 @@ return this;
 
 
 
-_buildMesh(i){
-const models=this.ctx.models;
-if(!models||typeof models.buildTroopMesh!=='function'){
+_buildMesh(g){
+const a=this.ctx.models;
+if(!a||typeof a.buildTroopMesh!=='function'){
 throw new Error('troops: ctx.models.buildTroopMesh is required (boot order §4.1 step 6)');
 }
-let mesh=null;
-let err=null;
-try{mesh=models.buildTroopMesh(KEYS[i]);}catch(e){err=e;}
-if(!mesh){
-try{mesh=models.buildTroopMesh(IDS[i]);}catch(e){err=e;}
+let t=null;
+let n=null;
+try{t=a.buildTroopMesh(q[g]);}catch(e){n=e;}
+if(!t){
+try{t=a.buildTroopMesh(N[g]);}catch(e){n=e;}
 }
-if(!mesh||!mesh.isObject3D){
-throw new Error('troops: models.buildTroopMesh failed for '+IDS[i]+(err?': '+(err.message||err):''));
+if(!t||!t.isObject3D){
+throw new Error('troops: models.buildTroopMesh failed for '+N[g]+(n?': '+(n.message||n):''));
 }
-mesh.name='troop.'+KEYS[i];
+t.name='troop.'+q[g];
 
 
-mesh.traverse((o)=>{
+t.traverse((o)=>{
 if(o.isMesh){
 o.castShadow=!(o.material&&o.material.transparent);
 o.receiveShadow=false;
 o.frustumCulled=true;
 }
 });
-return mesh;
+return t;
 }
 
 
 
 
 
-_findParts(st){
-const mesh=st.mesh;
-if(!mesh)return;
-const i=st.index;
-mesh.traverse((o)=>{
+_findParts(a){
+const t=a.mesh;
+if(!t)return;
+const i=a.index;
+t.traverse((o)=>{
 if(!o.isMesh)return;
-if(i===DRONE&&!st.rotor&&nameHas(o,RE_ROTOR))st.rotor=o;
-if(i===APC&&nameHas(o,RE_WHEEL)&&!o.userData.merged){st.wheels.push(o);st.wheelQ.push(o.quaternion.clone());}
-if(i===DRONE&&!st.discs&&nameHas(o,RE_DISC)&&o.material&&!Array.isArray(o.material)){st.discs=o;st.discBase=o.material.opacity;}
-if(i===MEDIC&&!st.cross&&nameHas(o,RE_CROSS))st.cross=o;
-if(i===FLAMER&&!st.tank&&nameHas(o,RE_TANK))st.tank=o;
-if(!st.muzzle&&nameHas(o,RE_MUZZLE))st.muzzle=o;
+if(i===d&&!a.rotor&&x(o,_))a.rotor=o;
+if(i===w&&x(o,F)&&!o.userData.merged){a.wheels.push(o);a.wheelQ.push(o.quaternion.clone());}
+if(i===d&&!a.discs&&x(o,ee)&&o.material&&!Array.isArray(o.material)){a.discs=o;a.discBase=o.material.opacity;}
+if(i===j&&!a.cross&&x(o,Z))a.cross=o;
+if(i===b&&!a.tank&&x(o,$))a.tank=o;
+if(!a.muzzle&&x(o,Q))a.muzzle=o;
 
-const isGlow=(i===MEDIC&&nameHas(o,RE_CROSS))||
-((i===DRONE||i===APC||i===SNIPER)&&nameHas(o,RE_LED));
-if(isGlow&&o.material&&o.material.emissive!==undefined&&!Array.isArray(o.material)){
-const own=o.material.clone();
-o.material=own;
-this._ownedMaterials.push(own);
-st.glows.push(o);
-st.glowBase.push(typeof own.emissiveIntensity==='number'?own.emissiveIntensity:1);
+const m=(i===j&&x(o,Z))||
+((i===d||i===w||i===l)&&x(o,P));
+if(m&&o.material&&o.material.emissive!==undefined&&!Array.isArray(o.material)){
+const m=o.material.clone();
+o.material=m;
+this._ownedMaterials.push(m);
+a.glows.push(o);
+a.glowBase.push(typeof m.emissiveIntensity==='number'?m.emissiveIntensity:1);
 }
 });
 
-if(i===DRONE&&!st.rotor){
-mesh.traverse((o)=>{if(!st.rotor&&o!==mesh&&nameHas(o,RE_ROTOR))st.rotor=o;});
+if(i===d&&!a.rotor){
+t.traverse((o)=>{if(!a.rotor&&o!==t&&x(o,_))a.rotor=o;});
 }
 }
 
 
 reset(){
 if(!this._initialised)return;
-for(let i=0;i<COUNT;i++){
-const st=this._t[i];
-st.present=false;
-st.recoil=0;st.flash=0;st.timer=0;st.aimHold=0;
-st.vx=0;st.vz=0;
-st.rotorAngle=0;st.wheelAngle=0;st.volley=0;
-if(st.mesh)st.mesh.visible=false;
-this._restoreGlow(st);
+for(let i=0;i<L;i++){
+const a=this._t[i];
+a.present=false;
+a.recoil=0;a.flash=0;a.timer=0;a.aimHold=0;
+a.vx=0;a.vz=0;
+a.rotorAngle=0;a.wheelAngle=0;a.volley=0;
+if(a.mesh)a.mesh.visible=false;
+this._restoreGlow(a);
 }
 this._present=0;
 this._list.length=0;
@@ -372,14 +372,14 @@ this._lean(false);
 
 dispose(){
 if(!this._initialised)return;
-const scene=this.ctx.render&&this.ctx.render.scene?this.ctx.render.scene:null;
-for(let i=0;i<COUNT;i++){
-const st=this._t[i];
-if(st.mesh&&scene)scene.remove(st.mesh);
-st.present=false;
+const e=this.ctx.render&&this.ctx.render.scene?this.ctx.render.scene:null;
+for(let i=0;i<L;i++){
+const a=this._t[i];
+if(a.mesh&&e)e.remove(a.mesh);
+a.present=false;
 }
 for(let i=0;i<this._ownedMaterials.length;i++){
-try{this._ownedMaterials[i].dispose();}catch(_){}
+try{this._ownedMaterials[i].dispose();}catch(e){}
 }
 this._ownedMaterials.length=0;
 this._list.length=0;
@@ -396,87 +396,87 @@ this._refsBound=false;
 
 
 
-add(id){
+add(e){
 if(!this._initialised)return false;
-const i=indexOfId(id);
+const i=J(e);
 if(i<0)return false;
-const st=this._t[i];
-if(st.present)return false;
-st.present=true;
-st.recoil=0;st.flash=0;st.timer=0;st.aimHold=0;
-st.vx=0;st.vz=0;
+const a=this._t[i];
+if(a.present)return false;
+a.present=true;
+a.recoil=0;a.flash=0;a.timer=0;a.aimHold=0;
+a.vx=0;a.vz=0;
 this._present++;
-this._list.push(id);
-if(i===APC){
+this._list.push(e);
+if(i===w){
 
-const L=this._levelNumber();
-this._apcPoolMax=TROOPS.apc.poolBase+TROOPS.apc.poolPerLevel*L;
+const r=this._levelNumber();
+this._apcPoolMax=A.apc.poolBase+A.apc.poolPerLevel*r;
 this._apcPool=this._apcPoolMax;
 this._smokeAcc=0;
-}else if(i===DRONE){
+}else if(i===d){
 this._droneAcc=0;
-}else if(i===FLAMER){
+}else if(i===b){
 this._flameAcc=0;
 this._flamerActive=false;
 }
 
-this._computeTarget(st);
-st.x=st.tx;st.y=st.ty;st.z=st.tz;st.yaw=st.tyaw;
-if(st.mesh){
-st.mesh.visible=true;
-st.mesh.position.set(st.x,st.y,st.z);
-st.mesh.rotation.set(0,st.yaw,0);
+this._computeTarget(a);
+a.x=a.tx;a.y=a.ty;a.z=a.tz;a.yaw=a.tyaw;
+if(a.mesh){
+a.mesh.visible=true;
+a.mesh.position.set(a.x,a.y,a.z);
+a.mesh.rotation.set(0,a.yaw,0);
 }
-P_ADD.id=id;
-this.ctx.events.emit('troop:add',P_ADD);
+M.id=e;
+this.ctx.events.emit('troop:add',M);
 return true;
 }
 
 
-has(id){
-const i=indexOfId(id);
+has(a){
+const i=J(a);
 return i>=0&&this._initialised&&this._t[i].present;
 }
 
 
-remove(id,reason){
+remove(e,t){
 if(!this._initialised)return;
-const i=indexOfId(id);
+const i=J(e);
 if(i<0)return;
-const st=this._t[i];
-if(!st.present)return;
-st.present=false;
+const a=this._t[i];
+if(!a.present)return;
+a.present=false;
 this._present--;
-removeFromList(this._list,id);
-if(st.mesh)st.mesh.visible=false;
-this._restoreGlow(st);
-if(i===APC)this._apcPool=0;
-P_REMOVE.id=id;
-P_REMOVE.reason=typeof reason==='string'?reason:'';
-this.ctx.events.emit('troop:remove',P_REMOVE);
+ea(this._list,e);
+if(a.mesh)a.mesh.visible=false;
+this._restoreGlow(a);
+if(i===w)this._apcPool=0;
+C.id=e;
+C.reason=typeof t==='string'?t:'';
+this.ctx.events.emit('troop:remove',C);
 }
 
 
 get list(){return this._list;}
 
 
-get apcPool(){return this._present>0&&this._t[APC].present?this._apcPool:0;}
+get apcPool(){return this._present>0&&this._t[w].present?this._apcPool:0;}
 
 
 
 
 
-apcIntersects(x,z,r){
+apcIntersects(g,z,t){
 if(!this._initialised)return false;
-const st=this._t[APC];
-if(!st.present)return false;
-const hw=TROOPS.apc.width*0.5;
-const hl=TROOPS.apc.length*0.5;
-const cx=clamp(x,st.x-hw,st.x+hw);
-const cz=clamp(z,st.z-hl,st.z+hl);
-const dx=x-cx;
-const dz=z-cz;
-return dx*dx+dz*dz<=r*r;
+const a=this._t[w];
+if(!a.present)return false;
+const e=A.apc.width*0.5;
+const i=A.apc.length*0.5;
+const o=R(g,a.x-e,a.x+e);
+const r=R(z,a.z-i,a.z+i);
+const n=g-o;
+const s=z-r;
+return n*n+s*s<=t*t;
 }
 
 
@@ -484,50 +484,50 @@ return dx*dx+dz*dz<=r*r;
 
 
 
-apcAbsorb(kills){
+apcAbsorb(t){
 if(!this._initialised)return 0;
-const st=this._t[APC];
-if(!st.present||this._apcPool<=0)return 0;
-const n=kills>this._apcPool?this._apcPool:(kills>0?kills:0);
-if(n<=0)return 0;
-this._apcPool-=n;
-st.recoil=ANIM.apcFlinch;
-st.flash=ANIM.apcLightMax;
-this._emitSparks(st.x,TROOPS.apc.length*0.25,st.z-TROOPS.apc.length*0.5,ANIM.apcSparksAtHit,-1);
-if(this._apcPool<=0)this._explodeApc(st);
-return n;
+const a=this._t[w];
+if(!a.present||this._apcPool<=0)return 0;
+const i=t>this._apcPool?this._apcPool:(t>0?t:0);
+if(i<=0)return 0;
+this._apcPool-=i;
+a.recoil=e.apcFlinch;
+a.flash=e.apcLightMax;
+this._emitSparks(a.x,A.apc.length*0.25,a.z-A.apc.length*0.5,e.apcSparksAtHit,-1);
+if(this._apcPool<=0)this._explodeApc(a);
+return i;
 }
 
 
 
-_explodeApc(st){
-const ctx=this.ctx;
-const x=st.x;
-const z=st.z;
-const dps=ctx.weapons&&typeof ctx.weapons.squadDps==='function'?ctx.weapons.squadDps():0;
-const amount=dps*TROOPS.apc.explodeDpsSeconds;
-if(ctx.zombies&&amount>0){
-ctx.zombies.damageInCircle(x,z,TROOPS.apc.explodeRadius,amount,'explosion');
+_explodeApc(a){
+const e=this.ctx;
+const i=a.x;
+const r=a.z;
+const l=e.weapons&&typeof e.weapons.squadDps==='function'?e.weapons.squadDps():0;
+const m=l*A.apc.explodeDpsSeconds;
+if(e.zombies&&m>0){
+e.zombies.damageInCircle(i,r,A.apc.explodeRadius,m,'explosion');
 }
-P_EXPLOSION.x=x;
-P_EXPLOSION.z=z;
-P_EXPLOSION.radius=TROOPS.apc.explodeRadius;
-P_EXPLOSION.kind='apc';
-ctx.events.emit('explosion',P_EXPLOSION);
-this.remove(TROOPS.apc.id,APC_DESTROYED_REASON);
+S.x=i;
+S.z=r;
+S.radius=A.apc.explodeRadius;
+S.kind='apc';
+e.events.emit('explosion',S);
+this.remove(A.apc.id,B);
 }
 
 
 _levelNumber(){
-const level=this.ctx.level;
-const L=level&&typeof level.level==='number'&&level.level>0?level.level:1;
-return Math.floor(L);
+const e=this.ctx.level;
+const t=e&&typeof e.level==='number'&&e.level>0?e.level:1;
+return Math.floor(t);
 }
 
-_restoreGlow(st){
-for(let g=0;g<st.glows.length;g++){
-const m=st.glows[g].material;
-if(m&&typeof m.emissiveIntensity==='number')m.emissiveIntensity=st.glowBase[g];
+_restoreGlow(e){
+for(let g=0;g<e.glows.length;g++){
+const m=e.glows[g].material;
+if(m&&typeof m.emissiveIntensity==='number')m.emissiveIntensity=e.glowBase[g];
 }
 }
 
@@ -537,23 +537,23 @@ if(m&&typeof m.emissiveIntensity==='number')m.emissiveIntensity=st.glowBase[g];
 
 
 
-step(dt){
-if(!this._initialised||this._present===0||!(dt>0))return;
+step(t){
+if(!this._initialised||this._present===0||!(t>0))return;
 this._bindRefs();
-const t=this._t;
-for(let i=0;i<COUNT;i++){
-const st=t[i];
-if(!st.present)continue;
-this._computeTarget(st);
-this._moveToward(st,dt);
-if(st.recoil!==0){st.recoil=lerpExp(st.recoil,0,ANIM.recoilDecay,dt);if(Math.abs(st.recoil)<1e-3)st.recoil=0;}
-if(st.flash!==0){st.flash=lerpExp(st.flash,0,ANIM.recoilDecay,dt);if(st.flash<1e-3)st.flash=0;}
+const u=this._t;
+for(let i=0;i<L;i++){
+const a=u[i];
+if(!a.present)continue;
+this._computeTarget(a);
+this._moveToward(a,t);
+if(a.recoil!==0){a.recoil=W(a.recoil,0,e.recoilDecay,t);if(Math.abs(a.recoil)<1e-3)a.recoil=0;}
+if(a.flash!==0){a.flash=W(a.flash,0,e.recoilDecay,t);if(a.flash<1e-3)a.flash=0;}
 }
-if(t[SNIPER].present)this._stepSniper(t[SNIPER],dt);
-if(t[MEDIC].present)this._stepMedic(t[MEDIC],dt);
-if(t[FLAMER].present)this._stepFlamer(t[FLAMER],dt);
-if(t[DRONE].present)this._stepDrone(t[DRONE],dt);
-if(t[APC].present)this._stepApc(t[APC],dt);
+if(u[l].present)this._stepSniper(u[l],t);
+if(u[j].present)this._stepMedic(u[j],t);
+if(u[b].present)this._stepFlamer(u[b],t);
+if(u[d].present)this._stepDrone(u[d],t);
+if(u[w].present)this._stepApc(u[w],t);
 this._scan();
 }
 
@@ -563,13 +563,13 @@ this._scan();
 
 _bindRefs(){
 if(this._refsBound)return;
-const ctx=this.ctx;
-this._squad=ctx.squad||null;
-this._zombies=ctx.zombies||null;
-this._weapons=ctx.weapons||null;
-this._boss=ctx.boss||null;
-this._level=ctx.level||null;
-this._fx=ctx.fx||null;
+const e=this.ctx;
+this._squad=e.squad||null;
+this._zombies=e.zombies||null;
+this._weapons=e.weapons||null;
+this._boss=e.boss||null;
+this._level=e.level||null;
+this._fx=e.fx||null;
 this._hasForEach=!!(this._zombies&&typeof this._zombies.forEachAlive==='function');
 this._hasSlotWorld=!!(this._squad&&typeof this._squad.slotWorld==='function');
 this._hasAimPoint=!!(this._boss&&typeof this._boss.aimPoint==='function');
@@ -578,371 +578,371 @@ this._refsBound=!!(this._squad&&this._zombies&&this._weapons&&this._level);
 
 
 _waveHz(){
-const lv=this._level;
-if(lv===null)return 1;
-const hz=lv.waveHz();
-return hz>0?hz:1;
+const u=this._level;
+if(u===null)return 1;
+const t=u.waveHz();
+return t>0?t:1;
 }
 
 
 _profileDamage(){
-const p=this.ctx.profile;
-return p&&p.damage>0?p.damage:FIRE.dmgBase;
+const e=this.ctx.profile;
+return e&&e.damage>0?e.damage:U.dmgBase;
 }
 
 
-_computeTarget(st){
-const squad=this._squad||this.ctx.squad;
-if(!squad){st.tx=0;st.ty=0;st.tz=0;st.tyaw=0;return;}
-const sx=squad.x;
-switch(st.index){
-case SNIPER:
+_computeTarget(a){
+const u=this._squad||this.ctx.squad;
+if(!u){a.tx=0;a.ty=0;a.tz=0;a.tyaw=0;return;}
+const g=u.x;
+switch(a.index){
+case l:
 
-st.tx=sx-(squad.halfWidth+ANIM.sniperSideMargin);
-if(st.tx<ANIM.sniperMinX)st.tx=ANIM.sniperMinX;
-st.ty=0;st.tz=squad.centerZ;
-if(st.aimHold<=0)st.tyaw=0;
+a.tx=g-(u.halfWidth+e.sniperSideMargin);
+if(a.tx<e.sniperMinX)a.tx=e.sniperMinX;
+a.ty=0;a.tz=u.centerZ;
+if(a.aimHold<=0)a.tyaw=0;
 break;
-case MEDIC:{
+case j:{
 if(this._hasSlotWorld){
-squad.slotWorld(0,V_A);
-st.tx=V_A.x+ANIM.medicXOffset;st.tz=V_A.z;
+u.slotWorld(0,z);
+a.tx=z.x+e.medicXOffset;a.tz=z.z;
 }else{
-st.tx=sx+ANIM.medicXOffset;st.tz=squad.centerZ;
+a.tx=g+e.medicXOffset;a.tz=u.centerZ;
 }
-st.ty=0;st.tyaw=0;
+a.ty=0;a.tyaw=0;
 break;
 }
-case FLAMER:
-st.tx=sx;st.ty=0;st.tz=ANIM.flamerFrontOffset;
-if(st.aimHold<=0)st.tyaw=0;
+case b:
+a.tx=g;a.ty=0;a.tz=e.flamerFrontOffset;
+if(a.aimHold<=0)a.tyaw=0;
 break;
-case DRONE:
-st.tx=sx+ANIM.droneSideX;st.ty=TROOPS.drone.hover;st.tz=squad.centerZ-ANIM.droneAhead;
-if(st.tx>ANIM.droneMaxX)st.tx=ANIM.droneMaxX;
+case d:
+a.tx=g+e.droneSideX;a.ty=A.drone.hover;a.tz=u.centerZ-e.droneAhead;
+if(a.tx>e.droneMaxX)a.tx=e.droneMaxX;
 break;
-case APC:
-st.tx=sx;st.ty=0;st.tz=-(TROOPS.apc.ahead+TROOPS.apc.length*0.5);st.tyaw=0;
+case w:
+a.tx=g;a.ty=0;a.tz=-(A.apc.ahead+A.apc.length*0.5);a.tyaw=0;
 break;
 default:break;
 }
-const pl=this._placement;
-if(pl!==null){
-PLACE.x=st.tx;PLACE.y=st.ty;PLACE.z=st.tz;PLACE.yaw=st.tyaw;
-if(pl.place(st.key,PLACE)===true){
-st.tx=PLACE.x;st.ty=PLACE.y;st.tz=PLACE.z;
-if(st.aimHold<=0)st.tyaw=PLACE.yaw;
+const i=this._placement;
+if(i!==null){
+h.x=a.tx;h.y=a.ty;h.z=a.tz;h.yaw=a.tyaw;
+if(i.place(a.key,h)===true){
+a.tx=h.x;a.ty=h.y;a.tz=h.z;
+if(a.aimHold<=0)a.tyaw=h.yaw;
 }
 }
 }
 
 
-_prov(fn){
-const w=this._weapons,n=w!==null&&w.targetCount>0?w.targetCount:0;
-for(let i=0;i<n;i++){const p=w.targetAt(i);if(p.alive!==0&&typeof p[fn]==='function')return p;}
+_prov(a){
+const e=this._weapons,L=e!==null&&e.targetCount>0?e.targetCount:0;
+for(let i=0;i<L;i++){const t=e.targetAt(i);if(t.alive!==0&&typeof t[a]==='function')return t;}
 return null;
 }
 
 
-_moveToward(st,dt){
-const rate=st.index===DRONE?ANIM.droneLagRate:ANIM.followRate;
-const dx=st.tx-st.x;
-const dz=st.tz-st.z;
-let nx,nz;
-if(dx*dx+dz*dz>ANIM.snapDist*ANIM.snapDist){
-nx=st.tx;nz=st.tz;st.y=st.ty;
+_moveToward(a,t){
+const i=a.index===d?e.droneLagRate:e.followRate;
+const m=a.tx-a.x;
+const s=a.tz-a.z;
+let o,r;
+if(m*m+s*s>e.snapDist*e.snapDist){
+o=a.tx;r=a.tz;a.y=a.ty;
 }else{
-nx=lerpExp(st.x,st.tx,rate,dt);
-nz=lerpExp(st.z,st.tz,rate,dt);
-st.y=lerpExp(st.y,st.ty,rate,dt);
+o=W(a.x,a.tx,i,t);
+r=W(a.z,a.tz,i,t);
+a.y=W(a.y,a.ty,i,t);
 }
-st.vx=(nx-st.x)/dt;
-st.vz=(nz-st.z)/dt;
-st.x=nx;st.z=nz;
-st.yaw+=wrapAngle(st.tyaw-st.yaw)*(1-Math.exp(-ANIM.yawRate*dt));
-}
-
-
-_muzzleWorld(st,out){
-if(st.muzzle!==null&&st.mesh.visible){
-st.muzzle.getWorldPosition(out);
-return out;
-}
-const ox=FIRE.muzzleOffset[0];
-const oz=FIRE.muzzleOffset[2];
-const c=Math.cos(st.yaw);
-const s=Math.sin(st.yaw);
-out.set(st.x+ox*c+oz*s,st.y+FIRE.muzzleOffset[1],st.z-ox*s+oz*c);
-return out;
+a.vx=(o-a.x)/t;
+a.vz=(r-a.z)/t;
+a.x=o;a.z=r;
+a.yaw+=X(a.tyaw-a.yaw)*(1-Math.exp(-e.yawRate*t));
 }
 
 
-
-_stepSniper(st,dt){
-st.timer+=dt;
-if(st.aimHold>0)st.aimHold-=dt;
-if(st.timer<TROOPS.sniper.every)return;
-const ctx=this.ctx;
-const zombies=this._zombies;
-const dmg=TROOPS.sniper.dmg*this._waveHz()*this._profileDamage();
-const bossIn=this._bossInReach();
-let tx=0,tz=0,ty=SNIPER_HIT_Y,fired=false;
-let pv=null;
-if(zombies!==null&&zombies.highestHp(Q_HIGHEST)){
-tx=Q_HIGHEST.x;tz=Q_HIGHEST.z;
-zombies.damage(Q_HIGHEST.id,dmg,Q_HIGHEST.x,SNIPER_HIT_Y,Q_HIGHEST.z,'bullet');
-fired=true;
-}else if((pv=this._prov('highestHp'))!==null&&pv.highestHp(Q_PROV,this._reachZ())
-&&!(bossIn&&this._boss.hp>=Q_PROV.hp)){
-
-tx=Q_PROV.x;tz=Q_PROV.z;
-pv.applyHit(Q_PROV.id,dmg,1,Q_PROV.x,SNIPER_HIT_Y,Q_PROV.z,'bullet');
-fired=true;
-}else if(bossIn){
-if(this._hasAimPoint)this._boss.aimPoint(V_AIM);
-else V_AIM.set(ctx.world.bossX,BOSSES.coreY,ctx.world.bossZ);
-tx=V_AIM.x;tz=V_AIM.z;ty=BOSSES.coreY;
-
-
-
-
-
-let bossDmg=dmg*TROOPS.sniper.bossMult;
-const cap=SNIPER_BOSS_CAP*(this._boss.capHp>0?this._boss.capHp:this._boss.maxHp);
-if(cap>0&&bossDmg>cap)bossDmg=cap;
-this._boss.damage(bossDmg,SNIPER_SHIELD_WEIGHT,V_AIM.x,BOSSES.coreY,V_AIM.z,true);
-fired=true;
+_muzzleWorld(a,t){
+if(a.muzzle!==null&&a.mesh.visible){
+a.muzzle.getWorldPosition(t);
+return t;
 }
-if(!fired){st.timer=TROOPS.sniper.every;return;}
-st.timer=0;
-this._muzzleWorld(st,V_B);
-st.tyaw=yawToward(tx-st.x,tz-st.z);
-st.aimHold=ANIM.sniperAimHold;
-st.recoil=ANIM.sniperKick;
-st.flash=1;
-if(this._fx!==null)this._fx.emit('muzzle',V_B.x,V_B.y,V_B.z,ANIM.muzzleParticles);
-P_FIRE.id=TROOPS.sniper.id;P_FIRE.x=V_B.x;P_FIRE.y=V_B.y;P_FIRE.z=V_B.z;P_FIRE.tx=tx;P_FIRE.ty=ty;P_FIRE.tz=tz;
-ctx.events.emit('troop:fire',P_FIRE);
-P_WEAPON_FIRE.id=TROOPS.sniper.id;P_WEAPON_FIRE.x=V_B.x;P_WEAPON_FIRE.z=V_B.z;
-ctx.events.emit('weapon:fire',P_WEAPON_FIRE);
+const e=U.muzzleOffset[0];
+const n=U.muzzleOffset[2];
+const c=Math.cos(a.yaw);
+const s=Math.sin(a.yaw);
+t.set(a.x+e*c+n*s,a.y+U.muzzleOffset[1],a.z-e*s+n*c);
+return t;
 }
 
 
 
-_stepMedic(st,dt){
-st.timer+=dt;
-if(st.timer<TROOPS.medic.every)return;
-st.timer-=TROOPS.medic.every;
-if(this._medicHealed>=TROOPS.medic.capPerLevel)return;
-const squad=this._squad;
-const level=this._level;
-if(squad===null||level===null)return;
-const C=squad.count;
-if(C<=0||C>=level.expectedSquad())return;
-let n=Math.max(TROOPS.medic.min,Math.ceil(TROOPS.medic.pct*C));
-const left=TROOPS.medic.capPerLevel-this._medicHealed;
-if(n>left)n=left;
-if(n<=0)return;
-this._medicHealed+=n;
-squad.addSoldiers(n,'medic',st.x,st.z);
-st.flash=ANIM.medicHealFlash;
-this._emitSparks(st.x,SQUAD.label.y*0.6,st.z,ANIM.medicHealSparks,1);
+_stepSniper(a,p){
+a.timer+=p;
+if(a.aimHold>0)a.aimHold-=p;
+if(a.timer<A.sniper.every)return;
+const h=this.ctx;
+const d=this._zombies;
+const l=A.sniper.dmg*this._waveHz()*this._profileDamage();
+const m=this._bossInReach();
+let g=0,i=0,j=Y,o=false;
+let n=null;
+if(d!==null&&d.highestHp(u)){
+g=u.x;i=u.z;
+d.damage(u.id,l,u.x,Y,u.z,'bullet');
+o=true;
+}else if((n=this._prov('highestHp'))!==null&&n.highestHp(c,this._reachZ())
+&&!(m&&this._boss.hp>=c.hp)){
+
+g=c.x;i=c.z;
+n.applyHit(c.id,l,1,c.x,Y,c.z,'bullet');
+o=true;
+}else if(m){
+if(this._hasAimPoint)this._boss.aimPoint(t);
+else t.set(h.world.bossX,k.coreY,h.world.bossZ);
+g=t.x;i=t.z;j=k.coreY;
+
+
+
+
+
+let m=l*A.sniper.bossMult;
+const r=O*(this._boss.capHp>0?this._boss.capHp:this._boss.maxHp);
+if(r>0&&m>r)m=r;
+this._boss.damage(m,V,t.x,k.coreY,t.z,true);
+o=true;
+}
+if(!o){a.timer=A.sniper.every;return;}
+a.timer=0;
+this._muzzleWorld(a,r);
+a.tyaw=T(g-a.x,i-a.z);
+a.aimHold=e.sniperAimHold;
+a.recoil=e.sniperKick;
+a.flash=1;
+if(this._fx!==null)this._fx.emit('muzzle',r.x,r.y,r.z,e.muzzleParticles);
+f.id=A.sniper.id;f.x=r.x;f.y=r.y;f.z=r.z;f.tx=g;f.ty=j;f.tz=i;
+h.events.emit('troop:fire',f);
+I.id=A.sniper.id;I.x=r.x;I.z=r.z;
+h.events.emit('weapon:fire',I);
 }
 
 
 
-_stepFlamer(st,dt){
-const zombies=this._zombies;
-if(st.aimHold>0)st.aimHold-=dt;
-st.volley+=dt;
-if(zombies!==null&&zombies.alive>0){
-const hz=this._waveHz();
-const dps=TROOPS.flamer.dps*hz*this._profileDamage();
-
-let aimed=false;
-if(zombies.nearest(st.x,st.z,Q_FLAME)&&this._flameAimable(st,Q_FLAME,ANIM.flamerAimRange)){
-st.tyaw=clamp(yawToward(Q_FLAME.x-st.x,Q_FLAME.z-st.z),-ANIM.flamerAimMaxYaw,ANIM.flamerAimMaxYaw);
-st.aimHold=ANIM.flamerAimHold;
-aimed=true;
+_stepMedic(a,p){
+a.timer+=p;
+if(a.timer<A.medic.every)return;
+a.timer-=A.medic.every;
+if(this._medicHealed>=A.medic.capPerLevel)return;
+const u=this._squad;
+const i=this._level;
+if(u===null||i===null)return;
+const t=u.count;
+if(t<=0||t>=i.expectedSquad())return;
+let m=Math.max(A.medic.min,Math.ceil(A.medic.pct*t));
+const r=A.medic.capPerLevel-this._medicHealed;
+if(m>r)m=r;
+if(m<=0)return;
+this._medicHealed+=m;
+u.addSoldiers(m,'medic',a.x,a.z);
+a.flash=e.medicHealFlash;
+this._emitSparks(a.x,SQUAD.label.y*0.6,a.z,e.medicHealSparks,1);
 }
 
 
-this._flameDmg=dps*dt;this._flameHz=hz;
-if(!this._hasForEach)zombies.damageInCone(st.x,st.z,-Math.sin(st.yaw),-Math.cos(st.yaw),FLAME_HALF_RAD,TROOPS.flamer.range,dps*dt,'burn');
 
-if(st.volley>=ANIM.flamerVolleyEvery){
-let have=false,ranged=false;
-if((zombies.nearestOfType('spitter',st.x,st.z,Q_FLAME)&&this._flameAimable(st,Q_FLAME,ANIM.flamerVolleyReach))||
-(zombies.nearestOfType('brute',st.x,st.z,Q_FLAME)&&this._flameAimable(st,Q_FLAME,ANIM.flamerVolleyReach))){
-have=true;ranged=true;
-}else if(aimed&&zombies.nearest(st.x,st.z,Q_FLAME)&&this._flameAimable(st,Q_FLAME,ANIM.flamerAimRange)){
-have=true;
+_stepFlamer(a,s){
+const i=this._zombies;
+if(a.aimHold>0)a.aimHold-=s;
+a.volley+=s;
+if(i!==null&&i.alive>0){
+const u=this._waveHz();
+const l=A.flamer.dps*u*this._profileDamage();
+
+let m=false;
+if(i.nearest(a.x,a.z,n)&&this._flameAimable(a,n,e.flamerAimRange)){
+a.tyaw=R(T(n.x-a.x,n.z-a.z),-e.flamerAimMaxYaw,e.flamerAimMaxYaw);
+a.aimHold=e.flamerAimHold;
+m=true;
 }
-if(have){
-st.volley=0;
-const dx=Q_FLAME.x-st.x,dz=Q_FLAME.z-st.z;
-const dist=Math.sqrt(dx*dx+dz*dz);
-let amount=dps*ANIM.flamerVolleyEvery*ANIM.flamerVolleyShare;
-if(!ranged){
-const def=ZOMBIES[zombies.typeOf(Q_FLAME.id)];
-const room=zombies.hpOf(Q_FLAME.id)-(def?def.baseHp*hz*ANIM.flamerHpFloor:0);
-if(amount>room)amount=room;
+
+
+this._flameDmg=l*s;this._flameHz=u;
+if(!this._hasForEach)i.damageInCone(a.x,a.z,-Math.sin(a.yaw),-Math.cos(a.yaw),G,A.flamer.range,l*s,'burn');
+
+if(a.volley>=e.flamerVolleyEvery){
+let o=false,t=false;
+if((i.nearestOfType('spitter',a.x,a.z,n)&&this._flameAimable(a,n,e.flamerVolleyReach))||
+(i.nearestOfType('brute',a.x,a.z,n)&&this._flameAimable(a,n,e.flamerVolleyReach))){
+o=true;t=true;
+}else if(m&&i.nearest(a.x,a.z,n)&&this._flameAimable(a,n,e.flamerAimRange)){
+o=true;
 }
-if(amount>0)zombies.damage(Q_FLAME.id,amount,Q_FLAME.x,1,Q_FLAME.z,'burn');
-zombies.setBurning(Q_FLAME.id,TROOPS.flamer.burnSeconds);
-st.tyaw=clamp(yawToward(dx,dz),-ANIM.flamerAimMaxYaw,ANIM.flamerAimMaxYaw);
-st.aimHold=ANIM.flamerAimHold;
-this._flameVolleyFx(st,dx/dist,dz/dist,dist);
+if(o){
+a.volley=0;
+const o=n.x-a.x,r=n.z-a.z;
+const c=Math.sqrt(o*o+r*r);
+let m=l*e.flamerVolleyEvery*e.flamerVolleyShare;
+if(!t){
+const t=y[i.typeOf(n.id)];
+const r=i.hpOf(n.id)-(t?t.baseHp*u*e.flamerHpFloor:0);
+if(m>r)m=r;
+}
+if(m>0)i.damage(n.id,m,n.x,1,n.z,'burn');
+i.setBurning(n.id,A.flamer.burnSeconds);
+a.tyaw=R(T(o,r),-e.flamerAimMaxYaw,e.flamerAimMaxYaw);
+a.aimHold=e.flamerAimHold;
+this._flameVolleyFx(a,o/c,r/c,c);
 }else{
-st.volley=ANIM.flamerVolleyEvery;
+a.volley=e.flamerVolleyEvery;
 }
 }
 }else if(this._prov('damageInCone')!==null){
-this._stepFlamerProv(st,dt,this._prov('damageInCone'));
+this._stepFlamerProv(a,s,this._prov('damageInCone'));
 }else{
 this._flamerActive=false;
 }
 
-const perSec=this._flamerActive?TROOPS.flamer.emitPerSec:ANIM.flamePilotPerSec;
-this._flameAcc+=perSec*dt;
+const m=this._flamerActive?A.flamer.emitPerSec:e.flamePilotPerSec;
+this._flameAcc+=m*s;
 if(this._flameAcc<1)return;
-const fx=this._fx;
-if(fx===null){this._flameAcc=0;return;}
-const rng=this.ctx.rngFx;
-this._muzzleWorld(st,V_B);
-const active=this._flamerActive;
-const speed=active?this._flameRange()/ANIM.flameLife:ANIM.flamePilotReach/ANIM.flameLife;
-const dirX=-Math.sin(st.yaw);
-const dirZ=-Math.cos(st.yaw);
-O_FLAME.life=ANIM.flameLife;
-O_FLAME.size=active?ANIM.flameSize:ANIM.flameSize*0.5;
-O_FLAME.spread=speed*ANIM.flameSpread;
-O_FLAME.gravity=0;
+const u=this._fx;
+if(u===null){this._flameAcc=0;return;}
+const d=this.ctx.rngFx;
+this._muzzleWorld(a,r);
+const c=this._flamerActive;
+const l=c?this._flameRange()/e.flameLife:e.flamePilotReach/e.flameLife;
+const p=-Math.sin(a.yaw);
+const t=-Math.cos(a.yaw);
+o.life=e.flameLife;
+o.size=c?e.flameSize:e.flameSize*0.5;
+o.spread=l*e.flameSpread;
+o.gravity=0;
 while(this._flameAcc>=1){
 this._flameAcc-=1;
-const j=rng?rng.range(-1,1):0;
-O_FLAME.vx=dirX*speed+j*speed*ANIM.flameSpread;
-O_FLAME.vz=dirZ*speed;
-O_FLAME.vy=ANIM.flameRise*(active?1:0.6);
-fx.emit('flame',V_B.x,V_B.y,V_B.z,1,O_FLAME);
+const h=d?d.range(-1,1):0;
+o.vx=p*l+h*l*e.flameSpread;
+o.vz=t*l;
+o.vy=e.flameRise*(c?1:0.6);
+u.emit('flame',r.x,r.y,r.z,1,o);
 }
 }
 
 
-_stepFlamerProv(st,dt,pv){
-const range=this._flameRange();
-this._flamerActive=typeof pv.nearest==='function'&&pv.nearest(st.x,st.z,Q_PROV)&&this._flameAimable(st,Q_PROV,range+ANIM.flamerActiveMargin);
+_stepFlamerProv(a,s,n){
+const u=this._flameRange();
+this._flamerActive=typeof n.nearest==='function'&&n.nearest(a.x,a.z,c)&&this._flameAimable(a,c,u+e.flamerActiveMargin);
 if(!this._flamerActive)return;
-st.tyaw=clamp(yawToward(Q_PROV.x-st.x,Q_PROV.z-st.z),-ANIM.flamerAimMaxYaw,ANIM.flamerAimMaxYaw);
-st.aimHold=ANIM.flamerAimHold;
-pv.damageInCone(st.x,st.z,-Math.sin(st.yaw),-Math.cos(st.yaw),FLAME_HALF_RAD,range,TROOPS.flamer.dps*this._waveHz()*this._profileDamage()*dt,'burn');
+a.tyaw=R(T(c.x-a.x,c.z-a.z),-e.flamerAimMaxYaw,e.flamerAimMaxYaw);
+a.aimHold=e.flamerAimHold;
+n.damageInCone(a.x,a.z,-Math.sin(a.yaw),-Math.cos(a.yaw),G,u,A.flamer.dps*this._waveHz()*this._profileDamage()*s,'burn');
 }
 
 
-_reachZ(){const pl=this._placement;return pl!==null&&pl.reachZ<0?pl.reachZ:-Infinity;}
+_reachZ(){const e=this._placement;return e!==null&&e.reachZ<0?e.reachZ:-Infinity;}
 
 
-_bossInReach(){const w=this.ctx.world;return w.bossActive&&this._boss!==null&&w.bossZ>=this._reachZ();}
+_bossInReach(){const e=this.ctx.world;return e.bossActive&&this._boss!==null&&e.bossZ>=this._reachZ();}
 
 
-_flameRange(){const pl=this._placement;return pl!==null&&pl.flameRange>0?pl.flameRange:TROOPS.flamer.range;}
+_flameRange(){const e=this._placement;return e!==null&&e.flameRange>0?e.flameRange:A.flamer.range;}
 
 
-_flameAimable(st,q,reach){
-const dx=q.x-st.x,dz=q.z-st.z;
-if(dz>-0.5)return false;
-const d2=dx*dx+dz*dz;
-if(d2>reach*reach)return false;
-return Math.abs(Math.atan2(-dx,-dz))<=ANIM.flamerAimMaxYaw+FLAME_HALF_RAD;
+_flameAimable(a,n,t){
+const o=n.x-a.x,r=n.z-a.z;
+if(r>-0.5)return false;
+const m=o*o+r*r;
+if(m>t*t)return false;
+return Math.abs(Math.atan2(-o,-r))<=e.flamerAimMaxYaw+G;
 }
 
 
-_flameVolleyFx(st,ux,uz,dist){
-const fx=this._fx;
-if(fx===null)return;
-const rng=this.ctx.rngFx;
-this._muzzleWorld(st,V_B);
-const speed=dist/ANIM.flameLife;
-O_FLAME.life=ANIM.flameLife;
-O_FLAME.size=ANIM.flameSize*1.2;
-O_FLAME.spread=speed*ANIM.flameSpread*0.5;
-O_FLAME.gravity=0;
-for(let k=0;k<ANIM.flamerVolleyParticles;k++){
-const j=rng?rng.range(-1,1):0;
-const sp=speed*(0.85+0.05*k);
-O_FLAME.vx=ux*sp-uz*j*speed*ANIM.flameSpread*0.4;
-O_FLAME.vz=uz*sp+ux*j*speed*ANIM.flameSpread*0.4;
-O_FLAME.vy=ANIM.flameRise;
-fx.emit('flame',V_B.x,V_B.y,V_B.z,1,O_FLAME);
+_flameVolleyFx(a,p,n,t){
+const u=this._fx;
+if(u===null)return;
+const d=this.ctx.rngFx;
+this._muzzleWorld(a,r);
+const l=t/e.flameLife;
+o.life=e.flameLife;
+o.size=e.flameSize*1.2;
+o.spread=l*e.flameSpread*0.5;
+o.gravity=0;
+for(let g=0;g<e.flamerVolleyParticles;g++){
+const h=d?d.range(-1,1):0;
+const m=l*(0.85+0.05*g);
+o.vx=p*m-n*h*l*e.flameSpread*0.4;
+o.vz=n*m+p*h*l*e.flameSpread*0.4;
+o.vy=e.flameRise;
+u.emit('flame',r.x,r.y,r.z,1,o);
 }
 }
 
 
 
-_stepDrone(st,dt){
-const ctx=this.ctx;
-const zombies=this._zombies;
-const weapons=this._weapons;
-let have=false,tx=0,tz=0,pv=null;
-if(zombies!==null&&zombies.alive>0){
-if(zombies.nearestOfType('runner',st.x,st.z,Q_RUNNER)){
-tx=Q_RUNNER.x;tz=Q_RUNNER.z;have=true;
-}else if(zombies.nearest(st.x,st.z,Q_NEAREST)){
-tx=Q_NEAREST.x;tz=Q_NEAREST.z;have=true;
+_stepDrone(a,s){
+const h=this.ctx;
+const d=this._zombies;
+const u=this._weapons;
+let o=false,g=0,i=0,n=null;
+if(d!==null&&d.alive>0){
+if(d.nearestOfType('runner',a.x,a.z,D)){
+g=D.x;i=D.z;o=true;
+}else if(d.nearest(a.x,a.z,p)){
+g=p.x;i=p.z;o=true;
 }
-}else if((pv=this._prov('nearest'))!==null
-&&((typeof pv.nearestOfType==='function'&&pv.nearestOfType('runner',st.x,st.z,Q_PROV))||pv.nearest(st.x,st.z,Q_PROV))){
-tx=Q_PROV.x;tz=Q_PROV.z;have=true;
+}else if((n=this._prov('nearest'))!==null
+&&((typeof n.nearestOfType==='function'&&n.nearestOfType('runner',a.x,a.z,c))||n.nearest(a.x,a.z,c))){
+g=c.x;i=c.z;o=true;
 }
-if(!have&&this._bossInReach()){
-if(this._hasAimPoint)this._boss.aimPoint(V_AIM);
-else V_AIM.set(ctx.world.bossX,BOSSES.coreY,ctx.world.bossZ);
-tx=V_AIM.x;tz=V_AIM.z;have=true;
+if(!o&&this._bossInReach()){
+if(this._hasAimPoint)this._boss.aimPoint(t);
+else t.set(h.world.bossX,k.coreY,h.world.bossZ);
+g=t.x;i=t.z;o=true;
 }
-st.tyaw=have?yawToward(tx-st.x,tz-st.z):0;
-this._droneAcc+=TROOPS.drone.rate*dt;
-if(!have||weapons===null){
+a.tyaw=o?T(g-a.x,i-a.z):0;
+this._droneAcc+=A.drone.rate*s;
+if(!o||u===null){
 if(this._droneAcc>1)this._droneAcc=1;
 return;
 }
 while(this._droneAcc>=1){
 this._droneAcc-=1;
 
-const denom=this._profileDamage()*weapons.damageMult;
-const dps=weapons.squadDps();
-if(!(denom>0)||!(dps>0))break;
-const w=TROOPS.drone.dpsFraction*dps/denom;
-const dx=tx-st.x;
-const dz=tz-st.z;
-const len=Math.sqrt(dx*dx+dz*dz);
-if(len<1e-3)break;
-const my=st.y-ANIM.droneMuzzleDrop;
-if(!weapons.spawnBullet(st.x,my,st.z,dx/len,dz/len,FIRE.bullet.speed,FIRE.bullet.life,w,'drone'))break;
-st.recoil=ANIM.droneRecoil;
-st.flash=1;
-if(this._fx!==null)this._fx.emit('muzzle',st.x,my,st.z,ANIM.muzzleParticles);
-P_FIRE.id=TROOPS.drone.id;P_FIRE.x=st.x;P_FIRE.y=my;P_FIRE.z=st.z;P_FIRE.tx=tx;P_FIRE.ty=FIRE.bullet.y;P_FIRE.tz=tz;
-ctx.events.emit('troop:fire',P_FIRE);
+const m=this._profileDamage()*u.damageMult;
+const t=u.squadDps();
+if(!(m>0)||!(t>0))break;
+const l=A.drone.dpsFraction*t/m;
+const o=g-a.x;
+const n=i-a.z;
+const c=Math.sqrt(o*o+n*n);
+if(c<1e-3)break;
+const r=a.y-e.droneMuzzleDrop;
+if(!u.spawnBullet(a.x,r,a.z,o/c,n/c,U.bullet.speed,U.bullet.life,l,'drone'))break;
+a.recoil=e.droneRecoil;
+a.flash=1;
+if(this._fx!==null)this._fx.emit('muzzle',a.x,r,a.z,e.muzzleParticles);
+f.id=A.drone.id;f.x=a.x;f.y=r;f.z=a.z;f.tx=g;f.ty=U.bullet.y;f.tz=i;
+h.events.emit('troop:fire',f);
 }
 }
 
 
 
-_stepApc(st,dt){
+_stepApc(a,s){
 
-const frac=this._apcPoolMax>0?this._apcPool/this._apcPoolMax:0;
-if(frac>=ANIM.apcSmokeFrom||this._fx===null)return;
-const rate=ANIM.apcSmokeMaxPerSec*(1-frac/ANIM.apcSmokeFrom);
-this._smokeAcc+=rate*dt;
+const m=this._apcPoolMax>0?this._apcPool/this._apcPoolMax:0;
+if(m>=e.apcSmokeFrom||this._fx===null)return;
+const l=e.apcSmokeMaxPerSec*(1-m/e.apcSmokeFrom);
+this._smokeAcc+=l*s;
 if(this._smokeAcc<1)return;
-const rng=this.ctx.rngFx;
-O_SMOKE.vx=0;O_SMOKE.vy=ANIM.apcSmokeRise;O_SMOKE.vz=this.ctx.world.roadSpeed*0.15;
-O_SMOKE.spread=0.6;O_SMOKE.size=ANIM.apcSmokeSize;O_SMOKE.life=ANIM.apcSmokeLife;O_SMOKE.gravity=0;
-const hw=TROOPS.apc.width*0.35;
+const d=this.ctx.rngFx;
+v.vx=0;v.vy=e.apcSmokeRise;v.vz=this.ctx.world.roadSpeed*0.15;
+v.spread=0.6;v.size=e.apcSmokeSize;v.life=e.apcSmokeLife;v.gravity=0;
+const i=A.apc.width*0.35;
 while(this._smokeAcc>=1){
 this._smokeAcc-=1;
-const jx=rng?rng.range(-hw,hw):0;
-this._fx.emit('smoke',st.x+jx,TROOPS.apc.width*0.6,st.z+TROOPS.apc.length*0.2,1,O_SMOKE);
+const h=d?d.range(-i,i):0;
+this._fx.emit('smoke',a.x+h,A.apc.width*0.6,a.z+A.apc.length*0.2,1,v);
 }
 }
 
@@ -954,41 +954,41 @@ this._fx.emit('smoke',st.x+jx,TROOPS.apc.width*0.6,st.z+TROOPS.apc.length*0.2,1,
 
 
 _scan(){
-const zombies=this._zombies;
-const f=this._t[FLAMER];
-const a=this._t[APC];
-SCAN.flame=f.present;
-SCAN.crush=a.present;
-if(zombies===null||!this._hasForEach||zombies.alive===0||(!SCAN.flame&&!SCAN.crush)){
+const i=this._zombies;
+const c=this._t[b];
+const r=this._t[w];
+a.flame=c.present;
+a.crush=r.present;
+if(i===null||!this._hasForEach||i.alive===0||(!a.flame&&!a.crush)){
 
-if(SCAN.flame&&zombies!==null&&zombies.alive>0)this._flamerActive=false;
+if(a.flame&&i!==null&&i.alive>0)this._flamerActive=false;
 return;
 }
-if(SCAN.flame){
-SCAN.fx=f.x;SCAN.fz=f.z;
-SCAN.dx=-Math.sin(f.yaw);SCAN.dz=-Math.cos(f.yaw);
-SCAN.cosHalf=FLAME_COS_HALF;
-SCAN.range2=TROOPS.flamer.range*TROOPS.flamer.range;
-const reach=TROOPS.flamer.range+ANIM.flamerActiveMargin;
-SCAN.near2=reach*reach;
-SCAN.burnSeconds=TROOPS.flamer.burnSeconds;
-SCAN.near=0;
-SCAN.dmg=this._flameDmg;SCAN.hz=this._flameHz;
+if(a.flame){
+a.fx=c.x;a.fz=c.z;
+a.dx=-Math.sin(c.yaw);a.dz=-Math.cos(c.yaw);
+a.cosHalf=s;
+a.range2=A.flamer.range*A.flamer.range;
+const l=A.flamer.range+e.flamerActiveMargin;
+a.near2=l*l;
+a.burnSeconds=A.flamer.burnSeconds;
+a.near=0;
+a.dmg=this._flameDmg;a.hz=this._flameHz;
 this._flameDmg=0;
 }
-if(SCAN.crush){
-SCAN.cx=a.x;SCAN.cz=a.z+TROOPS.apc.crushOffsetZ;
-SCAN.crushR2=TROOPS.apc.crushRadius*TROOPS.apc.crushRadius;
-SCAN.crushY=ZOMBIES.crawler.height*0.5;
-SCAN.crushed=0;
+if(a.crush){
+a.cx=r.x;a.cz=r.z+A.apc.crushOffsetZ;
+a.crushR2=A.apc.crushRadius*A.apc.crushRadius;
+a.crushY=y.crawler.height*0.5;
+a.crushed=0;
 }
-SCAN.zombies=zombies;
-zombies.forEachAlive(scanZombie);
-SCAN.zombies=null;
-if(SCAN.flame)this._flamerActive=SCAN.near>0;
-if(SCAN.crush&&SCAN.crushed>0){
-a.recoil=ANIM.apcFlinch*0.4;
-this._emitSparks(a.x,0.3,a.z+TROOPS.apc.crushOffsetZ,ANIM.apcSparksAtHit,-1);
+a.zombies=i;
+i.forEachAlive(H);
+a.zombies=null;
+if(a.flame)this._flamerActive=a.near>0;
+if(a.crush&&a.crushed>0){
+r.recoil=e.apcFlinch*0.4;
+this._emitSparks(r.x,0.3,r.z+A.apc.crushOffsetZ,e.apcSparksAtHit,-1);
 }
 }
 
@@ -999,131 +999,131 @@ this._emitSparks(a.x,0.3,a.z+TROOPS.apc.crushOffsetZ,ANIM.apcSparksAtHit,-1);
 
 
 
-render(alpha){
+render(o){
 if(!this._initialised)return;
-const ctx=this.ctx;
-const time=ctx.time;
-const now=time?time.elapsed:0;
-const fdt=time&&time.dt>0?time.dt:0;
-const roadSpeed=ctx.world?ctx.world.roadSpeed:0;
-const render=ctx.render;
-const hasBlob=!!(render&&typeof render.blobShadowSlot==='function');
-const slotBase=RENDER.blobShadow.slots.troops;
-const t=this._t;
-for(let i=0;i<COUNT;i++){
-const st=t[i];
-const mesh=st.mesh;
-if(!st.present||!mesh){
-if(hasBlob)render.blobShadowSlot(slotBase+i,0,0,0);
+const a=this.ctx;
+const t=a.time;
+const n=t?t.elapsed:0;
+const p=t&&t.dt>0?t.dt:0;
+const h=a.world?a.world.roadSpeed:0;
+const m=a.render;
+const r=!!(m&&typeof m.blobShadowSlot==='function');
+const c=RENDER.blobShadow.slots.troops;
+const u=this._t;
+for(let g=0;g<L;g++){
+const a=u[g];
+const t=a.mesh;
+if(!a.present||!t){
+if(r)m.blobShadowSlot(c+g,0,0,0);
 continue;
 }
 
-const lean=clamp(-st.vx*ANIM.leanPerMs,-0.25,0.25);
+const o=R(-a.vx*e.leanPerMs,-0.25,0.25);
 
-const kx=st.recoil*Math.sin(st.yaw);
-const kz=st.recoil*Math.cos(st.yaw);
-let shadowScale=ANIM.shadowScaleGround;
-switch(i){
-case SNIPER:{
-mesh.position.set(st.x+kx,st.y,st.z+kz);
-mesh.rotation.set(-st.recoil*0.8,st.yaw,lean);
-this._writeGlowMult(st,1,st.flash*2);
+const s=a.recoil*Math.sin(a.yaw);
+const L=a.recoil*Math.cos(a.yaw);
+let f=e.shadowScaleGround;
+switch(g){
+case l:{
+t.position.set(a.x+s,a.y,a.z+L);
+t.rotation.set(-a.recoil*0.8,a.yaw,o);
+this._writeGlowMult(a,1,a.flash*2);
 break;
 }
-case MEDIC:{
-mesh.position.set(st.x,st.y,st.z);
-mesh.rotation.set(0,st.yaw,lean);
+case j:{
+t.position.set(a.x,a.y,a.z);
+t.rotation.set(0,a.yaw,o);
 
-const pulse=0.5*(1+Math.sin(TWO_PI*ANIM.medicCrossHz*now+st.phase));
-const mult=ANIM.medicCrossMin+(ANIM.medicCrossMax-ANIM.medicCrossMin)*pulse;
-this._writeGlowMult(st,mult,st.flash);
+const r=0.5*(1+Math.sin(i*e.medicCrossHz*n+a.phase));
+const l=e.medicCrossMin+(e.medicCrossMax-e.medicCrossMin)*r;
+this._writeGlowMult(a,l,a.flash);
 break;
 }
-case FLAMER:{
-const sway=this._flamerActive?Math.sin(TWO_PI*ANIM.flamerSwayHz*now)*ANIM.flamerSwayAmp:0;
-mesh.position.set(st.x+kx,st.y,st.z+kz);
-mesh.rotation.set(0,st.yaw+sway,lean);
+case b:{
+const u=this._flamerActive?Math.sin(i*e.flamerSwayHz*n)*e.flamerSwayAmp:0;
+t.position.set(a.x+s,a.y,a.z+L);
+t.rotation.set(0,a.yaw+u,o);
 break;
 }
-case DRONE:{
-const bob=Math.sin(TWO_PI*ANIM.droneBobHz*now+st.phase)*ANIM.droneBobAmp;
-mesh.position.set(st.x,st.y+bob-st.recoil,st.z);
+case d:{
+const s=Math.sin(i*e.droneBobHz*n+a.phase)*e.droneBobAmp;
+t.position.set(a.x,a.y+s-a.recoil,a.z);
 
-const pitch=clamp(st.vz*ANIM.droneTiltPerMs,-ANIM.droneTiltMax,ANIM.droneTiltMax);
-const roll=clamp(-st.vx*ANIM.droneTiltPerMs,-ANIM.droneTiltMax,ANIM.droneTiltMax);
-mesh.rotation.set(pitch,st.yaw,roll);
-st.rotorAngle+=TWO_PI*ANIM.droneRotorRps*fdt;
-if(st.rotorAngle>TWO_PI)st.rotorAngle-=TWO_PI;
-if(st.rotor!==null)st.rotor.rotation.y=st.rotorAngle;
-if(st.discs!==null)st.discs.material.opacity=st.discBase*(1+ANIM.droneDiscFlicker*Math.sin(st.rotorAngle*3));
+const r=R(a.vz*e.droneTiltPerMs,-e.droneTiltMax,e.droneTiltMax);
+const o=R(-a.vx*e.droneTiltPerMs,-e.droneTiltMax,e.droneTiltMax);
+t.rotation.set(r,a.yaw,o);
+a.rotorAngle+=i*e.droneRotorRps*p;
+if(a.rotorAngle>i)a.rotorAngle-=i;
+if(a.rotor!==null)a.rotor.rotation.y=a.rotorAngle;
+if(a.discs!==null)a.discs.material.opacity=a.discBase*(1+e.droneDiscFlicker*Math.sin(a.rotorAngle*3));
 
-const on=Math.sin(TWO_PI*ANIM.droneLedHz*now)>0?1:0.25;
-this._writeGlowMult(st,on,st.flash*1.5);
-shadowScale=ANIM.shadowScaleDrone;
+const l=Math.sin(i*e.droneLedHz*n)>0?1:0.25;
+this._writeGlowMult(a,l,a.flash*1.5);
+f=e.shadowScaleDrone;
 break;
 }
-case APC:{
-const bob=Math.sin(TWO_PI*ANIM.apcBobHz*now+st.phase)*ANIM.apcBobAmp;
-mesh.position.set(st.x,st.y+bob,st.z+st.recoil);
-const roll=clamp(-st.vx*ANIM.apcRollPerMs,-0.12,0.12);
-mesh.rotation.set(-st.recoil*0.3,st.yaw,roll);
+case w:{
+const s=Math.sin(i*e.apcBobHz*n+a.phase)*e.apcBobAmp;
+t.position.set(a.x,a.y+s,a.z+a.recoil);
+const o=R(-a.vx*e.apcRollPerMs,-0.12,0.12);
+t.rotation.set(-a.recoil*0.3,a.yaw,o);
 
-if(st.wheels.length>0){
-st.wheelAngle-=(roadSpeed/ANIM.apcWheelRadius)*fdt;
-if(st.wheelAngle<-TWO_PI)st.wheelAngle+=TWO_PI;
-scratch.q.setFromAxisAngle(Y_AXIS,st.wheelAngle);
-for(let w=0;w<st.wheels.length;w++){
-st.wheels[w].quaternion.copy(st.wheelQ[w]).multiply(scratch.q);
+if(a.wheels.length>0){
+a.wheelAngle-=(h/e.apcWheelRadius)*p;
+if(a.wheelAngle<-i)a.wheelAngle+=i;
+scratch.q.setFromAxisAngle(K,a.wheelAngle);
+for(let i=0;i<a.wheels.length;i++){
+a.wheels[i].quaternion.copy(a.wheelQ[i]).multiply(scratch.q);
 }
 }
 
-const flick=0.5*(1+Math.sin(TWO_PI*7.3*now)*0.5+Math.sin(TWO_PI*11.1*now+1.3)*0.5);
-const mult=ANIM.apcLightMin+(ANIM.apcLightMax-ANIM.apcLightMin)*flick;
-this._writeGlowMult(st,mult,st.flash);
-shadowScale=ANIM.shadowScaleApc;
+const r=0.5*(1+Math.sin(i*7.3*n)*0.5+Math.sin(i*11.1*n+1.3)*0.5);
+const l=e.apcLightMin+(e.apcLightMax-e.apcLightMin)*r;
+this._writeGlowMult(a,l,a.flash);
+f=e.shadowScaleApc;
 break;
 }
 default:break;
 }
-if(hasBlob)render.blobShadowSlot(slotBase+i,st.x,st.z,shadowScale);
+if(r)m.blobShadowSlot(c+g,a.x,a.z,f);
 }
 }
 
 
-_writeGlowMult(st,mult,add){
-for(let g=0;g<st.glows.length;g++){
-const m=st.glows[g].material;
-if(m)m.emissiveIntensity=st.glowBase[g]*mult+add;
+_writeGlowMult(e,n,t){
+for(let g=0;g<e.glows.length;g++){
+const m=e.glows[g].material;
+if(m)m.emissiveIntensity=e.glowBase[g]*n+t;
 }
 }
 
 
-_emitSparks(x,y,z,count,dir){
-const fx=this._fx||this.ctx.fx;
-if(!fx)return;
-O_SPARK.vx=0;
-O_SPARK.vy=dir>0?2.5:1.2;
-O_SPARK.vz=dir>0?0:-2.0;
-O_SPARK.spread=1.8;O_SPARK.size=0.12;O_SPARK.life=0.4;O_SPARK.gravity=-9;
-fx.emit('spark',x,y,z,count,O_SPARK);
+_emitSparks(r,p,a,n,t){
+const u=this._fx||this.ctx.fx;
+if(!u)return;
+g.vx=0;
+g.vy=t>0?2.5:1.2;
+g.vz=t>0?0:-2.0;
+g.spread=1.8;g.size=0.12;g.life=0.4;g.gravity=-9;
+u.emit('spark',r,p,a,n,g);
 }
 }
 
 
-function indexOfId(id){
-for(let i=0;i<COUNT;i++){
-if(IDS[i]===id||KEYS[i]===id)return i;
+function J(t){
+for(let i=0;i<L;i++){
+if(N[i]===t||q[i]===t)return i;
 }
 return-1;
 }
 
 
-function removeFromList(arr,id){
-const n=arr.length;
-for(let i=0;i<n;i++){
-if(arr[i]===id){
-for(let j=i;j<n-1;j++)arr[j]=arr[j+1];
-arr.length=n-1;
+function ea(a,t){
+const L=a.length;
+for(let i=0;i<L;i++){
+if(a[i]===t){
+for(let g=i;g<L-1;g++)a[g]=a[g+1];
+a.length=L-1;
 return;
 }
 }

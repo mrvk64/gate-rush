@@ -1,4 +1,4 @@
-/* Gate Rush 1.8.1 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.9.0 (c) 2026 mrvk64. All rights reserved. */
 
 
 
@@ -58,8 +58,8 @@
 
 
 
-import{MUSIC,AUDIO_CUES,JUICE,WEAPONS,GEAR,TROOPS,FIRE}from'./data.js';
-import{clamp,warnOnce,mulberry32}from'./util.js';
+import{MUSIC as e,AUDIO_CUES as F,JUICE,WEAPONS as i,GEAR,TROOPS,FIRE}from'./data.js';
+import{clamp as R,warnOnce as v,mulberry32}from'./util.js';
 
 
 
@@ -67,185 +67,185 @@ import{clamp,warnOnce,mulberry32}from'./util.js';
 
 
 
-const LADDER_MAX_STEPS=12;
+const P=12;
 
-const BOSS_INTRO_ROAR_PITCH=AUDIO_CUES.roar.bossIntroPitch;
-const BOSS_DEATH_ROAR_PITCH=AUDIO_CUES.roar.bossDeathPitch;
-const BOSS_DEATH_ROAR_STRETCH=AUDIO_CUES.roar.bossDeathStretch;
-const BOSS_ROAR_VOLUME=AUDIO_CUES.roar.bossVolume;
-const BOSS_STOMP_PITCH=AUDIO_CUES.thud.bossStompPitch;
-const BOSS_HIT_PITCH=AUDIO_CUES.thip.bossPitch;
+const ea=F.roar.bossIntroPitch;
+const en=F.roar.bossDeathPitch;
+const er=F.roar.bossDeathStretch;
+const n=F.roar.bossVolume;
+const ei=F.thud.bossStompPitch;
+const es=F.thip.bossPitch;
 
-const ATTEN_REF_M=MUSIC.pan.attenRefM;
-const ATTEN_MAX_RATIO=MUSIC.pan.attenMaxRatio;
+const eo=e.pan.attenRefM;
+const ec=e.pan.attenMaxRatio;
 
 
-const QUEUE_CAPACITY=MUSIC.queue.capacity;
-const STARTS_PER_UPDATE=MUSIC.queue.startsPerUpdate;
-const LIVE_CAPACITY=MUSIC.queue.liveCapacity;
+const K=e.queue.capacity;
+const el=e.queue.startsPerUpdate;
+const C=e.queue.liveCapacity;
 
 
-const SAME_FRAME_MAX=MUSIC.queue.maxPerFrame;
-const DUP_OFFSET_MIN_MS=MUSIC.queue.dupOffsetMs[0];
-const DUP_OFFSET_SPAN_MS=MUSIC.queue.dupOffsetMs[1]-MUSIC.queue.dupOffsetMs[0];
-const DUP_JITTER=MUSIC.queue.dupJitter;
+const ed=e.queue.maxPerFrame;
+const eu=e.queue.dupOffsetMs[0];
+const eh=e.queue.dupOffsetMs[1]-e.queue.dupOffsetMs[0];
+const em=e.queue.dupJitter;
 
-const KEY_SLOTS=16;
+const H=16;
 
 
-const GATE_SLOT_MASK=0xFFF;
+const c=0xFFF;
 
 
-const PASS_NEUTRAL_DB=-6;
+const ef=-6;
 
 
-const CHORUS_SPREAD_MS=18;
+const y=18;
 
 
 
-const PAN_LAW_COMP=Math.SQRT2;
+const ep=Math.SQRT2;
 
-const VISIBILITY_RESUME_MS=MUSIC.visibilityResumeMs;
+const eg=e.visibilityResumeMs;
 
 
-const SCHEDULER_CATCH_UP_S=MUSIC.scheduler.catchUpS;
-const SCHEDULER_MAX_STEPS=MUSIC.scheduler.maxStepsPerTick;
+const ev=e.scheduler.catchUpS;
+const ey=e.scheduler.maxStepsPerTick;
 
-const MUSIC_START_S=MUSIC.startDelayS;
+const D=e.startDelayS;
 
-const PARAM_SMOOTH_S=MUSIC.paramSmoothS;
+const a=e.paramSmoothS;
 
-const DUCK_ATTACK_S=MUSIC.duck.attackS;
-const DUCK_RELEASE_S=MUSIC.duck.releaseS;
+const k=e.duck.attackS;
+const eb=e.duck.releaseS;
 
-const BEAT_STEPS=MUSIC.modeSwitch.beatSteps;
-const CROSSFADE_S=MUSIC.modeSwitch.crossfadeMs/1000;
+const X=e.modeSwitch.beatSteps;
+const ew=e.modeSwitch.crossfadeMs/1000;
 
 
 
 
-const MQ_R4=MUSIC.queue;
-const MW_R4=MUSIC.warm||{};
+const p=e.queue;
+const w=e.warm||{};
 
 
-const DEFER_MIN_S=(MQ_R4.deferMinMs>0?MQ_R4.deferMinMs:200)/1000;
-const DEFER_LEAD_S=(MQ_R4.deferLeadMs>0?MQ_R4.deferLeadMs:150)/1000;
-const DEFER_CAPACITY=MQ_R4.deferCapacity>0?MQ_R4.deferCapacity:8;
+const ek=(p.deferMinMs>0?p.deferMinMs:200)/1000;
+const L=(p.deferLeadMs>0?p.deferLeadMs:150)/1000;
+const m=p.deferCapacity>0?p.deferCapacity:8;
 
-const SHAPER_POOL_MAX=MQ_R4.shaperPool>0?MQ_R4.shaperPool:8;
+const S=p.shaperPool>0?p.shaperPool:8;
 
 
-const MP_R5=MUSIC.prerender||{};
-const PRE_PITCH_TOL=MP_R5.pitchTol>0?MP_R5.pitchTol:0.1;
-const PRE_TAIL_S=(MP_R5.tailMs>0?MP_R5.tailMs:30)/1000;
+const h=e.prerender||{};
+const T=h.pitchTol>0?h.pitchTol:0.1;
+const Q=(h.tailMs>0?h.tailMs:30)/1000;
 
 
-const REWARD_LIFT_MAX=Math.pow(10,((MUSIC.rewardLift&&MUSIC.rewardLift.maxDb>0)?MUSIC.rewardLift.maxDb:0)/20);
+const ex=Math.pow(10,((e.rewardLift&&e.rewardLift.maxDb>0)?e.rewardLift.maxDb:0)/20);
 
 
-const WARM_IDLE_MIN_MS=MW_R4.idleMinMs>0?MW_R4.idleMinMs:2;
-const WARM_TIMEOUT_MS=MW_R4.timeoutMs>0?MW_R4.timeoutMs:200;
-const WARM_TIMER_MS=MW_R4.timerMs>0?MW_R4.timerMs:16;
+const ej=w.idleMinMs>0?w.idleMinMs:2;
+const eq=w.timeoutMs>0?w.timeoutMs:200;
+const ez=w.timerMs>0?w.timerMs:16;
 
-const OSC_TYPES=['sine','square','sawtooth','triangle'];
-const WARM_IDLE_OPTS={timeout:WARM_TIMEOUT_MS};
+const o=['sine','square','sawtooth','triangle'];
+const eE={timeout:eq};
 
-const VOICE_CUE=0,VOICE_MUSIC=1,VOICE_DRONE=2;
+const U=0,I=1,Z=2;
 
-const ENV_FLOOR=0.001;
+const J=0.001;
 
-const MIN_HZ=1;
-const LOOP_MAX=4;
+const q=1;
+const $=4;
 
-const BRASS=MUSIC.instruments.brass;
-const BRASS_SWELL=BRASS?Object.freeze({...BRASS,attackMs:BRASS.swellMs}):null;
+const g=e.instruments.brass;
+const eT=g?Object.freeze({...g,attackMs:g.swellMs}):null;
 
-const DEFAULT_ATTACK_MS=2;
+const B=2;
 
-const START_LATENCY_S=0.005;
+const u=0.005;
 
-const RELEASE_MARGIN_S=0.05;
+const eA=0.05;
 
 
-const NOISE_SEED=0x5EED0A0D;
+const V=0x5EED0A0D;
 
 
-const DEGREE_SEMITONES={1:0,5:7,8:12};
+const eN={1:0,5:7,8:12};
 
 
-const STEPS_PER_BAR=MUSIC.stepsPerBar;
-const LOOP_STEPS=MUSIC.bars*STEPS_PER_BAR;
-const STEP_S=60/MUSIC.bpm/(STEPS_PER_BAR/4);
-const FADE_S=MUSIC.fadeMs/1000;
+const d=e.stepsPerBar;
+const O=e.bars*d;
+const j=60/e.bpm/(d/4);
+const l=e.fadeMs/1000;
 
 
-const TICK_PERIOD_S=AUDIO_CUES.ticktock.repeatMs/1000;
-const TICK_WINDOW_S=JUICE.powerup.pillBlinkLast;
-const CHIP_ID=GEAR.chip.id;
-const BOOSTER_ID=GEAR.booster.id;
+const eR=F.ticktock.repeatMs/1000;
+const eI=JUICE.powerup.pillBlinkLast;
+const eS=GEAR.chip.id;
+const eO=GEAR.booster.id;
 
 
-const MENU_STATES={title:true,shop:true,levels:true};
+const eC={title:true,shop:true,levels:true};
 
 
-const UNLOCKED_PAYLOAD={};
+const eL={};
 
 
 
 
-const OPTS={volume:0.5,pitch:0.5,pos:null,detune:0.5,count:0,value:0.5,key:0,keyed:false,delayMs:0.5,stretch:0.5};
-const POS={x:-0,z:-0};
+const r={volume:0.5,pitch:0.5,pos:null,detune:0.5,count:0,value:0.5,key:0,keyed:false,delayMs:0.5,stretch:0.5};
+const s={x:-0,z:-0};
 
-function resetOpts(){
-OPTS.volume=1;OPTS.pitch=1;OPTS.pos=null;OPTS.detune=0;
-OPTS.count=0;OPTS.value=0;OPTS.key=0;OPTS.keyed=false;OPTS.delayMs=0;OPTS.stretch=1;
-return OPTS;
+function t(){
+r.volume=1;r.pitch=1;r.pos=null;r.detune=0;
+r.count=0;r.value=0;r.key=0;r.keyed=false;r.delayMs=0;r.stretch=1;
+return r;
 }
 
-resetOpts();
+t();
 
-function withPos(x,z){
-POS.x=x;POS.z=z;
-OPTS.pos=POS;
-return OPTS;
+function M(t,a){
+s.x=t;s.z=a;
+r.pos=s;
+return r;
 }
 
-function noop(){}
+function _(){}
 
 
 
 
 
 
-function dbToGain(db){return Math.pow(10,db/20);}
+function z(e){return Math.pow(10,e/20);}
 
 
-function midiHz(midi){return 440*Math.pow(2,(midi-69)/12);}
-
-
-
-
-
-function faderGain(v){
-return clamp((v|0)/100,0,1);
-}
+function A(e){return 440*Math.pow(2,(e-69)/12);}
 
 
 
 
 
-
-
-function rewardFaderGain(sound,music,musicOn){
-const s=faderGain(sound);
-const m=musicOn?faderGain(music):0;
-if(!(m>s)||s<=0)return s;
-const lifted=s*REWARD_LIFT_MAX;
-return lifted<m?lifted:m;
+function N(t){
+return R((t|0)/100,0,1);
 }
 
 
-function hostNowMs(){
+
+
+
+
+
+function ee(n,a,p){
+const r=N(n);
+const e=p?N(a):0;
+if(!(e>r)||r<=0)return r;
+const t=r*ex;
+return t<e?t:e;
+}
+
+
+function eD(){
 try{
 if(typeof performance!=='undefined'&&typeof performance.now==='function')return performance.now();
 }catch(_){}
@@ -253,25 +253,25 @@ return Date.now();
 }
 
 
-function num(v,fallback){return typeof v==='number'&&v===v?v:fallback;}
+function G(t,e){return typeof t==='number'&&t===t?t:e;}
 
 
-const PASS_NEUTRAL=0,PASS_UP=1,PASS_DOWN=-1,PASS_ITEM=2;
+const f=0,Y=1,E=-1,et=2;
 
 
 
 
-function passKind(op,value,flipped,cut){
-if(op==='item')return PASS_ITEM;
-if(op==='max')return cut?PASS_DOWN:PASS_NEUTRAL;
-if(op==='+')return value>0?PASS_UP:PASS_NEUTRAL;
-if(op==='-')return value>0?PASS_DOWN:PASS_NEUTRAL;
-if(op==='x')return value>1?PASS_UP:value<1?PASS_DOWN:PASS_NEUTRAL;
-if(op==='/'){
-if(flipped)return value>1?PASS_UP:PASS_NEUTRAL;
-return value>1?PASS_DOWN:PASS_NEUTRAL;
+function eU(a,t,p,r){
+if(a==='item')return et;
+if(a==='max')return r?E:f;
+if(a==='+')return t>0?Y:f;
+if(a==='-')return t>0?E:f;
+if(a==='x')return t>1?Y:t<1?E:f;
+if(a==='/'){
+if(p)return t>1?Y:f;
+return t>1?E:f;
 }
-return PASS_NEUTRAL;
+return f;
 }
 
 
@@ -280,57 +280,57 @@ return PASS_NEUTRAL;
 
 
 
-function renderNoiseBuffers(ac){
-const sr=ac.sampleRate;
-const n=Math.max(1,Math.floor(sr*MUSIC.noise.seconds));
-const white=ac.createBuffer(1,n,sr);
-const brown=ac.createBuffer(1,n,sr);
-const band=ac.createBuffer(1,n,sr);
-const w=white.getChannelData(0);
-const b=brown.getChannelData(0);
-const p=band.getChannelData(0);
-const rnd=mulberry32(NOISE_SEED);
+function eH(i){
+const r=i.sampleRate;
+const n=Math.max(1,Math.floor(r*e.noise.seconds));
+const h=i.createBuffer(1,n,r);
+const c=i.createBuffer(1,n,r);
+const l=i.createBuffer(1,n,r);
+const o=h.getChannelData(0);
+const C=c.getChannelData(0);
+const w=l.getChannelData(0);
+const g=mulberry32(V);
 
 
-for(let i=0;i<n;i++)w[i]=rnd()*2-1;
+for(let i=0;i<n;i++)o[i]=g()*2-1;
 
 
-let acc=0;
-let peak=0;
+let d=0;
+let t=0;
 for(let i=0;i<n;i++){
-acc=(acc+0.02*w[i])/1.02;
-b[i]=acc;
-const a=Math.abs(acc);
-if(a>peak)peak=a;
+d=(d+0.02*o[i])/1.02;
+C[i]=d;
+const n=Math.abs(d);
+if(n>t)t=n;
 }
-const bScale=peak>0?0.9/peak:1;
-for(let i=0;i<n;i++)b[i]*=bScale;
+const y=t>0?0.9/t:1;
+for(let i=0;i<n;i++)C[i]*=y;
 
 
-const f0=MUSIC.noise.band.f;
-const q=MUSIC.noise.band.q;
-const w0=2*Math.PI*f0/sr;
-const alpha=Math.sin(w0)/(2*q);
-const b0=alpha,b1=0,b2=-alpha;
-const a0=1+alpha,a1=-2*Math.cos(w0),a2=1-alpha;
-const nb0=b0/a0,nb1=b1/a0,nb2=b2/a0,na1=a1/a0,na2=a2/a0;
-let x1=0,x2=0,y1=0,y2=0;
-peak=0;
+const p=e.noise.band.f;
+const F=e.noise.band.q;
+const v=2*Math.PI*p/r;
+const a=Math.sin(v)/(2*F);
+const f=a,E=0,T=-a;
+const m=1+a,j=-2*Math.cos(v),x=1-a;
+const s=f/m,R=E/m,N=T/m,S=j/m,I=x/m;
+let k=0,b=0,u=0,q=0;
+t=0;
 for(let i=0;i<n;i++){
-const x0=w[i];
-const y0=nb0*x0+nb1*x1+nb2*x2-na1*y1-na2*y2;
-x2=x1;x1=x0;y2=y1;y1=y0;
-p[i]=y0;
-const a=Math.abs(y0);
-if(a>peak)peak=a;
+const p=o[i];
+const d=s*p+R*k+N*b-S*u-I*q;
+b=k;k=p;q=u;u=d;
+w[i]=d;
+const n=Math.abs(d);
+if(n>t)t=n;
 }
-const pScale=peak>0?0.9/peak:1;
-for(let i=0;i<n;i++)p[i]*=pScale;
+const O=t>0?0.9/t:1;
+for(let i=0;i<n;i++)w[i]*=O;
 
 
-for(let i=0;i<n;i++)w[i]*=0.9;
+for(let i=0;i<n;i++)o[i]*=0.9;
 
-return{noise:white,brown,band};
+return{noise:h,brown:c,band:l};
 }
 
 
@@ -338,20 +338,20 @@ return{noise:white,brown,band};
 
 
 
-function makeShaperCurve(drive){
+function eM(d){
 const n=1024;
-const curve=new Float32Array(n);
-const k=1+drive*40;
-const norm=Math.tanh(k);
+const t=new Float32Array(n);
+const m=1+d*40;
+const r=Math.tanh(m);
 for(let i=0;i<n;i++){
-const x=(i/(n-1))*2-1;
-curve[i]=drive<=0?x:Math.tanh(k*x)/norm;
+const k=(i/(n-1))*2-1;
+t[i]=d<=0?k:Math.tanh(m*k)/r;
 }
-return curve;
+return t;
 }
 
 
-function offlineContextCtor(){
+function eF(){
 try{
 if(typeof window!=='undefined')return window.OfflineAudioContext||window.webkitOfflineAudioContext||null;
 }catch(_){}
@@ -363,48 +363,48 @@ return null;
 
 
 
-function makePrePlan(cue){
-const pr=cue.prerender;
-if(!pr||!cue.layers||cue.layers.length===0)return null;
-const at=Array.isArray(pr.at)&&pr.at.length>0?pr.at:[[1,1]];
-const A=at.length;
-const nMax=cue.voices?Math.max(1,cue.voices.max|0):1;
-const variants=Math.max(1,pr.variants|0);
-let noisy=false;
-for(let i=0;i<cue.layers.length;i++){
-const s=cue.layers[i].src;
-if(s==='noise'||s==='brown'||s==='band')noisy=true;
+function eP(e){
+const p=e.prerender;
+if(!p||!e.layers||e.layers.length===0)return null;
+const o=Array.isArray(p.at)&&p.at.length>0?p.at:[[1,1]];
+const n=o.length;
+const a=e.voices?Math.max(1,e.voices.max|0):1;
+const r=Math.max(1,p.variants|0);
+let s=false;
+for(let i=0;i<e.layers.length;i++){
+const a=e.layers[i].src;
+if(a==='noise'||a==='brown'||a==='band')s=true;
 }
-const plan={
-atN:A,nMax,variants,noisy,
-pitch:new Float64Array(A),stretch:new Float64Array(A),lead:new Float64Array(A),span:new Float64Array(A),
-varN:new Uint8Array(nMax),
-channels:cue.voices&&cue.voices.spread>0&&nMax>1?2:1,
-bufs:new Array(A*nMax*variants),
+const t={
+atN:n,nMax:a,variants:r,noisy:s,
+pitch:new Float64Array(n),stretch:new Float64Array(n),lead:new Float64Array(n),span:new Float64Array(n),
+varN:new Uint8Array(a),
+channels:e.voices&&e.voices.spread>0&&a>1?2:1,
+bufs:new Array(n*a*r),
 };
-for(let i=0;i<plan.bufs.length;i++)plan.bufs[i]=null;
-for(let n=1;n<=nMax;n++)plan.varN[n-1]=(n>1||noisy||cue.rateJitter)?variants:1;
-for(let k=0;k<A;k++){
-const p=at[k][0]>0?at[k][0]:1,st=at[k][1]>0?at[k][1]:1;
-let lead=Infinity,end=0;
-for(let i=0;i<cue.layers.length;i++){
-const L=cue.layers[i];
-const d=(L.delayMs||0)*st/1000;
-if(d<lead)lead=d;
-const e=d+Math.max(0.005,(L.ms*st)/1000)+0.02;
-if(e>end)end=e;
+for(let i=0;i<t.bufs.length;i++)t.bufs[i]=null;
+for(let n=1;n<=a;n++)t.varN[n-1]=(n>1||s||e.rateJitter)?r:1;
+for(let i=0;i<n;i++){
+const c=o[i][0]>0?o[i][0]:1,s=o[i][1]>0?o[i][1]:1;
+let n=Infinity,d=0;
+for(let i=0;i<e.layers.length;i++){
+const p=e.layers[i];
+const c=(p.delayMs||0)*s/1000;
+if(c<n)n=c;
+const a=c+Math.max(0.005,(p.ms*s)/1000)+0.02;
+if(a>d)d=a;
 }
-plan.pitch[k]=p;plan.stretch[k]=st;plan.lead[k]=lead;
-plan.span[k]=end-lead+(nMax>1?CHORUS_SPREAD_MS/1000:0)+PRE_TAIL_S;
+t.pitch[i]=c;t.stretch[i]=s;t.lead[i]=n;
+t.span[i]=d-n+(a>1?y/1000:0)+Q;
 }
-return plan;
+return t;
 }
 
 
-function makeCueState(name){
-const s={
-name,
-recipe:AUDIO_CUES[name],
+function eG(i){
+const t={
+name:i,
+recipe:F[i],
 lastLimitMs:-1e9,
 lastPlayMs:-1e9,
 ladderStep:0,
@@ -416,12 +416,12 @@ liveGainBase:0.5,
 liveStack:0,
 pre:null,
 };
-s.frameMs=-1;s.liveGainBase=0;
-return s;
+t.frameMs=-1;t.liveGainBase=0;
+return t;
 }
 
 
-function makeQueueEntry(){
+function W(){
 
 const e={name:'',st:null,volume:0.5,pitch:0.5,hasPos:false,x:0.5,z:0.5,detune:0.5,count:0,value:0.5,
 delayMs:0.5,stretch:0.5,stack:0,at:0.5,voice:null};
@@ -430,24 +430,24 @@ return e;
 }
 
 
-function makeVoice(maxNodes,maxSrcs){
-const nodes=new Array(maxNodes);
-for(let i=0;i<maxNodes;i++)nodes[i]=null;
-const srcs=new Array(maxSrcs);
-for(let i=0;i<maxSrcs;i++)srcs[i]=null;
+function eV(S,n){
+const a=new Array(S);
+for(let i=0;i<S;i++)a[i]=null;
+const o=new Array(n);
+for(let i=0;i<n;i++)o[i]=null;
 return{
 active:false,
 endTime:0,
 startTime:0,
-kind:VOICE_CUE,
+kind:U,
 fixedRate:false,
 env:null,
-nodeCount:0,nodes,
-nodeDrive:new Float64Array(maxNodes),
-srcCount:0,srcs,
-srcBuf:new Uint8Array(maxSrcs),
-srcBase:new Float32Array(maxSrcs),
-srcStart:new Float64Array(maxSrcs),
+nodeCount:0,nodes:a,
+nodeDrive:new Float64Array(S),
+srcCount:0,srcs:o,
+srcBuf:new Uint8Array(n),
+srcBase:new Float32Array(n),
+srcStart:new Float64Array(n),
 cueGain:null,
 cueState:null,
 };
@@ -455,49 +455,49 @@ cueState:null,
 
 
 
-function makeClipCurve(linear,ceiling){
+function eY(e,a){
 const n=4097;
-const curve=new Float32Array(n);
-const span=Math.max(1e-3,ceiling-linear);
+const t=new Float32Array(n);
+const r=Math.max(1e-3,a-e);
 for(let i=0;i<n;i++){
-const x=(i/(n-1))*2-1;
-const a=Math.abs(x);
-const y=a<=linear?a:linear+span*Math.tanh((a-linear)/span);
-curve[i]=x<0?-y:y;
+const d=(i/(n-1))*2-1;
+const a=Math.abs(d);
+const f=a<=e?a:e+r*Math.tanh((a-e)/r);
+t[i]=d<0?-f:f;
 }
-return curve;
-}
-
-
-function measureCues(){
-let maxSrcs=1;
-let maxNodes=6;
-for(const name in AUDIO_CUES){
-const cue=AUDIO_CUES[name];
-const voices=cue.voices?cue.voices.max:1;
-const s=cue.layers.length*voices;
-if(s>maxSrcs)maxSrcs=s;
-
-const nodes=s*4+(voices>1?voices:0)+2;
-if(nodes>maxNodes)maxNodes=nodes;
-}
-return{maxSrcs,maxNodes};
+return t;
 }
 
 
-function holdParam(param,now){
-if(typeof param.cancelAndHoldAtTime==='function'){
-try{param.cancelAndHoldAtTime(now);return;}catch(_){}
+function eB(){
+let L=1;
+let t=6;
+for(const a in F){
+const e=F[a];
+const o=e.voices?e.voices.max:1;
+const p=e.layers.length*o;
+if(p>L)L=p;
+
+const n=p*4+(o>1?o:0)+2;
+if(n>t)t=n;
 }
-const v=param.value;
-param.cancelScheduledValues(now);
-param.setValueAtTime(v,now);
+return{maxSrcs:L,maxNodes:t};
 }
 
 
-function glideParam(param,value,now,tc){
-holdParam(param,now);
-param.setTargetAtTime(value,now,tc);
+function b(p,t){
+if(typeof p.cancelAndHoldAtTime==='function'){
+try{p.cancelAndHoldAtTime(t);return;}catch(_){}
+}
+const r=p.value;
+p.cancelScheduledValues(t);
+p.setValueAtTime(r,t);
+}
+
+
+function x(p,r,t,a){
+b(p,t);
+p.setTargetAtTime(r,t,a);
 }
 
 
@@ -506,8 +506,8 @@ param.setTargetAtTime(value,now,tc);
 
 export class AudioSystem{
 
-constructor(ctx){
-this._ctx=ctx;
+constructor(p){
+this._ctx=p;
 
 
 this._ac=null;
@@ -607,7 +607,7 @@ this._duckStuck=false;
 this._droneVoice=null;
 
 this._loops=[];
-for(let i=0;i<LOOP_MAX;i++)this._loops.push({id:'',gain:1,every:0,next:0});
+for(let i=0;i<$;i++)this._loops.push({id:'',gain:1,every:0,next:0});
 this._swellNext=false;
 this._droneGain=null;
 this._droneOsc=null;
@@ -626,81 +626,81 @@ this._onSchedulerTick=null;
 
 
 init(){
-const ctx=this._ctx;
+const t=this._ctx;
 
 
-const save=ctx.save;
-let settings=null;
-try{settings=save?(save.settings||(save.data&&save.data.settings)||null):null;}catch(_){settings=null;}
-if(settings){
-this._sound=clamp(num(settings.sound,100),0,100);
-this._music=clamp(num(settings.music,70),0,100);
+const a=t.save;
+let v=null;
+try{v=a?(a.settings||(a.data&&a.data.settings)||null):null;}catch(_){v=null;}
+if(v){
+this._sound=R(G(v.sound,100),0,100);
+this._music=R(G(v.music,70),0,100);
 }
-this._nomusic=!!(ctx.config&&ctx.config.nomusic);
+this._nomusic=!!(t.config&&t.config.nomusic);
 
 
 this._cueStates={};
-for(const name in AUDIO_CUES)this._cueStates[name]=makeCueState(name);
+for(const a in F)this._cueStates[a]=eG(a);
 this._preJobs=[];
-for(const name in AUDIO_CUES){
-const st=this._cueStates[name];
-const plan=makePrePlan(st.recipe);
-if(plan===null)continue;
-st.pre=plan;
-const vc=st.recipe.voices;
-for(let a=0;a<plan.atN;a++){
-for(let n=1;n<=plan.nMax;n++){
-for(let k=0;k<plan.varN[n-1];k++){
-this._preJobs.push({st,pad:null,bars:null,a,n,count:vc?n*vc.perN:0,slot:(a*plan.nMax+n-1)*plan.variants+k,
-span:plan.span[a],lead:plan.lead[a],channels:plan.channels});
+for(const a in F){
+const t=this._cueStates[a];
+const e=eP(t.recipe);
+if(e===null)continue;
+t.pre=e;
+const r=t.recipe.voices;
+for(let i=0;i<e.atN;i++){
+for(let n=1;n<=e.nMax;n++){
+for(let k=0;k<e.varN[n-1];k++){
+this._preJobs.push({st:t,pad:null,bars:null,a:i,n,count:r?n*r.perN:0,slot:(i*e.nMax+n-1)*e.variants+k,
+span:e.span[i],lead:e.lead[i],channels:e.channels});
 }
 }
 }
 }
 
-const padInst=MUSIC.instruments.pad;
-if(padInst&&padInst.prerender){
-const chords=MUSIC.chords;
-this._padBufs=new Array(chords.length);
-const seen={};
-for(let b=0;b<chords.length;b++){
-this._padBufs[b]=null;
-const key=chords[b].join(',');
-if(seen[key]!==undefined){seen[key].bars.push(b);continue;}
-const job={st:null,pad:chords[b],bars:[b],a:0,n:1,count:0,slot:0,
-span:STEPS_PER_BAR*STEP_S+(padInst.releaseMs||DEFAULT_ATTACK_MS)/1000+PRE_TAIL_S,lead:0,channels:1};
-seen[key]=job;
-this._preJobs.push(job);
+const p=e.instruments.pad;
+if(p&&p.prerender){
+const o=e.chords;
+this._padBufs=new Array(o.length);
+const t={};
+for(let i=0;i<o.length;i++){
+this._padBufs[i]=null;
+const c=o[i].join(',');
+if(t[c]!==undefined){t[c].bars.push(i);continue;}
+const v={st:null,pad:o[i],bars:[i],a:0,n:1,count:0,slot:0,
+span:d*j+(p.releaseMs||B)/1000+Q,lead:0,channels:1};
+t[c]=v;
+this._preJobs.push(v);
 }
 }
 
 
-this._queue=new Array(QUEUE_CAPACITY);
-for(let i=0;i<QUEUE_CAPACITY;i++)this._queue[i]=makeQueueEntry();
-this._deferred=new Array(DEFER_CAPACITY);
-for(let i=0;i<DEFER_CAPACITY;i++)this._deferred[i]=makeQueueEntry();
-this._warmEntry=makeQueueEntry();
-this._warmNames=Object.keys(AUDIO_CUES);
-const m=measureCues();
-this._voices=new Array(LIVE_CAPACITY);
-for(let i=0;i<LIVE_CAPACITY;i++)this._voices[i]=makeVoice(m.maxNodes,m.maxSrcs);
+this._queue=new Array(K);
+for(let i=0;i<K;i++)this._queue[i]=W();
+this._deferred=new Array(m);
+for(let i=0;i<m;i++)this._deferred[i]=W();
+this._warmEntry=W();
+this._warmNames=Object.keys(F);
+const r=eB();
+this._voices=new Array(C);
+for(let i=0;i<C;i++)this._voices[i]=eV(r.maxNodes,r.maxSrcs);
 
 
-this._keyIds=new Float64Array(KEY_SLOTS);
-this._keyMs=new Float64Array(KEY_SLOTS);
-this._keyUsed=new Uint8Array(KEY_SLOTS);
+this._keyIds=new Float64Array(H);
+this._keyMs=new Float64Array(H);
+this._keyUsed=new Uint8Array(H);
 
-this._gateHits=new Float32Array(GATE_SLOT_MASK+1);
+this._gateHits=new Float32Array(c+1);
 
 
 this._stings={};
-for(const k in WEAPONS){
-const w=WEAPONS[k];
-if(w&&w.id&&w.sting&&AUDIO_CUES[w.sting])this._stings[w.id]=w.sting;
+for(const a in i){
+const e=i[a];
+if(e&&e.id&&e.sting&&F[e.sting])this._stings[e.id]=e.sting;
 }
 
 
-this._rand=mulberry32(NOISE_SEED^0x2545F491);
+this._rand=mulberry32(V^0x2545F491);
 
 
 this._onAcState=()=>this._acStateChanged();
@@ -708,7 +708,7 @@ this._onResumeOk=()=>this._checkRunning();
 this._onVisibility=()=>this._visibilityChanged();
 this._onVisibleCheck=()=>this._visibleCheck();
 this._onSchedulerTick=()=>this._schedulerTick();
-this._onWarm=(deadline)=>this._warmTick(deadline);
+this._onWarm=(e)=>this._warmTick(e);
 
 this._subscribe();
 
@@ -734,13 +734,13 @@ if(this._gateHits)this._gateHits.fill(0);
 this._tickSlot=-1;
 this._gunLastMs=-1e9;
 this._rewardLastMs=-1e9;
-const states=this._cueStates;
-if(states){
-for(const name in states){
-const st=states[name];
-st.lastLimitMs=-1e9;st.lastPlayMs=-1e9;st.ladderStep=0;
-st.frameMs=-1;st.frameCount=0;
-st.liveGain=null;st.liveGainBase=0;st.liveStack=0;
+const i=this._cueStates;
+if(i){
+for(const a in i){
+const t=i[a];
+t.lastLimitMs=-1e9;t.lastPlayMs=-1e9;t.ladderStep=0;
+t.frameMs=-1;t.frameCount=0;
+t.liveGain=null;t.liveGainBase=0;t.liveStack=0;
 }
 }
 }
@@ -749,10 +749,10 @@ st.liveGain=null;st.liveGainBase=0;st.liveStack=0;
 
 dispose(){
 this._disposed=true;
-const unsubs=this._unsubs;
-if(unsubs){
-for(let i=0;i<unsubs.length;i++){try{unsubs[i]();}catch(_){}}
-unsubs.length=0;
+const t=this._unsubs;
+if(t){
+for(let i=0;i<t.length;i++){try{t[i]();}catch(_){}}
+t.length=0;
 }
 if(this._interval){try{clearInterval(this._interval);}catch(_){}this._interval=0;}
 if(this._visTimer){try{clearTimeout(this._visTimer);}catch(_){}this._visTimer=0;}
@@ -761,15 +761,15 @@ if(this._visListening){
 try{document.removeEventListener('visibilitychange',this._onVisibility,false);}catch(_){}
 this._visListening=false;
 }
-const ac=this._ac;
-if(ac){
+const e=this._ac;
+if(e){
 try{
-if(typeof ac.removeEventListener==='function')ac.removeEventListener('statechange',this._onAcState);
-else ac.onstatechange=null;
+if(typeof e.removeEventListener==='function')e.removeEventListener('statechange',this._onAcState);
+else e.onstatechange=null;
 }catch(_){}
 this._stopDroneNow();
 if(this._voices)for(let i=0;i<this._voices.length;i++)if(this._voices[i].active)this._releaseVoice(this._voices[i]);
-try{const p=ac.close();if(p&&typeof p.catch==='function')p.catch(noop);}catch(_){}
+try{const p=e.close();if(p&&typeof p.catch==='function')p.catch(_);}catch(_){}
 }
 this._clearQueue();
 this._ac=null;
@@ -802,54 +802,54 @@ if(this._failed)return;
 this._createContext(true);
 if(this._ac===null)return;
 }
-const ac=this._ac;
-if(ac.state==='closed')return;
-if(ac.state!=='running')this._primeSilent();
+const e=this._ac;
+if(e.state==='closed')return;
+if(e.state!=='running')this._primeSilent();
 try{
-const p=ac.resume();
-if(p&&typeof p.then==='function')p.then(this._onResumeOk,noop);
+const p=e.resume();
+if(p&&typeof p.then==='function')p.then(this._onResumeOk,_);
 }catch(_){}
 this._checkRunning();
 }
 
 
 
-_createContext(inGesture){
-let AC=null;
+_createContext(p){
+let n=null;
 try{
-if(typeof window!=='undefined')AC=window.AudioContext||window.webkitAudioContext||null;
-}catch(_){AC=null;}
-if(!AC){
+if(typeof window!=='undefined')n=window.AudioContext||window.webkitAudioContext||null;
+}catch(_){n=null;}
+if(!n){
 this._failed=true;
-warnOnce('audio.noContext','WebAudio is unavailable; the game runs silent.');
+v('audio.noContext','WebAudio is unavailable; the game runs silent.');
 return;
 }
-let ac=null;
-try{ac=new AC({latencyHint:'interactive'});}catch(_){
-try{ac=new AC();}catch(__){ac=null;}
+let e=null;
+try{e=new n({latencyHint:'interactive'});}catch(_){
+try{e=new n();}catch(_){e=null;}
 }
-if(!ac){
-if(inGesture){
+if(!e){
+if(p){
 this._failed=true;
-warnOnce('audio.noContext','AudioContext could not be created; the game runs silent.');
+v('audio.noContext','AudioContext could not be created; the game runs silent.');
 }
 return;
 }
 try{
-this._buildGraph(ac);
-}catch(e){
-if(inGesture){
+this._buildGraph(e);
+}catch(t){
+if(p){
 this._failed=true;
-warnOnce('audio.graph','Audio graph setup failed: '+(e&&e.message?e.message:e));
+v('audio.graph','Audio graph setup failed: '+(t&&t.message?t.message:t));
 }
-try{const p=ac.close();if(p&&typeof p.catch==='function')p.catch(noop);}catch(_){}
+try{const p=e.close();if(p&&typeof p.catch==='function')p.catch(_);}catch(_){}
 return;
 }
-this._ac=ac;
+this._ac=e;
 
 try{
-if(typeof ac.addEventListener==='function')ac.addEventListener('statechange',this._onAcState);
-else ac.onstatechange=this._onAcState;
+if(typeof e.addEventListener==='function')e.addEventListener('statechange',this._onAcState);
+else e.onstatechange=this._onAcState;
 }catch(_){}
 
 try{
@@ -862,128 +862,128 @@ this._visListening=true;
 
 
 this._warmIdx=0;
-this._warmLeft=OSC_TYPES.length+this._warmNames.length+this._preJobs.length;
+this._warmLeft=o.length+this._warmNames.length+this._preJobs.length;
 this._scheduleWarm();
 
 
 }
 
 
-_buildGraph(ac){
-const now=ac.currentTime;
+_buildGraph(i){
+const t=i.currentTime;
 
-const master=ac.createGain();
-master.gain.setValueAtTime(this._muted?0:1,now);
-master.connect(ac.destination);
-
-
-const L=MUSIC.limiter;
-const clip=ac.createWaveShaper();
-clip.curve=makeClipCurve(L.clip.linear,L.clip.ceiling);
-clip.oversample='none';
-clip.connect(master);
-const lim=ac.createDynamicsCompressor();
-lim.threshold.setValueAtTime(L.threshold,now);
-lim.knee.setValueAtTime(L.knee,now);
-lim.ratio.setValueAtTime(L.ratio,now);
-lim.attack.setValueAtTime(L.attack,now);
-lim.release.setValueAtTime(L.release,now);
-lim.connect(clip);
+const u=i.createGain();
+u.gain.setValueAtTime(this._muted?0:1,t);
+u.connect(i.destination);
 
 
-
-const reward=ac.createGain();
-reward.gain.setValueAtTime(dbToGain(MUSIC.buses.reward)*rewardFaderGain(this._sound,this._music,!this._nomusic),now);
-reward.connect(lim);
+const L=e.limiter;
+const v=i.createWaveShaper();
+v.curve=eY(L.clip.linear,L.clip.ceiling);
+v.oversample='none';
+v.connect(u);
+const a=i.createDynamicsCompressor();
+a.threshold.setValueAtTime(L.threshold,t);
+a.knee.setValueAtTime(L.knee,t);
+a.ratio.setValueAtTime(L.ratio,t);
+a.attack.setValueAtTime(L.attack,t);
+a.release.setValueAtTime(L.release,t);
+a.connect(v);
 
 
 
-const bedDuck=ac.createGain();
-bedDuck.gain.setValueAtTime(1,now);
-bedDuck.connect(lim);
+const c=i.createGain();
+c.gain.setValueAtTime(z(e.buses.reward)*ee(this._sound,this._music,!this._nomusic),t);
+c.connect(a);
 
 
-const C=MUSIC.compressor;
-const comp=ac.createDynamicsCompressor();
-comp.threshold.setValueAtTime(C.threshold,now);
-comp.knee.setValueAtTime(C.knee,now);
-comp.ratio.setValueAtTime(C.ratio,now);
-comp.attack.setValueAtTime(C.attack,now);
-comp.release.setValueAtTime(C.release,now);
-comp.connect(bedDuck);
 
-const sfx=ac.createGain();
-sfx.gain.setValueAtTime(dbToGain(MUSIC.buses.sfx)*faderGain(this._sound),now);
-sfx.connect(comp);
+const y=i.createGain();
+y.gain.setValueAtTime(1,t);
+y.connect(a);
 
-const gunDuck=ac.createGain();
-gunDuck.gain.setValueAtTime(1,now);
-gunDuck.connect(comp);
-const gun=ac.createGain();
-gun.gain.setValueAtTime(dbToGain(MUSIC.buses.gun)*faderGain(this._sound),now);
-gun.connect(gunDuck);
 
-const fade=ac.createGain();
-fade.gain.setValueAtTime(0,now);
-fade.connect(comp);
-const duckTr=ac.createGain();
-duckTr.gain.setValueAtTime(1,now);
-duckTr.connect(fade);
-const duckHold=ac.createGain();
-duckHold.gain.setValueAtTime(dbToGain(this._holdDb),now);
-duckHold.connect(duckTr);
-const music=ac.createGain();
-music.gain.setValueAtTime(dbToGain(MUSIC.buses.music)*faderGain(this._music),now);
-music.connect(duckHold);
+const C=e.compressor;
+const n=i.createDynamicsCompressor();
+n.threshold.setValueAtTime(C.threshold,t);
+n.knee.setValueAtTime(C.knee,t);
+n.ratio.setValueAtTime(C.ratio,t);
+n.attack.setValueAtTime(C.attack,t);
+n.release.setValueAtTime(C.release,t);
+n.connect(y);
 
-this._buffers=renderNoiseBuffers(ac);
-this._silent=ac.createBuffer(1,1,ac.sampleRate);
+const o=i.createGain();
+o.gain.setValueAtTime(z(e.buses.sfx)*N(this._sound),t);
+o.connect(n);
+
+const g=i.createGain();
+g.gain.setValueAtTime(1,t);
+g.connect(n);
+const f=i.createGain();
+f.gain.setValueAtTime(z(e.buses.gun)*N(this._sound),t);
+f.connect(g);
+
+const r=i.createGain();
+r.gain.setValueAtTime(0,t);
+r.connect(n);
+const d=i.createGain();
+d.gain.setValueAtTime(1,t);
+d.connect(r);
+const l=i.createGain();
+l.gain.setValueAtTime(z(this._holdDb),t);
+l.connect(d);
+const m=i.createGain();
+m.gain.setValueAtTime(z(e.buses.music)*N(this._music),t);
+m.connect(l);
+
+this._buffers=eH(i);
+this._silent=i.createBuffer(1,1,i.sampleRate);
 
 
 this._curves=new Map();
 this._shaperPools=new Map();
-for(const name in AUDIO_CUES){
-const layers=AUDIO_CUES[name].layers;
-for(let i=0;i<layers.length;i++){
-const d=layers[i].shaper;
-if(typeof d==='number'&&d>0&&!this._curves.has(d)){
-this._curves.set(d,makeShaperCurve(d));
-const nodes=new Array(SHAPER_POOL_MAX);
-for(let k=0;k<SHAPER_POOL_MAX;k++)nodes[k]=null;
-this._shaperPools.set(d,{n:0,nodes});
+for(const a in F){
+const e=F[a].layers;
+for(let i=0;i<e.length;i++){
+const t=e[i].shaper;
+if(typeof t==='number'&&t>0&&!this._curves.has(t)){
+this._curves.set(t,eM(t));
+const a=new Array(S);
+for(let i=0;i<S;i++)a[i]=null;
+this._shaperPools.set(t,{n:0,nodes:a});
 }
 }
 }
 
 
-this._warmSink=ac.createGain();
+this._warmSink=i.createGain();
 
-this._hasPanner=typeof ac.createStereoPanner==='function';
+this._hasPanner=typeof i.createStereoPanner==='function';
 
-this._master=master;
-this._comp=comp;
-this._limiter=lim;
-this._clip=clip;
-this._sfxBus=sfx;
-this._gunBus=gun;
-this._gunDuck=gunDuck;
-this._rewardBus=reward;
-this._bedDuck=bedDuck;
-this._musicBus=music;
-this._duckHold=duckHold;
-this._duckTr=duckTr;
-this._musicFade=fade;
+this._master=u;
+this._comp=n;
+this._limiter=a;
+this._clip=v;
+this._sfxBus=o;
+this._gunBus=f;
+this._gunDuck=g;
+this._rewardBus=c;
+this._bedDuck=y;
+this._musicBus=m;
+this._duckHold=l;
+this._duckTr=d;
+this._musicFade=r;
 }
 
 
 _primeSilent(){
-const ac=this._ac;
-if(!ac||!this._silent)return;
+const e=this._ac;
+if(!e||!this._silent)return;
 try{
-const s=ac.createBufferSource();
-s.buffer=this._silent;
-s.connect(ac.destination);
-s.start(0);
+const o=e.createBufferSource();
+o.buffer=this._silent;
+o.connect(e.destination);
+o.start(0);
 }catch(_){}
 }
 
@@ -996,13 +996,13 @@ _scheduleWarm(){
 if(this._warmHandle||this._warmLeft<=0||this._disposed)return;
 try{
 if(typeof window!=='undefined'&&typeof window.requestIdleCallback==='function'){
-this._warmHandle=window.requestIdleCallback(this._onWarm,WARM_IDLE_OPTS);
+this._warmHandle=window.requestIdleCallback(this._onWarm,eE);
 this._warmIdle=true;
 return;
 }
 }catch(_){}
 try{
-this._warmHandle=setTimeout(this._onWarm,WARM_TIMER_MS);
+this._warmHandle=setTimeout(this._onWarm,ez);
 this._warmIdle=false;
 }catch(_){
 this._warmHandle=0;
@@ -1011,23 +1011,23 @@ this._warmLeft=0;
 }
 
 _cancelWarm(){
-const h=this._warmHandle;
+const e=this._warmHandle;
 this._warmHandle=0;
 this._warmLeft=0;
-if(!h)return;
+if(!e)return;
 try{
-if(this._warmIdle)window.cancelIdleCallback(h);
-else clearTimeout(h);
+if(this._warmIdle)window.cancelIdleCallback(e);
+else clearTimeout(e);
 }catch(_){}
 }
 
 
-_warmTick(deadline){
+_warmTick(p){
 this._warmHandle=0;
 if(this._disposed||this._ac===null)return;
 let n=0;
 while(this._warmLeft>0){
-if(n>0&&!(deadline&&typeof deadline.timeRemaining==='function'&&deadline.timeRemaining()>WARM_IDLE_MIN_MS))break;
+if(n>0&&!(p&&typeof p.timeRemaining==='function'&&p.timeRemaining()>ej))break;
 this._warmItem();
 n++;
 }
@@ -1038,26 +1038,26 @@ if(this._warmLeft>0)this._scheduleWarm();
 
 
 _warmItem(){
-const ac=this._ac;
-const i=this._warmIdx++;
+const i=this._ac;
+const a=this._warmIdx++;
 this._warmLeft--;
-if(ac===null)return;
-const nt=OSC_TYPES.length;
-if(i<nt){
-try{const o=ac.createOscillator();o.type=OSC_TYPES[i];}catch(_){}
+if(i===null)return;
+const n=o.length;
+if(a<n){
+try{const e=i.createOscillator();e.type=o[a];}catch(_){}
 return;
 }
-const nc=nt+this._warmNames.length;
-if(i>=nc){this._renderJob(this._preJobs[i-nc]);return;}
-const st=this._cueStates[this._warmNames[i-nt]];
-if(st===undefined)return;
-const vc=st.recipe.voices;
+const K=n+this._warmNames.length;
+if(a>=K){this._renderJob(this._preJobs[a-K]);return;}
+const t=this._cueStates[this._warmNames[a-n]];
+if(t===undefined)return;
+const r=t.recipe.voices;
 const e=this._warmEntry;
-e.name=st.name;e.st=st;e.volume=1;e.pitch=1;e.hasPos=true;e.x=0;e.z=0;e.detune=0;
-e.count=vc?vc.max*vc.perN:0;e.value=0;e.delayMs=0;e.stretch=1;e.stack=0;e.at=0;
+e.name=t.name;e.st=t;e.volume=1;e.pitch=1;e.hasPos=true;e.x=0;e.z=0;e.detune=0;
+e.count=r?r.max*r.perN:0;e.value=0;e.delayMs=0;e.stretch=1;e.stack=0;e.at=0;
 this._warming=true;
 let v=null;
-try{v=this._startCue(e,st,ac.currentTime+START_LATENCY_S);}catch(_){v=null;}
+try{v=this._startCue(e,t,i.currentTime+u);}catch(_){v=null;}
 this._warming=false;
 e.st=null;
 if(v!==null)this._releaseVoice(v);
@@ -1070,61 +1070,61 @@ if(v!==null)this._releaseVoice(v);
 
 
 
-_renderJob(job){
-const live=this._ac;
-const OAC=offlineContextCtor();
-if(live===null||OAC===null||job===undefined||this._disposed)return;
-const sr=live.sampleRate;
-let off=null;
-try{off=new OAC(job.channels,Math.max(1,Math.ceil(job.span*sr)),sr);}catch(_){off=null;}
-if(off===null)return;
-const saveMusic=this._musicBus,saveRate=this._rate,saveCents=this._rateCents;
-let built=false;
-this._ac=off;this._rate=1;this._rateCents=0;
-this._rendering=true;this._renderDest=off.destination;this._layerShiftS=job.lead;
+_renderJob(t){
+const i=this._ac;
+const a=eF();
+if(i===null||a===null||t===undefined||this._disposed)return;
+const n=i.sampleRate;
+let v=null;
+try{v=new a(t.channels,Math.max(1,Math.ceil(t.span*n)),n);}catch(_){v=null;}
+if(v===null)return;
+const p=this._musicBus,l=this._rate,o=this._rateCents;
+let s=false;
+this._ac=v;this._rate=1;this._rateCents=0;
+this._rendering=true;this._renderDest=v.destination;this._layerShiftS=t.lead;
 try{
-if(job.pad!==null){
-const pad=MUSIC.instruments.pad;
-const nv=pad.voices||1;
-this._musicBus=off.destination;
-for(let c=0;c<job.pad.length;c++){
-const f=midiHz(job.pad[c]);
-for(let k=0;k<nv;k++){
-const det=nv>1?pad.detuneCents*((2*k)/(nv-1)-1):0;
-const v=this._musicNote(pad,f,0,STEPS_PER_BAR*STEP_S,1,1/nv,det);
-if(v!==null){built=true;this._forgetVoice(v);}
+if(t.pad!==null){
+const g=e.instruments.pad;
+const i=g.voices||1;
+this._musicBus=v.destination;
+for(let c=0;c<t.pad.length;c++){
+const f=A(t.pad[c]);
+for(let k=0;k<i;k++){
+const a=i>1?g.detuneCents*((2*k)/(i-1)-1):0;
+const v=this._musicNote(g,f,0,d*j,1,1/i,a);
+if(v!==null){s=true;this._forgetVoice(v);}
 }
 }
 }else{
-const st=job.st;
+const r=t.st;
 const e=this._warmEntry;
-e.name=st.name;e.st=st;e.volume=1;e.pitch=st.pre.pitch[job.a];e.hasPos=false;e.x=0;e.z=0;e.detune=0;
-e.count=job.count;e.value=0;e.delayMs=0;e.stretch=st.pre.stretch[job.a];e.stack=0;e.at=0;
-const v=this._startCue(e,st,0);
+e.name=r.name;e.st=r;e.volume=1;e.pitch=r.pre.pitch[t.a];e.hasPos=false;e.x=0;e.z=0;e.detune=0;
+e.count=t.count;e.value=0;e.delayMs=0;e.stretch=r.pre.stretch[t.a];e.stack=0;e.at=0;
+const v=this._startCue(e,r,0);
 e.st=null;
-if(v!==null){built=true;this._forgetVoice(v);}
+if(v!==null){s=true;this._forgetVoice(v);}
 }
 }catch(_){
-built=false;
+s=false;
 }finally{
-this._ac=live;this._musicBus=saveMusic;this._rate=saveRate;this._rateCents=saveCents;
+this._ac=i;this._musicBus=p;this._rate=l;this._rateCents=o;
 this._rendering=false;this._renderDest=null;this._layerShiftS=0;
 }
-if(!built)return;
-const done=(buf)=>{
-if(this._disposed||!buf)return;
-if(job.pad!==null){
-if(this._padBufs[job.bars[0]]!==null)return;
-for(let i=0;i<job.bars.length;i++)this._padBufs[job.bars[i]]=buf;
-}else if(job.st.pre.bufs[job.slot]===null){
-job.st.pre.bufs[job.slot]=buf;
+if(!s)return;
+const r=(e)=>{
+if(this._disposed||!e)return;
+if(t.pad!==null){
+if(this._padBufs[t.bars[0]]!==null)return;
+for(let i=0;i<t.bars.length;i++)this._padBufs[t.bars[i]]=e;
+}else if(t.st.pre.bufs[t.slot]===null){
+t.st.pre.bufs[t.slot]=e;
 }else return;
 this._preReady++;
 };
 try{
-off.oncomplete=(ev)=>done(ev?ev.renderedBuffer:null);
-const p=off.startRendering();
-if(p&&typeof p.then==='function')p.then(done,noop);
+v.oncomplete=(e)=>r(e?e.renderedBuffer:null);
+const p=v.startRendering();
+if(p&&typeof p.then==='function')p.then(r,_);
 }catch(_){}
 }
 
@@ -1137,27 +1137,27 @@ v.nodeCount=0;v.srcCount=0;v.cueGain=null;v.cueState=null;v.env=null;v.fixedRate
 
 
 _checkRunning(){
-const ac=this._ac;
-if(!ac||ac.state!=='running')return;
+const r=this._ac;
+if(!r||r.state!=='running')return;
 this._needsGesture=false;
 if(!this._interval&&!this._disposed){
-try{this._interval=setInterval(this._onSchedulerTick,MUSIC.schedulerMs);}catch(_){this._interval=0;}
+try{this._interval=setInterval(this._onSchedulerTick,e.schedulerMs);}catch(_){this._interval=0;}
 }
 if(!this._unlockedEmitted){
 this._unlockedEmitted=true;
-const events=this._ctx.events;
-if(events)events.emit('audio:unlocked',UNLOCKED_PAYLOAD);
+const t=this._ctx.events;
+if(t)t.emit('audio:unlocked',eL);
 this._schedulerTick();
 }
 }
 
 _acStateChanged(){
-const ac=this._ac;
-if(!ac)return;
-const s=ac.state;
-if(s==='running'){
+const e=this._ac;
+if(!e)return;
+const a=e.state;
+if(a==='running'){
 this._checkRunning();
-}else if(s==='suspended'||s==='interrupted'){
+}else if(a==='suspended'||a==='interrupted'){
 if(this._hiddenSuspend)return;
 if(this._unlockedEmitted){
 this._unlockedEmitted=false;
@@ -1168,37 +1168,37 @@ this._clearQueue(true);
 }
 
 _visibilityChanged(){
-const ac=this._ac;
-if(!ac)return;
-let hidden=false;
-try{hidden=document.visibilityState==='hidden';}catch(_){hidden=false;}
-if(hidden){
+const e=this._ac;
+if(!e)return;
+let v=false;
+try{v=document.visibilityState==='hidden';}catch(_){v=false;}
+if(v){
 if(this._visTimer){try{clearTimeout(this._visTimer);}catch(_){}this._visTimer=0;}
-if(ac.state==='running'){
+if(e.state==='running'){
 this._hiddenSuspend=true;
-try{const p=ac.suspend();if(p&&typeof p.catch==='function')p.catch(noop);}catch(_){}
+try{const p=e.suspend();if(p&&typeof p.catch==='function')p.catch(_);}catch(_){}
 }
 this._clearQueue(true);
 return;
 }
 if(!this._hiddenSuspend)return;
 try{
-const p=ac.resume();
-if(p&&typeof p.then==='function')p.then(this._onResumeOk,noop);
+const p=e.resume();
+if(p&&typeof p.then==='function')p.then(this._onResumeOk,_);
 }catch(_){}
 if(this._visTimer){try{clearTimeout(this._visTimer);}catch(_){}}
-try{this._visTimer=setTimeout(this._onVisibleCheck,VISIBILITY_RESUME_MS);}catch(_){this._visTimer=0;this._visibleCheck();}
+try{this._visTimer=setTimeout(this._onVisibleCheck,eg);}catch(_){this._visTimer=0;this._visibleCheck();}
 }
 
 
 _visibleCheck(){
 this._visTimer=0;
 this._hiddenSuspend=false;
-const ac=this._ac;
-if(!ac)return;
-if(ac.state==='running'){
+const e=this._ac;
+if(!e)return;
+if(e.state==='running'){
 this._checkRunning();
-}else if(ac.state!=='closed'){
+}else if(e.state!=='closed'){
 this._unlockedEmitted=false;
 this._needsGesture=true;
 }
@@ -1213,146 +1213,146 @@ this._needsGesture=true;
 
 
 
-play(name,opts){
-const ac=this._ac;
-if(ac===null||ac.state!=='running'||this._muted)return;
-const states=this._cueStates;
-const st=states?states[name]:undefined;
-if(st===undefined){
-warnOnce('audio.cue.'+name,'unknown audio cue '+name);
+play(c,p){
+const i=this._ac;
+if(i===null||i.state!=='running'||this._muted)return;
+const l=this._cueStates;
+const t=l?l[c]:undefined;
+if(t===undefined){
+v('audio.cue.'+c,'unknown audio cue '+c);
 return;
 }
-const cue=st.recipe;
+const r=t.recipe;
 if(this._sound<=0)return;
 
 
-let volume=1,pitch=1,detune=0,count=0,value=0,delayMs=0,stretch=1;
-let hasPos=false,px=0,pz=0,keyed=false,key=0;
-if(opts){
-volume=num(opts.volume,1);
-pitch=num(opts.pitch,1);
-detune=num(opts.detune,0);
-count=num(opts.count,0);
-value=num(opts.value,0);
-delayMs=num(opts.delayMs,0);
-stretch=num(opts.stretch,1);
-const pos=opts.pos;
-if(pos){hasPos=true;px=num(pos.x,0);pz=num(pos.z,0);}
-if(opts.keyed===true){keyed=true;key=num(opts.key,0);}
+let n=1,z=1,x=0,f=0,u=0,b=0,d=1;
+let s=false,k=0,w=0,F=false,q=0;
+if(p){
+n=G(p.volume,1);
+z=G(p.pitch,1);
+x=G(p.detune,0);
+f=G(p.count,0);
+u=G(p.value,0);
+b=G(p.delayMs,0);
+d=G(p.stretch,1);
+const t=p.pos;
+if(t){s=true;k=G(t.x,0);w=G(t.z,0);}
+if(p.keyed===true){F=true;q=G(p.key,0);}
 }
-if(volume<=0||pitch<=0)return;
-if(stretch<=0)stretch=1;
+if(n<=0||z<=0)return;
+if(d<=0)d=1;
 
-const nowMs=this._nowMs();
+const a=this._nowMs();
 
 
-const coalesce=cue.coalesceMs;
-if(coalesce){
-if(keyed){
-if(!this._admitKey(key,nowMs,coalesce))return;
-}else if(nowMs-st.lastPlayMs<coalesce){
-if(cue.stackDb)this._stack(st,cue.stackDb);
+const m=r.coalesceMs;
+if(m){
+if(F){
+if(!this._admitKey(q,a,m))return;
+}else if(a-t.lastPlayMs<m){
+if(r.stackDb)this._stack(t,r.stackDb);
 return;
 }
 }
 
 
-if(cue.maxPerSec&&nowMs-st.lastLimitMs<1000/cue.maxPerSec)return;
+if(r.maxPerSec&&a-t.lastLimitMs<1000/r.maxPerSec)return;
 
-const gun=cue.bus==='gun';
-if(gun&&nowMs-this._gunLastMs<1000/MUSIC.gunVoices)return;
+const g=r.bus==='gun';
+if(g&&a-this._gunLastMs<1000/e.gunVoices)return;
 
 
 
-if(!coalesce&&!cue.maxPerSec){
-if(st.frameMs===nowMs){
-if(st.frameCount>=SAME_FRAME_MAX)return;
-st.frameCount++;
-delayMs+=DUP_OFFSET_MIN_MS*(st.frameCount-1)+this._rnd()*DUP_OFFSET_SPAN_MS;
-pitch*=1+DUP_JITTER*(this._rnd()*2-1);
+if(!m&&!r.maxPerSec){
+if(t.frameMs===a){
+if(t.frameCount>=ed)return;
+t.frameCount++;
+b+=eu*(t.frameCount-1)+this._rnd()*eh;
+z*=1+em*(this._rnd()*2-1);
 }else{
-st.frameMs=nowMs;
-st.frameCount=1;
+t.frameMs=a;
+t.frameCount=1;
 }
 }
 
 
-if(this._qCount>=QUEUE_CAPACITY){this._dropped();return;}
+if(this._qCount>=K){this._dropped();return;}
 
 
-if(cue.maxPerSec)st.lastLimitMs=nowMs;
-if(gun)this._gunLastMs=nowMs;
-if(cue.ladder){
-if(nowMs-st.lastPlayMs<=cue.ladder.windowMs){
-st.ladderStep=st.ladderStep<LADDER_MAX_STEPS?st.ladderStep+1:LADDER_MAX_STEPS;
+if(r.maxPerSec)t.lastLimitMs=a;
+if(g)this._gunLastMs=a;
+if(r.ladder){
+if(a-t.lastPlayMs<=r.ladder.windowMs){
+t.ladderStep=t.ladderStep<P?t.ladderStep+1:P;
 }else{
-st.ladderStep=0;
+t.ladderStep=0;
 }
-if(st.ladderStep>0)pitch*=Math.pow(2,st.ladderStep*cue.ladder.semitones/12);
+if(t.ladderStep>0)z*=Math.pow(2,t.ladderStep*r.ladder.semitones/12);
 }
-st.lastPlayMs=nowMs;
+t.lastPlayMs=a;
 
-const e=this._queue[(this._qHead+this._qCount)%QUEUE_CAPACITY];
+const o=this._queue[(this._qHead+this._qCount)%K];
 this._qCount++;
-e.name=name;
-e.st=st;
-e.volume=volume;
-e.pitch=pitch;
-e.hasPos=hasPos;
-e.x=px;
-e.z=pz;
-e.detune=detune;
-e.count=count;
-e.value=value;
-e.delayMs=delayMs>0?delayMs:0;
-e.stretch=stretch;
-e.stack=0;
-if(cue.stackDb){
-st.pendingEntry=e;
-st.liveStack=0;
+o.name=c;
+o.st=t;
+o.volume=n;
+o.pitch=z;
+o.hasPos=s;
+o.x=k;
+o.z=w;
+o.detune=x;
+o.count=f;
+o.value=u;
+o.delayMs=b>0?b:0;
+o.stretch=d;
+o.stack=0;
+if(r.stackDb){
+t.pendingEntry=o;
+t.liveStack=0;
 }
 }
 
 
-_stack(st,stackDb){
-const maxStack=stackDb.per>0?Math.floor(stackDb.cap/stackDb.per):0;
-const pending=st.pendingEntry;
-if(pending!==null){
-if(pending.stack<maxStack)pending.stack++;
+_stack(t,p){
+const c=p.per>0?Math.floor(p.cap/p.per):0;
+const v=t.pendingEntry;
+if(v!==null){
+if(v.stack<c)v.stack++;
 return;
 }
-const g=st.liveGain;
-const ac=this._ac;
-if(g===null||ac===null||st.liveStack>=maxStack)return;
-st.liveStack++;
+const e=t.liveGain;
+const i=this._ac;
+if(e===null||i===null||t.liveStack>=c)return;
+t.liveStack++;
 try{
-glideParam(g.gain,st.liveGainBase*dbToGain(Math.min(stackDb.cap,st.liveStack*stackDb.per)),ac.currentTime,PARAM_SMOOTH_S*0.25);
+x(e.gain,t.liveGainBase*z(Math.min(p.cap,t.liveStack*p.per)),i.currentTime,a*0.25);
 }catch(_){}
 }
 
 
-_admitKey(key,nowMs,windowMs){
-const ids=this._keyIds,ms=this._keyMs,used=this._keyUsed;
-let oldest=0;
-let oldestMs=Infinity;
-for(let i=0;i<KEY_SLOTS;i++){
-if(used[i]===1&&ids[i]===key){
-if(nowMs-ms[i]<windowMs)return false;
-ms[i]=nowMs;
+_admitKey(e,a,p){
+const v=this._keyIds,t=this._keyMs,o=this._keyUsed;
+let k=0;
+let n=Infinity;
+for(let i=0;i<H;i++){
+if(o[i]===1&&v[i]===e){
+if(a-t[i]<p)return false;
+t[i]=a;
 return true;
 }
-const t=used[i]===1?ms[i]:-Infinity;
-if(t<oldestMs){oldestMs=t;oldest=i;}
+const c=o[i]===1?t[i]:-Infinity;
+if(c<n){n=c;k=i;}
 }
-used[oldest]=1;
-ids[oldest]=key;
-ms[oldest]=nowMs;
+o[k]=1;
+v[k]=e;
+t[k]=a;
 return true;
 }
 
 _nowMs(){
-const t=this._ctx.time;
-return t&&typeof t.now==='number'?t.now:hostNowMs();
+const r=this._ctx.time;
+return r&&typeof r.now==='number'?r.now:eD();
 }
 
 _rnd(){
@@ -1362,23 +1362,23 @@ return r&&typeof r.next==='function'?r.next():this._rand();
 }
 
 _dropped(){
-const d=this._ctx.debug;
-if(d&&d.dropped)d.dropped.audio=(d.dropped.audio|0)+1;
+const e=this._ctx.debug;
+if(e&&e.dropped)e.dropped.audio=(e.dropped.audio|0)+1;
 }
 
 
-_clearQueue(keep){
-const q=this._queue;
-if(q){
+_clearQueue(p){
+const t=this._queue;
+if(t){
 for(let i=0;i<this._qCount;i++){
-const e=q[(this._qHead+i)%QUEUE_CAPACITY];
+const e=t[(this._qHead+i)%K];
 if(e.st!==null&&e.st.pendingEntry===e)e.st.pendingEntry=null;
 e.st=null;
 }
 }
 this._qHead=0;
 this._qCount=0;
-this._holdDeferred(!keep);
+this._holdDeferred(!p);
 }
 
 
@@ -1388,140 +1388,140 @@ this._holdDeferred(!keep);
 
 
 
-update(unscaledDt){
-const ac=this._ac;
-if(ac===null||unscaledDt<0)return;
-if(ac.state!=='running'){
+update(i){
+const e=this._ac;
+if(e===null||i<0)return;
+if(e.state!=='running'){
 if(this._qCount>0)this._clearQueue(true);
 return;
 }
 
 if(!this._unlockedEmitted&&!this._hiddenSuspend)this._checkRunning();
-const now=ac.currentTime;
-const t0=now+START_LATENCY_S;
-const th=this._ctx.time.theatre;
-let started=0;
-const q=this._queue,d=this._deferred;
-while(this._qCount>0&&started<STARTS_PER_UPDATE){
-const h=this._qHead,e=q[h];
-this._qHead=(h+1)%QUEUE_CAPACITY;
+const p=e.currentTime;
+const c=p+u;
+const v=this._ctx.time.theatre;
+let n=0;
+const o=this._queue,d=this._deferred;
+while(this._qCount>0&&n<el){
+const i=this._qHead,e=o[i];
+this._qHead=(i+1)%K;
 this._qCount--;
-const st=e.st;
+const t=e.st;
 e.st=null;
-if(st===null)continue;
-const delayS=e.delayMs/1000;
+if(t===null)continue;
+const a=e.delayMs/1000;
 
 
 
-if(delayS>=DEFER_MIN_S&&this._deferCount<DEFER_CAPACITY){
-q[h]=d[this._deferCount];
+if(a>=ek&&this._deferCount<m){
+o[i]=d[this._deferCount];
 d[this._deferCount++]=e;
-e.st=st;
-e.at=th+e.delayMs;
+e.st=t;
+e.at=v+e.delayMs;
 e.voice=null;
 continue;
 }
-if(st.pendingEntry===e)st.pendingEntry=null;
-this._startCue(e,st,t0+delayS);
-started++;
+if(t.pendingEntry===e)t.pendingEntry=null;
+this._startCue(e,t,c+a);
+n++;
 }
-const st=this._ctx.state,live=!!st&&st.is('playing'),ms=this._nowMs();
-if(this._deferCount>0&&!(st&&st.is('paused')))this._startDeferred(now,t0,th);
+const a=this._ctx.state,g=!!a&&a.is('playing'),l=this._nowMs();
+if(this._deferCount>0&&!(a&&a.is('paused')))this._startDeferred(p,c,v);
 this._pollTicktock();
-this._sweepVoices(now);
-for(let i=0;i<LOOP_MAX;i++){
-const L=this._loops[i];
-if(L.id==='')continue;
-if(!live){L.next=0;continue;}
-if(ms<L.next)continue;
-L.next=ms+L.every;
-resetOpts().volume=L.gain;
-this.play(L.id,OPTS);
+this._sweepVoices(p);
+for(let i=0;i<$;i++){
+const e=this._loops[i];
+if(e.id==='')continue;
+if(!g){e.next=0;continue;}
+if(l<e.next)continue;
+e.next=l+e.every;
+t().volume=e.gain;
+this.play(e.id,r);
 }
 }
 
 
 _onLoop(p){
-const id=p&&typeof p.id==='string'?p.id:'';
-const st=this._cueStates?this._cueStates[id]:undefined;
-if(st===undefined){warnOnce('audio.loop.'+id,'audio:loop: unknown cue '+id);return;}
-let L=null;
-for(let i=0;i<LOOP_MAX;i++){const r=this._loops[i];if(r.id===id||(L===null&&r.id===''))L=r;}
-if(L===null)return;
-if(p.on===false){if(L.id===id)L.id='';return;}
-if(L.id!==id){
-const c=st.recipe;
-let ms=0;
-for(let i=0;i<c.layers.length;i++)ms=Math.max(ms,(c.layers[i].delayMs||0)+c.layers[i].ms);
-L.id=id;L.every=c.repeatMs>0?c.repeatMs:ms;L.next=0;
+const c=p&&typeof p.id==='string'?p.id:'';
+const t=this._cueStates?this._cueStates[c]:undefined;
+if(t===undefined){v('audio.loop.'+c,'audio:loop: unknown cue '+c);return;}
+let a=null;
+for(let i=0;i<$;i++){const e=this._loops[i];if(e.id===c||(a===null&&e.id===''))a=e;}
+if(a===null)return;
+if(p.on===false){if(a.id===c)a.id='';return;}
+if(a.id!==c){
+const e=t.recipe;
+let n=0;
+for(let i=0;i<e.layers.length;i++)n=Math.max(n,(e.layers[i].delayMs||0)+e.layers[i].ms);
+a.id=c;a.every=e.repeatMs>0?e.repeatMs:n;a.next=0;
 }
-L.gain=p.gain>=0?p.gain:1;
+a.gain=p.gain>=0?p.gain:1;
 }
 
 _stopLoops(){
-for(let i=0;i<LOOP_MAX;i++)this._loops[i].id='';
+for(let i=0;i<$;i++)this._loops[i].id='';
 }
 
 
-loopActive(id){
-for(let i=0;i<LOOP_MAX;i++)if(this._loops[i].id===id)return true;
+loopActive(t){
+for(let i=0;i<$;i++)if(this._loops[i].id===t)return true;
 return false;
 }
 
 
 
-_startDeferred(now,t0,th){
+_startDeferred(n,c,a){
 for(let i=this._deferCount-1;i>=0;i--){
-const e=this._deferred[i],left=(e.at-th)/1000;
-if(left>DEFER_LEAD_S)continue;
-if(e.voice===null&&left>-DEFER_LEAD_S){
+const e=this._deferred[i],v=(e.at-a)/1000;
+if(v>L)continue;
+if(e.voice===null&&v>-L){
 if(e.st.pendingEntry===e)e.st.pendingEntry=null;
-e.voice=this._startCue(e,e.st,t0+Math.max(0,left));
+e.voice=this._startCue(e,e.st,c+Math.max(0,v));
 }
-if(e.voice===null||e.voice.startTime<=now)this._dropDeferred(i);
+if(e.voice===null||e.voice.startTime<=n)this._dropDeferred(i);
 }
 }
 
 
-_holdDeferred(drop){
+_holdDeferred(t){
 for(let i=this._deferCount-1;i>=0;i--){
-const e=this._deferred[i],v=e.voice,heard=v!==null&&v.startTime<=this._ac.currentTime;
-if(v!==null&&!heard)this._releaseVoice(v);
+const e=this._deferred[i],v=e.voice,g=v!==null&&v.startTime<=this._ac.currentTime;
+if(v!==null&&!g)this._releaseVoice(v);
 e.voice=null;
-if(drop||heard)this._dropDeferred(i);
+if(t||g)this._dropDeferred(i);
 }
 }
 
 
 _dropDeferred(i){
-const d=this._deferred,e=d[i];
+const t=this._deferred,e=t[i];
 if(e.st.pendingEntry===e)e.st.pendingEntry=null;
-d[i]=d[--this._deferCount];
-d[this._deferCount]=e;
+t[i]=t[--this._deferCount];
+t[this._deferCount]=e;
 }
 
 
 
 _pollTicktock(){
-const ctx=this._ctx;
-const state=ctx.state;
-const w=ctx.weapons;
-if(!state||!w||!state.is('playing')){this._tickSlot=-1;return;}
-let left=Infinity;
-const wt=w.weaponTimeLeft;
-if(wt>0&&wt<left)left=wt;
-const gear=w.gear;
-if(gear){
-const c=gear[CHIP_ID];
-if(c>0&&c<left)left=c;
-const b=gear[BOOSTER_ID];
-if(b>0&&b<left)left=b;
+const e=this._ctx;
+const r=e.state;
+const p=e.weapons;
+if(!r||!p||!r.is('playing')){this._tickSlot=-1;return;}
+let n=Infinity;
+const c=p.weaponTimeLeft;
+if(c>0&&c<n)n=c;
+const i=p.gear;
+if(i){
+const c=i[eS];
+if(c>0&&c<n)n=c;
+const e=i[eO];
+if(e>0&&e<n)n=e;
 }
-if(left>0&&left<=TICK_WINDOW_S){
-const slot=Math.ceil(left/TICK_PERIOD_S);
-if(slot!==this._tickSlot){
-this._tickSlot=slot;
-this.play('ticktock',resetOpts());
+if(n>0&&n<=eI){
+const a=Math.ceil(n/eR);
+if(a!==this._tickSlot){
+this._tickSlot=a;
+this.play('ticktock',t());
 }
 }else{
 this._tickSlot=-1;
@@ -1533,127 +1533,127 @@ this._tickSlot=-1;
 
 
 
-_startCue(e,st,t0){
-const ac=this._ac;
-const cue=st.recipe;
+_startCue(p,t,n){
+const i=this._ac;
+const r=t.recipe;
 const v=this._allocVoice();
 if(v===null){this._dropped();return null;}
 
 
-let gain=e.volume;
-const cdb=cue.countDb;
-if(cdb&&e.count>0&&cdb.per>0)gain*=dbToGain(Math.min(cdb.cap,Math.floor(e.count/cdb.per)*cdb.db));
-const sdb=cue.stackDb;
-if(sdb&&e.stack>0)gain*=dbToGain(Math.min(sdb.cap,e.stack*sdb.per));
-let pan=0;
-if(e.hasPos){
-pan=clamp(e.x*MUSIC.pan.perX,-MUSIC.pan.maxPan,MUSIC.pan.maxPan);
+let s=p.volume;
+const d=r.countDb;
+if(d&&p.count>0&&d.per>0)s*=z(Math.min(d.cap,Math.floor(p.count/d.per)*d.db));
+const m=r.stackDb;
+if(m&&p.stack>0)s*=z(Math.min(m.cap,p.stack*m.per));
+let k=0;
+if(p.hasPos){
+k=R(p.x*e.pan.perX,-e.pan.maxPan,e.pan.maxPan);
 
-if(cue.noAtten!==true)gain*=dbToGain(MUSIC.pan.attenDbAt40m*Math.min(ATTEN_MAX_RATIO,Math.abs(e.z)/ATTEN_REF_M));
+if(r.noAtten!==true)s*=z(e.pan.attenDbAt40m*Math.min(ec,Math.abs(p.z)/eo));
 }
-const warm=this._warming;
+const a=this._warming;
 
-let cueGain=null;
+let o=null;
 try{
-cueGain=ac.createGain();
-cueGain.gain.setValueAtTime(gain,t0);
-v.nodes[v.nodeCount++]=cueGain;
-const bus=this._rendering?this._renderDest:warm?this._warmSink:cue.bus==='gun'?this._gunBus:cue.bus==='reward'?this._rewardBus:this._sfxBus;
+o=i.createGain();
+o.gain.setValueAtTime(s,n);
+v.nodes[v.nodeCount++]=o;
+const e=this._rendering?this._renderDest:a?this._warmSink:r.bus==='gun'?this._gunBus:r.bus==='reward'?this._rewardBus:this._sfxBus;
 
 
-if(e.hasPos&&this._hasPanner){
-const p=ac.createStereoPanner();
-p.pan.setValueAtTime(pan,t0);
-v.nodes[v.nodeCount++]=p;
-cueGain.connect(p);
-p.connect(bus);
+if(p.hasPos&&this._hasPanner){
+const a=i.createStereoPanner();
+a.pan.setValueAtTime(k,n);
+v.nodes[v.nodeCount++]=a;
+o.connect(a);
+a.connect(e);
 }else{
-cueGain.connect(bus);
+o.connect(e);
 }
 }catch(_){
 this._releaseVoice(v);
 return null;
 }
-v.cueGain=cueGain;
-v.cueState=st;
-v.kind=VOICE_CUE;
-v.startTime=t0;
+v.cueGain=o;
+v.cueState=t;
+v.kind=U;
+v.startTime=n;
 
-const fixed=cue.noTimeScale===true;
-v.fixedRate=fixed;
-
-
+const l=r.noTimeScale===true;
+v.fixedRate=l;
 
 
-let end=-1;
-if(st.pre!==null&&!warm&&!this._rendering&&(fixed||this._rate===1))end=this._startPre(v,st,e,t0,cueGain);
-if(end<0)end=this._startLayers(v,cue,e,t0,cueGain,fixed);
-v.endTime=end;
 
 
-if(sdb&&!warm&&!this._rendering){
-st.liveGain=cueGain;
-st.liveGainBase=gain;
-st.liveStack=0;
+let c=-1;
+if(t.pre!==null&&!a&&!this._rendering&&(l||this._rate===1))c=this._startPre(v,t,p,n,o);
+if(c<0)c=this._startLayers(v,r,p,n,o,l);
+v.endTime=c;
+
+
+if(m&&!a&&!this._rendering){
+t.liveGain=o;
+t.liveGainBase=s;
+t.liveStack=0;
 }
 return v;
 }
 
 
-_startLayers(v,cue,e,t0,cueGain,fixed){
-const ac=this._ac;
+_startLayers(v,e,r,d,u,a){
+const i=this._ac;
 
-let pitch=e.pitch;
-if(cue.rateJitter)pitch*=1+cue.rateJitter*(this._rnd()*2-1);
+let m=r.pitch;
+if(e.rateJitter)m*=1+e.rateJitter*(this._rnd()*2-1);
 
 
-let fRule=0;
-const pr=cue.pitchRule;
-if(pr)fRule=clamp(pr.base+pr.perUnit*e.value,pr.min,pr.max);
+let s=0;
+const t=e.pitchRule;
+if(t)s=R(t.base+t.perUnit*r.value,t.min,t.max);
 
 
 let n=1;
-const vc=cue.voices;
-if(vc)n=Math.min(vc.max,Math.max(1,Math.ceil(e.count/vc.perN)));
+const p=e.voices;
+if(p)n=Math.min(p.max,Math.max(1,Math.ceil(r.count/p.perN)));
 
 
-const spread=n>1&&this._hasPanner&&typeof vc.spread==='number'?vc.spread:0;
+const g=n>1&&this._hasPanner&&typeof p.spread==='number'?p.spread:0;
 
 
-const vGain=n>1?(spread>0?PAN_LAW_COMP:1)/Math.pow(n,typeof vc.gainExp==='number'?vc.gainExp:0.35):1;
+const F=n>1?(g>0?ep:1)/Math.pow(n,typeof p.gainExp==='number'?p.gainExp:0.35):1;
 
-let end=t0;
-const layers=cue.layers;
-const stretch=e.stretch;
+let f=d;
+const o=e.layers;
+const l=r.stretch;
 for(let k=0;k<n;k++){
-let mul=1;
-let dt=0;
-let dest=cueGain;
+let L=1;
+let c=0;
+let t=u;
 if(n>1){
-mul=1+vc.detune*((2*k)/(n-1)-1)+vc.detune*0.25*(this._rnd()*2-1);
-if(k>0)dt=this._rnd()*CHORUS_SPREAD_MS/1000;
-if(spread>0){
+L=1+p.detune*((2*k)/(n-1)-1)+p.detune*0.25*(this._rnd()*2-1);
+if(k>0)c=this._rnd()*y/1000;
+if(g>0){
 
 
-const slot=(k&1)===0?k>>1:n-1-(k>>1);
+const r=(k&1)===0?k>>1:n-1-(k>>1);
 try{
-const vp=ac.createStereoPanner();
-vp.pan.setValueAtTime(spread*((2*slot)/(n-1)-1),t0);
-vp.connect(cueGain);
-v.nodes[v.nodeCount++]=vp;
-dest=vp;
-}catch(_){dest=cueGain;}
+const a=i.createStereoPanner();
+a.pan.setValueAtTime(g*((2*r)/(n-1)-1),d);
+a.connect(u);
+v.nodes[v.nodeCount++]=a;
+t=a;
+}catch(_){t=u;}
 }
 }
-for(let i=0;i<layers.length;i++){
-const L=layers[i];
+for(let i=0;i<o.length;i++){
+const p=o[i];
 
-const lt=t0+dt+Math.max(0,(L.delayMs?L.delayMs*stretch/1000:0)-this._layerShiftS);
-const le=this._startLayer(v,L,lt,pitch*mul,fRule,e.detune,vGain,stretch,dest,fixed);
-if(le>end)end=le;
+const n=d+c+Math.max(0,(p.delayMs?p.delayMs*l/1000:0)-this._layerShiftS);
+const e=this._startLayer(v,p,n,m*L,s,r.detune,F,l,t,a);
+if(e>f)f=e;
 }
 }
-return end;
+return f;
 }
 
 
@@ -1661,146 +1661,146 @@ return end;
 
 
 
-_startPre(v,st,e,t0,dest){
-const P=st.pre;
-let a=-1,ratio=1;
-for(let k=0;k<P.atN;k++){
-if(Math.abs(e.stretch-P.stretch[k])>1e-6)continue;
-const r=e.pitch/P.pitch[k];
-if(r>=1-PRE_PITCH_TOL&&r<=1+PRE_PITCH_TOL){a=k;ratio=r;break;}
+_startPre(v,i,p,u,l){
+const e=i.pre;
+let k=-1,s=1;
+for(let i=0;i<e.atN;i++){
+if(Math.abs(p.stretch-e.stretch[i])>1e-6)continue;
+const c=p.pitch/e.pitch[i];
+if(c>=1-T&&c<=1+T){k=i;s=c;break;}
 }
-if(a<0)return-1;
-if(e.detune!==0)ratio*=Math.pow(2,e.detune/1200);
+if(k<0)return-1;
+if(p.detune!==0)s*=Math.pow(2,p.detune/1200);
 let n=1;
-const vc=st.recipe.voices;
-if(vc)n=Math.min(vc.max,Math.max(1,Math.ceil(e.count/vc.perN)));
-if(n>P.nMax)n=P.nMax;
-const nv=P.varN[n-1];
-const variant=nv>1?Math.min(nv-1,(this._rnd()*nv)|0):0;
-const buf=P.bufs[(a*P.nMax+n-1)*P.variants+variant];
-if(buf===null)return-1;
-const start=t0+P.lead[a];
-const rate=v.fixedRate?1:this._rate;
-let s=null;
+const d=i.recipe.voices;
+if(d)n=Math.min(d.max,Math.max(1,Math.ceil(p.count/d.perN)));
+if(n>e.nMax)n=e.nMax;
+const F=e.varN[n-1];
+const c=F>1?Math.min(F-1,(this._rnd()*F)|0):0;
+const a=e.bufs[(k*e.nMax+n-1)*e.variants+c];
+if(a===null)return-1;
+const t=u+e.lead[k];
+const g=v.fixedRate?1:this._rate;
+let o=null;
 try{
-s=this._ac.createBufferSource();
-s.buffer=buf;
-s.playbackRate.setValueAtTime(ratio*rate,start);
-s.connect(dest);
-s.start(start);
+o=this._ac.createBufferSource();
+o.buffer=a;
+o.playbackRate.setValueAtTime(s*g,t);
+o.connect(l);
+o.start(t);
 }catch(_){
-if(s!==null){try{s.disconnect();}catch(__){}}
+if(o!==null){try{o.disconnect();}catch(_){}}
 return-1;
 }
-v.nodes[v.nodeCount++]=s;
-if(v.srcCount<v.srcs.length){
-v.srcs[v.srcCount]=s;v.srcBuf[v.srcCount]=1;v.srcBase[v.srcCount]=ratio;v.srcStart[v.srcCount]=start;v.srcCount++;
-}
-return start+buf.duration/(ratio*rate)+0.02;
-}
-
-
-
-
-
-_startLayer(v,L,t,pitch,fRule,detuneCents,vGain,stretch,dest,fixed){
-const ac=this._ac;
-const dur=Math.max(0.005,(L.ms*stretch)/1000);
-const rate=fixed?1:this._rate;
-const rateCents=fixed?0:this._rateCents;
-const isBuf=L.src==='noise'||L.src==='brown'||L.src==='band';
-let src=null;
-try{
-if(isBuf){
-const buf=this._buffers[L.src];
-const s=ac.createBufferSource();
-src=s;
-s.buffer=buf;
-s.loop=true;
-const base=pitch*Math.pow(2,((L.detune||0)+detuneCents)/1200);
-s.playbackRate.setValueAtTime(base*rate,t);
-v.nodes[v.nodeCount++]=s;
-if(v.srcCount<v.srcs.length){
-v.srcs[v.srcCount]=s;v.srcBuf[v.srcCount]=1;v.srcBase[v.srcCount]=base;v.srcStart[v.srcCount]=t;v.srcCount++;
-}
-this._chain(v,L,t,dur,s,dest,vGain);
-const offset=this._rnd()*buf.duration*0.9;
-if(!this._warming){
-s.start(t,offset);
-s.stop(t+dur+0.01);
-}
-}else{
-const o=ac.createOscillator();
-src=o;
-o.type=L.src;
-const f0=fRule>0?fRule:L.f;
-o.frequency.setValueAtTime(Math.max(MIN_HZ,f0*pitch),t);
-if(L.fEnd){
-const fe=fRule>0?L.fEnd*(fRule/L.f):L.fEnd;
-const rampS=L.fMs?(L.fMs*stretch)/1000:dur;
-o.frequency.exponentialRampToValueAtTime(Math.max(MIN_HZ,fe*pitch),t+rampS);
-}
-const base=(L.detune||0)+detuneCents;
-o.detune.setValueAtTime(base+rateCents,t);
 v.nodes[v.nodeCount++]=o;
 if(v.srcCount<v.srcs.length){
-v.srcs[v.srcCount]=o;v.srcBuf[v.srcCount]=0;v.srcBase[v.srcCount]=base;v.srcStart[v.srcCount]=t;v.srcCount++;
+v.srcs[v.srcCount]=o;v.srcBuf[v.srcCount]=1;v.srcBase[v.srcCount]=s;v.srcStart[v.srcCount]=t;v.srcCount++;
 }
-this._chain(v,L,t,dur,o,dest,vGain);
+return t+a.duration/(s*g)+0.02;
+}
+
+
+
+
+
+_startLayer(v,e,t,k,a,Q,d,s,u,p){
+const i=this._ac;
+const r=Math.max(0.005,(e.ms*s)/1000);
+const g=p?1:this._rate;
+const c=p?0:this._rateCents;
+const F=e.src==='noise'||e.src==='brown'||e.src==='band';
+let n=null;
+try{
+if(F){
+const a=this._buffers[e.src];
+const o=i.createBufferSource();
+n=o;
+o.buffer=a;
+o.loop=true;
+const s=k*Math.pow(2,((e.detune||0)+Q)/1200);
+o.playbackRate.setValueAtTime(s*g,t);
+v.nodes[v.nodeCount++]=o;
+if(v.srcCount<v.srcs.length){
+v.srcs[v.srcCount]=o;v.srcBuf[v.srcCount]=1;v.srcBase[v.srcCount]=s;v.srcStart[v.srcCount]=t;v.srcCount++;
+}
+this._chain(v,e,t,r,o,u,d);
+const p=this._rnd()*a.duration*0.9;
+if(!this._warming){
+o.start(t,p);
+o.stop(t+r+0.01);
+}
+}else{
+const o=i.createOscillator();
+n=o;
+o.type=e.src;
+const m=a>0?a:e.f;
+o.frequency.setValueAtTime(Math.max(q,m*k),t);
+if(e.fEnd){
+const m=a>0?e.fEnd*(a/e.f):e.fEnd;
+const l=e.fMs?(e.fMs*s)/1000:r;
+o.frequency.exponentialRampToValueAtTime(Math.max(q,m*k),t+l);
+}
+const l=(e.detune||0)+Q;
+o.detune.setValueAtTime(l+c,t);
+v.nodes[v.nodeCount++]=o;
+if(v.srcCount<v.srcs.length){
+v.srcs[v.srcCount]=o;v.srcBuf[v.srcCount]=0;v.srcBase[v.srcCount]=l;v.srcStart[v.srcCount]=t;v.srcCount++;
+}
+this._chain(v,e,t,r,o,u,d);
 if(!this._warming){
 o.start(t);
-o.stop(t+dur+0.01);
+o.stop(t+r+0.01);
 }
 }
 }catch(_){
-if(src){try{src.disconnect();}catch(__){}}
+if(n){try{n.disconnect();}catch(_){}}
 return t;
 }
-return t+dur+0.02;
+return t+r+0.02;
 }
 
 
-_chain(v,L,t,dur,src,dest,vGain){
-const ac=this._ac;
-let node=src;
-if(L.shaper&&this._curves){
-const rendering=this._rendering;
-const ws=rendering?this._newShaper(L.shaper):this._takeShaper(L.shaper);
-if(ws!==null){
-if(!rendering)v.nodeDrive[v.nodeCount]=L.shaper;
-v.nodes[v.nodeCount++]=ws;
-node.connect(ws);
-node=ws;
+_chain(v,p,t,a,f,u,d){
+const i=this._ac;
+let o=f;
+if(p.shaper&&this._curves){
+const t=this._rendering;
+const e=t?this._newShaper(p.shaper):this._takeShaper(p.shaper);
+if(e!==null){
+if(!t)v.nodeDrive[v.nodeCount]=p.shaper;
+v.nodes[v.nodeCount++]=e;
+o.connect(e);
+o=e;
 }
 }
-const F=L.filter;
+const F=p.filter;
 if(F){
-const bq=ac.createBiquadFilter();
-bq.type=F.type;
-bq.frequency.setValueAtTime(F.f,t);
-if(F.fEnd)bq.frequency.exponentialRampToValueAtTime(Math.max(MIN_HZ,F.fEnd),t+dur);
-bq.Q.setValueAtTime(F.q!==undefined?F.q:1,t);
-v.nodes[v.nodeCount++]=bq;
-node.connect(bq);
-node=bq;
+const e=i.createBiquadFilter();
+e.type=F.type;
+e.frequency.setValueAtTime(F.f,t);
+if(F.fEnd)e.frequency.exponentialRampToValueAtTime(Math.max(q,F.fEnd),t+a);
+e.Q.setValueAtTime(F.q!==undefined?F.q:1,t);
+v.nodes[v.nodeCount++]=e;
+o.connect(e);
+o=e;
 }
 
-const env=ac.createGain();
-v.nodes[v.nodeCount++]=env;
-const peak=(L.gain!==undefined?L.gain:1)*vGain;
-const stretch=dur/Math.max(0.005,L.ms/1000);
-const atkMs=L.attack!==undefined?L.attack:DEFAULT_ATTACK_MS;
-const attack=Math.min(dur*0.9,Math.max(0.0005,(atkMs*stretch)/1000));
-const decMs=L.decay!==undefined?L.decay:atkMs;
-const decayAt=Math.min(dur*0.95,Math.max(attack,(decMs*stretch)/1000));
-const g=env.gain;
+const e=i.createGain();
+v.nodes[v.nodeCount++]=e;
+const r=(p.gain!==undefined?p.gain:1)*d;
+const s=a/Math.max(0.005,p.ms/1000);
+const c=p.attack!==undefined?p.attack:B;
+const l=Math.min(a*0.9,Math.max(0.0005,(c*s)/1000));
+const m=p.decay!==undefined?p.decay:c;
+const n=Math.min(a*0.95,Math.max(l,(m*s)/1000));
+const g=e.gain;
 g.setValueAtTime(0,t);
-g.linearRampToValueAtTime(peak,t+attack);
-if(decayAt>attack)g.setValueAtTime(peak,t+decayAt);
-g.exponentialRampToValueAtTime(Math.max(peak*ENV_FLOOR,1e-6),t+dur);
-g.setValueAtTime(0,t+dur+0.005);
-node.connect(env);
-env.connect(dest);
+g.linearRampToValueAtTime(r,t+l);
+if(n>l)g.setValueAtTime(r,t+n);
+g.exponentialRampToValueAtTime(Math.max(r*J,1e-6),t+a);
+g.setValueAtTime(0,t+a+0.005);
+o.connect(e);
+e.connect(u);
 }
 
 
@@ -1808,18 +1808,18 @@ env.connect(dest);
 
 
 _allocVoice(){
-const voices=this._voices;
-const n=voices.length;
-for(let pass=0;pass<2;pass++){
+const o=this._voices;
+const n=o.length;
+for(let i=0;i<2;i++){
 for(let i=0;i<n;i++){
-const idx=(this._voiceCursor+i)%n;
-const v=voices[idx];
+const c=(this._voiceCursor+i)%n;
+const v=o[c];
 if(!v.active){
-this._voiceCursor=(idx+1)%n;
+this._voiceCursor=(c+1)%n;
 v.active=true;
 v.endTime=Infinity;
 v.startTime=0;
-v.kind=VOICE_CUE;
+v.kind=U;
 v.fixedRate=false;
 v.env=null;
 v.nodeCount=0;
@@ -1830,66 +1830,66 @@ return v;
 }
 }
 
-if(pass===0&&this._ac)this._sweepVoices(this._ac.currentTime);
+if(i===0&&this._ac)this._sweepVoices(this._ac.currentTime);
 }
 return null;
 }
 
-_sweepVoices(now){
-const voices=this._voices;
-if(!voices)return;
-for(let i=0;i<voices.length;i++){
-const v=voices[i];
-if(v.active&&v.endTime+RELEASE_MARGIN_S<now)this._releaseVoice(v);
+_sweepVoices(t){
+const e=this._voices;
+if(!e)return;
+for(let i=0;i<e.length;i++){
+const v=e[i];
+if(v.active&&v.endTime+eA<t)this._releaseVoice(v);
 }
 }
 
 
 
 _takeShaper(d){
-const pool=this._shaperPools?this._shaperPools.get(d):undefined;
-if(pool!==undefined&&pool.n>0){
-const ws=pool.nodes[--pool.n];
-pool.nodes[pool.n]=null;
-return ws;
+const e=this._shaperPools?this._shaperPools.get(d):undefined;
+if(e!==undefined&&e.n>0){
+const t=e.nodes[--e.n];
+e.nodes[e.n]=null;
+return t;
 }
 return this._newShaper(d);
 }
 
 
 _newShaper(d){
-const curve=this._curves.get(d);
-if(!curve)return null;
-const ws=this._ac.createWaveShaper();
-ws.curve=curve;
-ws.oversample='2x';
-return ws;
+const e=this._curves.get(d);
+if(!e)return null;
+const v=this._ac.createWaveShaper();
+v.curve=e;
+v.oversample='2x';
+return v;
 }
 
 
-_giveShaper(d,ws){
-const pool=this._shaperPools?this._shaperPools.get(d):undefined;
-if(pool!==undefined&&pool.n<SHAPER_POOL_MAX)pool.nodes[pool.n++]=ws;
+_giveShaper(d,a){
+const e=this._shaperPools?this._shaperPools.get(d):undefined;
+if(e!==undefined&&e.n<S)e.nodes[e.n++]=a;
 }
 
 
 
 _releaseVoice(v){
-const nodes=v.nodes;
-const drive=v.nodeDrive;
+const t=v.nodes;
+const o=v.nodeDrive;
 for(let i=0;i<v.nodeCount;i++){
-const node=nodes[i];
-if(node!==null){
-try{node.disconnect();}catch(_){}
-if(drive[i]>0)this._giveShaper(drive[i],node);
+const v=t[i];
+if(v!==null){
+try{v.disconnect();}catch(_){}
+if(o[i]>0)this._giveShaper(o[i],v);
 }
-drive[i]=0;
-nodes[i]=null;
+o[i]=0;
+t[i]=null;
 }
-const srcs=v.srcs;
-for(let i=0;i<v.srcCount;i++)srcs[i]=null;
-const st=v.cueState;
-if(st!==null&&st.liveGain===v.cueGain)st.liveGain=null;
+const a=v.srcs;
+for(let i=0;i<v.srcCount;i++)a[i]=null;
+const e=v.cueState;
+if(e!==null&&e.liveGain===v.cueGain)e.liveGain=null;
 v.nodeCount=0;
 v.srcCount=0;
 v.cueGain=null;
@@ -1905,57 +1905,57 @@ v.active=false;
 
 
 
-setMusic(mode){
-this._requestMusic(mode,false);
+setMusic(p){
+this._requestMusic(p,false);
 }
 
 
 
-_requestMusic(mode,restart){
-if(MUSIC.modes[mode]===undefined){
-warnOnce('audio.music.'+mode,'unknown music mode '+mode);
+_requestMusic(a,p){
+if(e.modes[a]===undefined){
+v('audio.music.'+a,'unknown music mode '+a);
 return;
 }
 this._pendingStopT=0;
 this._pendingRunT=0;
-if(mode!=='none')this._releaseStuckDuck();
-this._wantMode=mode;
-if(restart&&mode!=='none')this._restartReq=true;
+if(a!=='none')this._releaseStuckDuck();
+this._wantMode=a;
+if(p&&a!=='none')this._restartReq=true;
 this._schedulerTick();
 }
 
 
-_releaseStuckDuck(t=0,tc=PARAM_SMOOTH_S){
+_releaseStuckDuck(t=0,n=a){
 if(!this._duckStuck)return;
 this._duckStuck=false;
-const ac=this._ac;
-if(!ac||!this._duckTr)return;
-try{glideParam(this._duckTr.gain,1,t||ac.currentTime,tc);}catch(_){}
+const e=this._ac;
+if(!e||!this._duckTr)return;
+try{x(this._duckTr.gain,1,t||e.currentTime,n);}catch(_){}
 }
 
 
-_dipGain(node,db,seconds){
-const ac=this._ac;
-if(!ac||!node||ac.state!=='running')return;
+_dipGain(e,u,a){
+const r=this._ac;
+if(!r||!e||r.state!=='running')return;
 try{
-const now=ac.currentTime;
-const p=node.gain;
-holdParam(p,now);
-p.setTargetAtTime(dbToGain(db),now,DUCK_ATTACK_S);
-p.setTargetAtTime(1,now+seconds,DUCK_RELEASE_S);
+const t=r.currentTime;
+const p=e.gain;
+b(p,t);
+p.setTargetAtTime(z(u),t,k);
+p.setTargetAtTime(1,t+a,eb);
 }catch(_){}
 }
 
 
 _duckGun(){
-const d=MUSIC.duck.gunOnReward;
+const d=e.duck.gunOnReward;
 this._dipGain(this._gunDuck,d[0],d[1]);
 }
 
 
 
 _duckBed(){
-const d=MUSIC.duck.bedOnReward;
+const d=e.duck.bedOnReward;
 this._dipGain(this._bedDuck,d[0],d[1]);
 }
 
@@ -1963,70 +1963,70 @@ this._dipGain(this._bedDuck,d[0],d[1]);
 
 
 _duckBossDeath(){
-const d=MUSIC.duck.bossDead,level=this._ctx.level,endless=!!level&&level.endless;
-if(endless)this._pendingRunT=this._ctx.time.theatre+MUSIC.duck.endless[0]*1000;
-const ac=this._ac;
-if(!ac||!this._duckTr||ac.state!=='running')return;
+const d=e.duck.bossDead,a=this._ctx.level,g=!!a&&a.endless;
+if(g)this._pendingRunT=this._ctx.time.theatre+e.duck.endless[0]*1000;
+const r=this._ac;
+if(!r||!this._duckTr||r.state!=='running')return;
 try{
-const now=ac.currentTime;
+const t=r.currentTime;
 const p=this._duckTr.gain;
-holdParam(p,now);
-p.setTargetAtTime(dbToGain(d[0]),now,DUCK_ATTACK_S);
+b(p,t);
+p.setTargetAtTime(z(d[0]),t,k);
 this._duckStuck=true;
-if(!endless)this._pendingStopT=now+d[1];
+if(!g)this._pendingStopT=t+d[1];
 }catch(_){}
 }
 
 
 
 
-duck(db,seconds){
-const d=num(db,0);
-const s=num(seconds,0);
-const ac=this._ac;
-if(s<=0){
-this._holdDb=d;
-if(!ac||!this._duckHold)return;
+duck(t,p){
+const i=G(t,0);
+const d=G(p,0);
+const r=this._ac;
+if(d<=0){
+this._holdDb=i;
+if(!r||!this._duckHold)return;
 try{
-const now=ac.currentTime;
-glideParam(this._duckHold.gain,dbToGain(d),now,PARAM_SMOOTH_S);
-if(d===0&&!this._duckStuck)glideParam(this._duckTr.gain,1,now,PARAM_SMOOTH_S);
+const t=r.currentTime;
+x(this._duckHold.gain,z(i),t,a);
+if(i===0&&!this._duckStuck)x(this._duckTr.gain,1,t,a);
 }catch(_){}
 return;
 }
-if(!this._duckStuck)this._dipGain(this._duckTr,d,s);
+if(!this._duckStuck)this._dipGain(this._duckTr,i,d);
 }
 
 
-setVolumes(v){
-if(!v)return;
-this._applyVolumes(v.sound,v.music);
+setVolumes(t){
+if(!t)return;
+this._applyVolumes(t.sound,t.music);
 }
 
-_applyVolumes(sound,music){
-if(typeof sound==='number'&&sound===sound)this._sound=clamp(sound,0,100);
-if(typeof music==='number'&&music===music)this._music=clamp(music,0,100);
-const ac=this._ac;
-if(!ac||!this._sfxBus)return;
+_applyVolumes(t,n){
+if(typeof t==='number'&&t===t)this._sound=R(t,0,100);
+if(typeof n==='number'&&n===n)this._music=R(n,0,100);
+const r=this._ac;
+if(!r||!this._sfxBus)return;
 try{
-const now=ac.currentTime;
-const s=faderGain(this._sound);
-glideParam(this._sfxBus.gain,dbToGain(MUSIC.buses.sfx)*s,now,PARAM_SMOOTH_S);
-glideParam(this._gunBus.gain,dbToGain(MUSIC.buses.gun)*s,now,PARAM_SMOOTH_S);
-glideParam(this._rewardBus.gain,dbToGain(MUSIC.buses.reward)*rewardFaderGain(this._sound,this._music,!this._nomusic),now,PARAM_SMOOTH_S);
-glideParam(this._musicBus.gain,dbToGain(MUSIC.buses.music)*faderGain(this._music),now,PARAM_SMOOTH_S);
+const t=r.currentTime;
+const p=N(this._sound);
+x(this._sfxBus.gain,z(e.buses.sfx)*p,t,a);
+x(this._gunBus.gain,z(e.buses.gun)*p,t,a);
+x(this._rewardBus.gain,z(e.buses.reward)*ee(this._sound,this._music,!this._nomusic),t,a);
+x(this._musicBus.gain,z(e.buses.music)*N(this._music),t,a);
 }catch(_){}
 if(this._sound<=0)this._clearQueue();
 this._schedulerTick();
 }
 
 
-setMuted(m){
-this._muted=!!m;
+setMuted(p){
+this._muted=!!p;
 if(this._muted)this._clearQueue();
-const ac=this._ac;
-if(!ac||!this._master)return;
-try{glideParam(this._master.gain,this._muted?0:1,ac.currentTime,PARAM_SMOOTH_S);}catch(_){}
+const e=this._ac;
+if(!e||!this._master)return;
+try{x(this._master.gain,this._muted?0:1,e.currentTime,a);}catch(_){}
 }
 
 
@@ -2035,33 +2035,33 @@ try{glideParam(this._master.gain,this._muted?0:1,ac.currentTime,PARAM_SMOOTH_S);
 
 
 
-setTimeScale(s){
-const scale=clamp(num(s,1),0,1);
-this._timeScale=scale;
-const r=scale>=1?1:MUSIC.rate.base+MUSIC.rate.perScale*scale;
-this._rate=r;
-this._rateCents=r===1?0:1200*Math.log2(r);
-const ac=this._ac;
-const voices=this._voices;
-if(!ac||!voices)return;
-const now=ac.currentTime;
-const cents=this._rateCents;
-for(let i=0;i<voices.length;i++){
-const v=voices[i];
+setTimeScale(p){
+const c=R(G(p,1),0,1);
+this._timeScale=c;
+const n=c>=1?1:e.rate.base+e.rate.perScale*c;
+this._rate=n;
+this._rateCents=n===1?0:1200*Math.log2(n);
+const r=this._ac;
+const t=this._voices;
+if(!r||!t)return;
+const l=r.currentTime;
+const o=this._rateCents;
+for(let i=0;i<t.length;i++){
+const v=t[i];
 if(!v.active||v.fixedRate)continue;
-for(let k=0;k<v.srcCount;k++){
-const node=v.srcs[k];
-if(node===null)continue;
+for(let i=0;i<v.srcCount;i++){
+const e=v.srcs[i];
+if(e===null)continue;
 try{
-const buf=v.srcBuf[k]===1;
-const p=buf?node.playbackRate:node.detune;
-const value=buf?v.srcBase[k]*r:v.srcBase[k]+cents;
-const start=v.srcStart[k];
-if(start>now){
-p.cancelScheduledValues(start);
-p.setValueAtTime(value,start);
+const g=v.srcBuf[i]===1;
+const p=g?e.playbackRate:e.detune;
+const r=g?v.srcBase[i]*n:v.srcBase[i]+o;
+const t=v.srcStart[i];
+if(t>l){
+p.cancelScheduledValues(t);
+p.setValueAtTime(r,t);
 }else{
-glideParam(p,value,now,PARAM_SMOOTH_S);
+x(p,r,l,a);
 }
 }catch(_){}
 }
@@ -2078,11 +2078,11 @@ return this._wantMode;
 }
 
 _schedulerTick(){
-const ac=this._ac;
-if(ac===null||ac.state!=='running'||this._musicFade===null)return;
-const now=ac.currentTime;
+const i=this._ac;
+if(i===null||i.state!=='running'||this._musicFade===null)return;
+const t=i.currentTime;
 
-if(this._pendingStopT>0&&now>=this._pendingStopT){
+if(this._pendingStopT>0&&t>=this._pendingStopT){
 this._pendingStopT=0;
 this._wantMode='none';
 }
@@ -2090,35 +2090,35 @@ this._wantMode='none';
 if(this._pendingRunT>0&&this._ctx.time.theatre>=this._pendingRunT){
 this._pendingRunT=0;
 this._wantMode='level';
-this._releaseStuckDuck(this._nextT+(LOOP_STEPS-this._step)%BEAT_STEPS*STEP_S/this._rate,MUSIC.duck.endless[1]);
+this._releaseStuckDuck(this._nextT+(O-this._step)%X*j/this._rate,e.duck.endless[1]);
 }
-const want=this._effectiveMode();
+const a=this._effectiveMode();
 
 if(!this._musicOn){
-if(want==='none')return;
+if(a==='none')return;
 
 this._musicOn=true;
 this._fadingOut=false;
 this._restartReq=false;
 this._releaseStuckDuck();
 this._releaseOldMusic();
-this._activeMode=want;
+this._activeMode=a;
 this._step=0;
-this._nextT=now+MUSIC_START_S;
+this._nextT=t+D;
 try{
 const p=this._musicFade.gain;
-holdParam(p,now);
-p.setValueAtTime(0,now);
-p.linearRampToValueAtTime(1,now+FADE_S);
+b(p,t);
+p.setValueAtTime(0,t);
+p.linearRampToValueAtTime(1,t+l);
 }catch(_){}
 this._applyDrone(this._nextT);
-}else if(want==='none'){
+}else if(a==='none'){
 if(!this._fadingOut){
 this._fadingOut=true;
-this._stopAt=now+FADE_S;
+this._stopAt=t+l;
 try{
 const p=this._musicFade.gain;
-holdParam(p,now);
+b(p,t);
 p.linearRampToValueAtTime(0,this._stopAt);
 }catch(_){}
 }
@@ -2127,63 +2127,63 @@ p.linearRampToValueAtTime(0,this._stopAt);
 this._fadingOut=false;
 try{
 const p=this._musicFade.gain;
-holdParam(p,now);
-p.linearRampToValueAtTime(1,now+FADE_S);
+b(p,t);
+p.linearRampToValueAtTime(1,t+l);
 }catch(_){}
 }
 
-if(this._fadingOut&&now>=this._stopAt){
+if(this._fadingOut&&t>=this._stopAt){
 this._musicOn=false;
 this._fadingOut=false;
 this._restartReq=false;
-this._stopDrone(now);
+this._stopDrone(t);
 return;
 }
 
 
 if(this._restartReq){
 this._restartReq=false;
-if(!this._fadingOut&&want!=='none')this._restartLoop(now,want);
+if(!this._fadingOut&&a!=='none')this._restartLoop(t,a);
 }
 
 
-if(this._nextT<now-SCHEDULER_CATCH_UP_S)this._nextT=now+START_LATENCY_S;
+if(this._nextT<t-ev)this._nextT=t+u;
 
-const horizon=now+MUSIC.lookaheadMs/1000;
-let guard=0;
-while(this._nextT<horizon&&guard<SCHEDULER_MAX_STEPS){
-if(this._step%BEAT_STEPS===0&&want!=='none'&&want!==this._activeMode){
-this._activeMode=want;
+const o=t+e.lookaheadMs/1000;
+let n=0;
+while(this._nextT<o&&n<ey){
+if(this._step%X===0&&a!=='none'&&a!==this._activeMode){
+this._activeMode=a;
 this._applyDrone(this._nextT);
 }
 this._scheduleStep(this._step,this._nextT);
-this._nextT+=STEP_S/this._rate;
-this._step=(this._step+1)%LOOP_STEPS;
-guard++;
+this._nextT+=j/this._rate;
+this._step=(this._step+1)%O;
+n++;
 }
-this._sweepVoices(now);
+this._sweepVoices(t);
 }
 
 
 
-_restartLoop(now,want){
-const voices=this._voices;
-const fadeEnd=now+CROSSFADE_S;
-for(let i=0;i<voices.length;i++){
-const v=voices[i];
-if(!v.active||v.kind!==VOICE_MUSIC)continue;
-if(v.startTime>now+START_LATENCY_S){this._releaseVoice(v);continue;}
-const env=v.env;
-if(env===null||v.endTime<=fadeEnd)continue;
+_restartLoop(t,a){
+const e=this._voices;
+const n=t+ew;
+for(let i=0;i<e.length;i++){
+const v=e[i];
+if(!v.active||v.kind!==I)continue;
+if(v.startTime>t+u){this._releaseVoice(v);continue;}
+const a=v.env;
+if(a===null||v.endTime<=n)continue;
 try{
-holdParam(env.gain,now);
-env.gain.linearRampToValueAtTime(0,fadeEnd);
+b(a.gain,t);
+a.gain.linearRampToValueAtTime(0,n);
 }catch(_){}
-v.endTime=fadeEnd;
+v.endTime=n;
 }
-this._activeMode=want;
+this._activeMode=a;
 this._step=0;
-this._nextT=now+MUSIC_START_S;
+this._nextT=t+D;
 this._applyDrone(this._nextT);
 }
 
@@ -2191,95 +2191,95 @@ this._applyDrone(this._nextT);
 
 
 _releaseOldMusic(){
-const voices=this._voices;
-if(!voices)return;
-for(let i=0;i<voices.length;i++){
-const v=voices[i];
-if(v.active&&(v.kind===VOICE_MUSIC||(v.kind===VOICE_DRONE&&v!==this._droneVoice)))this._releaseVoice(v);
+const e=this._voices;
+if(!e)return;
+for(let i=0;i<e.length;i++){
+const v=e[i];
+if(v.active&&(v.kind===I||(v.kind===Z&&v!==this._droneVoice)))this._releaseVoice(v);
 }
 }
 
 
-_scheduleStep(step,t){
+_scheduleStep(i,n){
 if(this._muted)return;
-const mode=MUSIC.modes[this._activeMode];
-if(!mode)return;
-const bar=(step/STEPS_PER_BAR)|0;
-const s=step%STEPS_PER_BAR;
-const stepDur=STEP_S/this._rate;
-const P=MUSIC.patterns;
-const I=MUSIC.instruments;
+const t=e.modes[this._activeMode];
+if(!t)return;
+const k=(i/d)|0;
+const a=i%d;
+const J=j/this._rate;
+const v=e.patterns;
+const p=e.instruments;
 
-if(mode.drums){
-const set=mode.drums;
-const bm=P.barMap[set];
-const variant=bm?bm[bar]|0:0;
-const kick=P.kick[set],snare=P.snare[set],hat=P.hat[set];
-if(kick){
-const vel=kick[Math.min(variant,kick.length-1)][s];
-if(vel>0){
-this._musicNote(I.kick,I.kick.f,t,0,vel,1,0);
-if(I.kick.click)this._musicNote(I.kick.click,0,t,0,vel,1,0);
+if(t.drums){
+const c=t.drums;
+const e=v.barMap[c];
+const r=e?e[k]|0:0;
+const i=v.kick[c],o=v.snare[c],d=v.hat[c];
+if(i){
+const e=i[Math.min(r,i.length-1)][a];
+if(e>0){
+this._musicNote(p.kick,p.kick.f,n,0,e,1,0);
+if(p.kick.click)this._musicNote(p.kick.click,0,n,0,e,1,0);
 }
 }
-if(snare){
-const vel=snare[Math.min(variant,snare.length-1)][s];
-if(vel>0){
-this._musicNote(I.snare,0,t,0,vel,1,0);
-if(I.snare.tone)this._musicNote(I.snare.tone,I.snare.tone.f,t,0,vel,1,0);
+if(o){
+const e=o[Math.min(r,o.length-1)][a];
+if(e>0){
+this._musicNote(p.snare,0,n,0,e,1,0);
+if(p.snare.tone)this._musicNote(p.snare.tone,p.snare.tone.f,n,0,e,1,0);
 }
 }
-if(hat){
-const vel=hat[Math.min(variant,hat.length-1)][s];
-if(vel>0)this._musicNote(I.hat,0,t,0,vel,1,0);
-}
-}
-
-if(mode.bass){
-const steps=P.bass.steps;
-const pat=steps[Math.min(P.bass.barMap[bar]|0,steps.length-1)];
-const deg=pat[s];
-if(deg>0){
-const semis=DEGREE_SEMITONES[deg]||0;
-const note=MUSIC.bassRoots[bar]+semis+(mode.bassOctave||0);
-this._musicNote(I.bass,midiHz(note),t,(I.bass.gateSteps||1)*stepDur,1,1,0);
+if(d){
+const e=d[Math.min(r,d.length-1)][a];
+if(e>0)this._musicNote(p.hat,0,n,0,e,1,0);
 }
 }
 
-if(mode.lead){
-const lead=P.lead;
-const g=(bar/2)|0;
-const phrase=lead.steps[Math.min(lead.groupMap[g%lead.groupMap.length]|0,lead.steps.length-1)];
-const note=phrase[(bar%2)*STEPS_PER_BAR+s];
-if(note>0)this._musicNote(I.lead,midiHz(note),t,lead.gateSteps*stepDur,1,1,0);
+if(t.bass){
+const i=v.bass.steps;
+const o=i[Math.min(v.bass.barMap[k]|0,i.length-1)];
+const c=o[a];
+if(c>0){
+const a=eN[c]||0;
+const o=e.bassRoots[k]+a+(t.bassOctave||0);
+this._musicNote(p.bass,A(o),n,(p.bass.gateSteps||1)*J,1,1,0);
+}
+}
+
+if(t.lead){
+const e=v.lead;
+const r=(k/2)|0;
+const o=e.steps[Math.min(e.groupMap[r%e.groupMap.length]|0,e.steps.length-1)];
+const c=o[(k%2)*d+a];
+if(c>0)this._musicNote(p.lead,A(c),n,e.gateSteps*J,1,1,0);
 }
 
 
-if(mode.brass&&s===0&&BRASS){
-const swell=this._swellNext;
+if(t.brass&&a===0&&g){
+const p=this._swellNext;
 this._swellNext=false;
-const inst=swell?BRASS_SWELL:BRASS;
-const root=MUSIC.chords[bar][0]+BRASS.octave;
-const nv=BRASS.voices||1;
-const gm=mode.brass*(swell?BRASS.swell:1)/nv;
-for(let c=0;c<2;c++){
-const fq=midiHz(c===0?root:root+7);
-for(let k=0;k<nv;k++)this._musicNote(inst,fq,t,STEPS_PER_BAR*stepDur,1,gm,nv>1?BRASS.detuneCents*((2*k)/(nv-1)-1):0);
+const c=p?eT:g;
+const o=e.chords[k][0]+g.octave;
+const i=g.voices||1;
+const l=t.brass*(p?g.swell:1)/i;
+for(let k=0;k<2;k++){
+const f=A(k===0?o:o+7);
+for(let k=0;k<i;k++)this._musicNote(c,f,n,d*J,1,l,i>1?g.detuneCents*((2*k)/(i-1)-1):0);
 }
 }
 
 
 
-if(mode.pad&&s===0&&!(this._padBufs!==null&&this._padChord(this._padBufs[bar],t,mode.pad))){
-const chord=MUSIC.chords[bar];
-const pad=I.pad;
-const nv=pad.voices||1;
-const gm=mode.pad/nv;
-for(let c=0;c<chord.length;c++){
-const f=midiHz(chord[c]);
-for(let k=0;k<nv;k++){
-const det=nv>1?pad.detuneCents*((2*k)/(nv-1)-1):0;
-this._musicNote(pad,f,t,STEPS_PER_BAR*stepDur,1,gm,det);
+if(t.pad&&a===0&&!(this._padBufs!==null&&this._padChord(this._padBufs[k],n,t.pad))){
+const o=e.chords[k];
+const g=p.pad;
+const i=g.voices||1;
+const l=t.pad/i;
+for(let c=0;c<o.length;c++){
+const f=A(o[c]);
+for(let k=0;k<i;k++){
+const a=i>1?g.detuneCents*((2*k)/(i-1)-1):0;
+this._musicNote(g,f,n,d*J,1,l,a);
 }
 }
 }
@@ -2289,79 +2289,79 @@ this._musicNote(pad,f,t,STEPS_PER_BAR*stepDur,1,gm,det);
 
 
 
-_musicNote(inst,freq,t,holdS,vel,gainMul,detuneCents){
-const ac=this._ac;
+_musicNote(e,k,t,c,f,u,l){
+const i=this._ac;
 const v=this._allocVoice();
 if(v===null){this._dropped();return null;}
-v.kind=VOICE_MUSIC;
+v.kind=I;
 v.startTime=t;
 try{
-const isBuf=inst.src==='noise'||inst.src==='brown'||inst.src==='band';
-let src;
-if(isBuf){
-const s=ac.createBufferSource();
-const buf=this._buffers[inst.src];
-s.buffer=buf;
-s.loop=true;
-s.playbackRate.setValueAtTime(this._rate,t);
-v.srcs[v.srcCount]=s;v.srcBuf[v.srcCount]=1;v.srcBase[v.srcCount]=1;v.srcStart[v.srcCount]=t;v.srcCount++;
-src=s;
+const p=e.src==='noise'||e.src==='brown'||e.src==='band';
+let a;
+if(p){
+const o=i.createBufferSource();
+const r=this._buffers[e.src];
+o.buffer=r;
+o.loop=true;
+o.playbackRate.setValueAtTime(this._rate,t);
+v.srcs[v.srcCount]=o;v.srcBuf[v.srcCount]=1;v.srcBase[v.srcCount]=1;v.srcStart[v.srcCount]=t;v.srcCount++;
+a=o;
 }else{
-const o=ac.createOscillator();
-o.type=inst.src;
-if(inst.fStart){
-o.frequency.setValueAtTime(inst.fStart,t);
-o.frequency.exponentialRampToValueAtTime(Math.max(MIN_HZ,freq),t+(inst.pitchMs||1)/1000);
+const o=i.createOscillator();
+o.type=e.src;
+if(e.fStart){
+o.frequency.setValueAtTime(e.fStart,t);
+o.frequency.exponentialRampToValueAtTime(Math.max(q,k),t+(e.pitchMs||1)/1000);
 }else{
-o.frequency.setValueAtTime(Math.max(MIN_HZ,freq),t);
+o.frequency.setValueAtTime(Math.max(q,k),t);
 }
-o.detune.setValueAtTime(detuneCents+this._rateCents,t);
-v.srcs[v.srcCount]=o;v.srcBuf[v.srcCount]=0;v.srcBase[v.srcCount]=detuneCents;v.srcStart[v.srcCount]=t;v.srcCount++;
-src=o;
+o.detune.setValueAtTime(l+this._rateCents,t);
+v.srcs[v.srcCount]=o;v.srcBuf[v.srcCount]=0;v.srcBase[v.srcCount]=l;v.srcStart[v.srcCount]=t;v.srcCount++;
+a=o;
 }
-v.nodes[v.nodeCount++]=src;
-let node=src;
-const F=inst.filter;
+v.nodes[v.nodeCount++]=a;
+let o=a;
+const F=e.filter;
 if(F){
-const bq=ac.createBiquadFilter();
-bq.type=F.type;
-bq.frequency.setValueAtTime(F.f,t);
-bq.Q.setValueAtTime(F.q!==undefined?F.q:1,t);
-node.connect(bq);
-node=bq;
-v.nodes[v.nodeCount++]=bq;
+const e=i.createBiquadFilter();
+e.type=F.type;
+e.frequency.setValueAtTime(F.f,t);
+e.Q.setValueAtTime(F.q!==undefined?F.q:1,t);
+o.connect(e);
+o=e;
+v.nodes[v.nodeCount++]=e;
 }
-const env=ac.createGain();
-const g=env.gain;
-const peak=(inst.gain!==undefined?inst.gain:1)*vel*gainMul;
-let end;
-if(inst.ms){
-const dur=inst.ms/1000;
-const atk=Math.min(dur*0.5,(inst.attack!==undefined?inst.attack:DEFAULT_ATTACK_MS)/1000);
+const n=i.createGain();
+const g=n.gain;
+const r=(e.gain!==undefined?e.gain:1)*f*u;
+let d;
+if(e.ms){
+const a=e.ms/1000;
+const n=Math.min(a*0.5,(e.attack!==undefined?e.attack:B)/1000);
 g.setValueAtTime(0,t);
-g.linearRampToValueAtTime(peak,t+atk);
-g.exponentialRampToValueAtTime(Math.max(peak*ENV_FLOOR,1e-6),t+dur);
-g.setValueAtTime(0,t+dur+0.005);
-end=t+dur;
+g.linearRampToValueAtTime(r,t+n);
+g.exponentialRampToValueAtTime(Math.max(r*J,1e-6),t+a);
+g.setValueAtTime(0,t+a+0.005);
+d=t+a;
 }else{
-const atk=Math.max(0.001,(inst.attackMs||DEFAULT_ATTACK_MS)/1000);
-const rel=Math.max(0.005,(inst.releaseMs||DEFAULT_ATTACK_MS)/1000);
-const hold=Math.max(holdS,atk);
+const n=Math.max(0.001,(e.attackMs||B)/1000);
+const a=Math.max(0.005,(e.releaseMs||B)/1000);
+const l=Math.max(c,n);
 g.setValueAtTime(0,t);
-g.linearRampToValueAtTime(peak,t+atk);
-g.setValueAtTime(peak,t+hold);
-g.exponentialRampToValueAtTime(Math.max(peak*ENV_FLOOR,1e-6),t+hold+rel);
-g.setValueAtTime(0,t+hold+rel+0.005);
-end=t+hold+rel;
+g.linearRampToValueAtTime(r,t+n);
+g.setValueAtTime(r,t+l);
+g.exponentialRampToValueAtTime(Math.max(r*J,1e-6),t+l+a);
+g.setValueAtTime(0,t+l+a+0.005);
+d=t+l+a;
 }
-node.connect(env);
-env.connect(this._musicBus);
-v.nodes[v.nodeCount++]=env;
-v.env=env;
-if(isBuf)src.start(t,this._rnd()*src.buffer.duration*0.9);
-else src.start(t);
-src.stop(end+0.01);
-v.endTime=end+0.02;
+o.connect(n);
+n.connect(this._musicBus);
+v.nodes[v.nodeCount++]=n;
+v.env=n;
+if(p)a.start(t,this._rnd()*a.buffer.duration*0.9);
+else a.start(t);
+a.stop(d+0.01);
+v.endTime=d+0.02;
 }catch(_){
 this._releaseVoice(v);
 return null;
@@ -2374,27 +2374,27 @@ return v;
 
 
 
-_padChord(buf,t,gain){
-if(buf===null||buf===undefined)return false;
-const ac=this._ac;
+_padChord(a,t,r){
+if(a===null||a===undefined)return false;
+const i=this._ac;
 const v=this._allocVoice();
 if(v===null){this._dropped();return true;}
-v.kind=VOICE_MUSIC;
+v.kind=I;
 v.startTime=t;
 try{
-const s=ac.createBufferSource();
-s.buffer=buf;
-s.playbackRate.setValueAtTime(this._rate,t);
-v.nodes[v.nodeCount++]=s;
-v.srcs[v.srcCount]=s;v.srcBuf[v.srcCount]=1;v.srcBase[v.srcCount]=1;v.srcStart[v.srcCount]=t;v.srcCount++;
-const env=ac.createGain();
-env.gain.setValueAtTime(gain,t);
-v.nodes[v.nodeCount++]=env;
-s.connect(env);
-env.connect(this._musicBus);
-v.env=env;
-s.start(t);
-v.endTime=t+buf.duration/this._rate+0.02;
+const o=i.createBufferSource();
+o.buffer=a;
+o.playbackRate.setValueAtTime(this._rate,t);
+v.nodes[v.nodeCount++]=o;
+v.srcs[v.srcCount]=o;v.srcBuf[v.srcCount]=1;v.srcBase[v.srcCount]=1;v.srcStart[v.srcCount]=t;v.srcCount++;
+const n=i.createGain();
+n.gain.setValueAtTime(r,t);
+v.nodes[v.nodeCount++]=n;
+o.connect(n);
+n.connect(this._musicBus);
+v.env=n;
+o.start(t);
+v.endTime=t+a.duration/this._rate+0.02;
 }catch(_){
 this._releaseVoice(v);
 return false;
@@ -2404,89 +2404,89 @@ return true;
 
 
 _applyDrone(t){
-const mode=MUSIC.modes[this._activeMode];
-const want=!!(mode&&mode.drone);
-if(want&&this._droneVoice===null)this._startDrone(t);
-else if(!want&&this._droneVoice!==null)this._stopDrone(t);
+const a=e.modes[this._activeMode];
+const p=!!(a&&a.drone);
+if(p&&this._droneVoice===null)this._startDrone(t);
+else if(!p&&this._droneVoice!==null)this._stopDrone(t);
 }
 
 
 _startDrone(t){
-const ac=this._ac;
-const inst=MUSIC.instruments.drone;
+const i=this._ac;
+const F=e.instruments.drone;
 const v=this._allocVoice();
 if(v===null){this._dropped();return;}
-v.kind=VOICE_DRONE;
+v.kind=Z;
 v.startTime=t;
 try{
-const o=ac.createOscillator();
-o.type=inst.src;
-o.frequency.setValueAtTime(midiHz(inst.note),t);
+const o=i.createOscillator();
+o.type=F.src;
+o.frequency.setValueAtTime(A(F.note),t);
 o.detune.setValueAtTime(this._rateCents,t);
 v.srcs[v.srcCount]=o;v.srcBuf[v.srcCount]=0;v.srcBase[v.srcCount]=0;v.srcStart[v.srcCount]=t;v.srcCount++;
 v.nodes[v.nodeCount++]=o;
-let node=o;
-if(inst.filter){
-const bq=ac.createBiquadFilter();
-bq.type=inst.filter.type;
-bq.frequency.setValueAtTime(inst.filter.f,t);
-bq.Q.setValueAtTime(inst.filter.q!==undefined?inst.filter.q:1,t);
-node.connect(bq);
-node=bq;
-v.nodes[v.nodeCount++]=bq;
+let g=o;
+if(F.filter){
+const e=i.createBiquadFilter();
+e.type=F.filter.type;
+e.frequency.setValueAtTime(F.filter.f,t);
+e.Q.setValueAtTime(F.filter.q!==undefined?F.filter.q:1,t);
+g.connect(e);
+g=e;
+v.nodes[v.nodeCount++]=e;
 }
-const g=ac.createGain();
-g.gain.setValueAtTime(0,t);
-g.gain.linearRampToValueAtTime(inst.gain,t+FADE_S);
-node.connect(g);
-g.connect(this._musicBus);
-v.nodes[v.nodeCount++]=g;
-let lfo=null;
-let lg=null;
-if(inst.lfo){
-lfo=ac.createOscillator();
-lfo.type='sine';
-lfo.frequency.setValueAtTime(inst.lfo.f,t);
-lg=ac.createGain();
-lg.gain.setValueAtTime(inst.gain*inst.lfo.depth,t);
-lfo.connect(lg);
-lg.connect(g.gain);
-v.nodes[v.nodeCount++]=lfo;
-v.nodes[v.nodeCount++]=lg;
-lfo.start(t);
+const a=i.createGain();
+a.gain.setValueAtTime(0,t);
+a.gain.linearRampToValueAtTime(F.gain,t+l);
+g.connect(a);
+a.connect(this._musicBus);
+v.nodes[v.nodeCount++]=a;
+let e=null;
+let n=null;
+if(F.lfo){
+e=i.createOscillator();
+e.type='sine';
+e.frequency.setValueAtTime(F.lfo.f,t);
+n=i.createGain();
+n.gain.setValueAtTime(F.gain*F.lfo.depth,t);
+e.connect(n);
+n.connect(a.gain);
+v.nodes[v.nodeCount++]=e;
+v.nodes[v.nodeCount++]=n;
+e.start(t);
 }
 o.start(t);
 v.endTime=Infinity;
 this._droneVoice=v;
-this._droneGain=g;
+this._droneGain=a;
 this._droneOsc=o;
-this._droneLfo=lfo;
-this._droneLfoGain=lg;
+this._droneLfo=e;
+this._droneLfoGain=n;
 }catch(_){
 this._releaseVoice(v);
 }
 }
 
-_stopDrone(t){
+_stopDrone(n){
 const v=this._droneVoice;
 if(v===null)return;
-const ac=this._ac;
-const at=ac?Math.max(t,ac.currentTime):t;
+const e=this._ac;
+const t=e?Math.max(n,e.currentTime):n;
 try{
 const p=this._droneGain.gain;
-holdParam(p,at);
-p.linearRampToValueAtTime(0,at+FADE_S);
+b(p,t);
+p.linearRampToValueAtTime(0,t+l);
 
 
 if(this._droneLfoGain){
-const q=this._droneLfoGain.gain;
-holdParam(q,at);
-q.linearRampToValueAtTime(0,at+FADE_S);
+const p=this._droneLfoGain.gain;
+b(p,t);
+p.linearRampToValueAtTime(0,t+l);
 }
-this._droneOsc.stop(at+FADE_S+0.02);
-if(this._droneLfo)this._droneLfo.stop(at+FADE_S+0.02);
+this._droneOsc.stop(t+l+0.02);
+if(this._droneLfo)this._droneLfo.stop(t+l+0.02);
 }catch(_){}
-v.endTime=at+FADE_S+0.05;
+v.endTime=t+l+0.05;
 this._droneVoice=null;
 this._droneGain=null;
 this._droneOsc=null;
@@ -2514,19 +2514,19 @@ this._droneLfoGain=null;
 
 
 _onGateFlip(p){
-resetOpts().volume=this._rewardVolume();
+t().volume=this._rewardVolume();
 const g=p?p.gate:null;
-this.play('flip',g?withPos(g.x,g.z):OPTS);
+this.play('flip',g?M(g.x,g.z):r);
 this._duckGun();
 this._duckBed();
 }
 
 
 _onWeaponStart(p){
-const sting=p?this._stings[p.id]:undefined;
-if(!sting)return;
-resetOpts().volume=this._rewardVolume();
-this.play(sting,OPTS);
+const e=p?this._stings[p.id]:undefined;
+if(!e)return;
+t().volume=this._rewardVolume();
+this.play(e,r);
 this._duckGun();
 this._duckBed();
 }
@@ -2535,75 +2535,75 @@ this._duckBed();
 
 
 _rewardVolume(){
-const nowMs=this._nowMs();
-const d=MUSIC.duck.rewardStack;
-if(!d)return 1;
-const stacked=nowMs-this._rewardLastMs<d[1]*1000;
-this._rewardLastMs=nowMs;
-return stacked?dbToGain(d[0]):1;
+const a=this._nowMs();
+const t=e.duck.rewardStack;
+if(!t)return 1;
+const r=a-this._rewardLastMs<t[1]*1000;
+this._rewardLastMs=a;
+return r?z(t[0]):1;
 }
 
 _subscribe(){
-const events=this._ctx.events;
+const p=this._ctx.events;
 this._unsubs=[];
-if(!events)return;
-const unsubs=this._unsubs;
-const on=(name,fn)=>{
-const off=events.on(name,fn);
-unsubs.push(typeof off==='function'?off:()=>events.off(name,fn));
+if(!p)return;
+const o=this._unsubs;
+const v=(r,t)=>{
+const e=p.on(r,t);
+o.push(typeof e==='function'?e:()=>p.off(r,t));
 };
 
 
 
 
-on('shot',(p)=>{
-const o=resetOpts();
-const sq=this._ctx.squad;
-const c=sq?num(sq.count,0):0;
-o.count=c>0?Math.min(c,FIRE.shooters):num(p.count,0);
-this.play('shot',withPos(p.x,p.z));
+v('shot',(p)=>{
+const o=t();
+const e=this._ctx.squad;
+const a=e?G(e.count,0):0;
+o.count=a>0?Math.min(a,FIRE.shooters):G(p.count,0);
+this.play('shot',M(p.x,p.z));
 });
 
-on('zombie:hit',(p)=>{
+v('zombie:hit',(p)=>{
 if(p.killed)return;
-resetOpts();
-this.play('thip',withPos(p.x,p.z));
+t();
+this.play('thip',M(p.x,p.z));
 });
-on('boss:hit',(p)=>{
-const o=resetOpts();
-o.pitch=BOSS_HIT_PITCH;
-this.play('thip',withPos(p.x,p.z));
+v('boss:hit',(p)=>{
+const o=t();
+o.pitch=es;
+this.play('thip',M(p.x,p.z));
 });
 
-on('zombie:die',(p)=>{
+v('zombie:die',(p)=>{
 if(p.cause==='cleanup')return;
-resetOpts();
-this.play('crunch',withPos(p.x,p.z));
+t();
+this.play('crunch',M(p.x,p.z));
 });
 
-on('squad:loss',(p)=>{
-resetOpts();
-this.play('ugh',withPos(p.x,p.z));
+v('squad:loss',(p)=>{
+t();
+this.play('ugh',M(p.x,p.z));
 });
 
-on('squad:count',(p)=>{
+v('squad:count',(p)=>{
 if(p.reason!=='medic'||!(p.delta>0))return;
-this.play('heal',resetOpts());
+this.play('heal',t());
 });
 
-on('zombie:telegraph',(p)=>{
-if(p.kind==='ring'){resetOpts();this.play('roar',withPos(p.x,p.z));}
-else if(p.kind==='screech'){resetOpts();this.play('screech',withPos(p.x,p.z));}
+v('zombie:telegraph',(p)=>{
+if(p.kind==='ring'){t();this.play('roar',M(p.x,p.z));}
+else if(p.kind==='screech'){t();this.play('screech',M(p.x,p.z));}
 });
-on('zombie:bite',(p)=>{
+v('zombie:bite',(p)=>{
 if(p.type!=='brute')return;
-resetOpts();
-this.play('thud',withPos(p.x,p.z));
+t();
+this.play('thud',M(p.x,p.z));
 });
 
-on('spit:impact',(p)=>{
-resetOpts();
-this.play('splat',withPos(p.x,p.z));
+v('spit:impact',(p)=>{
+t();
+this.play('splat',M(p.x,p.z));
 });
 
 
@@ -2611,182 +2611,182 @@ this.play('splat',withPos(p.x,p.z));
 
 
 
-on('gate:spawn',(p)=>{
+v('gate:spawn',(p)=>{
 const g=p.gate;
-if(g)this._gateHits[g.id&GATE_SLOT_MASK]=0;
+if(g)this._gateHits[g.id&c]=0;
 });
-on('gate:hit',(p)=>{
-const g=p.gate;
-if(!g)return;
-const o=resetOpts();
+v('gate:hit',(p)=>{
+const e=p.gate;
+if(!e)return;
+const o=t();
 o.keyed=true;
-o.key=g.id;
-const op=g.op;
-if(op==='+'||op==='-'){
-o.value=p.value-(op==='-'?-g.base:g.base);
+o.key=e.id;
+const a=e.op;
+if(a==='+'||a==='-'){
+o.value=p.value-(a==='-'?-e.base:e.base);
 }else{
-const slot=g.id&GATE_SLOT_MASK;
-const acc=this._gateHits[slot]+num(p.weight,0);
-this._gateHits[slot]=acc;
-o.value=acc;
+const a=e.id&c;
+const n=this._gateHits[a]+G(p.weight,0);
+this._gateHits[a]=n;
+o.value=n;
 }
-this.play('tick',withPos(p.x,p.z));
+this.play('tick',M(p.x,p.z));
 });
-on('gate:max',(p)=>{resetOpts();const g=p.gate;this.play('max',g?withPos(g.x,g.z):OPTS);});
-on('gate:flip',(p)=>{this._onGateFlip(p);});
-on('gate:step',(p)=>{resetOpts();const g=p.gate;this.play('whomp',g?withPos(g.x,g.z):OPTS);});
+v('gate:max',(p)=>{t();const g=p.gate;this.play('max',g?M(g.x,g.z):r);});
+v('gate:flip',(p)=>{this._onGateFlip(p);});
+v('gate:step',(p)=>{t();const g=p.gate;this.play('whomp',g?M(g.x,g.z):r);});
 
 
 
-on('gate:pass',(p)=>{
+v('gate:pass',(p)=>{
 const g=p.gate;
-if(g)this._gateHits[g.id&GATE_SLOT_MASK]=0;
-const kind=passKind(p.op,num(p.value,0),!!(g&&g.flipped),p.after<p.before);
-if(kind===PASS_ITEM){
-resetOpts();
-this.play('jingle',OPTS);
-}else if(kind===PASS_UP){
-const vol=this._rewardVolume();
-resetOpts().volume=vol;
-this.play('pass_up',OPTS);
-const o=resetOpts();
-const gain=p.after-p.before;
-o.count=gain>0?gain:0;
-o.volume=vol;
-this.play('hup',OPTS);
+if(g)this._gateHits[g.id&c]=0;
+const a=eU(p.op,G(p.value,0),!!(g&&g.flipped),p.after<p.before);
+if(a===et){
+t();
+this.play('jingle',r);
+}else if(a===Y){
+const n=this._rewardVolume();
+t().volume=n;
+this.play('pass_up',r);
+const o=t();
+const a=p.after-p.before;
+o.count=a>0?a:0;
+o.volume=n;
+this.play('hup',r);
 this._duckBed();
-}else if(kind===PASS_DOWN){
-resetOpts();
-this.play('pass_down',OPTS);
+}else if(a===E){
+t();
+this.play('pass_down',r);
 }else{
-const o=resetOpts();
-o.volume=dbToGain(PASS_NEUTRAL_DB);
-this.play('pass_down',OPTS);
+const o=t();
+o.volume=z(ef);
+this.play('pass_down',r);
 }
-this.duck(MUSIC.duck.gate[0],MUSIC.duck.gate[1]);
+this.duck(e.duck.gate[0],e.duck.gate[1]);
 this._duckGun();
 });
 
 
-on('crate:open',(p)=>{
-resetOpts();
-this.play('pop',withPos(p.x,p.z));
-resetOpts();
-this.play('jingle',withPos(p.x,p.z));
+v('crate:open',(p)=>{
+t();
+this.play('pop',M(p.x,p.z));
+t();
+this.play('jingle',M(p.x,p.z));
 });
-on('coin:pickup',()=>{
-this.play('coin',resetOpts());
+v('coin:pickup',()=>{
+this.play('coin',t());
 });
-on('weapon:start',(p)=>{this._onWeaponStart(p);});
-on('weapon:fire',(p)=>{
-const id=p.id;
-let cue=null;
-if(id===WEAPONS.rocket.id)cue='rocket';
-else if(id===WEAPONS.railgun.id)cue='rail';
-else if(id===TROOPS.sniper.id)cue='crack';
-if(cue===null)return;
-resetOpts();
-this.play(cue,withPos(p.x,p.z));
+v('weapon:start',(p)=>{this._onWeaponStart(p);});
+v('weapon:fire',(p)=>{
+const a=p.id;
+let n=null;
+if(a===i.rocket.id)n='rocket';
+else if(a===i.railgun.id)n='rail';
+else if(a===TROOPS.sniper.id)n='crack';
+if(n===null)return;
+t();
+this.play(n,M(p.x,p.z));
 });
-on('explosion',(p)=>{
+v('explosion',(p)=>{
 if(p.kind==='rocket')return;
-resetOpts();
-this.play('explosion',withPos(p.x,p.z));
+t();
+this.play('explosion',M(p.x,p.z));
 });
 
 
-on('boss:intro',(p)=>{
-if(num(p.roarAt,0)<0)return;
-const o=resetOpts();
-o.pitch=BOSS_INTRO_ROAR_PITCH;
-o.volume=BOSS_ROAR_VOLUME;
-o.delayMs=num(p.roarAt,0)*1000;
+v('boss:intro',(p)=>{
+if(G(p.roarAt,0)<0)return;
+const o=t();
+o.pitch=ea;
+o.volume=n;
+o.delayMs=G(p.roarAt,0)*1000;
 this.play('roar',o);
 });
-on('boss:attack',(p)=>{
-const kind=p.kind;
+v('boss:attack',(p)=>{
+const a=p.kind;
 
 
-if(kind==='slam'||kind==='stomp'||kind==='charge'||kind==='lane'||kind==='car'){
-resetOpts();
-this.play('warn',withPos(p.x,p.z));
+if(a==='slam'||a==='stomp'||a==='charge'||a==='lane'||a==='car'){
+t();
+this.play('warn',M(p.x,p.z));
 }
-if(kind!=='slam'&&kind!=='stomp')return;
-const o=resetOpts();
-o.delayMs=Math.max(0,num(p.delay,0))*1000;
-o.pitch=BOSS_STOMP_PITCH;
-this.play('thud',withPos(p.x,p.z));
+if(a!=='slam'&&a!=='stomp')return;
+const o=t();
+o.delayMs=Math.max(0,G(p.delay,0))*1000;
+o.pitch=ei;
+this.play('thud',M(p.x,p.z));
 });
-on('boss:phase',(p)=>{
-const o=resetOpts();
-o.delayMs=num(p&&p.beatAt,0)*1000;
+v('boss:phase',(p)=>{
+const o=t();
+o.delayMs=G(p&&p.beatAt,0)*1000;
 this.play('crash',o);
 });
-on('boss:dead',()=>{
-const o=resetOpts();
-o.pitch=BOSS_DEATH_ROAR_PITCH;
-o.stretch=BOSS_DEATH_ROAR_STRETCH;
-o.volume=BOSS_ROAR_VOLUME;
+v('boss:dead',()=>{
+const o=t();
+o.pitch=en;
+o.stretch=er;
+o.volume=n;
 this.play('roar',o);
 this._duckBossDeath();
 });
 
 
-on('level:complete',()=>{
-this.play('chime3',resetOpts());
+v('level:complete',()=>{
+this.play('chime3',t());
 this.setMusic('none');
 this._stopLoops();
 });
-on('level:failed',()=>{
-this.play('drone_down',resetOpts());
+v('level:failed',()=>{
+this.play('drone_down',t());
 this.setMusic('none');
 this._stopLoops();
 });
-on('endless:end',()=>{
-this.play('drone_down',resetOpts());
+v('endless:end',()=>{
+this.play('drone_down',t());
 this.setMusic('none');
 });
-on('ui:button',()=>{this.play('ui_tap',resetOpts());});
-on('shop:buy',()=>{this.play('ui_buy',resetOpts());});
+v('ui:button',()=>{this.play('ui_tap',t());});
+v('shop:buy',()=>{this.play('ui_buy',t());});
 
 
 
 
-on('level:start',()=>{
+v('level:start',()=>{
 this._resetRunState();
 this._requestMusic('level',true);
 });
-on('level:runup',()=>{this.setMusic('runup');});
-on('boss:fight',()=>{this._requestMusic('boss',true);});
+v('level:runup',()=>{this.setMusic('runup');});
+v('boss:fight',()=>{this._requestMusic('boss',true);});
 
-on('music:mode',(p)=>{
-if(!p)return;
-if(p.swell===true)this._swellNext=true;
-if(typeof p.mode==='string')this._requestMusic(p.mode,p.restart===true);
+v('music:mode',(e)=>{
+if(!e)return;
+if(e.swell===true)this._swellNext=true;
+if(typeof e.mode==='string')this._requestMusic(e.mode,e.restart===true);
 });
-on('state:change',(p)=>{
-const menu=MENU_STATES[p.to]===true;
-if(menu||p.to==='paused')this._holdDeferred(menu);
-if(menu)this._requestMusic('menu',this._wantMode!=='menu');
+v('state:change',(p)=>{
+const t=eC[p.to]===true;
+if(t||p.to==='paused')this._holdDeferred(t);
+if(t)this._requestMusic('menu',this._wantMode!=='menu');
 });
 
 
-on('audio:loop',(p)=>{this._onLoop(p);});
-for(const name of Object.keys(AUDIO_CUES)){
-const evs=AUDIO_CUES[name].on;
-if(!evs)continue;
-const list=typeof evs==='string'?[evs]:evs;
-for(let i=0;i<list.length;i++){
-on(list[i],(p)=>{resetOpts();this.play(name,p&&typeof p.x==='number'?withPos(p.x,typeof p.z==='number'?p.z:0):OPTS);});
+v('audio:loop',(p)=>{this._onLoop(p);});
+for(const a of Object.keys(F)){
+const e=F[a].on;
+if(!e)continue;
+const o=typeof e==='string'?[e]:e;
+for(let i=0;i<o.length;i++){
+v(o[i],(p)=>{t();this.play(a,p&&typeof p.x==='number'?M(p.x,typeof p.z==='number'?p.z:0):r);});
 }
 }
 
 
-on('settings:change',(p)=>{
+v('settings:change',(p)=>{
 if(p.key!=='sound'&&p.key!=='music')return;
-const val=typeof p.value==='number'?p.value:Number(p.value);
-if(p.key==='sound')this._applyVolumes(num(val,this._sound),undefined);
-else this._applyVolumes(undefined,num(val,this._music));
+const t=typeof p.value==='number'?p.value:Number(p.value);
+if(p.key==='sound')this._applyVolumes(G(t,this._sound),undefined);
+else this._applyVolumes(undefined,G(t,this._music));
 });
 }
 }

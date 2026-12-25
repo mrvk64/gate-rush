@@ -1,4 +1,4 @@
-/* Gate Rush 1.8.1 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.9.0 (c) 2026 mrvk64. All rights reserved. */
 
 
 
@@ -29,250 +29,250 @@
 
 
 import{
-InstancedMesh,InstancedBufferAttribute,DynamicDrawUsage,PlaneGeometry,
+InstancedMesh,InstancedBufferAttribute,DynamicDrawUsage as ea,PlaneGeometry,
 MeshStandardMaterial,MeshBasicMaterial,Color,
 }from'three';
 import{clamp,warnOnce}from'./util.js';
-import{WORLD,ZOMBIES,WAVE_PATTERNS,ECONOMY,TROOPS,FIRE,PALETTE,RENDER,JUICE}from'./data.js';
-import{CharacterInstances,BALL_AT,writeBall}from'./models.js';
+import{WORLD as m,ZOMBIES as e,WAVE_PATTERNS as s,ECONOMY,TROOPS as en,FIRE as er,PALETTE as S,RENDER,JUICE}from'./data.js';
+import{CharacterInstances,BALL_AT as w,writeBall}from'./models.js';
 
 
 
 
 
 
-const TYPES=ZOMBIES.common.types;
-const NTYPES=TYPES.length;
+const T=e.common.types;
+const a=T.length;
 
-const DEF=new Array(NTYPES);
+const B=new Array(a);
 
-const TYPE_INDEX={};
+const p={};
 
-const SLOT_BASE=new Int32Array(NTYPES);
-const SLOT_END=new Int32Array(NTYPES);
+const O=new Int32Array(a);
+const ei=new Int32Array(a);
 
-let MAX_RADIUS=0;
-for(let t=0;t<NTYPES;t++){
-const def=ZOMBIES[TYPES[t]];
-DEF[t]=def;
-TYPE_INDEX[TYPES[t]]=t;
-SLOT_BASE[t]=def.slotBase;
-SLOT_END[t]=def.slotBase+def.pool;
-if(def.radius>MAX_RADIUS)MAX_RADIUS=def.radius;
+let g=0;
+for(let t=0;t<a;t++){
+const a=e[T[t]];
+B[t]=a;
+p[T[t]]=t;
+O[t]=a.slotBase;
+ei[t]=a.slotBase+a.pool;
+if(a.radius>g)g=a.radius;
 }
-const T_WALKER=TYPE_INDEX.walker;
-const T_RUNNER=TYPE_INDEX.runner;
-const T_CRAWLER=TYPE_INDEX.crawler;
-const T_BRUTE=TYPE_INDEX.brute;
-const T_SPITTER=TYPE_INDEX.spitter;
+const eg=p.walker;
+const $=p.runner;
+const k=p.crawler;
+const Y=p.brute;
+const es=p.spitter;
 
 
-const CAP=ZOMBIES.common.maxLive;
+const t=e.common.maxLive;
 
 
-const S_FREE=0;
-const S_ALIVE=1;
-const S_DYING=2;
+const o=0;
+const i=1;
+const eo=2;
 
 
-const F_HIT=1;
-const F_SCREECH=2;
-const F_LUNGE=4;
-const F_CHARGE=8;
-const F_RING=16;
-const F_RING_DONE=32;
-const F_HOLD_DONE=64;
-const F_HOLDING=128;
-const F_BURN_VIS=256;
-const F_LUNGE_TOLD=512;
-const F_CHARGE_TOLD=1024;
-const F_FRONT_WALK=2048;
-const F_BACKOFF=4096;
-const F_FROZEN=8192;
-const F_ATTACHED=16384;
+const ev=1;
+const ec=2;
+const J=4;
+const h=8;
+const x=16;
+const K=32;
+const ey=64;
+const eb=128;
+const W=256;
+const el=512;
+const ew=1024;
+const D=2048;
+const U=4096;
+const y=8192;
+const q=16384;
 
 export const C_NONE=0,C_ATTACH=1,C_CRUSH=2,C_HOLD=3,C_BRUTE=4,C_BUMPER=5;
 
 
 
-const ID_SLOT_BITS=12;
-const ID_SLOT_MASK=(1<<ID_SLOT_BITS)-1;
-const GEN_MASK=0x7FFFF;
+const Q=12;
+const ek=(1<<Q)-1;
+const C=0x7FFFF;
 
 
-const BIN_SIZE=ZOMBIES.common.binSize;
-const BIN_MIN=ZOMBIES.common.binRange[0];
-const BIN_MAX=ZOMBIES.common.binRange[1];
-const NBINS=Math.ceil((BIN_MAX-BIN_MIN)/BIN_SIZE);
+const A=e.common.binSize;
+const H=e.common.binRange[0];
+const eL=e.common.binRange[1];
+const u=Math.ceil((eL-H)/A);
 
 
-const ROAD_HALF=WORLD.roadWidth/2;
+const eD=m.roadWidth/2;
 
 
-const BLOB_BASE=RENDER.blobShadow.slots.zombies;
+const X=RENDER.blobShadow.slots.zombies;
 
 
-const GLOB_CAP=ZOMBIES.common.globPool;
+const r=e.common.globPool;
 
 
-const CONTACT_Z=-MAX_RADIUS;
+const eU=-g;
 
-const APC_CHECK_Z=-(TROOPS.apc.ahead+TROOPS.apc.length)-MAX_RADIUS;
+const eH=-(en.apc.ahead+en.apc.length)-g;
 
-const TWO_PI=Math.PI*2;
-const DEG2RAD=Math.PI/180;
+const v=Math.PI*2;
+const eM=Math.PI/180;
 
-const TOPPLE_ANGLE=Math.PI/2;
-
-
+const eF=Math.PI/2;
 
 
 
-const SPIT_ARC_HEIGHT=ZOMBIES.spitter.spit.arcHeight;
-const SPIT_MOUTH_FRAC=ZOMBIES.spitter.spit.mouthY;
-const SPIT_FIRST_DELAY=ZOMBIES.spitter.spit.firstDelay;
-const BRUTE_CHARGE_LATERAL=ZOMBIES.brute.charge.lateral;
-const CRAWLER_LUNGE_LATERAL=ZOMBIES.crawler.lunge.lateral;
-const CRAWLER_DUST_EVERY=ZOMBIES.crawler.dustEvery;
-const RUNNER_LATERAL_RATE=ZOMBIES.runner.zigzag.lateralRate;
-const RUNNER_SCREECH_LEAN=ZOMBIES.runner.screechLean;
-const RUNNER_LEAN_RATE=ZOMBIES.runner.leanRate;
-const GUARD_LINE_HALF=WAVE_PATTERNS.line.guardHalfWidth;
-const PINCER_CENTRE_HALF=WAVE_PATTERNS.pincer.centreHalfWidth;
-const FLANK_JITTER=WAVE_PATTERNS.flank.jitter;
-const COIN_Y_FRAC=ZOMBIES.common.coinYFraction;
-const STAGGER_PITCH=ZOMBIES.brute.stagger.pitch;
-const YAW_RATE=ZOMBIES.common.yawRate;
-const ANIM_SPEED_LUNGE=ZOMBIES.crawler.lunge.animSpeed;
-const ANIM_SPEED_CHARGE=ZOMBIES.brute.charge.animSpeed;
-const HIT_Y_FRAC=ZOMBIES.common.hitYFraction;
-const SQUAD_VX_SMOOTH=ZOMBIES.spitter.spit.leadSmoothing;
-const CLEAR_HIT_TIME=-1000;
-const HIT_FLASH_RETRIGGER=ZOMBIES.common.hitFlashRetrigger;
-const BRUTE_CONTACT_HOMING=ZOMBIES.brute.contactHoming;
-
-const BRUTE_MAX_CONTACT_Z=ZOMBIES.brute.maxContactZ;
-const BRUTE_CONTACT_HOMING_Z=ZOMBIES.brute.contactHomingZ;
-const BRUTE_MAX_SWINGS=ZOMBIES.brute.maxSwings;
-const BRUTE_BACKOFF_M=ZOMBIES.brute.backoffM;
 
 
-const RADIUS=new Float32Array(NTYPES);
-const HEIGHT=new Float32Array(NTYPES);
-const SPEED=new Float32Array(NTYPES);
-const BITE=new Uint8Array(NTYPES);
-const XMAX=new Float32Array(NTYPES);
-for(let t=0;t<NTYPES;t++){
-RADIUS[t]=DEF[t].radius;HEIGHT[t]=DEF[t].height;SPEED[t]=DEF[t].speed;BITE[t]=DEF[t].bite;
-XMAX[t]=WORLD.roadWidth/2-DEF[t].radius;
+const eP=e.spitter.spit.arcHeight;
+const eG=e.spitter.spit.mouthY;
+const ex=e.spitter.spit.firstDelay;
+const M=e.brute.charge.lateral;
+const _=e.crawler.lunge.lateral;
+const eV=e.crawler.dustEvery;
+const eY=e.runner.zigzag.lateralRate;
+const eB=e.runner.screechLean;
+const eW=e.runner.leanRate;
+const eK=s.line.guardHalfWidth;
+const ej=s.pincer.centreHalfWidth;
+const eq=s.flank.jitter;
+const eX=e.common.coinYFraction;
+const ed=e.brute.stagger.pitch;
+const eJ=e.common.yawRate;
+const ez=e.crawler.lunge.animSpeed;
+const eE=e.brute.charge.animSpeed;
+const j=e.common.hitYFraction;
+const eQ=e.spitter.spit.leadSmoothing;
+const n=-1000;
+const eZ=e.common.hitFlashRetrigger;
+const I=e.brute.contactHoming;
+
+const e$=e.brute.maxContactZ;
+const eT=e.brute.contactHomingZ;
+const eu=e.brute.maxSwings;
+const e_=e.brute.backoffM;
+
+
+const F=new Float32Array(a);
+const eA=new Float32Array(a);
+const z=new Float32Array(a);
+const d=new Uint8Array(a);
+const eN=new Float32Array(a);
+for(let t=0;t<a;t++){
+F[t]=B[t].radius;eA[t]=B[t].height;z[t]=B[t].speed;d[t]=B[t].bite;
+eN[t]=m.roadWidth/2-B[t].radius;
 }
-const CRAWLER_HITTABLE_Z=ZOMBIES.crawler.hittableZ;
-const BULLET_Y=FIRE.bullet.y;
+const te=e.crawler.hittableZ;
+const eR=er.bullet.y;
 
-const SEG_Q=new Float64Array(4);
+const N=new Float64Array(4);
 
-const OUT_BACK_S=1.70158;
-
-
-const BAR_SCALE=new Float32Array(NTYPES);
-
-const BLOB_SCALE=new Float32Array(NTYPES);
-for(let t=0;t<NTYPES;t++){
-BAR_SCALE[t]=DEF[t].radius/ZOMBIES.walker.radius;
-BLOB_SCALE[t]=DEF[t].radius/RENDER.blobShadow.radius;
-}
+const eI=1.70158;
 
 
+const eS=new Float32Array(a);
 
-const BRUTE_COLOR=PALETTE.fx.brute;
-const BRUTE_REACH_M=JUICE.telegraph.bruteReachM;
-const ARC_COLOR=PALETTE.fx.acid;
-
-
-
-const BURN_COLOR=new Color(PALETTE.zombie.burning);
-const BURN_MUL_R=0.5+BURN_COLOR.r;
-const BURN_MUL_G=0.5+BURN_COLOR.g;
-const BURN_MUL_B=0.5+BURN_COLOR.b;
-
-
-
-
-
-const P_SPAWN={id:-1,type:'',x:-0,z:-0,hp:-0};
-const P_HIT={id:-1,type:'',x:-0,y:-0,z:-0,damage:-0,hp:-0,maxHp:-0,killed:false};
-const P_DIE={id:-1,type:'',x:-0,z:-0,cause:''};
-const P_BITE={id:-1,type:'',x:-0,z:-0,kills:0};
-const P_TELE={id:-1,kind:'',x:-0,z:-0,radius:-0,duration:-0};
-const P_STAGGER={id:-1,x:-0,z:-0};
-const P_IMPACT={x:-0,z:-0,radius:-0,kills:-0};
-const P_COIN={amount:-0,x:-0,y:-0,z:-0,source:'kill'};
-
-
-const UNIT_ORDER=new Uint8Array(CAP);
-
-
-
-
-
-
-function binOf(z){
-const b=Math.floor((z-BIN_MIN)/BIN_SIZE);
-return b<0?0:(b>=NBINS?NBINS-1:b);
-}
-
-
-function makeId(slot,gen){
-return((gen&GEN_MASK)<<ID_SLOT_BITS)|slot;
-}
-
-
-function shuffleUnits(rng,arr,n){
-for(let i=n-1;i>0;i--){
-const j=Math.floor(rng.next()*(i+1));
-const tmp=arr[i];arr[i]=arr[j];arr[j]=tmp;
-}
-}
-
-
-function noteDropped(ctx,key){
-const dbg=ctx.debug;
-if(!dbg||!dbg.dropped)return;
-dbg.dropped[key]=(dbg.dropped[key]|0)+1;
+const eO=new Float32Array(a);
+for(let t=0;t<a;t++){
+eS[t]=B[t].radius/e.walker.radius;
+eO[t]=B[t].radius/RENDER.blobShadow.radius;
 }
 
 
 
+const tt=S.fx.brute;
+const eC=JUICE.telegraph.bruteReachM;
+const ta=S.fx.acid;
+
+
+
+const eh=new Color(S.zombie.burning);
+const tn=0.5+eh.r;
+const tr=0.5+eh.g;
+const ti=0.5+eh.b;
 
 
 
 
-function keepUpdateRanges(){}
+
+const G={id:-1,type:'',x:-0,z:-0,hp:-0};
+const L={id:-1,type:'',x:-0,y:-0,z:-0,damage:-0,hp:-0,maxHp:-0,killed:false};
+const P={id:-1,type:'',x:-0,z:-0,cause:''};
+const E={id:-1,type:'',x:-0,z:-0,kills:0};
+const c={id:-1,kind:'',x:-0,z:-0,radius:-0,duration:-0};
+const f={id:-1,x:-0,z:-0};
+const b={x:-0,z:-0,radius:-0,kills:-0};
+const R={amount:-0,x:-0,y:-0,z:-0,source:'kill'};
 
 
-function tagRange(attr,range){
-attr.updateRanges.length=0;
-attr.updateRanges.push(range);
-attr.clearUpdateRanges=keepUpdateRanges;
+const Z=new Uint8Array(t);
+
+
+
+
+
+
+function V(s){
+const k=Math.floor((s-H)/A);
+return k<0?0:(k>=u?u-1:k);
+}
+
+
+function l(e,o){
+return((o&C)<<Q)|e;
+}
+
+
+function ee(T,Z,r){
+for(let s=r-1;s>0;s--){
+const k=Math.floor(T.next()*(s+1));
+const o=Z[s];Z[s]=Z[k];Z[k]=o;
+}
+}
+
+
+function et(s,t){
+const e=s.debug;
+if(!e||!e.dropped)return;
+e.dropped[t]=(e.dropped[t]|0)+1;
 }
 
 
 
 
 
-function commitAttr(attr,count,range){
-if(count<=0)return;
-range.start=0;
-range.count=count*attr.itemSize;
-const ranges=attr.updateRanges;
-if(ranges.length!==1||ranges[0]!==range){ranges.length=0;ranges.push(range);}
-attr.needsUpdate=true;
+
+
+function ts(){}
+
+
+function em(a,t){
+a.updateRanges.length=0;
+a.updateRanges.push(t);
+a.clearUpdateRanges=ts;
 }
 
 
-const SPAWN_OPTS={guardEventId:-1,guardLane:-1,lunge:false,climb:false};
 
-const SLOT_POS={x:-0,z:-0};
+
+
+function ef(a,o,t){
+if(o<=0)return;
+t.start=0;
+t.count=o*a.itemSize;
+const e=a.updateRanges;
+if(e.length!==1||e[0]!==t){e.length=0;e.push(t);}
+a.needsUpdate=true;
+}
+
+
+const to={guardEventId:-1,guardLane:-1,lunge:false,climb:false};
+
+const ep={x:-0,z:-0};
 
 
 
@@ -280,8 +280,8 @@ const SLOT_POS={x:-0,z:-0};
 
 
 export class Zombies{
-constructor(ctx){
-this.ctx=ctx;
+constructor(s){
+this.ctx=s;
 
 this._inst=null;this._instCount=null;this._instToSlot=null;this._slotToInst=null;
 this._freeStack=null;this._freeTop=null;
@@ -299,8 +299,8 @@ this._hpMatRange=null;this._hpAttrRange=null;this._globMatRange=null;
 this._globMesh=null;
 this._gActive=null;this._gX0=null;this._gY0=null;this._gZ0=null;this._gTx=null;this._gTz=null;
 this._gT=null;this._gDur=null;this._gKills=null;this._gDecal=null;this._gPreview=null;this._gOwner=null;this._gCount=0;
-this._t=0;this._prevSquadX=0;this._squadVx=0;this._dt=WORLD.step;this._road=0;this._sx=0;this._scz=0;
-this._despawnZ=0.5;this._despawnZ=WORLD.despawnZ;
+this._t=0;this._prevSquadX=0;this._squadVx=0;this._dt=m.step;this._road=0;this._sx=0;this._scz=0;
+this._despawnZ=0.5;this._despawnZ=m.despawnZ;
 this._contactP=null;this._y=null;this._slotOf=null;this._climb=null;this._attX=null;this._attZ=null;this._attT=null;
 this._offQuality=null;
 this._onMoveFns=null;
@@ -313,128 +313,128 @@ this._hasBlob=false;
 
 
 init(){
-const ctx=this.ctx;
-const params=ctx.quality?ctx.quality.params:null;
-const shadowsOn=!!(params&&params.shadows);
-const scene=ctx.render?ctx.render.scene:null;
-this._hasBlob=!!(ctx.render&&typeof ctx.render.blobShadowSlot==='function');
+const o=this.ctx;
+const i=o.quality?o.quality.params:null;
+const k=!!(i&&i.shadows);
+const F=o.render?o.render.scene:null;
+this._hasBlob=!!(o.render&&typeof o.render.blobShadowSlot==='function');
 
 
-this._inst=new Array(NTYPES);
-this._instCount=new Int32Array(NTYPES);
-this._instToSlot=new Array(NTYPES);
-this._slotToInst=new Int32Array(CAP).fill(-1);
-this._onMoveFns=new Array(NTYPES);
-for(let t=0;t<NTYPES;t++){
-const def=DEF[t];
-const inst=new CharacterInstances(ctx,TYPES[t],def.pool,{castShadow:shadowsOn&&def.shadow,receiveShadow:false});
-this._inst[t]=inst;
-this._instToSlot[t]=new Int32Array(def.pool).fill(-1);
+this._inst=new Array(a);
+this._instCount=new Int32Array(a);
+this._instToSlot=new Array(a);
+this._slotToInst=new Int32Array(t).fill(-1);
+this._onMoveFns=new Array(a);
+for(let t=0;t<a;t++){
+const a=B[t];
+const e=new CharacterInstances(o,T[t],a.pool,{castShadow:k&&a.shadow,receiveShadow:false});
+this._inst[t]=e;
+this._instToSlot[t]=new Int32Array(a.pool).fill(-1);
 this._onMoveFns[t]=this._makeOnMove(t);
-inst.onMove=this._onMoveFns[t];
-if(scene&&inst.mesh&&inst.mesh.parent===null)scene.add(inst.mesh);
+e.onMove=this._onMoveFns[t];
+if(F&&e.mesh&&e.mesh.parent===null)F.add(e.mesh);
 }
 
 
-this._x=new Float32Array(CAP);this._z=new Float32Array(CAP);
-this._vx=new Float32Array(CAP);this._vz=new Float32Array(CAP);
-this._hp=new Float32Array(CAP);this._maxHp=new Float32Array(CAP);
-this._phase=new Float32Array(CAP);
-this._timer=new Float32Array(CAP);
-this._timer2=new Float32Array(CAP);
-this._aux=new Float32Array(CAP);
-this._hitTime=new Float32Array(CAP);
-this._flashT=new Float32Array(CAP);
-this._deathTime=new Float32Array(CAP);
-this._burnUntil=new Float32Array(CAP);
-this._homeX=new Float32Array(CAP);
-this._targetX=new Float32Array(CAP);
-this._yaw=new Float32Array(CAP);
-this._pitch=new Float32Array(CAP);
-this._lean=new Float32Array(CAP);
-this._staggerNext=new Float32Array(CAP);
-this._dust=new Float32Array(CAP);
-this._tintR=new Float32Array(CAP);this._tintG=new Float32Array(CAP);this._tintB=new Float32Array(CAP);
-this._swings=new Uint8Array(CAP);
-this._backZ=new Float32Array(CAP);
-this._y=new Float32Array(CAP);
-this._slotOf=new Int8Array(CAP).fill(-1);
-this._climb=new Uint8Array(CAP);
-this._attX=new Float32Array(CAP);this._attZ=new Float32Array(CAP);this._attT=new Float32Array(CAP);
-this._state=new Uint8Array(CAP);
-this._type=new Uint8Array(CAP);
-this._flags=new Uint16Array(CAP);
-this._gen=new Int32Array(CAP);
-this._guardEvent=new Int32Array(CAP).fill(-1);
-this._guardLane=new Int8Array(CAP).fill(-1);
-this._ringDecal=new Int32Array(CAP).fill(-1);
-this._aliveByType=new Int32Array(NTYPES);
+this._x=new Float32Array(t);this._z=new Float32Array(t);
+this._vx=new Float32Array(t);this._vz=new Float32Array(t);
+this._hp=new Float32Array(t);this._maxHp=new Float32Array(t);
+this._phase=new Float32Array(t);
+this._timer=new Float32Array(t);
+this._timer2=new Float32Array(t);
+this._aux=new Float32Array(t);
+this._hitTime=new Float32Array(t);
+this._flashT=new Float32Array(t);
+this._deathTime=new Float32Array(t);
+this._burnUntil=new Float32Array(t);
+this._homeX=new Float32Array(t);
+this._targetX=new Float32Array(t);
+this._yaw=new Float32Array(t);
+this._pitch=new Float32Array(t);
+this._lean=new Float32Array(t);
+this._staggerNext=new Float32Array(t);
+this._dust=new Float32Array(t);
+this._tintR=new Float32Array(t);this._tintG=new Float32Array(t);this._tintB=new Float32Array(t);
+this._swings=new Uint8Array(t);
+this._backZ=new Float32Array(t);
+this._y=new Float32Array(t);
+this._slotOf=new Int8Array(t).fill(-1);
+this._climb=new Uint8Array(t);
+this._attX=new Float32Array(t);this._attZ=new Float32Array(t);this._attT=new Float32Array(t);
+this._state=new Uint8Array(t);
+this._type=new Uint8Array(t);
+this._flags=new Uint16Array(t);
+this._gen=new Int32Array(t);
+this._guardEvent=new Int32Array(t).fill(-1);
+this._guardLane=new Int8Array(t).fill(-1);
+this._ringDecal=new Int32Array(t).fill(-1);
+this._aliveByType=new Int32Array(a);
 
 
-this._freeStack=new Array(NTYPES);
-this._freeTop=new Int32Array(NTYPES);
-for(let t=0;t<NTYPES;t++)this._freeStack[t]=new Int16Array(DEF[t].pool);
+this._freeStack=new Array(a);
+this._freeTop=new Int32Array(a);
+for(let t=0;t<a;t++)this._freeStack[t]=new Int16Array(B[t].pool);
 
 
-this._binHead=new Int16Array(NBINS).fill(-1);
-this._binNext=new Int16Array(CAP).fill(-1);
-this._cand=new Int16Array(CAP);
+this._binHead=new Int16Array(u).fill(-1);
+this._binNext=new Int16Array(t).fill(-1);
+this._cand=new Int16Array(t);
 
 
 
-const bar=ZOMBIES.common.hpBar;
-this._hpGeo=new PlaneGeometry(bar.w,bar.h);
-this._hpAttr=new InstancedBufferAttribute(new Float32Array(ZOMBIES.common.hpBarPool),1);
-this._hpAttr.setUsage(DynamicDrawUsage);
+const n=e.common.hpBar;
+this._hpGeo=new PlaneGeometry(n.w,n.h);
+this._hpAttr=new InstancedBufferAttribute(new Float32Array(e.common.hpBarPool),1);
+this._hpAttr.setUsage(ea);
 this._hpGeo.setAttribute('iHp',this._hpAttr);
-let hpMat=null;
-if(ctx.render&&ctx.render.materials&&typeof ctx.render.materials.hpBar==='function'){
-hpMat=ctx.render.materials.hpBar();
+let x=null;
+if(o.render&&o.render.materials&&typeof o.render.materials.hpBar==='function'){
+x=o.render.materials.hpBar();
 }
-if(!hpMat){
+if(!x){
 
-hpMat=new MeshStandardMaterial({color:PALETTE.ui.success,emissive:PALETTE.ui.success});
+x=new MeshStandardMaterial({color:S.ui.success,emissive:S.ui.success});
 this._hpMatDisposable=true;
 }
-this._hpMesh=new InstancedMesh(this._hpGeo,hpMat,ZOMBIES.common.hpBarPool);
-this._hpMesh.instanceMatrix.setUsage(DynamicDrawUsage);
+this._hpMesh=new InstancedMesh(this._hpGeo,x,e.common.hpBarPool);
+this._hpMesh.instanceMatrix.setUsage(ea);
 this._hpMesh.frustumCulled=false;
 this._hpMesh.castShadow=false;
 this._hpMesh.receiveShadow=false;
 this._hpMesh.count=0;
 this._hpMesh.name='zombies.hpBars';
-if(scene)scene.add(this._hpMesh);
+if(F)F.add(this._hpMesh);
 this._hpMatRange={start:0,count:0};
 this._hpAttrRange={start:0,count:0};
 this._globMatRange={start:0,count:0};
-tagRange(this._hpMesh.instanceMatrix,this._hpMatRange);
-tagRange(this._hpAttr,this._hpAttrRange);
+em(this._hpMesh.instanceMatrix,this._hpMatRange);
+em(this._hpAttr,this._hpAttrRange);
 
 
-this._globMesh=new InstancedMesh(ctx.models.geo.glob,new MeshBasicMaterial({vertexColors:true}),GLOB_CAP);
-this._globMesh.instanceMatrix.setUsage(DynamicDrawUsage);
+this._globMesh=new InstancedMesh(o.models.geo.glob,new MeshBasicMaterial({vertexColors:true}),r);
+this._globMesh.instanceMatrix.setUsage(ea);
 this._globMesh.frustumCulled=false;
 
 
 this._globMesh.castShadow=false;
 this._globMesh.receiveShadow=false;
-tagRange(this._globMesh.instanceMatrix,this._globMatRange);
+em(this._globMesh.instanceMatrix,this._globMatRange);
 this._globMesh.count=0;
 this._globMesh.name='zombies.globs';
-if(scene)scene.add(this._globMesh);
-this._gActive=new Uint8Array(GLOB_CAP);
-this._gX0=new Float32Array(GLOB_CAP);this._gY0=new Float32Array(GLOB_CAP);this._gZ0=new Float32Array(GLOB_CAP);
-this._gTx=new Float32Array(GLOB_CAP);this._gTz=new Float32Array(GLOB_CAP);
-this._gT=new Float32Array(GLOB_CAP);this._gDur=new Float32Array(GLOB_CAP);
-this._gKills=new Uint8Array(GLOB_CAP);
-this._gDecal=new Int32Array(GLOB_CAP).fill(-1);
-this._gPreview=new Uint8Array(GLOB_CAP);
-this._gOwner=new Int32Array(GLOB_CAP).fill(-1);
+if(F)F.add(this._globMesh);
+this._gActive=new Uint8Array(r);
+this._gX0=new Float32Array(r);this._gY0=new Float32Array(r);this._gZ0=new Float32Array(r);
+this._gTx=new Float32Array(r);this._gTz=new Float32Array(r);
+this._gT=new Float32Array(r);this._gDur=new Float32Array(r);
+this._gKills=new Uint8Array(r);
+this._gDecal=new Int32Array(r).fill(-1);
+this._gPreview=new Uint8Array(r);
+this._gOwner=new Int32Array(r).fill(-1);
 
 
-if(ctx.events){
-const self=this;
-this._offQuality=ctx.events.on('quality:change',function onQuality(p){self._applyQuality(p.params);});
+if(o.events){
+const r=this;
+this._offQuality=o.events.on('quality:change',function l(e){r._applyQuality(e.params);});
 }
 
 this.reset();
@@ -443,28 +443,28 @@ return this;
 
 
 reset(){
-const fx=this.ctx.fx;
+const e=this.ctx.fx;
 
-for(let t=0;t<NTYPES;t++){
-const inst=this._inst[t];
-for(let i=this._instCount[t]-1;i>=0;i--)inst.free(i);
+for(let t=0;t<a;t++){
+const e=this._inst[t];
+for(let s=this._instCount[t]-1;s>=0;s--)e.free(s);
 this._instCount[t]=0;
-const map=this._instToSlot[t];
-for(let i=0;i<map.length;i++)map[i]=-1;
+const r=this._instToSlot[t];
+for(let s=0;s<r.length;s++)r[s]=-1;
 
-const stack=this._freeStack[t];
-const base=SLOT_BASE[t],n=DEF[t].pool;
-for(let k=0;k<n;k++)stack[k]=base+(n-1-k);
-this._freeTop[t]=n;
+const d=this._freeStack[t];
+const c=O[t],a=B[t].pool;
+for(let t=0;t<a;t++)d[t]=c+(a-1-t);
+this._freeTop[t]=a;
 this._aliveByType[t]=0;
-if(inst.mesh){inst.mesh.count=0;inst.mesh.visible=false;}
-inst.commit();
+if(e.mesh){e.mesh.count=0;e.mesh.visible=false;}
+e.commit();
 }
-const render=this.ctx.render;
-for(let s=0;s<CAP;s++){
-if(this._state[s]!==S_FREE&&this._ringDecal[s]>=0&&fx)fx.removeDecal(this._ringDecal[s]);
+const i=this.ctx.render;
+for(let s=0;s<t;s++){
+if(this._state[s]!==o&&this._ringDecal[s]>=0&&e)e.removeDecal(this._ringDecal[s]);
 this._ringDecal[s]=-1;
-this._state[s]=S_FREE;
+this._state[s]=o;
 this._flags[s]=0;
 this._slotToInst[s]=-1;
 this._guardEvent[s]=-1;
@@ -472,17 +472,17 @@ this._guardLane[s]=-1;
 this._burnUntil[s]=0;
 this._binNext[s]=-1;
 this._y[s]=0;this._slotOf[s]=-1;this._climb[s]=0;
-if(this._hasBlob)render.blobShadowSlot(BLOB_BASE+s,0,0,0);
+if(this._hasBlob)i.blobShadowSlot(X+s,0,0,0);
 }
 this._contactP=null;
-for(let b=0;b<NBINS;b++)this._binHead[b]=-1;
+for(let b=0;b<u;b++)this._binHead[b]=-1;
 this._alive=0;
 
-for(let g=0;g<GLOB_CAP;g++){
-if(this._gActive[g]&&this._gDecal[g]>=0&&fx)fx.removeDecal(this._gDecal[g]);
-this._gActive[g]=0;
-this._gDecal[g]=-1;
-this._gPreview[g]=0;
+for(let s=0;s<r;s++){
+if(this._gActive[s]&&this._gDecal[s]>=0&&e)e.removeDecal(this._gDecal[s]);
+this._gActive[s]=0;
+this._gDecal[s]=-1;
+this._gPreview[s]=0;
 }
 this._gCount=0;
 this._globMesh.count=0;this._globMesh.visible=false;
@@ -495,22 +495,22 @@ this._squadVx=0;
 
 dispose(){
 if(this._offQuality){this._offQuality();this._offQuality=null;}
-const scene=this.ctx.render?this.ctx.render.scene:null;
-for(let t=0;t<NTYPES;t++){
-const inst=this._inst[t];
-if(!inst)continue;
-if(inst.mesh){if(scene)scene.remove(inst.mesh);else if(inst.mesh.parent)inst.mesh.parent.remove(inst.mesh);}
-if(typeof inst.dispose==='function')inst.dispose();
-inst.onMove=null;
+const t=this.ctx.render?this.ctx.render.scene:null;
+for(let s=0;s<a;s++){
+const e=this._inst[s];
+if(!e)continue;
+if(e.mesh){if(t)t.remove(e.mesh);else if(e.mesh.parent)e.mesh.parent.remove(e.mesh);}
+if(typeof e.dispose==='function')e.dispose();
+e.onMove=null;
 }
 if(this._hpMesh){
-if(scene)scene.remove(this._hpMesh);
+if(t)t.remove(this._hpMesh);
 this._hpMesh.dispose();
 if(this._hpMatDisposable&&this._hpMesh.material)this._hpMesh.material.dispose();
 }
 if(this._hpGeo)this._hpGeo.dispose();
 if(this._globMesh){
-if(scene)scene.remove(this._globMesh);
+if(t)t.remove(this._globMesh);
 this._globMesh.material.dispose();
 this._globMesh.dispose();
 }
@@ -518,24 +518,24 @@ this._globMesh.dispose();
 
 
 _makeOnMove(t){
-const self=this;
-return function onMove(from,to){
-if(from===to)return;
-const map=self._instToSlot[t];
-const slot=map[from];
-map[to]=slot;
-map[from]=-1;
-if(slot>=0)self._slotToInst[slot]=to;
+const r=this;
+return function l(e,o){
+if(e===o)return;
+const T=r._instToSlot[t];
+const s=T[e];
+T[o]=s;
+T[e]=-1;
+if(s>=0)r._slotToInst[s]=o;
 };
 }
 
 
-_applyQuality(params){
-const on=!!(params&&params.shadows);
+_applyQuality(i){
+const k=!!(i&&i.shadows);
 this._hasBlob=!!(this.ctx.render&&typeof this.ctx.render.blobShadowSlot==='function');
-for(let t=0;t<NTYPES;t++){
-const mesh=this._inst[t].mesh;
-if(mesh)mesh.castShadow=on&&DEF[t].shadow;
+for(let t=0;t<a;t++){
+const e=this._inst[t].mesh;
+if(e)e.castShadow=k&&B[t].shadow;
 }
 if(this._globMesh)this._globMesh.castShadow=false;
 }
@@ -549,79 +549,79 @@ if(this._globMesh)this._globMesh.castShadow=false;
 
 
 
-spawn(type,x,z,hp,opts){
-const t=TYPE_INDEX[type];
+spawn(Y,x,z,u,r){
+const t=p[Y];
 if(t===undefined)return-1;
 
-const hold=this.ctx.hold;
-if(hold&&hold.active===true){
-noteDropped(this.ctx,'zombies.spawnInHold');
+const X=this.ctx.hold;
+if(X&&X.active===true){
+et(this.ctx,'zombies.spawnInHold');
 warnOnce('zombies.spawnInHold','zombies.spawn() during a hold');
 }
-if(this._freeTop[t]<=0){noteDropped(this.ctx,'zombies.'+type);return-1;}
-const inst=this._inst[t];
-const i=inst.alloc();
-if(i<0){noteDropped(this.ctx,'zombies.'+type);return-1;}
-const slot=this._freeStack[t][--this._freeTop[t]];
-const def=DEF[t];
-const ctx=this.ctx;
-const rng=ctx.rng;
-const rngFx=ctx.rngFx;
+if(this._freeTop[t]<=0){et(this.ctx,'zombies.'+Y);return-1;}
+const c=this._inst[t];
+const a=c.alloc();
+if(a<0){et(this.ctx,'zombies.'+Y);return-1;}
+const s=this._freeStack[t][--this._freeTop[t]];
+const b=B[t];
+const o=this.ctx;
+const m=o.rng;
+const T=o.rngFx;
 
-this._instToSlot[t][i]=slot;
-this._slotToInst[slot]=i;
+this._instToSlot[t][a]=s;
+this._slotToInst[s]=a;
 this._instCount[t]++;
 
-const xMax=ROAD_HALF-def.radius;
-x=clamp(x,-xMax,xMax);
-this._x[slot]=x;this._z[slot]=z;
-this._vx[slot]=0;this._vz[slot]=ctx.world.roadSpeed+def.speed;
-hp=hp>1?hp:1;
-this._hp[slot]=hp;this._maxHp[slot]=hp;
-this._phase[slot]=rng.range(0,TWO_PI);
-this._timer[slot]=0;this._timer2[slot]=0;this._aux[slot]=0;
-this._hitTime[slot]=CLEAR_HIT_TIME;this._flashT[slot]=CLEAR_HIT_TIME;this._deathTime[slot]=0;this._burnUntil[slot]=0;
-this._homeX[slot]=x;this._targetX[slot]=x;
-this._yaw[slot]=Math.PI;
-this._pitch[slot]=0;this._lean[slot]=0;
-this._staggerNext[slot]=hp*(1-ZOMBIES.brute.staggerEvery);
-this._dust[slot]=0;
-this._swings[slot]=0;this._backZ[slot]=0;
-this._state[slot]=S_ALIVE;
-this._type[slot]=t;
-this._flags[slot]=0;
-this._guardEvent[slot]=opts&&opts.guardEventId!==undefined?opts.guardEventId:-1;
-this._guardLane[slot]=opts&&opts.guardLane!==undefined?opts.guardLane:-1;
-this._ringDecal[slot]=-1;
+const P=eD-b.radius;
+x=clamp(x,-P,P);
+this._x[s]=x;this._z[s]=z;
+this._vx[s]=0;this._vz[s]=o.world.roadSpeed+b.speed;
+u=u>1?u:1;
+this._hp[s]=u;this._maxHp[s]=u;
+this._phase[s]=m.range(0,v);
+this._timer[s]=0;this._timer2[s]=0;this._aux[s]=0;
+this._hitTime[s]=n;this._flashT[s]=n;this._deathTime[s]=0;this._burnUntil[s]=0;
+this._homeX[s]=x;this._targetX[s]=x;
+this._yaw[s]=Math.PI;
+this._pitch[s]=0;this._lean[s]=0;
+this._staggerNext[s]=u*(1-e.brute.staggerEvery);
+this._dust[s]=0;
+this._swings[s]=0;this._backZ[s]=0;
+this._state[s]=i;
+this._type[s]=t;
+this._flags[s]=0;
+this._guardEvent[s]=r&&r.guardEventId!==undefined?r.guardEventId:-1;
+this._guardLane[s]=r&&r.guardLane!==undefined?r.guardLane:-1;
+this._ringDecal[s]=-1;
 
 
-if(t===T_RUNNER)this._timer[slot]=rng.range(0,ZOMBIES.runner.zigzag.retarget);
-else if(t===T_SPITTER)this._timer[slot]=rng.range(SPIT_FIRST_DELAY[0],SPIT_FIRST_DELAY[1]);
-if(t===T_CRAWLER&&opts&&opts.lunge)this._flags[slot]|=F_LUNGE|F_LUNGE_TOLD;
-this._y[slot]=0;this._slotOf[slot]=-1;this._climb[slot]=opts&&opts.climb===true?1:0;
+if(t===$)this._timer[s]=m.range(0,e.runner.zigzag.retarget);
+else if(t===es)this._timer[s]=m.range(ex[0],ex[1]);
+if(t===k&&r&&r.lunge)this._flags[s]|=J|el;
+this._y[s]=0;this._slotOf[s]=-1;this._climb[s]=r&&r.climb===true?1:0;
 
 
-const j=ZOMBIES.common.tintJitter;
-const r=1+(rngFx.next()*2-1)*j;
-const g=1+(rngFx.next()*2-1)*j;
-const b=1+(rngFx.next()*2-1)*j;
-this._tintR[slot]=r;this._tintG[slot]=g;this._tintB[slot]=b;
+const j=e.common.tintJitter;
+const q=1+(T.next()*2-1)*j;
+const f=1+(T.next()*2-1)*j;
+const y=1+(T.next()*2-1)*j;
+this._tintR[s]=q;this._tintG[s]=f;this._tintB[s]=y;
 
-inst.setPhase(i,this._phase[slot]);
-inst.setSpeed(i,(this._flags[slot]&F_LUNGE)?ANIM_SPEED_LUNGE:1);
-inst.setHit(i,CLEAR_HIT_TIME);
-inst.setFire(i,CLEAR_HIT_TIME);
-inst.setDeath(i,0);
-inst.setTint(i,r,g,b);
-inst.writeMatrix(i,x,0,z,Math.PI,0,1);
+c.setPhase(a,this._phase[s]);
+c.setSpeed(a,(this._flags[s]&J)?ez:1);
+c.setHit(a,n);
+c.setFire(a,n);
+c.setDeath(a,0);
+c.setTint(a,q,f,y);
+c.writeMatrix(a,x,0,z,Math.PI,0,1);
 
 this._alive++;
 this._aliveByType[t]++;
 
-const id=makeId(slot,this._gen[slot]);
-P_SPAWN.id=id;P_SPAWN.type=type;P_SPAWN.x=x;P_SPAWN.z=z;P_SPAWN.hp=hp;
-ctx.events.emit('zombie:spawn',P_SPAWN);
-return id;
+const d=l(s,this._gen[s]);
+G.id=d;G.type=Y;G.x=x;G.z=z;G.hp=u;
+o.events.emit('zombie:spawn',G);
+return d;
 }
 
 
@@ -634,140 +634,140 @@ return id;
 
 
 
-spawnWave(wave,hpByType){
-const rng=this.ctx.rng;
-const units=wave.units;
-if(!units)return 0;
+spawnWave(r,y){
+const i=this.ctx.rng;
+const p=r.units;
+if(!p)return 0;
 
 let n=0;
-for(let t=0;t<NTYPES&&n<CAP;t++){
-const k=units[TYPES[t]]|0;
-for(let u=0;u<k&&n<CAP;u++)UNIT_ORDER[n++]=t;
+for(let s=0;s<a&&n<t;s++){
+const a=p[T[s]]|0;
+for(let k=0;k<a&&n<t;k++)Z[n++]=s;
 }
 if(n===0)return 0;
-const pattern=wave.pattern||ZOMBIES.common.firstWavePattern;
-const baseZ=wave.z!==undefined?wave.z:WORLD.spawnZ;
-const cx=wave.x!==undefined?wave.x:0;
-const hasX=wave.x!==undefined;
-const opts=SPAWN_OPTS;
-opts.guardEventId=wave.guardEventId!==undefined?wave.guardEventId:-1;
-opts.guardLane=wave.guardLane!==undefined?wave.guardLane:-1;
-opts.lunge=false;
-opts.climb=wave.truck===true;
-let spawned=0;
+const o=r.pattern||e.common.firstWavePattern;
+const u=r.z!==undefined?r.z:m.spawnZ;
+const j=r.x!==undefined?r.x:0;
+const f=r.x!==undefined;
+const c=to;
+c.guardEventId=r.guardEventId!==undefined?r.guardEventId:-1;
+c.guardLane=r.guardLane!==undefined?r.guardLane:-1;
+c.lunge=false;
+c.climb=r.truck===true;
+let d=0;
 
-if(pattern==='column'){
-const gap=WAVE_PATTERNS.column.gap;
-shuffleUnits(rng,UNIT_ORDER,n);
+if(o==='column'){
+const e=s.column.gap;
+ee(i,Z,n);
 for(let k=0;k<n;k++){
-if(this._spawnUnit(UNIT_ORDER[k],cx,baseZ-k*gap,hpByType,opts))spawned++;
+if(this._spawnUnit(Z[k],j,u-k*e,y,c))d++;
 }
-}else if(pattern==='horde'){
-const box=WAVE_PATTERNS.horde.box;
-const depth=wave.spread!==undefined?wave.spread:box[1];
-const halfW=box[0]/2;
-shuffleUnits(rng,UNIT_ORDER,n);
+}else if(o==='horde'){
+const e=s.horde.box;
+const t=r.spread!==undefined?r.spread:e[1];
+const a=e[0]/2;
+ee(i,Z,n);
 for(let k=0;k<n;k++){
-const x=cx+rng.range(-halfW,halfW);
-const z=baseZ-rng.range(0,depth);
-if(this._spawnUnit(UNIT_ORDER[k],x,z,hpByType,opts))spawned++;
+const x=j+i.range(-a,a);
+const z=u-i.range(0,t);
+if(this._spawnUnit(Z[k],x,z,y,c))d++;
 }
-}else if(pattern==='flank'){
-const fx=WAVE_PATTERNS.flank.x;
-const depth=wave.spread!==undefined?wave.spread:WAVE_PATTERNS.flank.spread;
-shuffleUnits(rng,UNIT_ORDER,n);
+}else if(o==='flank'){
+const e=s.flank.x;
+const t=r.spread!==undefined?r.spread:s.flank.spread;
+ee(i,Z,n);
 for(let k=0;k<n;k++){
-const side=(k&1)===0?-1:1;
-const x=side*fx+rng.range(-FLANK_JITTER,FLANK_JITTER);
-const z=baseZ-rng.range(0,depth);
-if(this._spawnUnit(UNIT_ORDER[k],x,z,hpByType,opts))spawned++;
+const r=(k&1)===0?-1:1;
+const x=r*e+i.range(-eq,eq);
+const z=u-i.range(0,t);
+if(this._spawnUnit(Z[k],x,z,y,c))d++;
 }
-}else if(pattern==='pincer'){
-const edge=WAVE_PATTERNS.line.xRange;
-const depth=wave.spread!==undefined?wave.spread:WAVE_PATTERNS.pincer.spread;
-let side=-1;
+}else if(o==='pincer'){
+const e=s.line.xRange;
+const t=r.spread!==undefined?r.spread:s.pincer.spread;
+let a=-1;
 for(let k=0;k<n;k++){
-const t=UNIT_ORDER[k];
+const o=Z[k];
 let x;
-if(t===T_RUNNER){x=side*edge;side=-side;}
-else x=cx+rng.range(-PINCER_CENTRE_HALF,PINCER_CENTRE_HALF);
-const z=baseZ-rng.range(0,depth);
-if(this._spawnUnit(t,x,z,hpByType,opts))spawned++;
+if(o===$){x=a*e;a=-a;}
+else x=j+i.range(-ej,ej);
+const z=u-i.range(0,t);
+if(this._spawnUnit(o,x,z,y,c))d++;
 }
-}else if(pattern==='wall'){
-const range=WAVE_PATTERNS.line.xRange;
-const gap=WAVE_PATTERNS.wall.carpetGap;
-const depth=wave.spread!==undefined?wave.spread:WAVE_PATTERNS.flank.spread;
-const brutes=units.brute|0,crawlers=units.crawler|0;
-const others=n-brutes-crawlers;
-let bi=0,oi=0;
-for(let k=0;k<n;k++){
-const t=UNIT_ORDER[k];
+}else if(o==='wall'){
+const e=s.line.xRange;
+const a=s.wall.carpetGap;
+const t=r.spread!==undefined?r.spread:s.flank.spread;
+const b=p.brute|0,z=p.crawler|0;
+const m=n-b-z;
+let g=0,v=0;
+for(let s=0;s<n;s++){
+const o=Z[s];
 let x,z;
-if(t===T_BRUTE){
-x=brutes===1?cx:cx-range+(2*range)*((bi+0.5)/brutes);
-z=baseZ;
-bi++;
-}else if(t===T_CRAWLER){
-x=cx+rng.range(-range,range);
-z=baseZ-gap-rng.range(0,depth);
+if(o===Y){
+x=b===1?j:j-e+(2*e)*((g+0.5)/b);
+z=u;
+g++;
+}else if(o===k){
+x=j+i.range(-e,e);
+z=u-a-i.range(0,t);
 }else{
-x=others===1?cx:cx-range+(2*range)*((oi+0.5)/others);
-z=baseZ-gap/2;
-oi++;
+x=m===1?j:j-e+(2*e)*((v+0.5)/m);
+z=u-a/2;
+v++;
 }
-if(this._spawnUnit(t,x,z,hpByType,opts))spawned++;
+if(this._spawnUnit(o,x,z,y,c))d++;
 }
 }else{
-const half=hasX?GUARD_LINE_HALF:WAVE_PATTERNS.line.xRange;
-const spread=wave.spread!==undefined?wave.spread:WAVE_PATTERNS.line.spread;
-shuffleUnits(rng,UNIT_ORDER,n);
+const e=f?eK:s.line.xRange;
+const t=r.spread!==undefined?r.spread:s.line.spread;
+ee(i,Z,n);
 for(let k=0;k<n;k++){
-const x=n===1?cx:cx-half+(2*half)*((k+0.5)/n);
-const z=spread>0?baseZ-rng.range(0,spread):baseZ;
-if(this._spawnUnit(UNIT_ORDER[k],x,z,hpByType,opts))spawned++;
+const x=n===1?j:j-e+(2*e)*((k+0.5)/n);
+const z=t>0?u-i.range(0,t):u;
+if(this._spawnUnit(Z[k],x,z,y,c))d++;
 }
 }
-return spawned;
-}
-
-
-_spawnUnit(t,x,z,hpByType,opts){
-const type=TYPES[t];
-const hp=hpByType&&hpByType[type]!==undefined?hpByType[type]:DEF[t].baseHp;
-return this.spawn(type,x,z,hp,opts)>=0;
+return d;
 }
 
 
-
-
-
-
-_aliveSlot(id){
-if(id<0)return-1;
-const slot=id&ID_SLOT_MASK;
-if(slot>=CAP)return-1;
-if(this._state[slot]!==S_ALIVE)return-1;
-if(((id>>>ID_SLOT_BITS)&GEN_MASK)!==(this._gen[slot]&GEN_MASK))return-1;
-return slot;
+_spawnUnit(t,x,z,r,i){
+const s=T[t];
+const u=r&&r[s]!==undefined?r[s]:B[t].baseHp;
+return this.spawn(s,x,z,u,i)>=0;
 }
 
 
-_knownSlot(id){
-if(id<0)return-1;
-const slot=id&ID_SLOT_MASK;
-if(slot>=CAP)return-1;
-if(this._state[slot]===S_FREE)return-1;
-if(((id>>>ID_SLOT_BITS)&GEN_MASK)!==(this._gen[slot]&GEN_MASK))return-1;
-return slot;
+
+
+
+
+_aliveSlot(a){
+if(a<0)return-1;
+const e=a&ek;
+if(e>=t)return-1;
+if(this._state[e]!==i)return-1;
+if(((a>>>Q)&C)!==(this._gen[e]&C))return-1;
+return e;
+}
+
+
+_knownSlot(a){
+if(a<0)return-1;
+const e=a&ek;
+if(e>=t)return-1;
+if(this._state[e]===o)return-1;
+if(((a>>>Q)&C)!==(this._gen[e]&C))return-1;
+return e;
 }
 
 
 get alive(){return this._alive;}
 
 
-aliveOfType(type){
-const t=TYPE_INDEX[type];
+aliveOfType(s){
+const t=p[s];
 return t===undefined?0:this._aliveByType[t];
 }
 
@@ -776,17 +776,17 @@ return t===undefined?0:this._aliveByType[t];
 
 
 
-_belowBullets(slot){
-return this._type[slot]===T_CRAWLER&&this._z[slot]<=ZOMBIES.crawler.hittableZ&&(this._flags[slot]&F_LUNGE)===0;
+_belowBullets(s){
+return this._type[s]===k&&this._z[s]<=e.crawler.hittableZ&&(this._flags[s]&J)===0;
 }
 
 
 
 
 
-hitTestSegment(x0,z0,x1,z1,radius,out){
-SEG_Q[0]=x0;SEG_Q[1]=z0;SEG_Q[2]=x1;SEG_Q[3]=z1;
-return this.hitTestSeg(SEG_Q,radius,out);
+hitTestSegment(s,o,x,t,y,r){
+N[0]=s;N[1]=o;N[2]=x;N[3]=t;
+return this.hitTestSeg(N,y,r);
 }
 
 
@@ -794,42 +794,42 @@ return this.hitTestSeg(SEG_Q,radius,out);
 
 
 
-hitTestSeg(seg,radius,out){
-const x0=seg[0],z0=seg[1],x1=seg[2],z1=seg[3];
-const dx=x1-x0,dz=z1-z0;
-const len2=dx*dx+dz*dz;
-const pad=radius+MAX_RADIUS;
-let b0=Math.floor(((z0<z1?z0:z1)-pad-BIN_MIN)/BIN_SIZE);
-let b1=Math.floor(((z0>z1?z0:z1)+pad-BIN_MIN)/BIN_SIZE);
-if(b0<0)b0=0;else if(b0>=NBINS)b0=NBINS-1;
-if(b1<0)b1=0;else if(b1>=NBINS)b1=NBINS-1;
-const heads=this._binHead,next=this._binNext;
-const X=this._x,Z=this._z,state=this._state,type=this._type,flags=this._flags;
-let bestT=2,bestSlot=-1;
-for(let b=b0;b<=b1;b++){
-for(let s=heads[b];s>=0;s=next[s]){
-if(state[s]!==S_ALIVE)continue;
-const ty=type[s];
-const zs=Z[s];
-if(ty===T_CRAWLER&&zs<=CRAWLER_HITTABLE_Z&&(flags[s]&F_LUNGE)===0)continue;
-const px=X[s]-x0,pz=zs-z0;
-let t=0;
-if(len2>0){
-t=(px*dx+pz*dz)/len2;
-if(t<0)t=0;else if(t>1)t=1;
+hitTestSeg(O,y,t){
+const c=O[0],z=O[1],S=O[2],b=O[3];
+const r=S-c,n=b-z;
+const E=r*r+n*n;
+const s=y+g;
+let a=Math.floor(((z<b?z:b)-s-H)/A);
+let o=Math.floor(((z>b?z:b)+s-H)/A);
+if(a<0)a=0;else if(a>=u)a=u-1;
+if(o<0)o=0;else if(o>=u)o=u-1;
+const d=this._binHead,l=this._binNext;
+const X=this._x,Z=this._z,h=this._state,m=this._type,Y=this._flags;
+let x=2,e=-1;
+for(let b=a;b<=o;b++){
+for(let s=d[b];s>=0;s=l[s]){
+if(h[s]!==i)continue;
+const t=m[s];
+const o=Z[s];
+if(t===k&&o<=te&&(Y[s]&J)===0)continue;
+const d=X[s]-c,I=o-z;
+let u=0;
+if(E>0){
+u=(d*r+I*n)/E;
+if(u<0)u=0;else if(u>1)u=1;
 }
-const cx=x0+dx*t-X[s],cz=z0+dz*t-zs;
-const r=RADIUS[ty]+radius;
-if(cx*cx+cz*cz<=r*r&&t<bestT){bestT=t;bestSlot=s;}
+const g=c+r*u-X[s],v=z+n*u-o;
+const a=F[t]+y;
+if(g*g+v*v<=a*a&&u<x){x=u;e=s;}
 }
 }
-if(bestSlot<0)return false;
-const h=HEIGHT[type[bestSlot]];
-out.id=((this._gen[bestSlot]&GEN_MASK)<<ID_SLOT_BITS)|bestSlot;
-out.t=bestT;
-out.x=x0+dx*bestT;
-out.z=z0+dz*bestT;
-out.y=BULLET_Y<h?BULLET_Y:h;
+if(e<0)return false;
+const j=eA[m[e]];
+t.id=((this._gen[e]&C)<<Q)|e;
+t.t=x;
+t.x=c+r*x;
+t.z=z+n*x;
+t.y=eR<j?eR:j;
 return true;
 }
 
@@ -838,105 +838,105 @@ return true;
 
 
 
-damage(id,amount,x,y,z,cause){
-const slot=this._aliveSlot(id);
-if(slot<0)return false;
-return this._damageSlot(slot,amount,x,y,z,cause);
+damage(a,p,t,x,z,r){
+const s=this._aliveSlot(a);
+if(s<0)return false;
+return this._damageSlot(s,p,t,x,z,r);
 }
 
 
-_damageSlot(slot,amount,x,y,z,cause){
-const ctx=this.ctx;
-const t=this._type[slot];
-if(cause==='bullet'&&this._burnUntil[slot]>this._t)amount*=1+TROOPS.flamer.burnBonus;
-let hp=this._hp[slot]-amount;
-const killed=hp<=0;
-if(hp<0)hp=0;
-this._hp[slot]=hp;
-this._flags[slot]|=F_HIT;
-this._hitTime[slot]=this._t;
-const inst=this._inst[t];
-const i=this._slotToInst[slot];
+_damageSlot(s,z,y,x,u,r){
+const t=this.ctx;
+const n=this._type[s];
+if(r==='bullet'&&this._burnUntil[s]>this._t)z*=1+en.flamer.burnBonus;
+let o=this._hp[s]-z;
+const d=o<=0;
+if(o<0)o=0;
+this._hp[s]=o;
+this._flags[s]|=ev;
+this._hitTime[s]=this._t;
+const c=this._inst[n];
+const i=this._slotToInst[s];
 
-if(this._t-this._flashT[slot]>=HIT_FLASH_RETRIGGER){
-this._flashT[slot]=this._t;
-inst.setHit(i,ctx.render.uniforms.uTime.value);
+if(this._t-this._flashT[s]>=eZ){
+this._flashT[s]=this._t;
+c.setHit(i,t.render.uniforms.uTime.value);
 }
 
 
-if(!killed&&t===T_BRUTE&&hp<=this._staggerNext[slot]){
-const step=ZOMBIES.brute.staggerEvery*this._maxHp[slot];
-while(this._staggerNext[slot]>=hp&&this._staggerNext[slot]>0)this._staggerNext[slot]-=step;
-this._timer2[slot]=ZOMBIES.brute.stagger.freeze;
-inst.setSpeed(i,0);
-if(this._flashT[slot]!==this._t){this._flashT[slot]=this._t;inst.setHit(i,ctx.render.uniforms.uTime.value);}
-P_STAGGER.id=makeId(slot,this._gen[slot]);P_STAGGER.x=this._x[slot];P_STAGGER.z=this._z[slot];
-ctx.events.emit('zombie:stagger',P_STAGGER);
+if(!d&&n===Y&&o<=this._staggerNext[s]){
+const a=e.brute.staggerEvery*this._maxHp[s];
+while(this._staggerNext[s]>=o&&this._staggerNext[s]>0)this._staggerNext[s]-=a;
+this._timer2[s]=e.brute.stagger.freeze;
+c.setSpeed(i,0);
+if(this._flashT[s]!==this._t){this._flashT[s]=this._t;c.setHit(i,t.render.uniforms.uTime.value);}
+f.id=l(s,this._gen[s]);f.x=this._x[s];f.z=this._z[s];
+t.events.emit('zombie:stagger',f);
 }
 
-P_HIT.id=makeId(slot,this._gen[slot]);P_HIT.type=TYPES[t];
-P_HIT.x=x;P_HIT.y=y;P_HIT.z=z;P_HIT.damage=amount;P_HIT.hp=hp;P_HIT.maxHp=this._maxHp[slot];P_HIT.killed=killed;
-ctx.events.emit('zombie:hit',P_HIT);
+L.id=l(s,this._gen[s]);L.type=T[n];
+L.x=y;L.y=x;L.z=u;L.damage=z;L.hp=o;L.maxHp=this._maxHp[s];L.killed=d;
+t.events.emit('zombie:hit',L);
 
-if(killed)this._die(slot,cause);
-return killed;
-}
-
-
-damageInCircle(x,z,r,amount,cause){
-const pad=r+MAX_RADIUS;
-const b0=binOf(z-pad),b1=binOf(z+pad);
-const heads=this._binHead,next=this._binNext;
-const X=this._x,Z=this._z,state=this._state,type=this._type;
-let kills=0;
-for(let b=b0;b<=b1;b++){
-for(let s=heads[b];s>=0;s=next[s]){
-if(state[s]!==S_ALIVE)continue;
-const def=DEF[type[s]];
-const dx=X[s]-x,dz=Z[s]-z;
-const rr=r+def.radius;
-if(dx*dx+dz*dz>rr*rr)continue;
-if(this._damageSlot(s,amount,X[s],def.height*HIT_Y_FRAC,Z[s],cause))kills++;
-}
-}
-return kills;
+if(d)this._die(s,r);
+return d;
 }
 
 
+damageInCircle(x,z,y,p,t){
+const s=y+g;
+const c=V(z-s),k=V(z+s);
+const r=this._binHead,l=this._binNext;
+const X=this._x,Z=this._z,h=this._state,m=this._type;
+let d=0;
+for(let b=c;b<=k;b++){
+for(let s=r[b];s>=0;s=l[s]){
+if(h[s]!==i)continue;
+const e=B[m[s]];
+const g=X[s]-x,n=Z[s]-z;
+const f=y+e.radius;
+if(g*g+n*n>f*f)continue;
+if(this._damageSlot(s,p,X[s],e.height*j,Z[s],t))d++;
+}
+}
+return d;
+}
 
 
 
-damageInCone(x,z,dirX,dirZ,halfAngle,range,amount,cause){
-const half=halfAngle>Math.PI?halfAngle*DEG2RAD:halfAngle;
-let dl=Math.sqrt(dirX*dirX+dirZ*dirZ);
-if(dl===0){dirX=0;dirZ=-1;dl=1;}
-dirX/=dl;dirZ/=dl;
-const pad=range+MAX_RADIUS;
-const b0=binOf(z-pad),b1=binOf(z+pad);
-const heads=this._binHead,next=this._binNext;
-const X=this._x,Z=this._z,state=this._state,type=this._type;
-let kills=0;
-for(let b=b0;b<=b1;b++){
-for(let s=heads[b];s>=0;s=next[s]){
-if(state[s]!==S_ALIVE)continue;
-const def=DEF[type[s]];
-const dx=X[s]-x,dz=Z[s]-z;
-const d2=dx*dx+dz*dz;
-const reach=range+def.radius;
-if(d2>reach*reach)continue;
-const d=Math.sqrt(d2);
-let inside;
-if(d<=def.radius)inside=true;
+
+
+damageInCone(x,z,u,v,r,y,p,t){
+const T=r>Math.PI?r*eM:r;
+let o=Math.sqrt(u*u+v*v);
+if(o===0){u=0;v=-1;o=1;}
+u/=o;v/=o;
+const s=y+g;
+const c=V(z-s),k=V(z+s);
+const d=this._binHead,l=this._binNext;
+const X=this._x,Z=this._z,h=this._state,m=this._type;
+let a=0;
+for(let b=c;b<=k;b++){
+for(let s=d[b];s>=0;s=l[s]){
+if(h[s]!==i)continue;
+const e=B[m[s]];
+const d=X[s]-x,n=Z[s]-z;
+const r=d*d+n*n;
+const f=y+e.radius;
+if(r>f*f)continue;
+const o=Math.sqrt(r);
+let c;
+if(o<=e.radius)c=true;
 else{
-const cosAng=(dx*dirX+dz*dirZ)/d;
-const allowed=half+Math.asin(def.radius/d<1?def.radius/d:1);
-inside=cosAng>=Math.cos(allowed<Math.PI?allowed:Math.PI);
+const t=(d*u+n*v)/o;
+const r=T+Math.asin(e.radius/o<1?e.radius/o:1);
+c=t>=Math.cos(r<Math.PI?r:Math.PI);
 }
-if(!inside)continue;
-if(this._damageSlot(s,amount,X[s],def.height*HIT_Y_FRAC,Z[s],cause))kills++;
+if(!c)continue;
+if(this._damageSlot(s,p,X[s],e.height*j,Z[s],t))a++;
 }
 }
-return kills;
+return a;
 }
 
 
@@ -944,189 +944,189 @@ return kills;
 
 
 
-damageInLine(x,z0,halfWidth,amount,cause,maxTargets=Infinity,zMin=WORLD.spawnZ){
-if(zMin>z0)return 0;
-const b0=binOf(zMin-MAX_RADIUS),b1=binOf(z0+MAX_RADIUS);
-const heads=this._binHead,next=this._binNext;
-const X=this._x,Z=this._z,state=this._state,type=this._type;
-const cand=this._cand;
+damageInLine(x,z,y,p,t,o=Infinity,a=m.spawnZ){
+if(a>z)return 0;
+const c=V(a-g),k=V(z+g);
+const r=this._binHead,l=this._binNext;
+const X=this._x,Z=this._z,h=this._state,m=this._type;
+const T=this._cand;
 let n=0;
-for(let b=b0;b<=b1;b++){
-for(let s=heads[b];s>=0;s=next[s]){
-if(state[s]!==S_ALIVE)continue;
-const zz=Z[s];
-if(zz<zMin||zz>z0)continue;
+for(let b=c;b<=k;b++){
+for(let s=r[b];s>=0;s=l[s]){
+if(h[s]!==i)continue;
+const o=Z[s];
+if(o<a||o>z)continue;
 if(this._belowBullets(s))continue;
-const w=halfWidth+DEF[type[s]].radius;
-const dx=X[s]-x;
-if(dx>w||dx<-w)continue;
-cand[n++]=s;
+const f=y+B[m[s]].radius;
+const d=X[s]-x;
+if(d>f||d<-f)continue;
+T[n++]=s;
 }
 }
 if(n===0)return 0;
-if(maxTargets<n){
+if(o<n){
 
-const k=maxTargets|0;
-for(let a=0;a<k;a++){
-let best=a;
-for(let c=a+1;c<n;c++)if(Z[cand[c]]>Z[cand[best]])best=c;
-if(best!==a){const tmp=cand[a];cand[a]=cand[best];cand[best]=tmp;}
+const t=o|0;
+for(let s=0;s<t;s++){
+let t=s;
+for(let k=s+1;k<n;k++)if(Z[T[k]]>Z[T[t]])t=k;
+if(t!==s){const a=T[s];T[s]=T[t];T[t]=a;}
 }
-n=k;
+n=t;
 }
-let kills=0;
-for(let c=0;c<n;c++){
-const s=cand[c];
-if(state[s]!==S_ALIVE)continue;
-const def=DEF[type[s]];
-if(this._damageSlot(s,amount,X[s],FIRE.bullet.y<def.height?FIRE.bullet.y:def.height,Z[s],cause))kills++;
+let d=0;
+for(let k=0;k<n;k++){
+const s=T[k];
+if(h[s]!==i)continue;
+const e=B[m[s]];
+if(this._damageSlot(s,p,X[s],er.bullet.y<e.height?er.bullet.y:e.height,Z[s],t))d++;
 }
-return kills;
-}
-
-
-setBurning(id,seconds){
-const slot=this._aliveSlot(id);
-if(slot<0)return;
-const until=this._t+seconds;
-if(until>this._burnUntil[slot])this._burnUntil[slot]=until;
+return d;
 }
 
 
-highestHp(out){
-const X=this._x,Z=this._z,H=this._hp,state=this._state;
-let best=-1,bestHp=-1;
-for(let s=0;s<CAP;s++){
-if(state[s]!==S_ALIVE||Z[s]>=0)continue;
-if(H[s]>bestHp){bestHp=H[s];best=s;}
+setBurning(a,t){
+const s=this._aliveSlot(a);
+if(s<0)return;
+const o=this._t+t;
+if(o>this._burnUntil[s])this._burnUntil[s]=o;
 }
-if(best<0)return false;
-out.id=makeId(best,this._gen[best]);
-out.x=X[best];out.z=Z[best];out.y=DEF[this._type[best]].height*HIT_Y_FRAC;out.hp=bestHp;
+
+
+highestHp(c){
+const X=this._x,Z=this._z,a=this._hp,h=this._state;
+let e=-1,r=-1;
+for(let s=0;s<t;s++){
+if(h[s]!==i||Z[s]>=0)continue;
+if(a[s]>r){r=a[s];e=s;}
+}
+if(e<0)return false;
+c.id=l(e,this._gen[e]);
+c.x=X[e];c.z=Z[e];c.y=B[this._type[e]].height*j;c.hp=r;
 return true;
 }
 
 
-_nearestIn(from,to,x,z,out){
-const X=this._x,Z=this._z,state=this._state;
-let best=-1,bestD=Infinity;
-for(let s=from;s<to;s++){
-if(state[s]!==S_ALIVE)continue;
-const dx=X[s]-x,dz=Z[s]-z;
-const d=dx*dx+dz*dz;
-if(d<bestD){bestD=d;best=s;}
+_nearestIn(a,t,x,z,c){
+const X=this._x,Z=this._z,h=this._state;
+let e=-1,r=Infinity;
+for(let s=a;s<t;s++){
+if(h[s]!==i)continue;
+const d=X[s]-x,n=Z[s]-z;
+const u=d*d+n*n;
+if(u<r){r=u;e=s;}
 }
-if(best<0)return false;
-out.id=makeId(best,this._gen[best]);
-out.x=X[best];out.z=Z[best];out.y=DEF[this._type[best]].height*HIT_Y_FRAC;
+if(e<0)return false;
+c.id=l(e,this._gen[e]);
+c.x=X[e];c.z=Z[e];c.y=B[this._type[e]].height*j;
 return true;
 }
 
 
-nearest(x,z,out){return this._nearestIn(0,CAP,x,z,out);}
+nearest(x,z,r){return this._nearestIn(0,t,x,z,r);}
 
 
-nearestOfType(type,x,z,out){
-const t=TYPE_INDEX[type];
+nearestOfType(s,x,z,r){
+const t=p[s];
 if(t===undefined)return false;
-return this._nearestIn(SLOT_BASE[t],SLOT_END[t],x,z,out);
+return this._nearestIn(O[t],ei[t],x,z,r);
 }
 
 
-position(id,out){
-const slot=this._knownSlot(id);
-if(slot>=0)out.set(this._x[slot],0,this._z[slot]);
-return out;
+position(a,t){
+const s=this._knownSlot(a);
+if(s>=0)t.set(this._x[s],0,this._z[s]);
+return t;
 }
 
 
-typeOf(id){
-const slot=this._knownSlot(id);
-return slot<0?'':TYPES[this._type[slot]];
+typeOf(t){
+const e=this._knownSlot(t);
+return e<0?'':T[this._type[e]];
 }
 
 
-hpOf(id){
-const slot=this._aliveSlot(id);
-return slot<0?0:this._hp[slot];
+hpOf(t){
+const e=this._aliveSlot(t);
+return e<0?0:this._hp[e];
 }
 
 
-killAll(cause='cleanup'){
-for(let s=0;s<CAP;s++){
-if(this._state[s]===S_ALIVE)this._die(s,cause);
-}
-}
-
-
-
-forEachAlive(fn){
-const X=this._x,Z=this._z,H=this._hp,state=this._state,type=this._type,Y=this._yaw;
-for(let s=0;s<CAP;s++){
-if(state[s]!==S_ALIVE)continue;
-fn(makeId(s,this._gen[s]),TYPES[type[s]],X[s],Z[s],H[s],Y[s],this._vx[s],this._vz[s],this._pitch[s]);
+killAll(r='cleanup'){
+for(let s=0;s<t;s++){
+if(this._state[s]===i)this._die(s,r);
 }
 }
 
 
 
+forEachAlive(c){
+const X=this._x,Z=this._z,a=this._hp,h=this._state,m=this._type,Y=this._yaw;
+for(let s=0;s<t;s++){
+if(h[s]!==i)continue;
+c(l(s,this._gen[s]),T[m[s]],X[s],Z[s],a[s],Y[s],this._vx[s],this._vz[s],this._pitch[s]);
+}
+}
 
 
 
-_die(slot,cause){
-const ctx=this.ctx;
-const t=this._type[slot];
-const type=TYPES[t];
-const x=this._x[slot],z=this._z[slot];
-this._state[slot]=S_DYING;
-this._deathTime[slot]=this._t;
+
+
+
+_die(s,i){
+const t=this.ctx;
+const n=this._type[s];
+const o=T[n];
+const x=this._x[s],z=this._z[s];
+this._state[s]=eo;
+this._deathTime[s]=this._t;
 this._alive--;
-this._aliveByType[t]--;
-if(this._ringDecal[slot]>=0){ctx.fx.removeDecal(this._ringDecal[slot]);this._ringDecal[slot]=-1;}
-const inst=this._inst[t];
-const i=this._slotToInst[slot];
-inst.setSpeed(i,0);
+this._aliveByType[n]--;
+if(this._ringDecal[s]>=0){t.fx.removeDecal(this._ringDecal[s]);this._ringDecal[s]=-1;}
+const c=this._inst[n];
+const e=this._slotToInst[s];
+c.setSpeed(e,0);
 
-this._vx[slot]=0;
-this._vz[slot]=ctx.world.roadSpeed;
-this._pitch[slot]=0;
+this._vx[s]=0;
+this._vz[s]=t.world.roadSpeed;
+this._pitch[s]=0;
 
-P_DIE.id=makeId(slot,this._gen[slot]);P_DIE.type=type;P_DIE.x=x;P_DIE.z=z;P_DIE.cause=cause;
-ctx.events.emit('zombie:die',P_DIE);
-this._y[slot]=0;
-if(cause!=='bite'&&cause!=='cleanup'&&cause!=='grab'&&cause!=='bumper'){
-P_COIN.amount=ECONOMY.kill[type];P_COIN.x=x;P_COIN.y=DEF[t].height*COIN_Y_FRAC;P_COIN.z=z;P_COIN.source='kill';
-ctx.events.emit('coin:pickup',P_COIN);
+P.id=l(s,this._gen[s]);P.type=o;P.x=x;P.z=z;P.cause=i;
+t.events.emit('zombie:die',P);
+this._y[s]=0;
+if(i!=='bite'&&i!=='cleanup'&&i!=='grab'&&i!=='bumper'){
+R.amount=ECONOMY.kill[o];R.x=x;R.y=B[n].height*eX;R.z=z;R.source='kill';
+t.events.emit('coin:pickup',R);
 }
 }
 
 
-_recycle(slot){
-this._die(slot,'cleanup');
-this._free(slot);
+_recycle(s){
+this._die(s,'cleanup');
+this._free(s);
 }
 
 
-_free(slot){
-const t=this._type[slot];
-const i=this._slotToInst[slot];
-this._slotToInst[slot]=-1;
-if(i>=0){
+_free(s){
+const t=this._type[s];
+const e=this._slotToInst[s];
+this._slotToInst[s]=-1;
+if(e>=0){
 
 
-this._instToSlot[t][i]=-1;
-this._inst[t].free(i);
+this._instToSlot[t][e]=-1;
+this._inst[t].free(e);
 this._instCount[t]--;
 }
-this._state[slot]=S_FREE;
-this._flags[slot]=0;
-this._gen[slot]=(this._gen[slot]+1)&GEN_MASK;
-this._burnUntil[slot]=0;
-this._guardEvent[slot]=-1;
-this._guardLane[slot]=-1;
-if(this._ringDecal[slot]>=0){this.ctx.fx.removeDecal(this._ringDecal[slot]);this._ringDecal[slot]=-1;}
-this._freeStack[t][this._freeTop[t]++]=slot;
-if(this._hasBlob)this.ctx.render.blobShadowSlot(BLOB_BASE+slot,0,0,0);
+this._state[s]=o;
+this._flags[s]=0;
+this._gen[s]=(this._gen[s]+1)&C;
+this._burnUntil[s]=0;
+this._guardEvent[s]=-1;
+this._guardLane[s]=-1;
+if(this._ringDecal[s]>=0){this.ctx.fx.removeDecal(this._ringDecal[s]);this._ringDecal[s]=-1;}
+this._freeStack[t][this._freeTop[t]++]=s;
+if(this._hasBlob)this.ctx.render.blobShadowSlot(X+s,0,0,0);
 }
 
 
@@ -1134,34 +1134,34 @@ if(this._hasBlob)this.ctx.render.blobShadowSlot(BLOB_BASE+slot,0,0,0);
 
 
 
-step(dt){
-const ctx=this.ctx;
-const squad=ctx.squad;
-this._t+=dt;
-this._dt=dt;
-this._road=ctx.world.roadSpeed;
-this._despawnZ=ctx.world.despawnZ>0?ctx.world.despawnZ:WORLD.despawnZ;
-const sx=squad.x;
+step(x){
+const t=this.ctx;
+const c=t.squad;
+this._t+=x;
+this._dt=x;
+this._road=t.world.roadSpeed;
+this._despawnZ=t.world.despawnZ>0?t.world.despawnZ:m.despawnZ;
+const u=c.x;
 
-this._squadVx+=((sx-this._prevSquadX)/dt-this._squadVx)*(1-Math.exp(-SQUAD_VX_SMOOTH*dt));
-this._prevSquadX=sx;
-this._sx=sx;
-this._scz=squad.centerZ;
+this._squadVx+=((u-this._prevSquadX)/x-this._squadVx)*(1-Math.exp(-eQ*x));
+this._prevSquadX=u;
+this._sx=u;
+this._scz=c.centerZ;
 
-const state=this._state,Z=this._z;
-const freeAfter=ZOMBIES.common.death.free;
-const road=this._road,now=this._t;
-for(let t=0;t<NTYPES;t++){
-const from=SLOT_BASE[t],to=SLOT_END[t];
-for(let s=from;s<to;s++){
-const st=state[s];
-if(st===S_DYING){
+const T=this._state,Z=this._z;
+const n=e.common.death.free;
+const r=this._road,l=this._t;
+for(let t=0;t<a;t++){
+const c=O[t],a=ei[t];
+for(let s=c;s<a;s++){
+const o=T[s];
+if(o===eo){
 
-Z[s]+=road*dt;
-if(now-this._deathTime[s]>=freeAfter||Z[s]>this._despawnZ)this._free(s);
+Z[s]+=r*x;
+if(l-this._deathTime[s]>=n||Z[s]>this._despawnZ)this._free(s);
 continue;
 }
-if(st!==S_ALIVE)continue;
+if(o!==i)continue;
 this._stepAlive(s,t);
 }
 }
@@ -1178,11 +1178,11 @@ this._rebuildBins();
 
 
 _stepAlive(s,t){
-if((this._flags[s]&F_ATTACHED)!==0){this._stepAttached(s);return;}
-if(t===T_WALKER)this._aiWalker(s);
-else if(t===T_RUNNER)this._aiRunner(s);
-else if(t===T_CRAWLER)this._aiCrawler(s);
-else if(t===T_BRUTE)this._aiBrute(s);
+if((this._flags[s]&q)!==0){this._stepAttached(s);return;}
+if(t===eg)this._aiWalker(s);
+else if(t===$)this._aiRunner(s);
+else if(t===k)this._aiCrawler(s);
+else if(t===Y)this._aiBrute(s);
 else this._aiSpitter(s);
 if(this._contact(s,t))return;
 this._integrate(s,t);
@@ -1190,153 +1190,153 @@ this._integrate(s,t);
 
 
 _aiWalker(s){
-const d=ZOMBIES.walker.drift;
-const xd=this._homeX[s]+d.amp*Math.sin(d.freq*this._t+this._phase[s]);
-this._vx[s]=(xd-this._x[s])/this._dt;
-this._vz[s]=this._road+SPEED[T_WALKER];
+const a=e.walker.drift;
+const x=this._homeX[s]+a.amp*Math.sin(a.freq*this._t+this._phase[s]);
+this._vx[s]=(x-this._x[s])/this._dt;
+this._vz[s]=this._road+z[eg];
 }
 
 
 _aiRunner(s){
-const dt=this._dt;
-const z=this._z[s];
-let flags=this._flags[s];
-const zz=ZOMBIES.runner.zigzag;
-let timer=this._timer[s]-dt;
-if(timer<=0){this._targetX[s]=this._sx;timer+=zz.retarget;}
-this._timer[s]=timer;
-const hx=this._homeX[s];
-const nhx=hx+(this._targetX[s]-hx)*(1-Math.exp(-RUNNER_LATERAL_RATE*dt));
-this._homeX[s]=nhx;
-const xd=nhx+zz.amp*Math.sin(TWO_PI*this._t/zz.period+this._phase[s]);
-this._vx[s]=(xd-this._x[s])/dt;
-this._vz[s]=this._road+SPEED[T_RUNNER];
-if((flags&F_SCREECH)===0&&z>=ZOMBIES.runner.screechZ){
-flags|=F_SCREECH;
-this._flags[s]=flags;
+const i=this._dt;
+const d=this._z[s];
+let t=this._flags[s];
+const a=e.runner.zigzag;
+let o=this._timer[s]-i;
+if(o<=0){this._targetX[s]=this._sx;o+=a.retarget;}
+this._timer[s]=o;
+const c=this._homeX[s];
+const r=c+(this._targetX[s]-c)*(1-Math.exp(-eY*i));
+this._homeX[s]=r;
+const x=r+a.amp*Math.sin(v*this._t/a.period+this._phase[s]);
+this._vx[s]=(x-this._x[s])/i;
+this._vz[s]=this._road+z[$];
+if((t&ec)===0&&d>=e.runner.screechZ){
+t|=ec;
+this._flags[s]=t;
 this._emitTelegraphAt(s,'screech',0,0);
 }
 
-const lean=this._lean[s];
-const nl=lean+(((flags&F_SCREECH)?RUNNER_SCREECH_LEAN:0)-lean)*(1-Math.exp(-RUNNER_LEAN_RATE*dt));
-this._lean[s]=nl;
-this._pitch[s]=-nl;
+const n=this._lean[s];
+const u=n+(((t&ec)?eB:0)-n)*(1-Math.exp(-eW*i));
+this._lean[s]=u;
+this._pitch[s]=-u;
 }
 
 
 _aiCrawler(s){
-const dt=this._dt,road=this._road;
-const z=this._z[s];
-let flags=this._flags[s];
-const lg=ZOMBIES.crawler.lunge;
-if((flags&F_LUNGE)===0&&z>=-lg.dist){
-flags|=F_LUNGE;
-this._inst[T_CRAWLER].setSpeed(this._slotToInst[s],ANIM_SPEED_LUNGE);
+const i=this._dt,r=this._road;
+const d=this._z[s];
+let t=this._flags[s];
+const n=e.crawler.lunge;
+if((t&J)===0&&d>=-n.dist){
+t|=J;
+this._inst[k].setSpeed(this._slotToInst[s],ez);
 }
-if((flags&F_LUNGE)!==0&&(flags&F_LUNGE_TOLD)===0){
-flags|=F_LUNGE_TOLD;
-this._flags[s]=flags;
-this._emitTelegraphAt(s,'lunge',lg.dist,lg.dist/(lg.speed+road));
+if((t&J)!==0&&(t&el)===0){
+t|=el;
+this._flags[s]=t;
+this._emitTelegraphAt(s,'lunge',n.dist,n.dist/(n.speed+r));
 }
-this._flags[s]=flags;
-let vx=0,vz=road+SPEED[T_CRAWLER];
-if(flags&F_LUNGE){
-vz=road+lg.speed;
-vx=(this._sx-this._x[s])/dt;
-if(vx<-CRAWLER_LUNGE_LATERAL)vx=-CRAWLER_LUNGE_LATERAL;else if(vx>CRAWLER_LUNGE_LATERAL)vx=CRAWLER_LUNGE_LATERAL;
+this._flags[s]=t;
+let a=0,c=r+z[k];
+if(t&J){
+c=r+n.speed;
+a=(this._sx-this._x[s])/i;
+if(a<-_)a=-_;else if(a>_)a=_;
 }
-this._vx[s]=vx;
-this._vz[s]=vz;
+this._vx[s]=a;
+this._vz[s]=c;
 
-let dust=this._dust[s]-dt;
-if(dust<=0){this._emitDust(s);dust+=CRAWLER_DUST_EVERY;}
-this._dust[s]=dust;
+let o=this._dust[s]-i;
+if(o<=0){this._emitDust(s);o+=eV;}
+this._dust[s]=o;
 }
 
 
 _aiBrute(s){
-const dt=this._dt,road=this._road;
-const z=this._z[s];
-let flags=this._flags[s]&~F_FROZEN;
-const br=ZOMBIES.brute;
-let vx=0,vz=road+SPEED[T_BRUTE];
+const i=this._dt,r=this._road;
+const d=this._z[s];
+let t=this._flags[s]&~y;
+const n=e.brute;
+let a=0,c=r+z[Y];
 if(this._timer2[s]>0){
 
-let left=this._timer2[s]-dt;
-flags|=F_FROZEN;
-vz=road;
-let u=left/br.stagger.freeze;
+let o=this._timer2[s]-i;
+t|=y;
+c=r;
+let u=o/n.stagger.freeze;
 if(u<0)u=0;else if(u>1)u=1;
-this._pitch[s]=STAGGER_PITCH*Math.sin(Math.PI*(1-u));
-if(left<=0){
-left=0;
-this._pitch[s]=(flags&F_BACKOFF)?STAGGER_PITCH:0;
-this._inst[T_BRUTE].setSpeed(this._slotToInst[s],(flags&F_CHARGE)?ANIM_SPEED_CHARGE:1);
+this._pitch[s]=ed*Math.sin(Math.PI*(1-u));
+if(o<=0){
+o=0;
+this._pitch[s]=(t&U)?ed:0;
+this._inst[Y].setSpeed(this._slotToInst[s],(t&h)?eE:1);
 }
-this._timer2[s]=left;
+this._timer2[s]=o;
 }else{
 
-if((flags&F_RING)===0&&z>=br.swing.ringZ){
-flags|=F_RING;
+if((t&x)===0&&d>=n.swing.ringZ){
+t|=x;
 this._aux[s]=0;
 this._startRing(s);
 }
-if((flags&F_RING)!==0&&(flags&F_RING_DONE)===0){
-const a=this._aux[s]+dt;
-this._aux[s]=a;
-if(a>=br.swing.telegraph)flags|=F_RING_DONE;
+if((t&x)!==0&&(t&K)===0){
+const e=this._aux[s]+i;
+this._aux[s]=e;
+if(e>=n.swing.telegraph)t|=K;
 }
 
-if((flags&F_CHARGE)===0&&z>=-br.charge.dist){
-flags|=F_CHARGE;
-this._inst[T_BRUTE].setSpeed(this._slotToInst[s],ANIM_SPEED_CHARGE);
+if((t&h)===0&&d>=-n.charge.dist){
+t|=h;
+this._inst[Y].setSpeed(this._slotToInst[s],eE);
 }
-if((flags&F_CHARGE)!==0&&(flags&F_CHARGE_TOLD)===0){
-flags|=F_CHARGE_TOLD;
-this._flags[s]=flags;
-this._emitTelegraphAt(s,'charge',br.charge.dist,br.charge.dist/(br.charge.speed+road));
+if((t&h)!==0&&(t&ew)===0){
+t|=ew;
+this._flags[s]=t;
+this._emitTelegraphAt(s,'charge',n.charge.dist,n.charge.dist/(n.charge.speed+r));
 }
-if(flags&F_CHARGE){
-vz=road+br.charge.speed;
-vx=(this._sx-this._x[s])/dt;
-if(vx<-BRUTE_CHARGE_LATERAL)vx=-BRUTE_CHARGE_LATERAL;else if(vx>BRUTE_CHARGE_LATERAL)vx=BRUTE_CHARGE_LATERAL;
+if(t&h){
+c=r+n.charge.speed;
+a=(this._sx-this._x[s])/i;
+if(a<-M)a=-M;else if(a>M)a=M;
 }
-if(flags&F_BACKOFF){
+if(t&U){
 
 
-vz=-BRUTE_CONTACT_HOMING_Z;
-vx=0;
-this._pitch[s]=STAGGER_PITCH;
-if(z<=this._backZ[s]){flags&=~F_BACKOFF;this._pitch[s]=0;}
+c=-eT;
+a=0;
+this._pitch[s]=ed;
+if(d<=this._backZ[s]){t&=~U;this._pitch[s]=0;}
 }
-if(this._timer[s]>0)this._timer[s]-=dt;
+if(this._timer[s]>0)this._timer[s]-=i;
 }
-this._flags[s]=flags;
-this._vx[s]=vx;
-this._vz[s]=vz;
+this._flags[s]=t;
+this._vx[s]=a;
+this._vz[s]=c;
 }
 
 
 _aiSpitter(s){
-const dt=this._dt;
-const z=this._z[s];
-let flags=this._flags[s];
-const spd=ZOMBIES.spitter;
-let vz=this._road+SPEED[T_SPITTER];
-if((flags&F_HOLD_DONE)===0&&z>=spd.hold.z){
-flags|=F_HOLDING;
-const a=this._aux[s]+dt;
-this._aux[s]=a;
-if(a>=spd.hold.max)flags=(flags|F_HOLD_DONE)&~F_HOLDING;
-vz=0;
+const i=this._dt;
+const d=this._z[s];
+let t=this._flags[s];
+const a=e.spitter;
+let o=this._road+z[es];
+if((t&ey)===0&&d>=a.hold.z){
+t|=eb;
+const e=this._aux[s]+i;
+this._aux[s]=e;
+if(e>=a.hold.max)t=(t|ey)&~eb;
+o=0;
 }
-this._flags[s]=flags;
+this._flags[s]=t;
 this._vx[s]=0;
-this._vz[s]=vz;
-if(z>=spd.hold.z){
-let timer=this._timer[s]-dt;
-if(timer<=0){this._spit(s);timer+=spd.spit.every;}
-this._timer[s]=timer;
+this._vz[s]=o;
+if(d>=a.hold.z){
+let o=this._timer[s]-i;
+if(o<=0){this._spit(s);o+=a.spit.every;}
+this._timer[s]=o;
 }
 }
 
@@ -1349,141 +1349,141 @@ this._timer[s]=timer;
 
 
 _contact(s,t){
-const z=this._z[s];
-const cp=this._contactP;
-if(cp!==null&&z>cp.zMin&&z<cp.zMax&&cp.touches(this._x[s],z,RADIUS[t])){
-const r=this._providerContact(s,t,cp);
-if(r>=0)return r===1;
+const o=this._z[s];
+const i=this._contactP;
+if(i!==null&&o>i.zMin&&o<i.zMax&&i.touches(this._x[s],o,F[t])){
+const e=this._providerContact(s,t,i);
+if(e>=0)return e===1;
 }
-if(z>APC_CHECK_Z&&this._touchesApc(s)){
-const troops=this.ctx.troops;
-if(t===T_BRUTE){
-let flags=this._flags[s];
-if((flags&F_BACKOFF)===0){
+if(o>eH&&this._touchesApc(s)){
+const i=this.ctx.troops;
+if(t===Y){
+let t=this._flags[s];
+if((t&U)===0){
 this._vx[s]=0;this._vz[s]=0;
-if((flags&F_FROZEN)===0&&this._timer[s]<=0&&(flags&F_RING_DONE)!==0){
-if(this._swings[s]>=BRUTE_MAX_SWINGS)flags=this._beginBackoff(s,flags);
+if((t&y)===0&&this._timer[s]<=0&&(t&K)!==0){
+if(this._swings[s]>=eu)t=this._beginBackoff(s,t);
 else{
-troops.apcAbsorb(BITE[T_BRUTE]);
+i.apcAbsorb(d[Y]);
 this._swings[s]++;
-this._timer[s]=ZOMBIES.brute.swing.cooldown;
-this._emitBite(s,BITE[T_BRUTE]);
+this._timer[s]=e.brute.swing.cooldown;
+this._emitBite(s,d[Y]);
 }
 }
-this._flags[s]=flags;
+this._flags[s]=t;
 }
 return false;
 }
-const bite=BITE[t];
-if(bite>0){troops.apcAbsorb(bite);this._emitBite(s,bite);}
+const r=d[t];
+if(r>0){i.apcAbsorb(r);this._emitBite(s,r);}
 this._die(s,'bite');
 return true;
 }
-if(!(z>CONTACT_Z)||!this._touchesSquad(s))return false;
-const squad=this.ctx.squad;
-if(t===T_BRUTE){
-let flags=this._flags[s];
-if((flags&F_BACKOFF)!==0)return false;
-const frozen=(flags&F_FROZEN)!==0;
+if(!(o>eU)||!this._touchesSquad(s))return false;
+const c=this.ctx.squad;
+if(t===Y){
+let t=this._flags[s];
+if((t&U)!==0)return false;
+const d=(t&y)!==0;
 
-let vx=0;
-if(!frozen){
-vx=(this._sx-this._x[s])/this._dt;
-if(vx<-BRUTE_CONTACT_HOMING)vx=-BRUTE_CONTACT_HOMING;else if(vx>BRUTE_CONTACT_HOMING)vx=BRUTE_CONTACT_HOMING;
+let a=0;
+if(!d){
+a=(this._sx-this._x[s])/this._dt;
+if(a<-I)a=-I;else if(a>I)a=I;
 }
-this._vx[s]=vx;
-if((flags&F_RING)===0){flags|=F_RING;this._aux[s]=0;this._startRing(s);}
-if(z>BRUTE_MAX_CONTACT_Z){
+this._vx[s]=a;
+if((t&x)===0){t|=x;this._aux[s]=0;this._startRing(s);}
+if(o>e$){
 
 
-this._vz[s]=-BRUTE_CONTACT_HOMING_Z;
-flags|=F_FRONT_WALK;
+this._vz[s]=-eT;
+t|=D;
 }else{
 this._vz[s]=0;
-if(flags&F_FRONT_WALK){
+if(t&D){
 
-flags&=~(F_FRONT_WALK|F_RING_DONE);
+t&=~(D|K);
 this._aux[s]=0;
 }
-if(!frozen&&!squad.invulnerable&&this._timer[s]<=0&&(flags&F_RING_DONE)!==0){
-if(this._swings[s]>=BRUTE_MAX_SWINGS)flags=this._beginBackoff(s,flags);
+if(!d&&!c.invulnerable&&this._timer[s]<=0&&(t&K)!==0){
+if(this._swings[s]>=eu)t=this._beginBackoff(s,t);
 else{
-const kb=this._bruteKills(squad.count);
-this._removeSoldiersAt(s,kb);
+const r=this._bruteKills(c.count);
+this._removeSoldiersAt(s,r);
 this._swings[s]++;
-this._timer[s]=ZOMBIES.brute.swing.cooldown;
-this._emitBite(s,kb);
+this._timer[s]=e.brute.swing.cooldown;
+this._emitBite(s,r);
 }
 }
 }
-this._flags[s]=flags;
+this._flags[s]=t;
 return false;
 }
-if(squad.invulnerable)return false;
-const bite=BITE[t];
-if(bite>0){this._removeSoldiersAt(s,bite);this._emitBite(s,bite);}
+if(c.invulnerable)return false;
+const r=d[t];
+if(r>0){this._removeSoldiersAt(s,r);this._emitBite(s,r);}
 this._die(s,'bite');
 return true;
 }
 
 
 
-_providerContact(s,t,cp){
-const a=cp.onContact(makeId(s,this._gen[s]),TYPES[t],this._climb[s]===1);
-if(a===C_ATTACH)return(this._flags[s]&F_ATTACHED)!==0?0:-1;
-if(a===C_CRUSH||a===C_BUMPER){this._die(s,a===C_CRUSH?'crush':'bumper');return 1;}
-if(a===C_HOLD){this._vx[s]=0;this._vz[s]=0;return 0;}
-if(a!==C_BRUTE||t!==T_BRUTE)return-1;
+_providerContact(s,r,i){
+const o=i.onContact(l(s,this._gen[s]),T[r],this._climb[s]===1);
+if(o===C_ATTACH)return(this._flags[s]&q)!==0?0:-1;
+if(o===C_CRUSH||o===C_BUMPER){this._die(s,o===C_CRUSH?'crush':'bumper');return 1;}
+if(o===C_HOLD){this._vx[s]=0;this._vz[s]=0;return 0;}
+if(o!==C_BRUTE||r!==Y)return-1;
 
-let flags=this._flags[s];
-if((flags&F_BACKOFF)!==0)return 0;
+let t=this._flags[s];
+if((t&U)!==0)return 0;
 this._vx[s]=0;this._vz[s]=0;
-if((flags&F_RING)===0){flags|=F_RING;this._aux[s]=0;this._startRing(s);}
-if((flags&F_FROZEN)===0&&this._timer[s]<=0&&(flags&F_RING_DONE)!==0){
-if(this._swings[s]>=BRUTE_MAX_SWINGS)flags=this._beginBackoff(s,flags);
+if((t&x)===0){t|=x;this._aux[s]=0;this._startRing(s);}
+if((t&y)===0&&this._timer[s]<=0&&(t&K)!==0){
+if(this._swings[s]>=eu)t=this._beginBackoff(s,t);
 else{
-cp.onSwing(makeId(s,this._gen[s]));
+i.onSwing(l(s,this._gen[s]));
 this._swings[s]++;
-this._timer[s]=ZOMBIES.brute.swing.cooldown;
+this._timer[s]=e.brute.swing.cooldown;
 this._emitBite(s,0);
 }
 }
-this._flags[s]=flags;
+this._flags[s]=t;
 return 0;
 }
 
 
 
 _stepAttached(s){
-const cp=this._contactP,dt=this._dt;
-if(cp===null){this.detach(makeId(s,this._gen[s]),'');return;}
-cp.slotPos(this._slotOf[s],SLOT_POS);
-const at=this._attT[s]+dt;
-this._attT[s]=at;
-let u=at/cp.slideS;
+const e=this._contactP,i=this._dt;
+if(e===null){this.detach(l(s,this._gen[s]),'');return;}
+e.slotPos(this._slotOf[s],ep);
+const r=this._attT[s]+i;
+this._attT[s]=r;
+let u=r/e.slideS;
 if(u>1)u=1;
-const e=u*u*(3-2*u);
-const x0=this._x[s],z0=this._z[s];
-const nx=this._attX[s]+(SLOT_POS.x-this._attX[s])*e,nz=this._attZ[s]+(SLOT_POS.z-this._attZ[s])*e;
-this._vx[s]=(nx-x0)/dt;this._vz[s]=(nz-z0)/dt;
-this._x[s]=nx;this._z[s]=nz;
-this._y[s]=cp.climbY*e;
-this._pitch[s]=cp.climbPitch*e;
-this._yaw[s]=Math.atan2(nx-cp.cx,nz-cp.cz);
-const burning=this._burnUntil[s]>this._t;
-if(burning!==((this._flags[s]&F_BURN_VIS)!==0))this._applyBurnTint(s,burning);
+const j=u*u*(3-2*u);
+const d=this._x[s],z=this._z[s];
+const x=this._attX[s]+(ep.x-this._attX[s])*j,a=this._attZ[s]+(ep.z-this._attZ[s])*j;
+this._vx[s]=(x-d)/i;this._vz[s]=(a-z)/i;
+this._x[s]=x;this._z[s]=a;
+this._y[s]=e.climbY*j;
+this._pitch[s]=e.climbPitch*j;
+this._yaw[s]=Math.atan2(x-e.cx,a-e.cz);
+const f=this._burnUntil[s]>this._t;
+if(f!==((this._flags[s]&W)!==0))this._applyBurnTint(s,f);
 }
 
 
 
-setContactProvider(p){this._contactP=p&&typeof p.onContact==='function'?p:null;}
+setContactProvider(o){this._contactP=o&&typeof o.onContact==='function'?o:null;}
 
 
-attach(id,slot){
-const s=this._aliveSlot(id);
+attach(a,t){
+const s=this._aliveSlot(a);
 if(s<0)return false;
-this._flags[s]|=F_ATTACHED;
-this._slotOf[s]=slot;
+this._flags[s]|=q;
+this._slotOf[s]=t;
 this._attX[s]=this._x[s];this._attZ[s]=this._z[s];this._attT[s]=0;
 this._inst[this._type[s]].setSpeed(this._slotToInst[s],0.4);
 return true;
@@ -1491,12 +1491,12 @@ return true;
 
 
 
-detach(id,cause){
-const s=this._aliveSlot(id);
-if(s<0||(this._flags[s]&F_ATTACHED)===0)return false;
-this._flags[s]&=~F_ATTACHED;
+detach(a,t){
+const s=this._aliveSlot(a);
+if(s<0||(this._flags[s]&q)===0)return false;
+this._flags[s]&=~q;
 this._slotOf[s]=-1;this._y[s]=0;this._pitch[s]=0;
-if(cause)this._die(s,cause);
+if(t)this._die(s,t);
 else this._inst[this._type[s]].setSpeed(this._slotToInst[s],1);
 return true;
 }
@@ -1507,59 +1507,59 @@ return true;
 
 
 
-_bruteKills(c){
-const f=ZOMBIES.brute.swing.killsFrac;
-const full=BITE[T_BRUTE];
-if(!(f>0))return full;
-const k=Math.round(f*c);
-return k<1?1:(k>full?full:k);
+_bruteKills(t){
+const n=e.brute.swing.killsFrac;
+const o=d[Y];
+if(!(n>0))return o;
+const k=Math.round(n*t);
+return k<1?1:(k>o?o:k);
 }
 
 
 _integrate(s,t){
-const dt=this._dt,road=this._road;
-const x=this._x[s],z=this._z[s];
-const vz=this._vz[s];
-const xMax=XMAX[t];
-let nx=x+this._vx[s]*dt;
-if(nx<-xMax)nx=-xMax;else if(nx>xMax)nx=xMax;
-const nz=z+vz*dt;
-const vxs=(nx-x)/dt;
-this._vx[s]=vxs;
-this._x[s]=nx;this._z[s]=nz;
-if(nz>this._despawnZ){this._recycle(s);return;}
+const i=this._dt,r=this._road;
+const d=this._x[s],Z=this._z[s];
+const n=this._vz[s];
+const M=eN[t];
+let a=d+this._vx[s]*i;
+if(a<-M)a=-M;else if(a>M)a=M;
+const o=Z+n*i;
+const u=(a-d)/i;
+this._vx[s]=u;
+this._x[s]=a;this._z[s]=o;
+if(o>this._despawnZ){this._recycle(s);return;}
 
 
 
-const sp=SPEED[t];
-const fwd=vz-road>sp?vz-road:sp;
-const yaw=this._yaw[s];
+const j=z[t];
+const m=n-r>j?n-r:j;
+const c=this._yaw[s];
 
 
-const target=Math.atan(vxs/fwd)+(vxs>0?-Math.PI:Math.PI);
-let dyaw=target-yaw;
-while(dyaw>Math.PI)dyaw-=TWO_PI;
-while(dyaw<-Math.PI)dyaw+=TWO_PI;
-let ny=yaw+dyaw*(1-Math.exp(-YAW_RATE*dt));
-if(ny>Math.PI)ny-=TWO_PI;else if(ny<-Math.PI)ny+=TWO_PI;
-this._yaw[s]=ny;
+const k=Math.atan(u/m)+(u>0?-Math.PI:Math.PI);
+let x=k-c;
+while(x>Math.PI)x-=v;
+while(x<-Math.PI)x+=v;
+let e=c+x*(1-Math.exp(-eJ*i));
+if(e>Math.PI)e-=v;else if(e<-Math.PI)e+=v;
+this._yaw[s]=e;
 
 
-const burning=this._burnUntil[s]>this._t;
-if(burning!==((this._flags[s]&F_BURN_VIS)!==0))this._applyBurnTint(s,burning);
+const f=this._burnUntil[s]>this._t;
+if(f!==((this._flags[s]&W)!==0))this._applyBurnTint(s,f);
 
 
-if(t===T_BRUTE&&this._ringDecal[s]>=0)this._ringSync(s);
+if(t===Y&&this._ringDecal[s]>=0)this._ringSync(s);
 }
 
 
-_removeSoldiersAt(s,n){
-this.ctx.squad.removeSoldiers(n,'bite',this._x[s],this._z[s]);
+_removeSoldiersAt(s,r){
+this.ctx.squad.removeSoldiers(r,'bite',this._x[s],this._z[s]);
 }
 
 
-_emitTelegraphAt(s,kind,radius,duration){
-this._emitTelegraph(s,kind,this._x[s],this._z[s],radius,duration);
+_emitTelegraphAt(s,x,z,r){
+this._emitTelegraph(s,x,this._x[s],this._z[s],z,r);
 }
 
 
@@ -1568,25 +1568,25 @@ this._emitTelegraph(s,kind,this._x[s],this._z[s],radius,duration);
 
 
 _startRing(s){
-const sw=ZOMBIES.brute.swing;
+const n=e.brute.swing;
 const x=this._x[s],z=this._z[s];
 if(this._ringDecal[s]<0){
-const id=this.ctx.fx.decal('swipe',x,z,BRUTE_REACH_M*2,Infinity,BRUTE_COLOR,true);
-this._ringDecal[s]=(typeof id==='number'&&id>=0)?id:-1;
+const n=this.ctx.fx.decal('swipe',x,z,eC*2,Infinity,tt,true);
+this._ringDecal[s]=(typeof n==='number'&&n>=0)?n:-1;
 }
-this._emitTelegraph(s,'ring',x,z,BRUTE_REACH_M,sw.telegraph);
+this._emitTelegraph(s,'ring',x,z,eC,n.telegraph);
 }
 
 
 _ringSync(s){
-const fx=this.ctx.fx;
-const id=this._ringDecal[s];
-const sw=ZOMBIES.brute.swing;
-let p=1;
-if((this._flags[s]&F_RING_DONE)===0){p=this._aux[s]/sw.telegraph;if(p>1)p=1;}
-else if(this._timer[s]>0)p=1-this._timer[s]/sw.cooldown;
-fx.decalProgress(id,p);
-fx.moveDecal(id,this._x[s],this._z[s]);
+const t=this.ctx.fx;
+const i=this._ringDecal[s];
+const n=e.brute.swing;
+let u=1;
+if((this._flags[s]&K)===0){u=this._aux[s]/n.telegraph;if(u>1)u=1;}
+else if(this._timer[s]>0)u=1-this._timer[s]/n.cooldown;
+t.decalProgress(i,u);
+t.moveDecal(i,this._x[s],this._z[s]);
 }
 
 
@@ -1594,26 +1594,26 @@ fx.moveDecal(id,this._x[s],this._z[s]);
 
 
 
-_beginBackoff(s,flags){
-this._backZ[s]=this._z[s]-BRUTE_BACKOFF_M;
+_beginBackoff(s,t){
+this._backZ[s]=this._z[s]-e_;
 this._aux[s]=0;
 const i=this._slotToInst[s];
-if(this._flashT[s]!==this._t){this._flashT[s]=this._t;this._inst[T_BRUTE].setHit(i,this.ctx.render.uniforms.uTime.value);}
-P_STAGGER.id=makeId(s,this._gen[s]);P_STAGGER.x=this._x[s];P_STAGGER.z=this._z[s];
-this.ctx.events.emit('zombie:stagger',P_STAGGER);
-return(flags|F_BACKOFF)&~(F_RING_DONE|F_FRONT_WALK);
+if(this._flashT[s]!==this._t){this._flashT[s]=this._t;this._inst[Y].setHit(i,this.ctx.render.uniforms.uTime.value);}
+f.id=l(s,this._gen[s]);f.x=this._x[s];f.z=this._z[s];
+this.ctx.events.emit('zombie:stagger',f);
+return(t|U)&~(K|D);
 }
 
 
 _touchesSquad(s){
-return this.ctx.squad.intersectsCircle(this._x[s],this._z[s],RADIUS[this._type[s]]);
+return this.ctx.squad.intersectsCircle(this._x[s],this._z[s],F[this._type[s]]);
 }
 
 
 
 _touchesApc(s){
-const troops=this.ctx.troops;
-return troops!==null&&troops!==undefined&&troops.apcPool>0&&troops.apcIntersects(this._x[s],this._z[s],RADIUS[this._type[s]]);
+const i=this.ctx.troops;
+return i!==null&&i!==undefined&&i.apcPool>0&&i.apcIntersects(this._x[s],this._z[s],F[this._type[s]]);
 }
 
 
@@ -1622,35 +1622,35 @@ this.ctx.fx.emit('dust',this._x[s],0,this._z[s],1);
 }
 
 
-_applyBurnTint(s,burning){
-const inst=this._inst[this._type[s]];
+_applyBurnTint(s,t){
+const c=this._inst[this._type[s]];
 const i=this._slotToInst[s];
-if(burning){this._flags[s]|=F_BURN_VIS;inst.setTint(i,this._tintR[s]*BURN_MUL_R,this._tintG[s]*BURN_MUL_G,this._tintB[s]*BURN_MUL_B);}
-else{this._flags[s]&=~F_BURN_VIS;inst.setTint(i,this._tintR[s],this._tintG[s],this._tintB[s]);}
+if(t){this._flags[s]|=W;c.setTint(i,this._tintR[s]*tn,this._tintG[s]*tr,this._tintB[s]*ti);}
+else{this._flags[s]&=~W;c.setTint(i,this._tintR[s],this._tintG[s],this._tintB[s]);}
 }
 
 
-_emitTelegraph(slot,kind,x,z,radius,duration){
-P_TELE.id=makeId(slot,this._gen[slot]);P_TELE.kind=kind;P_TELE.x=x;P_TELE.z=z;P_TELE.radius=radius;P_TELE.duration=duration;
-this.ctx.events.emit('zombie:telegraph',P_TELE);
+_emitTelegraph(s,t,x,z,r,i){
+c.id=l(s,this._gen[s]);c.kind=t;c.x=x;c.z=z;c.radius=r;c.duration=i;
+this.ctx.events.emit('zombie:telegraph',c);
 }
 
 
-_emitBite(slot,kills){
-P_BITE.id=makeId(slot,this._gen[slot]);P_BITE.type=TYPES[this._type[slot]];P_BITE.x=this._x[slot];P_BITE.z=this._z[slot];P_BITE.kills=kills;
-this.ctx.events.emit('zombie:bite',P_BITE);
+_emitBite(s,t){
+E.id=l(s,this._gen[s]);E.type=T[this._type[s]];E.x=this._x[s];E.z=this._z[s];E.kills=t;
+this.ctx.events.emit('zombie:bite',E);
 }
 
 
 _rebuildBins(){
-const heads=this._binHead,next=this._binNext,state=this._state,Z=this._z;
-for(let b=0;b<NBINS;b++)heads[b]=-1;
-for(let s=0;s<CAP;s++){
-if(state[s]!==S_ALIVE)continue;
-let b=Math.floor((Z[s]-BIN_MIN)/BIN_SIZE);
-if(b<0)b=0;else if(b>=NBINS)b=NBINS-1;
-next[s]=heads[b];
-heads[b]=s;
+const r=this._binHead,l=this._binNext,h=this._state,Z=this._z;
+for(let b=0;b<u;b++)r[b]=-1;
+for(let s=0;s<t;s++){
+if(h[s]!==i)continue;
+let o=Math.floor((Z[s]-H)/A);
+if(o<0)o=0;else if(o>=u)o=u-1;
+l[s]=r[o];
+r[o]=s;
 }
 }
 
@@ -1659,89 +1659,89 @@ heads[b]=s;
 
 
 
-_spit(slot){
-let g=-1;
-for(let k=0;k<GLOB_CAP;k++)if(!this._gActive[k]){g=k;break;}
-if(g<0){noteDropped(this.ctx,'zombies.globs');return;}
-const sp=ZOMBIES.spitter.spit;
-const x=this._x[slot],z=this._z[slot];
-const y0=ZOMBIES.spitter.height*SPIT_MOUTH_FRAC;
-const tz=this._scz;
+_spit($){
+let s=-1;
+for(let k=0;k<r;k++)if(!this._gActive[k]){s=k;break;}
+if(s<0){et(this.ctx,'zombies.globs');return;}
+const a=e.spitter.spit;
+const x=this._x[$],z=this._z[$];
+const f=e.spitter.height*eG;
+const t=this._scz;
 
-let dx=this._sx-x,dz=tz-z;
-let T=Math.sqrt(dx*dx+dz*dz)/sp.speed;
-const tx=clamp(this._sx+this._squadVx*T,-WORLD.steerRange,WORLD.steerRange);
-dx=tx-x;
-T=Math.sqrt(dx*dx+dz*dz)/sp.speed;
-if(T<this._dt)T=this._dt;
-const lvl=this.ctx.level?this.ctx.level.level:1;
-this._gActive[g]=1;
-this._gX0[g]=x;this._gY0[g]=y0;this._gZ0[g]=z;
-this._gTx[g]=tx;this._gTz[g]=tz;
-this._gT[g]=0;this._gDur[g]=T;
-this._gKills[g]=Math.round((lvl>=sp.kills2FromLevel?sp.kills+1:sp.kills)*(this.ctx.hard?this.ctx.hard.kill:1));
-this._gDecal[g]=-1;
-this._gPreview[g]=0;
-this._gOwner[g]=makeId(slot,this._gen[slot]);
+let d=this._sx-x,n=t-z;
+let o=Math.sqrt(d*d+n*n)/a.speed;
+const u=clamp(this._sx+this._squadVx*o,-m.steerRange,m.steerRange);
+d=u-x;
+o=Math.sqrt(d*d+n*n)/a.speed;
+if(o<this._dt)o=this._dt;
+const i=this.ctx.level?this.ctx.level.level:1;
+this._gActive[s]=1;
+this._gX0[s]=x;this._gY0[s]=f;this._gZ0[s]=z;
+this._gTx[s]=u;this._gTz[s]=t;
+this._gT[s]=0;this._gDur[s]=o;
+this._gKills[s]=Math.round((i>=a.kills2FromLevel?a.kills+1:a.kills)*(this.ctx.hard?this.ctx.hard.kill:1));
+this._gDecal[s]=-1;
+this._gPreview[s]=0;
+this._gOwner[s]=l($,this._gen[$]);
 this._gCount++;
 
-this._inst[T_SPITTER].setFire(this._slotToInst[slot],this.ctx.render.uniforms.uTime.value);
+this._inst[es].setFire(this._slotToInst[$],this.ctx.render.uniforms.uTime.value);
 }
 
 
 _stepGlobs(){
 if(this._gCount===0)return;
-const ctx=this.ctx;
-const dt=this._dt;
-const sp=ZOMBIES.spitter.spit;
-for(let g=0;g<GLOB_CAP;g++){
-if(!this._gActive[g])continue;
-const tcur=this._gT[g]+dt;
-this._gT[g]=tcur;
-const left=this._gDur[g]-tcur;
-if(!this._gPreview[g]&&left<=sp.preview){
-this._gPreview[g]=1;
+const t=this.ctx;
+const i=this._dt;
+const a=e.spitter.spit;
+for(let s=0;s<r;s++){
+if(!this._gActive[s])continue;
+const o=this._gT[s]+i;
+this._gT[s]=o;
+const r=this._gDur[s]-o;
+if(!this._gPreview[s]&&r<=a.preview){
+this._gPreview[s]=1;
 
 
-const id=ctx.fx.decal('arc',this._gTx[g],this._gTz[g],sp.splash*2,sp.preview,ARC_COLOR,true);
-this._gDecal[g]=(typeof id==='number'&&id>=0)?id:-1;
-P_TELE.id=this._gOwner[g];P_TELE.kind='spit';P_TELE.x=this._gTx[g];P_TELE.z=this._gTz[g];
-P_TELE.radius=sp.splash;P_TELE.duration=left>0?(left<sp.preview?left:sp.preview):0;
-ctx.events.emit('zombie:telegraph',P_TELE);
+const n=t.fx.decal('arc',this._gTx[s],this._gTz[s],a.splash*2,a.preview,ta,true);
+this._gDecal[s]=(typeof n==='number'&&n>=0)?n:-1;
+c.id=this._gOwner[s];c.kind='spit';c.x=this._gTx[s];c.z=this._gTz[s];
+c.radius=a.splash;c.duration=r>0?(r<a.preview?r:a.preview):0;
+t.events.emit('zombie:telegraph',c);
 }
-if(this._gPreview[g]&&this._gDecal[g]>=0){
-let p=1-left/sp.preview;
-if(p<0)p=0;else if(p>1)p=1;
-ctx.fx.decalProgress(this._gDecal[g],p);
+if(this._gPreview[s]&&this._gDecal[s]>=0){
+let u=1-r/a.preview;
+if(u<0)u=0;else if(u>1)u=1;
+t.fx.decalProgress(this._gDecal[s],u);
 }
-if(tcur>=this._gDur[g])this._impact(g);
+if(o>=this._gDur[s])this._impact(s);
 }
 }
 
 
-_impact(g){
-const ctx=this.ctx;
-const sp=ZOMBIES.spitter.spit;
-const tx=this._gTx[g],tz=this._gTz[g];
-const k=this._gKills[g];
-const troops=ctx.troops;
-const squad=ctx.squad;
-let kills=0;
-if(troops!==null&&troops!==undefined&&troops.apcIntersects(tx,tz,sp.splash)){
-troops.apcAbsorb(k);
-}else if(!squad.invulnerable){
+_impact(s){
+const t=this.ctx;
+const a=e.spitter.spit;
+const x=this._gTx[s],z=this._gTz[s];
+const r=this._gKills[s];
+const i=t.troops;
+const c=t.squad;
+let d=0;
+if(i!==null&&i!==undefined&&i.apcIntersects(x,z,a.splash)){
+i.apcAbsorb(r);
+}else if(!c.invulnerable){
 
-const dx=squad.x-tx,dz=squad.centerZ-tz;
-if(dx*dx+dz*dz<sp.splash*sp.splash){
-squad.removeSoldiers(k,'spit',tx,tz);
-kills=k;
+const g=c.x-x,n=c.centerZ-z;
+if(g*g+n*n<a.splash*a.splash){
+c.removeSoldiers(r,'spit',x,z);
+d=r;
 }
 }
-P_IMPACT.x=tx;P_IMPACT.z=tz;P_IMPACT.radius=sp.splash;P_IMPACT.kills=kills;
-ctx.events.emit('spit:impact',P_IMPACT);
-if(this._gDecal[g]>=0){ctx.fx.removeDecal(this._gDecal[g]);this._gDecal[g]=-1;}
-this._gActive[g]=0;
-this._gPreview[g]=0;
+b.x=x;b.z=z;b.radius=a.splash;b.kills=d;
+t.events.emit('spit:impact',b);
+if(this._gDecal[s]>=0){t.fx.removeDecal(this._gDecal[s]);this._gDecal[s]=-1;}
+this._gActive[s]=0;
+this._gPreview[s]=0;
 this._gCount--;
 }
 
@@ -1756,103 +1756,103 @@ this._gCount--;
 
 
 
-render(alpha){
-const ctx=this.ctx;
-const render=ctx.render;
-const params=ctx.quality.params;
-const low=!params.shadows&&this._hasBlob;
-const barsAll=params.hpBars==='all';
-const adt=alpha*WORLD.step;
-const death=ZOMBIES.common.death;
-const topple=death.topple,sinkS=death.sink;
-const bar=ZOMBIES.common.hpBar;
-const barCap=ZOMBIES.common.hpBarPool;
-const hpM=this._hpMesh.instanceMatrix.array;
-const hpA=this._hpAttr.array;
-const X=this._x,Z=this._z,VX=this._vx,VZ=this._vz,state=this._state,flags=this._flags;
-const H=this._hp,MH=this._maxHp,yaw=this._yaw,pitch=this._pitch,deathTime=this._deathTime,Y=this._y;
-const now=this._t,road=this._road;
-let nBars=0;
+render(s){
+const o=this.ctx;
+const F=o.render;
+const u=o.quality.params;
+const k=!u.shadows&&this._hasBlob;
+const P=u.hpBars==='all';
+const y=s*m.step;
+const n=e.common.death;
+const b=n.topple,E=n.sink;
+const M=e.common.hpBar;
+const j=e.common.hpBarPool;
+const T=this._hpMesh.instanceMatrix.array;
+const c=this._hpAttr.array;
+const d=this._x,Z=this._z,R=this._vx,D=this._vz,l=this._state,I=this._flags;
+const O=this._hp,h=this._maxHp,S=this._yaw,N=this._pitch,C=this._deathTime,Y=this._y;
+const f=this._t,L=this._road;
+let t=0;
 
-for(let t=0;t<NTYPES;t++){
-const inst=this._inst[t];
-const def=DEF[t];
-const map=this._instToSlot[t];
-const count=this._instCount[t];
-const m=inst.mesh.instanceMatrix.array;
-const iState=inst.attrs.iState.array;
-const barScale=BAR_SCALE[t];
-const blobScale=BLOB_SCALE[t];
-const blob=low&&def.shadow;
-const barY=def.height+bar.above;
-const barNever=def.hpBar==='never',barAlways=def.hpBar==='always';
-for(let i=0;i<count;i++){
-const s=map[i];
+for(let s=0;s<a;s++){
+const e=this._inst[s];
+const a=B[s];
+const p=this._instToSlot[s];
+const r=this._instCount[s];
+const w=e.mesh.instanceMatrix.array;
+const A=e.attrs.iState.array;
+const q=eS[s];
+const n=eO[s];
+const g=k&&a.shadow;
+const U=a.height+M.above;
+const H=a.hpBar==='never',G=a.hpBar==='always';
+for(let k=0;k<r;k++){
+const s=p[k];
 if(s<0)continue;
-const st=state[s];
-let x,z,p;
-if(st===S_ALIVE){
-x=X[s]+VX[s]*adt;
-z=Z[s]+VZ[s]*adt;
-p=pitch[s];
-}else if(st===S_DYING){
+const o=l[s];
+let x,z,a;
+if(o===i){
+x=d[s]+R[s]*y;
+z=Z[s]+D[s]*y;
+a=N[s];
+}else if(o===eo){
 
-const age=now-deathTime[s];
-const u=(age<topple?age/topple:1)-1;
-p=TOPPLE_ANGLE*(1+u*u*((OUT_BACK_S+1)*u+OUT_BACK_S));
-let sink=(age-topple)/sinkS;
-if(sink<0)sink=0;else if(sink>1)sink=1;
-iState[i*4]=sink;
-x=X[s];
-z=Z[s]+road*adt;
-if(blob)render.blobShadowSlot(BLOB_BASE+s,x,z,blobScale*(1-sink));
+const e=f-C[s];
+const r=(e<b?e/b:1)-1;
+a=eF*(1+r*r*((eI+1)*r+eI));
+let u=(e-b)/E;
+if(u<0)u=0;else if(u>1)u=1;
+A[k*4]=u;
+x=d[s];
+z=Z[s]+L*y;
+if(g)F.blobShadowSlot(X+s,x,z,n*(1-u));
 }else continue;
 
-const yw=yaw[s];
-const cy=Math.cos(yw),sy=Math.sin(yw),cp=Math.cos(p),sp=Math.sin(p);
-const o=i*16;
-m[o]=cy;m[o+1]=0;m[o+2]=-sy;m[o+3]=0;
-m[o+4]=sy*sp;m[o+5]=cp;m[o+6]=cy*sp;m[o+7]=0;
-m[o+8]=sy*cp;m[o+9]=-sp;m[o+10]=cy*cp;m[o+11]=0;
-m[o+12]=x;m[o+13]=Y[s];m[o+14]=z;m[o+15]=1;
-if(st!==S_ALIVE)continue;
-if(blob)render.blobShadowSlot(BLOB_BASE+s,x,z,blobScale);
-if(!barNever&&nBars<barCap){
-const show=barsAll?(barAlways||(flags[s]&F_HIT)!==0):H[s]<MH[s];
-if(show){
+const r=S[s];
+const u=Math.cos(r),M=Math.sin(r),v=Math.cos(a),m=Math.sin(a);
+const e=k*16;
+w[e]=u;w[e+1]=0;w[e+2]=-M;w[e+3]=0;
+w[e+4]=M*m;w[e+5]=v;w[e+6]=u*m;w[e+7]=0;
+w[e+8]=M*v;w[e+9]=-m;w[e+10]=u*v;w[e+11]=0;
+w[e+12]=x;w[e+13]=Y[s];w[e+14]=z;w[e+15]=1;
+if(o!==i)continue;
+if(g)F.blobShadowSlot(X+s,x,z,n);
+if(!H&&t<j){
+const r=P?(G||(I[s]&ev)!==0):O[s]<h[s];
+if(r){
 
-const ob=nBars*16;
-hpM[ob]=barScale;hpM[ob+1]=0;hpM[ob+2]=0;hpM[ob+3]=0;
-hpM[ob+4]=0;hpM[ob+5]=1;hpM[ob+6]=0;hpM[ob+7]=0;
-hpM[ob+8]=0;hpM[ob+9]=0;hpM[ob+10]=1;hpM[ob+11]=0;
-hpM[ob+12]=x;hpM[ob+13]=barY+Y[s];hpM[ob+14]=z;hpM[ob+15]=1;
-hpA[nBars]=H[s]/MH[s];
-nBars++;
+const e=t*16;
+T[e]=q;T[e+1]=0;T[e+2]=0;T[e+3]=0;
+T[e+4]=0;T[e+5]=1;T[e+6]=0;T[e+7]=0;
+T[e+8]=0;T[e+9]=0;T[e+10]=1;T[e+11]=0;
+T[e+12]=x;T[e+13]=U+Y[s];T[e+14]=z;T[e+15]=1;
+c[t]=O[s]/h[s];
+t++;
 }
 }
 }
-inst.commit();
-inst.mesh.visible=inst.mesh.count>0;
+e.commit();
+e.mesh.visible=e.mesh.count>0;
 }
 
-this._hpMesh.count=nBars;
-this._hpMesh.visible=nBars>0;
-commitAttr(this._hpMesh.instanceMatrix,nBars,this._hpMatRange);
-commitAttr(this._hpAttr,nBars,this._hpAttrRange);
+this._hpMesh.count=t;
+this._hpMesh.visible=t>0;
+ef(this._hpMesh.instanceMatrix,t,this._hpMatRange);
+ef(this._hpAttr,t,this._hpAttrRange);
 
 
-let n=0;
+let x=0;
 if(this._gCount>0){
-for(let g=0;g<GLOB_CAP;g++){
-if(!this._gActive[g])continue;
-const T=this._gDur[g],u=Math.min(1,(this._gT[g]+adt)/T),x0=this._gX0[g],y0=this._gY0[g],z0=this._gZ0[g],up=4*SPIT_ARC_HEIGHT;
-BALL_AT[0]=x0+(this._gTx[g]-x0)*u;BALL_AT[1]=(y0+up*u)*(1-u);BALL_AT[2]=z0+(this._gTz[g]-z0)*u;
-BALL_AT[3]=(this._gTx[g]-x0)/T;BALL_AT[4]=(up*(1-2*u)-y0)/T;BALL_AT[5]=(this._gTz[g]-z0)/T;BALL_AT[6]=1;
-writeBall(this._globMesh.instanceMatrix.array,n++*16);
+for(let s=0;s<r;s++){
+if(!this._gActive[s])continue;
+const o=this._gDur[s],v=Math.min(1,(this._gT[s]+y)/o),u=this._gX0[s],z=this._gY0[s],a=this._gZ0[s],n=4*eP;
+w[0]=u+(this._gTx[s]-u)*v;w[1]=(z+n*v)*(1-v);w[2]=a+(this._gTz[s]-a)*v;
+w[3]=(this._gTx[s]-u)/o;w[4]=(n*(1-2*v)-z)/o;w[5]=(this._gTz[s]-a)/o;w[6]=1;
+writeBall(this._globMesh.instanceMatrix.array,x++*16);
 }
 }
-this._globMesh.count=n;
-this._globMesh.visible=n>0;
-commitAttr(this._globMesh.instanceMatrix,n,this._globMatRange);
+this._globMesh.count=x;
+this._globMesh.visible=x>0;
+ef(this._globMesh.instanceMatrix,x,this._globMatRange);
 }
 }

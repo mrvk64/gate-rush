@@ -1,4 +1,4 @@
-/* Gate Rush 1.8.1 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.9.0 (c) 2026 mrvk64. All rights reserved. */
 
 
 
@@ -79,123 +79,123 @@
 
 
 import{
-InstancedMesh,InstancedBufferAttribute,PlaneGeometry,BoxGeometry,MeshBasicMaterial,MeshStandardMaterial,
-ShaderMaterial,Color,AdditiveBlending,DoubleSide,DynamicDrawUsage,
+InstancedMesh,InstancedBufferAttribute as _,PlaneGeometry as X,BoxGeometry as y,MeshBasicMaterial,MeshStandardMaterial,
+ShaderMaterial,Color,AdditiveBlending,DoubleSide as ee,DynamicDrawUsage as g,
 }from'three';
 import{mergeGeometries}from'three/addons/utils/BufferGeometryUtils.js';
-import{WORLD,SQUAD,FIRE,GATE_RULES,PALETTE,RENDER}from'./data.js';
+import{WORLD as n,SQUAD as V,FIRE,GATE_RULES as e,PALETTE as P,RENDER as p}from'./data.js';
 
 
 
 
-const GATE_POOL=GATE_RULES.pool;
-const EVENT_POOL=GATE_RULES.eventPool;
-const GLYPH_POOL=GATE_RULES.glyphPool;
-const GLYPHS_PER_GATE_MAX=8;
-const HIT_INSET_M=GATE_RULES.panel.hitInset;
-const INTAKE_WINDOW_S=GATE_RULES.intakeWindowS;
-const FAR_EMISSIVE=GATE_RULES.frame.farEmissive;
-const ARMED_EMISSIVE=GATE_RULES.frame.armedEmissive;
-const GLOW_GAIN_BLOOM=GATE_RULES.glow.gainBloom;
-const GLOW_GAIN_LOW=GATE_RULES.glow.gainLow;
-const GLOW_FAR_FRAC=GATE_RULES.glow.farFrac;
-const GLOW_SCALE=GATE_RULES.glow.scale;
-const GLOW_PULSE_HZ=GATE_RULES.glow.pulseHz;
-const GLOW_PULSE_AMP=GATE_RULES.glow.pulseAmp;
-const TEXT_FIT=GATE_RULES.glyph.fit;
-const ICON_H=GATE_RULES.glyph.h4;
-const SPECIAL_ICON=1.05;
-const INERT_POP_TIME=-1e4;
-const Z_GLOW=-0.05;
-const Z_GLYPH=0.03;
-const Z_BADGE=0.14;
+const Q=e.pool;
+const O=e.eventPool;
+const E=e.glyphPool;
+const ef=8;
+const eE=e.panel.hitInset;
+const eo=e.intakeWindowS;
+const ep=e.frame.farEmissive;
+const eN=e.frame.armedEmissive;
+const eR=e.glow.gainBloom;
+const eI=e.glow.gainLow;
+const eU=e.glow.farFrac;
+const eH=e.glow.scale;
+const eS=e.glow.pulseHz;
+const eM=e.glow.pulseAmp;
+const ec=e.glyph.fit;
+const tu=e.glyph.h4;
+const eF=1.05;
+const eT=-1e4;
+const th=-0.05;
+const eP=0.03;
+const eG=0.14;
 
 
 
 
 
 
-const LABEL_YIELD_S=GATE_RULES.glyph.labelYieldS>0?GATE_RULES.glyph.labelYieldS:0.1;
-const LABEL_YIELD_MARGIN=GATE_RULES.glyph.labelYieldMargin>0?GATE_RULES.glyph.labelYieldMargin:1.1;
-const HIT_FLASH_CAP=GATE_RULES.fx.hitFlashCap;
-const FLASH_ATTEN_HITS=GATE_RULES.fx.flashAttenHits;
-const FLIP_FLASH_PEAK=GATE_RULES.fx.flipFlashPeak;
-const NO_FOG=1e6;
-const FAR_PAST=-1e3;
-const EPS=1e-6;
+const eO=e.glyph.labelYieldS>0?e.glyph.labelYieldS:0.1;
+const u=e.glyph.labelYieldMargin>0?e.glyph.labelYieldMargin:1.1;
+const tm=e.fx.hitFlashCap;
+const tf=e.fx.flashAttenHits;
+const eC=e.fx.flipFlashPeak;
+const el=1e6;
+const I=-1e3;
+const r=1e-6;
 
-const INTAKE_CAP=GATE_RULES.intakePerSec*INTAKE_WINDOW_S;
-
-
-
-const REACH_FLAG=2;
-
-const RING_CLOSE=0.5;
-const REACH_TAU_S=GATE_RULES.reach.rateTauS;
-const REACH_MIN_RATE=GATE_RULES.reach.minRate;
-const INTAKE_PER_SEC=GATE_RULES.intakePerSec;
+const et=e.intakePerSec*eo;
 
 
 
-const DIV_LAST=GATE_RULES.div.ladder.length-1;
-const DIV_TOP_FINAL=GATE_RULES.div.stepFraction.flipBlock>=1;
+const tp=2;
 
-const ATTN_GAIN=GATE_RULES.fx.attnGain;
-const ATTN_W=GATE_RULES.fx.attnRadPerS;
-const CAMERA_Z=WORLD.camera.portrait.pos[2];
-
-
+const tg=0.5;
+const eA=e.reach.rateTauS;
+const tv=e.reach.minRate;
+const ty=e.intakePerSec;
 
 
-const SINK=WORLD.idleGateSink||null;
-const SINK_PAD=SINK&&SINK.z0Pad>=0?SINK.z0Pad:0.5;
-const SINK_RATE=SINK&&SINK.rate>0?SINK.rate:2;
-const SINK_FREE_Y=GATE_RULES.panel.bottom+GATE_RULES.panel.h+GATE_RULES.glyph.badgeLift+GATE_RULES.glyph.icon*0.5;
 
+const eg=e.div.ladder.length-1;
+const tb=e.div.stepFraction.flipBlock>=1;
 
-const OP_PLUS=0,OP_MINUS=1,OP_MULT=2,OP_DIV=3,OP_ITEM=4,OP_SPRINT=5,OP_WALL=6,OP_MAX=7;
-
-
-const OP_STR=['+','-','x','/','item','sprint','wall','max'];
-const LAYOUT_STR=['single','pair','triple'];
-const ST_FAR=0,ST_ARMED=1,ST_LOCKED=2,ST_PASSED=3,ST_MISSED=4;
-const STATE_STR=['far','armed','locked','passed','missed'];
-
-const T_PLUS=0,T_MULT=1,T_MINUS=2,T_DIV=3,T_ZERO=4,T_ITEM=5,T_SPRINT=6,T_WALL=7;
-const TYPE_KEYS=['plus','mult','minus','div','zero','item','sprint','wall'];
-const MAX_FLAG=8,PILL_FLAG=16;
-
-
-const G_PLUS=10,G_MINUS=11,G_TIMES=12,G_DIV=13,G_M=14,G_A=15,G_X=16;
-const GLYPH_CHARS=RENDER.atlas.rows[0].concat(RENDER.atlas.rows[1]);
-const GLYPH_COUNT=GLYPH_CHARS.length;
+const eL=e.fx.attnGain;
+const eD=e.fx.attnRadPerS;
+const tw=n.camera.portrait.pos[2];
 
 
 
 
-const P_EVENT={eventId:0,layout:'pair',z:-0,hint:null};
-const P_SPAWN={gate:null,eventId:0,laneIndex:0,laneCount:0};
-const P_HIT={gate:null,value:0,prev:-0,weight:-0,x:-0,y:-0,z:-0};
-const P_GATE={gate:null};
-const P_STEP={gate:null,mult:0};
-const P_COMMIT={gate:null,lane:0};
-const P_OTHER={op:'+',value:0,wouldBe:-0};
-const P_PASS={gate:null,op:'+',value:0,before:0,after:0,x:-0,z:-0,other:null};
-const P_COIN={amount:-0,x:-0,y:-0,z:-0,source:'gate'};
-const LANES_BY_COUNT=[[],[null],[null,null],[null,null,null]];
-const ACTIVE_EVENT={id:0,layout:'pair',z:-0,lanes:LANES_BY_COUNT[0]};
+const m=n.idleGateSink||null;
+const ed=m&&m.z0Pad>=0?m.z0Pad:0.5;
+const eV=m&&m.rate>0?m.rate:2;
+const eY=e.panel.bottom+e.panel.h+e.glyph.badgeLift+e.glyph.icon*0.5;
 
-const LIVE_ROWS=[];
-for(let i=0;i<GATE_RULES.eventPool;i++){
-const byCount=[[],[null],[null,null],[null,null,null]];
-LIVE_ROWS.push({id:0,layout:'pair',z:-0,lanes:byCount[0],_byCount:byCount});
+
+const B=0,h=1,C=2,s=3,F=4,D=5,l=6,R=7;
+
+
+const Y=['+','-','x','/','item','sprint','wall','max'];
+const M=['single','pair','triple'];
+const A=0,x=1,K=2,J=3,ea=4;
+const eB=['far','armed','locked','passed','missed'];
+
+const eu=0,eh=1,o=2,d=3,c=4,eW=5,eK=6,eX=7;
+const k=['plus','mult','minus','div','zero','item','sprint','wall'];
+const tk=8,tx=16;
+
+
+const em=10,eJ=11,en=12,eb=13,W=14,ev=15,ey=16;
+const ew=p.atlas.rows[0].concat(p.atlas.rows[1]);
+const v=ew.length;
+
+
+
+
+const L={eventId:0,layout:'pair',z:-0,hint:null};
+const H={gate:null,eventId:0,laneIndex:0,laneCount:0};
+const U={gate:null,value:0,prev:-0,weight:-0,x:-0,y:-0,z:-0};
+const j={gate:null};
+const er={gate:null,mult:0};
+const ei={gate:null,lane:0};
+const N={op:'+',value:0,wouldBe:-0};
+const z={gate:null,op:'+',value:0,before:0,after:0,x:-0,z:-0,other:null};
+const Z={amount:-0,x:-0,y:-0,z:-0,source:'gate'};
+const ek=[[],[null],[null,null],[null,null,null]];
+const i={id:0,layout:'pair',z:-0,lanes:ek[0]};
+
+const ex=[];
+for(let i=0;i<e.eventPool;i++){
+const a=[[],[null],[null,null],[null,null,null]];
+ex.push({id:0,layout:'pair',z:-0,lanes:a[0],_byCount:a});
 }
-const UV_OUT={u0:-0,v0:-0,u1:-0,v1:-0,advance:-0};
-const RGB_OUT=new Float32Array(3);
-const COLOR_A=new Color();
+const a={u0:-0,v0:-0,u1:-0,v1:-0,advance:-0};
+const q=new Float32Array(3);
+const f=new Color();
 
 
-function makeView(){
+function eQ(){
 return{id:0,op:'+',value:0,base:0,mult:1,x:0,z:0,lane:0,layout:'pair',state:'far',
 maxed:false,flipped:false,item:null,hintOnHit:null,hintOnPass:null,hintIfOtherBetter:null};
 }
@@ -205,15 +205,15 @@ maxed:false,flipped:false,item:null,hintOnHit:null,hintOnPass:null,hintIfOtherBe
 
 
 
-const MA=new Float64Array(6);
+const t=new Float64Array(6);
 
 
-function setMat(arr,i){
-const o=i*16;
-arr[o]=MA[3];arr[o+1]=0;arr[o+2]=0;arr[o+3]=0;
-arr[o+4]=0;arr[o+5]=MA[4];arr[o+6]=0;arr[o+7]=0;
-arr[o+8]=0;arr[o+9]=0;arr[o+10]=MA[5];arr[o+11]=0;
-arr[o+12]=MA[0];arr[o+13]=MA[1];arr[o+14]=MA[2];arr[o+15]=1;
+function T(f,g){
+const s=g*16;
+f[s]=t[3];f[s+1]=0;f[s+2]=0;f[s+3]=0;
+f[s+4]=0;f[s+5]=t[4];f[s+6]=0;f[s+7]=0;
+f[s+8]=0;f[s+9]=0;f[s+10]=t[5];f[s+11]=0;
+f[s+12]=t[0];f[s+13]=t[1];f[s+14]=t[2];f[s+15]=1;
 }
 
 
@@ -221,27 +221,27 @@ arr[o+12]=MA[0];arr[o+13]=MA[1];arr[o+14]=MA[2];arr[o+15]=1;
 
 
 
-function keepUpdateRanges(){}
+function eZ(){}
 
 
 
 
 
-function tagRange(attr){
+function w(t){
 const r={start:0,count:0};
-attr._grRange=r;
-attr.updateRanges.length=0;
-attr.updateRanges.push(r);
-attr.clearUpdateRanges=keepUpdateRanges;
-return attr;
+t._grRange=r;
+t.updateRanges.length=0;
+t.updateRanges.push(r);
+t.clearUpdateRanges=eZ;
+return t;
 }
 
 
-function markUpdate(attr,count){
-const r=attr._grRange;
-r.start=0;
-r.count=count;
-attr.version++;
+function b(a,r){
+const t=a._grRange;
+t.start=0;
+t.count=r;
+a.version++;
 }
 
 
@@ -249,16 +249,16 @@ attr.version++;
 
 
 
-function intValueAt(arr,i){
-const v=arr[i];
-return v>=0?Math.floor(v+EPS):-Math.ceil(-v-EPS);
+function es(a,g){
+const t=a[g];
+return t>=0?Math.floor(t+r):-Math.ceil(-t-r);
 }
 
 const TU=new Float64Array(1);
-const SQX=new Float64Array(1);
-const SEG_IN=new Float64Array(4);
-const NEED=new Float64Array(1);
-const PEN=new Float64Array(1);
+const ej=new Float64Array(1);
+const $=new Float64Array(4);
+const S=new Float64Array(1);
+const G=new Float64Array(1);
 
 
 
@@ -268,7 +268,7 @@ const PEN=new Float64Array(1);
 
 
 
-const QUAD_VERT=`
+const eq=`
 attribute vec4 iUv; attribute vec3 iColor;
 varying vec2 vUv; varying vec3 vColor; varying float vFogDepth;
 void main() {
@@ -282,7 +282,7 @@ vec4 mv = modelViewMatrix * vec4(position, 1.0);
 vFogDepth = -mv.z;
 gl_Position = projectionMatrix * mv;
 }`;
-const QUAD_FRAG=`
+const e$=`
 uniform sampler2D uMap; uniform float uHasMap;
 uniform vec3 fogColor; uniform float fogNear; uniform float fogFar;
 varying vec2 vUv; varying vec3 vColor; varying float vFogDepth;
@@ -305,24 +305,24 @@ gl_FragColor = vec4(rgb, a);
 
 
 
-function makeQuadMaterial(map,uvAttr,toneMapped=false){
-const m=new ShaderMaterial({
-vertexShader:uvAttr==='iUv'?QUAD_VERT:QUAD_VERT.split('iUv').join(uvAttr),fragmentShader:QUAD_FRAG,
+function ez(r,a,f=false){
+const t=new ShaderMaterial({
+vertexShader:a==='iUv'?eq:eq.split('iUv').join(a),fragmentShader:e$,
 uniforms:{
-uMap:{value:map||null},uHasMap:{value:map?1:0},
-fogColor:{value:new Color()},fogNear:{value:NO_FOG},fogFar:{value:NO_FOG+1},
+uMap:{value:r||null},uHasMap:{value:r?1:0},
+fogColor:{value:new Color()},fogNear:{value:el},fogFar:{value:el+1},
 },
 
 
-transparent:true,premultipliedAlpha:true,depthWrite:false,side:DoubleSide,toneMapped:!!toneMapped,fog:true,
+transparent:true,premultipliedAlpha:true,depthWrite:false,side:ee,toneMapped:!!f,fog:true,
 });
-m.forceSinglePass=true;
-return m;
+t.forceSinglePass=true;
+return t;
 }
 
 export class Gates{
-constructor(ctx){
-this.ctx=ctx;
+constructor(g){
+this.ctx=g;
 this._inited=false;
 }
 
@@ -330,8 +330,8 @@ this._inited=false;
 
 
 init(){
-const ctx=this.ctx;
-const N=GATE_POOL,E=EVENT_POOL;
+const a=this.ctx;
+const N=Q,E=O;
 
 
 this._op=new Uint8Array(N);
@@ -381,7 +381,7 @@ this._liveSlots=new Int32Array(N);
 this._livePos=new Int32Array(N).fill(-1);
 this._liveCount=0;
 
-this._glyphIdx=new Uint8Array(N*GLYPHS_PER_GATE_MAX);
+this._glyphIdx=new Uint8Array(N*ef);
 this._hasOp=new Uint8Array(N);
 this._textCount=new Uint8Array(N);
 this._glyphCountOf=new Uint8Array(N);
@@ -399,7 +399,7 @@ this._cam=null;
 this._iconUV=new Float32Array(N*4);
 this._hasIcon=new Uint8Array(N);
 this._views=new Array(N);
-for(let i=0;i<N;i++)this._views[i]=makeView();
+for(let i=0;i<N;i++)this._views[i]=eQ();
 
 
 this._evLayout=new Uint8Array(E);
@@ -420,38 +420,38 @@ this._evLiveCount=0;
 
 
 this._laneCenters={
-single:Float32Array.from(WORLD.laneCenters.single),
-pair:Float32Array.from(WORLD.laneCenters.pair),
-triple:Float32Array.from(WORLD.laneCenters.triple),
+single:Float32Array.from(n.laneCenters.single),
+pair:Float32Array.from(n.laneCenters.pair),
+triple:Float32Array.from(n.laneCenters.triple),
 };
 
-this._laneTables=[WORLD.laneCenters.single,WORLD.laneCenters.pair,WORLD.laneCenters.triple];
-this._laneWidths=[WORLD.laneWidth.single,WORLD.laneWidth.pair,WORLD.laneWidth.triple];
+this._laneTables=[n.laneCenters.single,n.laneCenters.pair,n.laneCenters.triple];
+this._laneWidths=[n.laneWidth.single,n.laneWidth.pair,n.laneWidth.triple];
 
 
-this._tintRGB=new Float32Array(TYPE_KEYS.length*3);
-this._tintHex=new Int32Array(TYPE_KEYS.length);
-for(let t=0;t<TYPE_KEYS.length;t++){
-const hex=GATE_RULES.colors[TYPE_KEYS[t]].tint;
-this._tintHex[t]=hex;
-COLOR_A.setHex(hex);
-this._tintRGB[t*3]=COLOR_A.r;this._tintRGB[t*3+1]=COLOR_A.g;this._tintRGB[t*3+2]=COLOR_A.b;
+this._tintRGB=new Float32Array(k.length*3);
+this._tintHex=new Int32Array(k.length);
+for(let i=0;i<k.length;i++){
+const a=e.colors[k[i]].tint;
+this._tintHex[i]=a;
+f.setHex(a);
+this._tintRGB[i*3]=f.r;this._tintRGB[i*3+1]=f.g;this._tintRGB[i*3+2]=f.b;
 }
-COLOR_A.setHex(GATE_RULES.colors.max);
-this._maxRGB=new Float32Array([COLOR_A.r,COLOR_A.g,COLOR_A.b]);
-COLOR_A.setHex(PALETTE.glyph.fill);
-this._glyphRGB=new Float32Array([COLOR_A.r,COLOR_A.g,COLOR_A.b]);
+f.setHex(e.colors.max);
+this._maxRGB=new Float32Array([f.r,f.g,f.b]);
+f.setHex(P.glyph.fill);
+this._glyphRGB=new Float32Array([f.r,f.g,f.b]);
 
 
-this._glyphUV=new Float32Array(GLYPH_COUNT*4);
-this._glyphAdv=new Float32Array(GLYPH_COUNT);
-this._glyphAspect=new Float32Array(GLYPH_COUNT);
+this._glyphUV=new Float32Array(v*4);
+this._glyphAdv=new Float32Array(v);
+this._glyphAspect=new Float32Array(v);
 this._buildGlyphCache();
 
 
 this._buildMeshes();
 
-this._fx=ctx.fx||null;
+this._fx=a.fx||null;
 this._inited=true;
 this._primeRender();
 return this;
@@ -466,300 +466,300 @@ return this;
 
 
 _primeRender(){
-const time=this.ctx.time;
-const t=time&&time.elapsed>0?time.elapsed:0;
-const ids=[
+const i=this.ctx.time;
+const k=i&&i.elapsed>0?i.elapsed:0;
+const a=[
 this.spawnEvent({layout:'pair',z:-30.37,decorative:true,lanes:[{op:'+',value:12,cap:48},{op:'x',value:2,step:13.5}]}),
 this.spawnEvent({layout:'triple',z:-20.61,decorative:true,lanes:[{op:'-',value:7},{op:'/',value:3,step:8.5},{op:'item',item:'weapon.shotgun'}]}),
 this.spawnEvent({layout:'single',z:-11.13,decorative:true,lanes:[{op:'max',value:640,cap:670}]}),
 ];
-if(ids[0]<0||ids[1]<0||ids[2]<0){this.reset();return;}
-const last=GATE_RULES.div.ladder.length-1;
-const th=time&&typeof time.theatre==='number'?time.theatre:0;
-for(let pass=0;pass<3;pass++){
+if(a[0]<0||a[1]<0||a[2]<0){this.reset();return;}
+const m=e.div.ladder.length-1;
+const r=i&&typeof i.theatre==='number'?i.theatre:0;
+for(let n=0;n<3;n++){
 
 
-for(let k=0;k<ids.length;k++)this._evAttnUntil[ids[k]&0xFFF]=pass<2?th+6e4:0;
+for(let i=0;i<a.length;i++)this._evAttnUntil[a[i]&0xFFF]=n<2?r+6e4:0;
 for(let i=0;i<this._liveCount;i++){
 const g=this._liveSlots[i];
-const op=this._op[g];
-this._rate[g]=pass<2?37.5:0.25;
-this._state[g]=pass===0?ST_ARMED:(pass===1?ST_LOCKED:(i%2===0?ST_PASSED:ST_FAR));
-const live=pass<2?1:0;
-this._flashTime[g]=live?t-0.031:FAR_PAST;
-this._popTime[g]=live?t-0.023:FAR_PAST;
-this._flipTime[g]=live?t-0.057:FAR_PAST;
-this._stepTime[g]=live?t-0.071:FAR_PAST;
-this._maxTime[g]=live?t-0.049:FAR_PAST;
-this._rampStart[g]=pass===0?t-0.13:(pass===1?t-0.31:FAR_PAST);
-this._rampFromType[g]=pass===0?T_MINUS:T_DIV;
+const t=this._op[g];
+this._rate[g]=n<2?37.5:0.25;
+this._state[g]=n===0?x:(n===1?K:(i%2===0?J:A));
+const a=n<2?1:0;
+this._flashTime[g]=a?k-0.031:I;
+this._popTime[g]=a?k-0.023:I;
+this._flipTime[g]=a?k-0.057:I;
+this._stepTime[g]=a?k-0.071:I;
+this._maxTime[g]=a?k-0.049:I;
+this._rampStart[g]=n===0?k-0.13:(n===1?k-0.31:I);
+this._rampFromType[g]=n===0?o:d;
 this._recentHits[g]=2.37;
 this._hits[g]=3.71;
-if(op===OP_PLUS&&pass>0){this._maxed[g]=1;this._valueF[g]=this._cap[g];this._textDirty[g]=1;}
-if(op===OP_MULT&&pass===1){this._mult[g]=this._cap[g]>0?this._cap[g]:this._mult[g];this._textDirty[g]=1;}
-if(op===OP_DIV){this._divStage[g]=pass===0?0:last;if(pass===2){this._flipped[g]=1;this._mult[g]=2;}this._textDirty[g]=1;}
-if(op===OP_MINUS&&pass>0){this._flipped[g]=1;this._valueF[g]=3.5;this._textDirty[g]=1;}
+if(t===B&&n>0){this._maxed[g]=1;this._valueF[g]=this._cap[g];this._textDirty[g]=1;}
+if(t===C&&n===1){this._mult[g]=this._cap[g]>0?this._cap[g]:this._mult[g];this._textDirty[g]=1;}
+if(t===s){this._divStage[g]=n===0?0:m;if(n===2){this._flipped[g]=1;this._mult[g]=2;}this._textDirty[g]=1;}
+if(t===h&&n>0){this._flipped[g]=1;this._valueF[g]=3.5;this._textDirty[g]=1;}
 this._updateTint(g);
 }
 
 
-for(let n=0;n<4;n++){this.render(0.37);this.render(0.81);}
+for(let i=0;i<4;i++){this.render(0.37);this.render(0.81);}
 }
 
-const seg=SEG_IN,out={gate:null,t:0.5,x:0.5,y:0.5,z:0.5};
-for(let i=0;i<this._liveCount;i++){const g=this._liveSlots[i];this._decorative[g]=0;this._state[g]=ST_ARMED;}
-for(let n=0;n<12;n++){
-seg[0]=-2.03;seg[1]=-0.5;seg[2]=-1.91;seg[3]=-45.5;this.hitTestSeg(seg,out);
-seg[0]=0.07;seg[1]=-0.5;seg[2]=0.07;seg[3]=-45.5;this.hitTestSeg(seg,out);
-seg[0]=7.5;seg[1]=-0.5;seg[2]=7.9;seg[3]=-45.5;this.hitTestSeg(seg,out);
+const t=$,j={gate:null,t:0.5,x:0.5,y:0.5,z:0.5};
+for(let i=0;i<this._liveCount;i++){const g=this._liveSlots[i];this._decorative[g]=0;this._state[g]=x;}
+for(let i=0;i<12;i++){
+t[0]=-2.03;t[1]=-0.5;t[2]=-1.91;t[3]=-45.5;this.hitTestSeg(t,j);
+t[0]=0.07;t[1]=-0.5;t[2]=0.07;t[3]=-45.5;this.hitTestSeg(t,j);
+t[0]=7.5;t[1]=-0.5;t[2]=7.9;t[3]=-45.5;this.hitTestSeg(t,j);
 }
-out.gate=null;
+j.gate=null;
 this.reset();
 }
 
 
 _buildGlyphCache(){
-const tex=this.ctx.render&&this.ctx.render.textures;
-const atlasW=RENDER.textures.digitAtlas[0],atlasH=RENDER.textures.digitAtlas[1];
-const cellW=RENDER.atlas.cell[0],cellH=RENDER.atlas.cell[1],inset=RENDER.atlas.insetPx;
-for(let g=0;g<GLYPH_COUNT;g++){
-const ch=GLYPH_CHARS[g];
-let ok=false;
-if(tex&&typeof tex.glyphUV==='function'){
+const t=this.ctx.render&&this.ctx.render.textures;
+const n=p.textures.digitAtlas[0],I=p.textures.digitAtlas[1];
+const i=p.atlas.cell[0],s=p.atlas.cell[1],r=p.atlas.insetPx;
+for(let g=0;g<v;g++){
+const e=ew[g];
+let c=false;
+if(t&&typeof t.glyphUV==='function'){
 try{
-tex.glyphUV(ch,UV_OUT);
-ok=Number.isFinite(UV_OUT.u0)&&Number.isFinite(UV_OUT.advance)&&UV_OUT.advance>0&&UV_OUT.u1>UV_OUT.u0;
-}catch(_){ok=false;}
+t.glyphUV(e,a);
+c=Number.isFinite(a.u0)&&Number.isFinite(a.advance)&&a.advance>0&&a.u1>a.u0;
+}catch(_){c=false;}
 }
-if(!ok){
+if(!c){
 
-const row=g<10?0:1,col=g<10?g:g-10;
-UV_OUT.u0=(col*cellW+inset)/atlasW;
-UV_OUT.u1=((col+1)*cellW-inset)/atlasW;
-UV_OUT.v1=1-(row*cellH+inset)/atlasH;
-UV_OUT.v0=1-((row+1)*cellH-inset)/atlasH;
-const adv=RENDER.atlas.advance;
-UV_OUT.advance=g<10?adv.digit:(adv[ch]!==undefined?adv[ch]:adv.digit);
+const c=g<10?0:1,l=g<10?g:g-10;
+a.u0=(l*i+r)/n;
+a.u1=((l+1)*i-r)/n;
+a.v1=1-(c*s+r)/I;
+a.v0=1-((c+1)*s-r)/I;
+const t=p.atlas.advance;
+a.advance=g<10?t.digit:(t[e]!==undefined?t[e]:t.digit);
 }
-this._glyphUV[g*4]=UV_OUT.u0;this._glyphUV[g*4+1]=UV_OUT.v0;
-this._glyphUV[g*4+2]=UV_OUT.u1;this._glyphUV[g*4+3]=UV_OUT.v1;
-this._glyphAdv[g]=UV_OUT.advance;
-const du=Math.abs(UV_OUT.u1-UV_OUT.u0)*atlasW,dv=Math.abs(UV_OUT.v1-UV_OUT.v0)*atlasH;
-this._glyphAspect[g]=dv>0?du/dv:(cellW-2*inset)/(cellH-2*inset);
+this._glyphUV[g*4]=a.u0;this._glyphUV[g*4+1]=a.v0;
+this._glyphUV[g*4+2]=a.u1;this._glyphUV[g*4+3]=a.v1;
+this._glyphAdv[g]=a.advance;
+const d=Math.abs(a.u1-a.u0)*n,o=Math.abs(a.v1-a.v0)*I;
+this._glyphAspect[g]=o>0?d/o:(i-2*r)/(s-2*r);
 }
 }
 
 
 _buildMeshes(){
-const ctx=this.ctx;
-const render=ctx.render||null;
-const models=ctx.models||null;
-const mats=render&&render.materials?render.materials:null;
-const tex=render&&render.textures?render.textures:null;
-const geo=models&&models.geo?models.geo:null;
-const N=GATE_POOL;
+const z=this.ctx;
+const m=z.render||null;
+const A=z.models||null;
+const i=m&&m.materials?m.materials:null;
+const t=m&&m.textures?m.textures:null;
+const n=A&&A.geo?A.geo:null;
+const N=Q;
 this._ownGeos=[];
 this._ownMats=[];
 
 
-const frameGeo=geo&&geo.gateFrame?geo.gateFrame.clone():this._fallbackFrameGeo();
-this._ownGeos.push(frameGeo);
-this._iFrame=tagRange(new InstancedBufferAttribute(new Float32Array(N*4),4).setUsage(DynamicDrawUsage));
-frameGeo.setAttribute('iFrame',this._iFrame);
-let frameMat=null;
-if(mats&&typeof mats.gateFrame==='function'){try{frameMat=mats.gateFrame();}catch(_){frameMat=null;}}
-if(!frameMat){
-frameMat=new MeshStandardMaterial({
-color:GATE_RULES.colors.plus.frame,emissive:GATE_RULES.colors.plus.frame,emissiveIntensity:RENDER.gateFrameEmissive*FAR_EMISSIVE,
-roughness:PALETTE.material.metal.roughness,metalness:PALETTE.material.metal.metalness,
+const s=n&&n.gateFrame?n.gateFrame.clone():this._fallbackFrameGeo();
+this._ownGeos.push(s);
+this._iFrame=w(new _(new Float32Array(N*4),4).setUsage(g));
+s.setAttribute('iFrame',this._iFrame);
+let r=null;
+if(i&&typeof i.gateFrame==='function'){try{r=i.gateFrame();}catch(_){r=null;}}
+if(!r){
+r=new MeshStandardMaterial({
+color:e.colors.plus.frame,emissive:e.colors.plus.frame,emissiveIntensity:p.gateFrameEmissive*ep,
+roughness:P.material.metal.roughness,metalness:P.material.metal.metalness,
 });
-this._ownMats.push(frameMat);
+this._ownMats.push(r);
 }
-this.frames=this._makeInstanced(frameGeo,frameMat,N,0);
+this.frames=this._makeInstanced(s,r,N,0);
 
 
-const panelGeo=geo&&geo.gatePanel?geo.gatePanel.clone():new PlaneGeometry(GATE_RULES.panel.w,GATE_RULES.panel.h);
-this._ownGeos.push(panelGeo);
-this._iPanel=tagRange(new InstancedBufferAttribute(new Float32Array(N*4),4).setUsage(DynamicDrawUsage));
-this._iScale=tagRange(new InstancedBufferAttribute(new Float32Array(N).fill(1),1).setUsage(DynamicDrawUsage));
-panelGeo.setAttribute('iPanel',this._iPanel);
-panelGeo.setAttribute('iScale',this._iScale);
-let panelMat=null;
-if(mats&&typeof mats.gatePanel==='function'){try{panelMat=mats.gatePanel();}catch(_){panelMat=null;}}
+const f=n&&n.gatePanel?n.gatePanel.clone():new X(e.panel.w,e.panel.h);
+this._ownGeos.push(f);
+this._iPanel=w(new _(new Float32Array(N*4),4).setUsage(g));
+this._iScale=w(new _(new Float32Array(N).fill(1),1).setUsage(g));
+f.setAttribute('iPanel',this._iPanel);
+f.setAttribute('iScale',this._iScale);
+let k=null;
+if(i&&typeof i.gatePanel==='function'){try{k=i.gatePanel();}catch(_){k=null;}}
 
-if(!panelMat){
-panelMat=new MeshBasicMaterial({color:0xFFFFFF,transparent:true,opacity:GATE_RULES.panel.opacity,side:DoubleSide,depthWrite:false});
-this._ownMats.push(panelMat);
-this._panelFallbackColor=tagRange(new InstancedBufferAttribute(new Float32Array(N*3),3).setUsage(DynamicDrawUsage));
+if(!k){
+k=new MeshBasicMaterial({color:0xFFFFFF,transparent:true,opacity:e.panel.opacity,side:ee,depthWrite:false});
+this._ownMats.push(k);
+this._panelFallbackColor=w(new _(new Float32Array(N*3),3).setUsage(g));
 }else{
 this._panelFallbackColor=null;
 }
-this.panels=this._makeInstanced(panelGeo,panelMat,N,2);
+this.panels=this._makeInstanced(f,k,N,2);
 if(this._panelFallbackColor)this.panels.instanceColor=this._panelFallbackColor;
 
 
-const glowGeo=new PlaneGeometry(1,1);
-this._ownGeos.push(glowGeo);
-const glowMat=new MeshBasicMaterial({
-color:0xFFFFFF,transparent:true,blending:AdditiveBlending,depthWrite:false,toneMapped:false,side:DoubleSide,fog:false,
+const d=new X(1,1);
+this._ownGeos.push(d);
+const o=new MeshBasicMaterial({
+color:0xFFFFFF,transparent:true,blending:AdditiveBlending,depthWrite:false,toneMapped:false,side:ee,fog:false,
 });
 
 
-glowMat.forceSinglePass=true;
-if(tex&&tex.glow)glowMat.map=tex.glow;
-this._ownMats.push(glowMat);
-this.glows=this._makeInstanced(glowGeo,glowMat,N,1);
-this.glows.instanceColor=tagRange(new InstancedBufferAttribute(new Float32Array(N*3),3).setUsage(DynamicDrawUsage));
+o.forceSinglePass=true;
+if(t&&t.glow)o.map=t.glow;
+this._ownMats.push(o);
+this.glows=this._makeInstanced(d,o,N,1);
+this.glows.instanceColor=w(new _(new Float32Array(N*3),3).setUsage(g));
 
 
-const glyphGeo=new PlaneGeometry(1,1);
-this._ownGeos.push(glyphGeo);
-this._iGlyph=tagRange(new InstancedBufferAttribute(new Float32Array(GLYPH_POOL*4),4).setUsage(DynamicDrawUsage));
-this._iPopTime=new InstancedBufferAttribute(new Float32Array(GLYPH_POOL).fill(INERT_POP_TIME),1);
-this._iColor=tagRange(new InstancedBufferAttribute(new Float32Array(GLYPH_POOL*3),3).setUsage(DynamicDrawUsage));
-glyphGeo.setAttribute('iGlyph',this._iGlyph);
-glyphGeo.setAttribute('iPopTime',this._iPopTime);
-glyphGeo.setAttribute('iColor',this._iColor);
-let glyphMat=null;
-if(mats&&typeof mats.glyph==='function'){
+const b=new X(1,1);
+this._ownGeos.push(b);
+this._iGlyph=w(new _(new Float32Array(E*4),4).setUsage(g));
+this._iPopTime=new _(new Float32Array(E).fill(eT),1);
+this._iColor=w(new _(new Float32Array(E*3),3).setUsage(g));
+b.setAttribute('iGlyph',this._iGlyph);
+b.setAttribute('iPopTime',this._iPopTime);
+b.setAttribute('iColor',this._iColor);
+let c=null;
+if(i&&typeof i.glyph==='function'){
 try{
-const shared=mats.glyph(false);
-if(shared&&shared.isShaderMaterial&&shared.uniforms){
+const t=i.glyph(false);
+if(t&&t.isShaderMaterial&&t.uniforms){
 
 
 
-glyphMat=shared.clone();
-const keys=Object.keys(shared.uniforms);
-for(let k=0;k<keys.length;k++){
-const key=keys[k];
-glyphMat.uniforms[key]=key==='uBillboard'?{value:0}:shared.uniforms[key];
+c=t.clone();
+const k=Object.keys(t.uniforms);
+for(let i=0;i<k.length;i++){
+const a=k[i];
+c.uniforms[a]=a==='uBillboard'?{value:0}:t.uniforms[a];
 }
-this._ownMats.push(glyphMat);
-}else if(shared){
-glyphMat=shared;
+this._ownMats.push(c);
+}else if(t){
+c=t;
 }
-}catch(_){glyphMat=null;}
+}catch(_){c=null;}
 }
-if(!glyphMat){
-glyphMat=makeQuadMaterial(tex&&tex.digitAtlas?tex.digitAtlas:null,'iGlyph');
-this._ownMats.push(glyphMat);
+if(!c){
+c=ez(t&&t.digitAtlas?t.digitAtlas:null,'iGlyph');
+this._ownMats.push(c);
 }
-this.glyphs=this._makeInstanced(glyphGeo,glyphMat,GLYPH_POOL,3);
+this.glyphs=this._makeInstanced(b,c,E,3);
 
 
-const iconGeo=new PlaneGeometry(1,1);
-this._ownGeos.push(iconGeo);
-this._iIconUV=tagRange(new InstancedBufferAttribute(new Float32Array(N*4),4).setUsage(DynamicDrawUsage));
-this._iIconColor=tagRange(new InstancedBufferAttribute(new Float32Array(N*3),3).setUsage(DynamicDrawUsage));
-iconGeo.setAttribute('iUv',this._iIconUV);
-iconGeo.setAttribute('iColor',this._iIconColor);
-const iconMat=makeQuadMaterial(tex&&tex.icons?tex.icons:null,'iUv',true);
-this._ownMats.push(iconMat);
-this.icons=this._makeInstanced(iconGeo,iconMat,N,3);
-this._iconUVOk=!!(tex&&typeof tex.iconUV==='function');
+const u=new X(1,1);
+this._ownGeos.push(u);
+this._iIconUV=w(new _(new Float32Array(N*4),4).setUsage(g));
+this._iIconColor=w(new _(new Float32Array(N*3),3).setUsage(g));
+u.setAttribute('iUv',this._iIconUV);
+u.setAttribute('iColor',this._iIconColor);
+const h=ez(t&&t.icons?t.icons:null,'iUv',true);
+this._ownMats.push(h);
+this.icons=this._makeInstanced(u,h,N,3);
+this._iconUVOk=!!(t&&typeof t.iconUV==='function');
 
-const scene=render&&render.scene?render.scene:null;
-this._scene=scene;
-if(scene){scene.add(this.frames);scene.add(this.glows);scene.add(this.panels);scene.add(this.glyphs);scene.add(this.icons);}
+const a=m&&m.scene?m.scene:null;
+this._scene=a;
+if(a){a.add(this.frames);a.add(this.glows);a.add(this.panels);a.add(this.glyphs);a.add(this.icons);}
 }
 
-_makeInstanced(geometry,material,capacity,renderOrder){
-const mesh=new InstancedMesh(geometry,material,capacity);
-tagRange(mesh.instanceMatrix.setUsage(DynamicDrawUsage));
-mesh.count=0;
-mesh.visible=false;
-mesh.frustumCulled=false;
-mesh.castShadow=false;
-mesh.receiveShadow=false;
-mesh.matrixAutoUpdate=false;
-mesh.renderOrder=renderOrder;
-mesh.name='gates';
-return mesh;
+_makeInstanced(a,c,s,r){
+const t=new InstancedMesh(a,c,s);
+w(t.instanceMatrix.setUsage(g));
+t.count=0;
+t.visible=false;
+t.frustumCulled=false;
+t.castShadow=false;
+t.receiveShadow=false;
+t.matrixAutoUpdate=false;
+t.renderOrder=r;
+t.name='gates';
+return t;
 }
 
 
 _fallbackFrameGeo(){
-const f=GATE_RULES.frame;
-const left=new BoxGeometry(f.postW,f.postH,f.postW).translate(-(f.barW/2-f.postW/2),f.postH/2,0);
-const right=new BoxGeometry(f.postW,f.postH,f.postW).translate(f.barW/2-f.postW/2,f.postH/2,0);
-const bar=new BoxGeometry(f.barW,f.postW,f.postW).translate(0,f.postH+f.postW/2,0);
-const merged=mergeGeometries([left,right,bar],false);
-if(merged){left.dispose();right.dispose();bar.dispose();return merged;}
-right.dispose();bar.dispose();
-return left;
+const n=e.frame;
+const t=new y(n.postW,n.postH,n.postW).translate(-(n.barW/2-n.postW/2),n.postH/2,0);
+const a=new y(n.postW,n.postH,n.postW).translate(n.barW/2-n.postW/2,n.postH/2,0);
+const f=new y(n.barW,n.postW,n.postW).translate(0,n.postH+n.postW/2,0);
+const i=mergeGeometries([t,a,f],false);
+if(i){t.dispose();a.dispose();f.dispose();return i;}
+a.dispose();f.dispose();
+return t;
 }
 
 
 
 
-_gateId(slot){return((this._generation[slot]<<12)|slot)>>>0;}
-_eventId(slot){return((this._evGen[slot]<<12)|slot)>>>0;}
+_gateId(e){return((this._generation[e]<<12)|e)>>>0;}
+_eventId(e){return((this._evGen[e]<<12)|e)>>>0;}
 
 
-_gateSlot(id){
-if(id!==null&&typeof id==='object')id=id.id;
-if(typeof id!=='number'||id<0)return-1;
-const slot=id&0xFFF;
-if(slot>=GATE_POOL||!this._live[slot])return-1;
-if((id>>>12)!==this._generation[slot])return-1;
-return slot;
+_gateSlot(t){
+if(t!==null&&typeof t==='object')t=t.id;
+if(typeof t!=='number'||t<0)return-1;
+const g=t&0xFFF;
+if(g>=Q||!this._live[g])return-1;
+if((t>>>12)!==this._generation[g])return-1;
+return g;
 }
 
 
 
 _stepNeed(g){
-if(this._op[g]===OP_MULT||this._op[g]===OP_WALL){
-const bm=this._baseMult[g]>0?this._baseMult[g]:1;
-return Math.max(1,Math.round(this._stepCost[g]*this._mult[g]/bm));
+if(this._op[g]===C||this._op[g]===l){
+const e=this._baseMult[g]>0?this._baseMult[g]:1;
+return Math.max(1,Math.round(this._stepCost[g]*this._mult[g]/e));
 }
-const last=GATE_RULES.div.ladder.length-1;
+const a=e.div.ladder.length-1;
 const k=this._stepCost[g]>0?this._stepCost[g]:1;
-return this._divStage[g]>=last?k*GATE_RULES.div.flipStepMult:k;
+return this._divStage[g]>=a?k*e.div.flipStepMult:k;
 }
 
 
 _stepNeedTo(g){
-if(this._op[g]===OP_MULT||this._op[g]===OP_WALL){
-const bm=this._baseMult[g]>0?this._baseMult[g]:1;
-NEED[0]=Math.max(1,Math.round(this._stepCost[g]*this._mult[g]/bm));
+if(this._op[g]===C||this._op[g]===l){
+const e=this._baseMult[g]>0?this._baseMult[g]:1;
+S[0]=Math.max(1,Math.round(this._stepCost[g]*this._mult[g]/e));
 return;
 }
 const k=this._stepCost[g]>0?this._stepCost[g]:1;
-NEED[0]=this._divStage[g]>=GATE_RULES.div.ladder.length-1?k*GATE_RULES.div.flipStepMult:k;
+S[0]=this._divStage[g]>=e.div.ladder.length-1?k*e.div.flipStepMult:k;
 }
 
 
 _displayValue(g){
-const op=this._op[g];
-if(op===OP_PLUS||op===OP_MINUS||op===OP_SPRINT||op===OP_MAX)return intValueAt(this._valueF,g);
-if(op===OP_MULT||op===OP_WALL)return this._mult[g];
-if(op===OP_DIV)return this._flipped[g]?this._mult[g]:GATE_RULES.div.ladder[this._divStage[g]];
+const t=this._op[g];
+if(t===B||t===h||t===D||t===R)return es(this._valueF,g);
+if(t===C||t===l)return this._mult[g];
+if(t===s)return this._flipped[g]?this._mult[g]:e.div.ladder[this._divStage[g]];
 return 0;
 }
 
 
 _typeIdx(g){
-const op=this._op[g];
-if(op===OP_MAX)return T_ZERO;
-if(op===OP_ITEM)return T_ITEM;
-if(op===OP_SPRINT)return T_SPRINT;
-if(op===OP_WALL)return T_WALL;
-if(op===OP_PLUS)return T_PLUS;
-if(op===OP_MULT)return T_MULT;
-if(op===OP_MINUS){
-if(!this._flipped[g])return T_MINUS;
-return intValueAt(this._valueF,g)<=0?T_ZERO:T_PLUS;
+const t=this._op[g];
+if(t===R)return c;
+if(t===F)return eW;
+if(t===D)return eK;
+if(t===l)return eX;
+if(t===B)return eu;
+if(t===C)return eh;
+if(t===h){
+if(!this._flipped[g])return o;
+return es(this._valueF,g)<=0?c:eu;
 }
-if(this._flipped[g])return T_MULT;
-return GATE_RULES.div.ladder[this._divStage[g]]<=1?T_ZERO:T_DIV;
+if(this._flipped[g])return eh;
+return e.div.ladder[this._divStage[g]]<=1?c:d;
 }
 
 
 _updateTint(g){
-const ty=this._typeIdx(g);
-if(ty===this._curType[g])return;
+const t=this._typeIdx(g);
+if(t===this._curType[g])return;
 this._rampFromType[g]=this._curType[g];
-this._curType[g]=ty;
+this._curType[g]=t;
 this._rampStart[g]=this.ctx.time?this.ctx.time.elapsed:0;
 }
 
@@ -768,51 +768,51 @@ this._rampStart[g]=this.ctx.time?this.ctx.time.elapsed:0;
 
 
 _currentRGB(g){
-const u=TU[0];
-const tint=this._tintRGB;
-const cur=this._curType[g]*3;
-const zero=T_ZERO*3;
+const e=TU[0];
+const a=this._tintRGB;
+const i=this._curType[g]*3;
+const t=c*3;
 
 
-const second=u>0.5?1:0;
-const a=u<=0?cur:(second===1?zero:this._rampFromType[g]*3);
-const b=u<=0?cur:(second===1?cur:zero);
-const k=u*2-second;
-RGB_OUT[0]=tint[a]+(tint[b]-tint[a])*k;
-RGB_OUT[1]=tint[a+1]+(tint[b+1]-tint[a+1])*k;
-RGB_OUT[2]=tint[a+2]+(tint[b+2]-tint[a+2])*k;
-return RGB_OUT;
+const n=e>0.5?1:0;
+const s=e<=0?i:(n===1?t:this._rampFromType[g]*3);
+const b=e<=0?i:(n===1?i:t);
+const m=e*2-n;
+q[0]=a[s]+(a[b]-a[s])*m;
+q[1]=a[s+1]+(a[b+1]-a[s+1])*m;
+q[2]=a[s+2]+(a[b+2]-a[s+2])*m;
+return q;
 }
 
 
 _syncView(g){
-const v=this._views[g];
-v.id=this._gateId(g);
-v.op=OP_STR[this._op[g]];
-v.value=this._displayValue(g);
-v.base=this._base[g];
-v.mult=this._op[g]===OP_MULT||(this._op[g]===OP_DIV&&this._flipped[g])?this._mult[g]:1;
-v.x=this._x[g];
-v.z=this._z[g];
-v.lane=this._lane[g];
-v.layout=LAYOUT_STR[this._layout[g]];
-v.state=STATE_STR[this._state[g]];
-v.maxed=this._maxed[g]===1;
-v.flipped=this._flipped[g]===1;
-v.item=this._item[g];
-v.hintOnHit=this._hintOnHit[g];
-v.hintOnPass=this._hintOnPass[g];
-v.hintIfOtherBetter=this._hintIfOtherBetter[g];
-return v;
+const t=this._views[g];
+t.id=this._gateId(g);
+t.op=Y[this._op[g]];
+t.value=this._displayValue(g);
+t.base=this._base[g];
+t.mult=this._op[g]===C||(this._op[g]===s&&this._flipped[g])?this._mult[g]:1;
+t.x=this._x[g];
+t.z=this._z[g];
+t.lane=this._lane[g];
+t.layout=M[this._layout[g]];
+t.state=eB[this._state[g]];
+t.maxed=this._maxed[g]===1;
+t.flipped=this._flipped[g]===1;
+t.item=this._item[g];
+t.hintOnHit=this._hintOnHit[g];
+t.hintOnPass=this._hintOnPass[g];
+t.hintIfOtherBetter=this._hintIfOtherBetter[g];
+return t;
 }
 
 
 
 
 
-laneCenters(layout){
-const t=this._laneCenters[layout];
-return t||this._laneCenters.pair;
+laneCenters(g){
+const a=this._laneCenters[g];
+return a||this._laneCenters.pair;
 }
 
 
@@ -822,15 +822,15 @@ return t||this._laneCenters.pair;
 
 
 
-pulseEvent(eventId,seconds){
+pulseEvent(a,g){
 if(!this._inited)return false;
-const id=eventId!==null&&typeof eventId==='object'?eventId.eventId:eventId;
-if(typeof id!=='number'||!(id>=0))return false;
-const e=id&0xFFF;
-if(e>=EVENT_POOL||!this._evLive[e]||(id>>>12)!==this._evGen[e]||this._evResolved[e]||this._evDecorative[e])return false;
-const time=this.ctx.time;
-const now=time&&typeof time.theatre==='number'?time.theatre:0;
-this._evAttnUntil[e]=Number.isFinite(seconds)&&seconds>0?now+seconds*1000:0;
+const t=a!==null&&typeof a==='object'?a.eventId:a;
+if(typeof t!=='number'||!(t>=0))return false;
+const e=t&0xFFF;
+if(e>=O||!this._evLive[e]||(t>>>12)!==this._evGen[e]||this._evResolved[e]||this._evDecorative[e])return false;
+const i=this.ctx.time;
+const r=i&&typeof i.theatre==='number'?i.theatre:0;
+this._evAttnUntil[e]=Number.isFinite(g)&&g>0?r+g*1000:0;
 return true;
 }
 
@@ -840,114 +840,114 @@ return true;
 
 
 get activeEvent(){
-let best=-1,bestZ=-Infinity;
+let g=-1,t=-Infinity;
 for(let i=0;i<this._evLiveCount;i++){
 const e=this._evLiveSlots[i];
 if(this._evResolved[e]||this._evDecorative[e])continue;
-const g0=this._evGates[e*3];
-if(g0<0)continue;
-const z=this._z[g0];
-if(z>bestZ){bestZ=z;best=e;}
+const z=this._evGates[e*3];
+if(z<0)continue;
+const k=this._z[z];
+if(k>t){t=k;g=e;}
 }
-if(best<0)return null;
-const n=this._evLaneCount[best];
-const lanes=LANES_BY_COUNT[n];
-ACTIVE_EVENT.id=this._eventId(best);
-ACTIVE_EVENT.layout=LAYOUT_STR[this._evLayout[best]];
-ACTIVE_EVENT.z=bestZ;
-for(let l=0;l<n;l++)lanes[l]=this._syncView(this._evGates[best*3+l]);
-ACTIVE_EVENT.lanes=lanes;
-return ACTIVE_EVENT;
+if(g<0)return null;
+const r=this._evLaneCount[g];
+const c=ek[r];
+i.id=this._eventId(g);
+i.layout=M[this._evLayout[g]];
+i.z=t;
+for(let l=0;l<r;l++)c[l]=this._syncView(this._evGates[g*3+l]);
+i.lanes=c;
+return i;
 }
 
 
 
-liveEvents(out,max){
-let n=0;
+liveEvents(a,w){
+let o=0;
 for(let i=0;i<this._evLiveCount;i++){
 const e=this._evLiveSlots[i];
 if(this._evResolved[e]||this._evDecorative[e])continue;
-const g0=this._evGates[e*3];
-if(g0<0)continue;
-const z=this._z[g0];
-let j=n;
-if(n<max)n++;
-else if(!(max>0)||out[max-1].z>=z)continue;
-else j=max-1;
-const row=LIVE_ROWS[i];
-const lc=this._evLaneCount[e];
-const lanes=row._byCount[lc];
-for(let l=0;l<lc;l++)lanes[l]=this._syncView(this._evGates[e*3+l]);
-row.id=this._eventId(e);row.layout=LAYOUT_STR[this._evLayout[e]];row.z=z;row.lanes=lanes;
-for(;j>0&&out[j-1].z<z;j--)out[j]=out[j-1];
-out[j]=row;
+const z=this._evGates[e*3];
+if(z<0)continue;
+const s=this._z[z];
+let g=o;
+if(o<w)o++;
+else if(!(w>0)||a[w-1].z>=s)continue;
+else g=w-1;
+const t=ex[i];
+const r=this._evLaneCount[e];
+const c=t._byCount[r];
+for(let l=0;l<r;l++)c[l]=this._syncView(this._evGates[e*3+l]);
+t.id=this._eventId(e);t.layout=M[this._evLayout[e]];t.z=s;t.lanes=c;
+for(;g>0&&a[g-1].z<s;g--)a[g]=a[g-1];
+a[g]=t;
 }
-return n;
-}
-
-
-
-
-
-
-
-
-
-hitTestSegment(x0,z0,x1,z1,out){
-SEG_IN[0]=x0;SEG_IN[1]=z0;SEG_IN[2]=x1;SEG_IN[3]=z1;
-return this.hitTestSeg(SEG_IN,out);
+return o;
 }
 
 
 
 
 
-hitTestSeg(seg,out){
+
+
+
+
+hitTestSegment(t,a,O,I,g){
+$[0]=t;$[1]=a;$[2]=O;$[3]=I;
+return this.hitTestSeg($,g);
+}
+
+
+
+
+
+hitTestSeg(O,N){
 if(this._liveCount===0)return false;
-const x0=seg[0],z0=seg[1],x1=seg[2],z1=seg[3];
-let bestT=Infinity,bestG=-1;
-const dx=x1-x0,dz=z1-z0;
-const hd=GATE_RULES.panel.depth*0.5;
+const p=O[0],d=O[1],h=O[2],m=O[3];
+let t=Infinity,a=-1;
+const b=h-p,l=m-d;
+const Q=e.panel.depth*0.5;
 for(let i=0;i<this._liveCount;i++){
 const g=this._liveSlots[i];
-const st=this._state[g];
-if(st!==ST_ARMED&&st!==ST_LOCKED)continue;
-if(this._decorative[g]||this._op[g]===OP_ITEM)continue;
-const gz=this._z[g];
-if(gz>=WORLD.gateStopZ)continue;
-const hw=(this._laneWidths[this._layout[g]]-HIT_INSET_M)*0.5;
-const minX=this._x[g]-hw,maxX=this._x[g]+hw;
-const minZ=gz-hd,maxZ=gz+hd;
+const A=this._state[g];
+if(A!==x&&A!==K)continue;
+if(this._decorative[g]||this._op[g]===F)continue;
+const e=this._z[g];
+if(e>=n.gateStopZ)continue;
+const m=(this._laneWidths[this._layout[g]]-eE)*0.5;
+const z=this._x[g]-m,y=this._x[g]+m;
+const s=e-Q,o=e+Q;
 
-let t0=0,t1=1;
-if(dx>-EPS&&dx<EPS){
-if(x0<minX||x0>maxX)continue;
+let k=0,w=1;
+if(b>-r&&b<r){
+if(p<z||p>y)continue;
 }else{
-const inv=1/dx;
-let ta=(minX-x0)*inv,tb=(maxX-x0)*inv;
-if(ta>tb){const s=ta;ta=tb;tb=s;}
-if(ta>t0)t0=ta;
-if(tb<t1)t1=tb;
-if(t0>t1)continue;
+const r=1/b;
+let t=(z-p)*r,n=(y-p)*r;
+if(t>n){const s=t;t=n;n=s;}
+if(t>k)k=t;
+if(n<w)w=n;
+if(k>w)continue;
 }
-if(dz>-EPS&&dz<EPS){
-if(z0<minZ||z0>maxZ)continue;
+if(l>-r&&l<r){
+if(d<s||d>o)continue;
 }else{
-const inv=1/dz;
-let ta=(minZ-z0)*inv,tb=(maxZ-z0)*inv;
-if(ta>tb){const s=ta;ta=tb;tb=s;}
-if(ta>t0)t0=ta;
-if(tb<t1)t1=tb;
-if(t0>t1)continue;
+const r=1/l;
+let t=(s-d)*r,n=(o-d)*r;
+if(t>n){const s=t;t=n;n=s;}
+if(t>k)k=t;
+if(n<w)w=n;
+if(k>w)continue;
 }
-if(t0<bestT){bestT=t0;bestG=g;}
+if(k<t){t=k;a=g;}
 }
-if(bestG<0)return false;
-out.gate=this._syncView(bestG);
-out.t=bestT;
-out.x=x0+dx*bestT;
-out.y=FIRE.bullet.y;
-out.z=z0+dz*bestT;
+if(a<0)return false;
+N.gate=this._syncView(a);
+N.t=t;
+N.x=p+b*t;
+N.y=FIRE.bullet.y;
+N.z=d+l*t;
 return true;
 }
 
@@ -959,121 +959,121 @@ return true;
 
 
 
-spawnEvent(ev){
-const lanes=ev&&ev.lanes;
-const laneCount=lanes?lanes.length:0;
-const layoutIdx=ev&&ev.layout==='single'?0:(ev&&ev.layout==='triple'?2:1);
-if(laneCount<1||laneCount>3||this._evLiveCount>=EVENT_POOL||this._liveCount+laneCount>GATE_POOL){
+spawnEvent(t){
+const f=t&&t.lanes;
+const r=f?f.length:0;
+const w=t&&t.layout==='single'?0:(t&&t.layout==='triple'?2:1);
+if(r<1||r>3||this._evLiveCount>=O||this._liveCount+r>Q){
 this._drop('gates');
 return-1;
 }
-let e=-1;
-for(let i=0;i<EVENT_POOL;i++)if(!this._evLive[i]){e=i;break;}
-if(e<0){this._drop('gates');return-1;}
-const z=ev.z!==undefined&&ev.z!==null?ev.z:WORLD.spawnZ;
-const decorative=ev.decorative===true;
-const centers=this._laneTables[layoutIdx];
-const rngFx=this.ctx.rngFx,hd=this.ctx.hard;
+let a=-1;
+for(let i=0;i<O;i++)if(!this._evLive[i]){a=i;break;}
+if(a<0){this._drop('gates');return-1;}
+const d=t.z!==undefined&&t.z!==null?t.z:n.spawnZ;
+const c=t.decorative===true;
+const k=this._laneTables[w];
+const z=this.ctx.rngFx,p=this.ctx.hard;
 
-this._evLive[e]=1;
-this._evLayout[e]=layoutIdx;
-this._evLaneCount[e]=laneCount;
-this._evResolved[e]=0;
-this._evDecal[e]=-1;
-this._evDecalLane[e]=-1;
-this._evDecalType[e]=-1;
-this._evLockedLane[e]=-1;
-this._evDecorative[e]=decorative?1:0;
-this._evAttnUntil[e]=0;
-this._evLivePos[e]=this._evLiveCount;
-this._evLiveSlots[this._evLiveCount++]=e;
+this._evLive[a]=1;
+this._evLayout[a]=w;
+this._evLaneCount[a]=r;
+this._evResolved[a]=0;
+this._evDecal[a]=-1;
+this._evDecalLane[a]=-1;
+this._evDecalType[a]=-1;
+this._evLockedLane[a]=-1;
+this._evDecorative[a]=c?1:0;
+this._evAttnUntil[a]=0;
+this._evLivePos[a]=this._evLiveCount;
+this._evLiveSlots[this._evLiveCount++]=a;
 
-for(let l=0;l<laneCount;l++){
-const lane=lanes[l];
+for(let i=0;i<r;i++){
+const n=f[i];
 let g=-1;
-for(let i=0;i<GATE_POOL;i++)if(!this._live[i]){g=i;break;}
+for(let i=0;i<Q;i++)if(!this._live[i]){g=i;break;}
 
 this._live[g]=1;
 this._livePos[g]=this._liveCount;
 this._liveSlots[this._liveCount++]=g;
-this._evGates[e*3+l]=g;
+this._evGates[a*3+i]=g;
 
-const opStr=lane.op;
-const op=opStr==='+'?OP_PLUS:opStr==='-'?OP_MINUS:opStr==='x'?OP_MULT:opStr==='/'?OP_DIV
-:opStr==='sprint'?OP_SPRINT:opStr==='wall'?OP_WALL:opStr==='max'?OP_MAX:OP_ITEM;
-const raw=lane.value!==undefined&&lane.value!==null?+lane.value:0;
-const value=Math.abs(Math.round(raw));
-this._op[g]=op;
-this._base[g]=value;
-this._state[g]=ST_FAR;
-this._x[g]=centers[l<centers.length?l:centers.length-1];
-this._z[g]=z;
-this._lane[g]=l;
-this._layout[g]=layoutIdx;
-this._eventSlot[g]=e;
-this._item[g]=op===OP_ITEM?(lane.item||null):null;
+const m=n.op;
+const H=m==='+'?B:m==='-'?h:m==='x'?C:m==='/'?s
+:m==='sprint'?D:m==='wall'?l:m==='max'?R:F;
+const r=n.value!==undefined&&n.value!==null?+n.value:0;
+const t=Math.abs(Math.round(r));
+this._op[g]=H;
+this._base[g]=t;
+this._state[g]=A;
+this._x[g]=k[i<k.length?i:k.length-1];
+this._z[g]=d;
+this._lane[g]=i;
+this._layout[g]=w;
+this._eventSlot[g]=a;
+this._item[g]=H===F?(n.item||null):null;
 this._maxed[g]=0;
 this._flipped[g]=0;
 this._hits[g]=0;
-this._intake[g]=INTAKE_CAP;
-this._popTime[g]=FAR_PAST;
-this._flashTime[g]=FAR_PAST;
+this._intake[g]=et;
+this._popTime[g]=I;
+this._flashTime[g]=I;
 this._recentHits[g]=0;
 this._wAcc[g]=0;
 this._rate[g]=0;
-this._stepTime[g]=FAR_PAST;
-this._flipTime[g]=FAR_PAST;
-this._maxTime[g]=FAR_PAST;
-this._armTime[g]=FAR_PAST;
-this._rampStart[g]=FAR_PAST;
-this._decorative[g]=decorative?1:0;
+this._stepTime[g]=I;
+this._flipTime[g]=I;
+this._maxTime[g]=I;
+this._armTime[g]=I;
+this._rampStart[g]=I;
+this._decorative[g]=c?1:0;
 this._maxCoinAcc[g]=0;
 this._maxCoinPaid[g]=0;
-this._glowPhase[g]=rngFx?rngFx.range(0,Math.PI*2):0;
-this._hintOnHit[g]=lane.hintOnHit||null;
-this._hintOnPass[g]=lane.hintOnPass||null;
-this._hintIfOtherBetter[g]=lane.hintIfOtherBetter||null;
+this._glowPhase[g]=z?z.range(0,Math.PI*2):0;
+this._hintOnHit[g]=n.hintOnHit||null;
+this._hintOnPass[g]=n.hintOnPass||null;
+this._hintIfOtherBetter[g]=n.hintIfOtherBetter||null;
 this._textDirty[g]=1;
 this._textFade[g]=1;
 this._hasIcon[g]=0;
 
 
 
-if(op===OP_PLUS||op===OP_MAX){
-this._valueF[g]=value;
-this._cap[g]=lane.cap>0?lane.cap:Math.max(GATE_RULES.plus.capMin,GATE_RULES.plus.capMult*value);
-if(op===OP_PLUS&&hd&&hd.fill>1)this._cap[g]=Math.min(this._cap[g],Math.max(GATE_RULES.plus.capMin,Math.round(hd.fill*value)));
+if(H===B||H===R){
+this._valueF[g]=t;
+this._cap[g]=n.cap>0?n.cap:Math.max(e.plus.capMin,e.plus.capMult*t);
+if(H===B&&p&&p.fill>1)this._cap[g]=Math.min(this._cap[g],Math.max(e.plus.capMin,Math.round(p.fill*t)));
 this._flipCap[g]=0;this._stepCost[g]=0;this._mult[g]=1;this._baseMult[g]=1;this._divStage[g]=0;
-}else if(op===OP_MINUS){
-this._valueF[g]=-value;
-this._flipCap[g]=lane.flipCap>0?lane.flipCap:value;
+}else if(H===h){
+this._valueF[g]=-t;
+this._flipCap[g]=n.flipCap>0?n.flipCap:t;
 this._cap[g]=this._flipCap[g];this._stepCost[g]=0;this._mult[g]=1;this._baseMult[g]=1;this._divStage[g]=0;
-}else if(op===OP_MULT){
-const m=value>=1?value:GATE_RULES.mult.base;
+}else if(H===C){
+const m=t>=1?t:e.mult.base;
 this._mult[g]=m;this._baseMult[g]=m;this._base[g]=m;
-this._cap[g]=lane.cap>0?lane.cap:GATE_RULES.mult.cap;
-this._stepCost[g]=lane.step>0?lane.step:GATE_RULES.mult.stepMin*m;
-if(hd&&hd.step>1)this._stepCost[g]=Math.round(this._stepCost[g]*hd.step);
+this._cap[g]=n.cap>0?n.cap:e.mult.cap;
+this._stepCost[g]=n.step>0?n.step:e.mult.stepMin*m;
+if(p&&p.step>1)this._stepCost[g]=Math.round(this._stepCost[g]*p.step);
 this._valueF[g]=m;this._flipCap[g]=0;this._divStage[g]=0;
-}else if(op===OP_DIV){
-const ladder=GATE_RULES.div.ladder;
-let stage=0;
-for(let s=0;s<ladder.length;s++)if(ladder[s]===value){stage=s;break;}
-this._divStage[g]=stage;
-this._base[g]=ladder[stage];
+}else if(H===s){
+const a=e.div.ladder;
+let r=0;
+for(let i=0;i<a.length;i++)if(a[i]===t){r=i;break;}
+this._divStage[g]=r;
+this._base[g]=a[r];
 this._mult[g]=1;this._baseMult[g]=1;
-this._cap[g]=lane.cap>0?lane.cap:GATE_RULES.div.flipTo;
-this._stepCost[g]=lane.step>0?lane.step:GATE_RULES.div.stepMin;
-this._valueF[g]=ladder[stage];this._flipCap[g]=0;
-}else if(op===OP_SPRINT){
+this._cap[g]=n.cap>0?n.cap:e.div.flipTo;
+this._stepCost[g]=n.step>0?n.step:e.div.stepMin;
+this._valueF[g]=a[r];this._flipCap[g]=0;
+}else if(H===D){
 
-this._valueF[g]=value;this._cap[g]=lane.cap>value?lane.cap:2*value;this._stepCost[g]=lane.step>0?lane.step:10;
+this._valueF[g]=t;this._cap[g]=n.cap>t?n.cap:2*t;this._stepCost[g]=n.step>0?n.step:10;
 this._flipCap[g]=0;this._mult[g]=1;this._baseMult[g]=1;this._divStage[g]=0;
-}else if(op===OP_WALL){
+}else if(H===l){
 
-const m=value>=1?value:1;
-this._mult[g]=m;this._baseMult[g]=m;this._base[g]=m;this._cap[g]=lane.cap>m?lane.cap:m+1;
-this._stepCost[g]=lane.step>0?lane.step:20;this._valueF[g]=m;this._flipCap[g]=0;this._divStage[g]=0;
+const m=t>=1?t:1;
+this._mult[g]=m;this._baseMult[g]=m;this._base[g]=m;this._cap[g]=n.cap>m?n.cap:m+1;
+this._stepCost[g]=n.step>0?n.step:20;this._valueF[g]=m;this._flipCap[g]=0;this._divStage[g]=0;
 }else{
 this._valueF[g]=0;this._cap[g]=0;this._flipCap[g]=0;this._stepCost[g]=0;this._mult[g]=1;this._baseMult[g]=1;this._divStage[g]=0;
 }
@@ -1082,27 +1082,27 @@ this._curType[g]=this._typeIdx(g);
 this._rampFromType[g]=this._curType[g];
 }
 
-const eventId=this._eventId(e);
-if(!decorative){
-const ctx=this.ctx;
-const events=ctx.events;
+const g=this._eventId(a);
+if(!c){
+const p=this.ctx;
+const i=p.events;
 
-if(ev.hint&&ctx.level&&typeof ctx.level.showHint==='function')ctx.level.showHint(ev.hint);
-if(events){
-P_EVENT.eventId=eventId;P_EVENT.layout=LAYOUT_STR[layoutIdx];P_EVENT.z=z;P_EVENT.hint=ev.hint||null;
-events.emit('gate:event',P_EVENT);
-for(let l=0;l<laneCount;l++){
-P_SPAWN.gate=this._syncView(this._evGates[e*3+l]);P_SPAWN.eventId=eventId;P_SPAWN.laneIndex=l;P_SPAWN.laneCount=laneCount;
-events.emit('gate:spawn',P_SPAWN);
+if(t.hint&&p.level&&typeof p.level.showHint==='function')p.level.showHint(t.hint);
+if(i){
+L.eventId=g;L.layout=M[w];L.z=d;L.hint=t.hint||null;
+i.emit('gate:event',L);
+for(let l=0;l<r;l++){
+H.gate=this._syncView(this._evGates[a*3+l]);H.eventId=g;H.laneIndex=l;H.laneCount=r;
+i.emit('gate:spawn',H);
 }
 }
 }
-return eventId;
+return g;
 }
 
-_drop(name){
-const d=this.ctx.debug;
-if(d&&d.dropped)d.dropped[name]=(d.dropped[name]|0)+1;
+_drop(g){
+const t=this.ctx.debug;
+if(t&&t.dropped)t.dropped[g]=(t.dropped[g]|0)+1;
 }
 
 
@@ -1115,127 +1115,127 @@ if(d&&d.dropped)d.dropped[name]=(d.dropped[name]|0)+1;
 
 
 
-applyHit(gateId,weight,x,y,z){
-const g=this._gateSlot(gateId);
+applyHit(u,N,c,O,b){
+const g=this._gateSlot(u);
 if(g<0)return;
-const st=this._state[g];
-if(st!==ST_ARMED&&st!==ST_LOCKED)return;
-if(this._z[g]>=WORLD.gateStopZ)return;
-if(this._decorative[g]||this._op[g]===OP_ITEM)return;
-if(!(weight>0))return;
-const now=this.ctx.time?this.ctx.time.elapsed:0;
+const A=this._state[g];
+if(A!==x&&A!==K)return;
+if(this._z[g]>=n.gateStopZ)return;
+if(this._decorative[g]||this._op[g]===F)return;
+if(!(N>0))return;
+const I=this.ctx.time?this.ctx.time.elapsed:0;
 
 
-const w=Math.min(weight,this._intake[g]);
-if(w<=EPS){
+const d=Math.min(N,this._intake[g]);
+if(d<=r){
 
-this._popTime[g]=now;
+this._popTime[g]=I;
 this._recentHits[g]+=1;
-if(now-this._flashTime[g]>=GATE_RULES.fx.flashRetrigger)this._flashTime[g]=now;
+if(I-this._flashTime[g]>=e.fx.flashRetrigger)this._flashTime[g]=I;
 return;
 }
-this._intake[g]-=w;
-this._wAcc[g]+=w;
+this._intake[g]-=d;
+this._wAcc[g]+=d;
 
-const prev=this._displayValue(g);
-const op=this._op[g];
-const coinPerHit=GATE_RULES.plus.coinPerHit;
-let maxedNow=false,flippedNow=false,steps=0;
+const a=this._displayValue(g);
+const t=this._op[g];
+const m=e.plus.coinPerHit;
+let z=false,f=false,w=0;
 
-if(op===OP_PLUS||op===OP_SPRINT||op===OP_MAX){
+if(t===B||t===D||t===R){
 if(this._maxed[g]){
-this._maxCoinAcc[g]+=w*coinPerHit;
+this._maxCoinAcc[g]+=d*m;
 }else{
-this._valueF[g]+=op===OP_SPRINT?w/this._stepCost[g]:w;
-const cap=this._cap[g];
-if(this._valueF[g]>=cap-EPS){
-if(op!==OP_MAX){
-this._maxCoinAcc[g]+=(this._valueF[g]-cap)*coinPerHit;
-maxedNow=true;
+this._valueF[g]+=t===D?d/this._stepCost[g]:d;
+const a=this._cap[g];
+if(this._valueF[g]>=a-r){
+if(t!==R){
+this._maxCoinAcc[g]+=(this._valueF[g]-a)*m;
+z=true;
 }
-this._valueF[g]=cap;
+this._valueF[g]=a;
 }
 }
-}else if(op===OP_MINUS){
+}else if(t===h){
 
 
-this._valueF[g]+=w;
-if(!this._flipped[g]&&this._valueF[g]>=-EPS){
+this._valueF[g]+=d;
+if(!this._flipped[g]&&this._valueF[g]>=-r){
 if(this._valueF[g]<0)this._valueF[g]=0;
-flippedNow=true;
+f=true;
 }
-const cap=this._flipCap[g];
-if((this._flipped[g]||flippedNow)&&this._valueF[g]>cap)this._valueF[g]=cap;
-}else if(op===OP_MULT||op===OP_WALL){
+const t=this._flipCap[g];
+if((this._flipped[g]||f)&&this._valueF[g]>t)this._valueF[g]=t;
+}else if(t===C||t===l){
 if(this._mult[g]<this._cap[g]){
-this._hits[g]+=w;
-let need=this._stepNeed(g);
-while(this._hits[g]>=need-EPS&&this._mult[g]<this._cap[g]){
-this._hits[g]-=need;
+this._hits[g]+=d;
+let a=this._stepNeed(g);
+while(this._hits[g]>=a-r&&this._mult[g]<this._cap[g]){
+this._hits[g]-=a;
 this._mult[g]+=1;
-steps++;
-need=this._stepNeed(g);
+w++;
+a=this._stepNeed(g);
 }
-if(this._mult[g]>=this._cap[g]){this._hits[g]=0;if(op===OP_WALL&&!this._maxed[g])maxedNow=true;}
+if(this._mult[g]>=this._cap[g]){this._hits[g]=0;if(t===l&&!this._maxed[g])z=true;}
 }
-}else if(op===OP_DIV){
+}else if(t===s){
 if(!this._flipped[g]){
-const last=GATE_RULES.div.ladder.length-1;
-this._hits[g]+=w;
+const a=e.div.ladder.length-1;
+this._hits[g]+=d;
 for(;;){
-const need=this._stepNeed(g);
-if(this._hits[g]<need-EPS)break;
-this._hits[g]-=need;
-if(this._divStage[g]<last){
+const t=this._stepNeed(g);
+if(this._hits[g]<t-r)break;
+this._hits[g]-=t;
+if(this._divStage[g]<a){
 this._divStage[g]+=1;
-steps++;
+w++;
 }else{
-this._mult[g]=this._cap[g]>0?this._cap[g]:GATE_RULES.div.flipTo;
+this._mult[g]=this._cap[g]>0?this._cap[g]:e.div.flipTo;
 this._hits[g]=0;
-flippedNow=true;
+f=true;
 break;
 }
 }
 }
 }
 
-if(flippedNow){this._flipped[g]=1;this._flipTime[g]=now;}
-if(maxedNow){this._maxed[g]=1;this._maxTime[g]=now;}
-if(steps>0)this._stepTime[g]=now;
-this._popTime[g]=now;
+if(f){this._flipped[g]=1;this._flipTime[g]=I;}
+if(z){this._maxed[g]=1;this._maxTime[g]=I;}
+if(w>0)this._stepTime[g]=I;
+this._popTime[g]=I;
 this._recentHits[g]+=1;
 
 
-if(now-this._flashTime[g]>=GATE_RULES.fx.flashRetrigger)this._flashTime[g]=now;
+if(I-this._flashTime[g]>=e.fx.flashRetrigger)this._flashTime[g]=I;
 this._updateTint(g);
 
-const value=this._displayValue(g);
-if(value!==prev||flippedNow||maxedNow||steps>0)this._textDirty[g]=1;
+const p=this._displayValue(g);
+if(p!==a||f||z||w>0)this._textDirty[g]=1;
 
-const events=this.ctx.events;
-if(!events)return;
-const view=this._syncView(g);
-P_HIT.gate=view;P_HIT.value=value;P_HIT.prev=prev;P_HIT.weight=w;P_HIT.x=x;P_HIT.y=y;P_HIT.z=z;
-events.emit('gate:hit',P_HIT);
-if(steps>0){
+const i=this.ctx.events;
+if(!i)return;
+const k=this._syncView(g);
+U.gate=k;U.value=p;U.prev=a;U.weight=d;U.x=c;U.y=O;U.z=b;
+i.emit('gate:hit',U);
+if(w>0){
 
 
-P_STEP.gate=view;
-P_STEP.mult=op===OP_MULT||op===OP_WALL?this._mult[g]:GATE_RULES.div.ladder[this._divStage[g]];
-events.emit('gate:step',P_STEP);
+er.gate=k;
+er.mult=t===C||t===l?this._mult[g]:e.div.ladder[this._divStage[g]];
+i.emit('gate:step',er);
 }
-if(flippedNow){P_GATE.gate=view;events.emit('gate:flip',P_GATE);}
-if(maxedNow){P_GATE.gate=view;events.emit('gate:max',P_GATE);}
+if(f){j.gate=k;i.emit('gate:flip',j);}
+if(z){j.gate=k;i.emit('gate:max',j);}
 
-if(this._maxCoinAcc[g]>=1-EPS&&this._maxCoinPaid[g]<GATE_RULES.plus.maxCoins){
-let pay=Math.floor(this._maxCoinAcc[g]+EPS);
-const room=GATE_RULES.plus.maxCoins-this._maxCoinPaid[g];
-if(pay>room)pay=room;
-this._maxCoinAcc[g]-=pay;
-this._maxCoinPaid[g]+=pay;
-if(pay>0){
-P_COIN.amount=pay;P_COIN.x=x;P_COIN.y=y;P_COIN.z=z;P_COIN.source='max';
-events.emit('coin:pickup',P_COIN);
+if(this._maxCoinAcc[g]>=1-r&&this._maxCoinPaid[g]<e.plus.maxCoins){
+let t=Math.floor(this._maxCoinAcc[g]+r);
+const n=e.plus.maxCoins-this._maxCoinPaid[g];
+if(t>n)t=n;
+this._maxCoinAcc[g]-=t;
+this._maxCoinPaid[g]+=t;
+if(t>0){
+Z.amount=t;Z.x=c;Z.y=O;Z.z=b;Z.source='max';
+i.emit('coin:pickup',Z);
 }
 }
 }
@@ -1243,103 +1243,103 @@ events.emit('coin:pickup',P_COIN);
 
 
 
-step(dt){
-const ctx=this.ctx;
-const world=ctx.world;
-const roadSpeed=world?world.roadSpeed:0;
-const dz=roadSpeed*dt;
-const despawnZ=world&&world.despawnZ>0?world.despawnZ:WORLD.despawnZ;
-const squad=ctx.squad||null;
+step(M){
+const a=this.ctx;
+const p=a.world;
+const g=p?p.roadSpeed:0;
+const s=g*M;
+const f=p&&p.despawnZ>0?p.despawnZ:n.despawnZ;
+const t=a.squad||null;
 
 
 
 
-const input=ctx.input||null;
-SQX[0]=input?input.targetX:(squad?squad.x:(world?world.squadX:0));
-const fx=this._fx||(this._fx=ctx.fx||null);
-const events=ctx.events;
-const now=ctx.time?ctx.time.elapsed:0;
-const refill=GATE_RULES.intakePerSec*dt;
-const hitDecay=Math.exp(-dt/INTAKE_WINDOW_S);
+const c=a.input||null;
+ej[0]=c?c.targetX:(t?t.x:(p?p.squadX:0));
+const z=this._fx||(this._fx=a.fx||null);
+const i=a.events;
+const I=a.time?a.time.elapsed:0;
+const m=e.intakePerSec*M;
+const d=Math.exp(-M/eo);
 
-const rateK=dt>0?1-Math.exp(-dt/REACH_TAU_S):0;
-const invDt=dt>0?1/dt:0;
+const r=M>0?1-Math.exp(-M/eA):0;
+const v=M>0?1/M:0;
 
 
 for(let i=0;i<this._liveCount;i++){
 const g=this._liveSlots[i];
-this._z[g]+=dz;
-const b=this._intake[g]+refill;
-this._intake[g]=b>INTAKE_CAP?INTAKE_CAP:b;
-this._recentHits[g]*=hitDecay;
-this._rate[g]+=(this._wAcc[g]*invDt-this._rate[g])*rateK;
+this._z[g]+=s;
+const t=this._intake[g]+m;
+this._intake[g]=t>et?et:t;
+this._recentHits[g]*=d;
+this._rate[g]+=(this._wAcc[g]*v-this._rate[g])*r;
 this._wAcc[g]=0;
 }
 
 
-for(let i=this._evLiveCount-1;i>=0;i--){
-const e=this._evLiveSlots[i];
-const n=this._evLaneCount[e];
-const g0=this._evGates[e*3];
-const z=this._z[g0];
-const centers=this._laneTables[this._evLayout[e]];
+for(let k=this._evLiveCount-1;k>=0;k--){
+const e=this._evLiveSlots[k];
+const r=this._evLaneCount[e];
+const g=this._evGates[e*3];
+const a=this._z[g];
+const s=this._laneTables[this._evLayout[e]];
 
-if(z>despawnZ){this._freeEvent(e);continue;}
+if(a>f){this._freeEvent(e);continue;}
 
 if(this._evDecorative[e]){
 
 
-if(z>=0&&this._state[g0]===ST_FAR)for(let l=0;l<n;l++)this._state[this._evGates[e*3+l]]=ST_MISSED;
-if(z>=(world?world.squadDepth:0)+SINK_PAD+SINK_FREE_Y/SINK_RATE)this._freeEvent(e);
+if(a>=0&&this._state[g]===A)for(let l=0;l<r;l++)this._state[this._evGates[e*3+l]]=ea;
+if(a>=(p?p.squadDepth:0)+ed+eY/eV)this._freeEvent(e);
 continue;
 }
 if(this._evResolved[e])continue;
 
 
-if(this._state[g0]===ST_FAR&&z>=WORLD.gateArmZ){
-for(let l=0;l<n;l++){const g=this._evGates[e*3+l];this._state[g]=ST_ARMED;this._armTime[g]=now;}
+if(this._state[g]===A&&a>=n.gateArmZ){
+for(let l=0;l<r;l++){const g=this._evGates[e*3+l];this._state[g]=x;this._armTime[g]=I;}
 }
 
 
-if(z>=WORLD.laneDecalZ&&fx){
-const lane=this._evLockedLane[e]>=0?this._evLockedLane[e]:this._nearestLane(centers,n);
-const type=this._typeIdx(this._evGates[e*3+lane]);
-if(this._evDecal[e]<0||lane!==this._evDecalLane[e]||type!==this._evDecalType[e]){
+if(a>=n.laneDecalZ&&z){
+const n=this._evLockedLane[e]>=0?this._evLockedLane[e]:this._nearestLane(s,r);
+const t=this._typeIdx(this._evGates[e*3+n]);
+if(this._evDecal[e]<0||n!==this._evDecalLane[e]||t!==this._evDecalType[e]){
 this._removeEventDecal(e);
-this._createEventDecal(e,lane,centers[lane],z);
-}else if(typeof fx.moveDecal==='function'){
-fx.moveDecal(this._evDecal[e],centers[lane],z);
+this._createEventDecal(e,n,s[n],a);
+}else if(typeof z.moveDecal==='function'){
+z.moveDecal(this._evDecal[e],s[n],a);
 }
 }
 
 
-if(this._state[g0]===ST_ARMED&&z>=WORLD.gateCommitZ){
-const lane=this._nearestLane(centers,n);
-this._evLockedLane[e]=lane;
-for(let l=0;l<n;l++)this._state[this._evGates[e*3+l]]=ST_LOCKED;
-if(squad&&typeof squad.lockLane==='function')squad.lockLane(centers[lane]);
-if(events){
-P_COMMIT.gate=this._syncView(this._evGates[e*3+lane]);P_COMMIT.lane=lane;
-events.emit('gate:commit',P_COMMIT);
+if(this._state[g]===x&&a>=n.gateCommitZ){
+const n=this._nearestLane(s,r);
+this._evLockedLane[e]=n;
+for(let l=0;l<r;l++)this._state[this._evGates[e*3+l]]=K;
+if(t&&typeof t.lockLane==='function')t.lockLane(s[n]);
+if(i){
+ei.gate=this._syncView(this._evGates[e*3+n]);ei.lane=n;
+i.emit('gate:commit',ei);
 }
 }
 
 
 
-if(z>=0){
+if(a>=0){
 if(this._squadGone())this._resolveMissAll(e);
-else this._resolvePass(e,this._evLockedLane[e]>=0?this._evLockedLane[e]:this._nearestLane(centers,n));
+else this._resolvePass(e,this._evLockedLane[e]>=0?this._evLockedLane[e]:this._nearestLane(s,r));
 }
 }
 }
 
 
 _squadGone(){
-const ctx=this.ctx;
-const squad=ctx.squad;
-if(squad&&squad.count===0)return true;
-const level=ctx.level;
-return!!(level&&level.phase==='lost');
+const p=this.ctx;
+const t=p.squad;
+if(t&&t.count===0)return true;
+const i=p.level;
+return!!(i&&i.phase==='lost');
 }
 
 
@@ -1347,17 +1347,17 @@ return!!(level&&level.phase==='lost');
 
 
 _resolveMissAll(e){
-const n=this._evLaneCount[e];
-const events=this.ctx.events;
-for(let l=0;l<n;l++)this._state[this._evGates[e*3+l]]=ST_MISSED;
-if(events){
-for(let l=0;l<n;l++){
-P_GATE.gate=this._syncView(this._evGates[e*3+l]);
-events.emit('gate:miss',P_GATE);
+const r=this._evLaneCount[e];
+const i=this.ctx.events;
+for(let l=0;l<r;l++)this._state[this._evGates[e*3+l]]=ea;
+if(i){
+for(let l=0;l<r;l++){
+j.gate=this._syncView(this._evGates[e*3+l]);
+i.emit('gate:miss',j);
 }
 }
-const squad=this.ctx.squad;
-if(squad&&typeof squad.lockLane==='function')squad.lockLane(null);
+const t=this.ctx.squad;
+if(t&&typeof t.lockLane==='function')t.lockLane(null);
 this._removeEventDecal(e);
 this._evResolved[e]=1;
 this._evLockedLane[e]=-1;
@@ -1365,32 +1365,32 @@ this._evAttnUntil[e]=0;
 }
 
 
-_nearestLane(centers,n){
-const x=SQX[0];
-let best=0,bestD=Infinity;
-for(let l=0;l<n;l++){
-const d=Math.abs(centers[l]-x);
-if(d<bestD){bestD=d;best=l;}
+_nearestLane(s,r){
+const a=ej[0];
+let g=0,t=Infinity;
+for(let l=0;l<r;l++){
+const d=Math.abs(s[l]-a);
+if(d<t){t=d;g=l;}
 }
-return best;
+return g;
 }
 
-_createEventDecal(e,lane,laneX,z){
-const fx=this._fx;
-if(!fx||typeof fx.decal!=='function')return;
-const g=this._evGates[e*3+lane];
-const type=this._typeIdx(g);
+_createEventDecal(e,n,s,r){
+const t=this._fx;
+if(!t||typeof t.decal!=='function')return;
+const g=this._evGates[e*3+n];
+const i=this._typeIdx(g);
 
-const id=fx.decal('lane',laneX,z,this._laneWidths[this._evLayout[e]],Infinity,this._tintHex[type]);
-this._evDecal[e]=typeof id==='number'&&id>=0?id:-1;
-this._evDecalLane[e]=lane;
-this._evDecalType[e]=type;
+const a=t.decal('lane',s,r,this._laneWidths[this._evLayout[e]],Infinity,this._tintHex[i]);
+this._evDecal[e]=typeof a==='number'&&a>=0?a:-1;
+this._evDecalLane[e]=n;
+this._evDecalType[e]=i;
 }
 
 _removeEventDecal(e){
 if(this._evDecal[e]>=0){
-const fx=this._fx;
-if(fx&&typeof fx.removeDecal==='function')fx.removeDecal(this._evDecal[e]);
+const t=this._fx;
+if(t&&typeof t.removeDecal==='function')t.removeDecal(this._evDecal[e]);
 }
 this._evDecal[e]=-1;
 this._evDecalLane[e]=-1;
@@ -1399,105 +1399,105 @@ this._evDecalType[e]=-1;
 
 
 _effectiveOp(g){
-const op=this._op[g];
-if(op===OP_MINUS)return this._flipped[g]?OP_PLUS:OP_MINUS;
-if(op===OP_DIV)return this._flipped[g]?OP_MULT:OP_DIV;
-return op;
+const t=this._op[g];
+if(t===h)return this._flipped[g]?B:h;
+if(t===s)return this._flipped[g]?C:s;
+return t;
 }
 
 
 _effectiveValue(g){
-const op=this._op[g];
-if(op===OP_PLUS||op===OP_MINUS||op===OP_SPRINT||op===OP_MAX)return Math.abs(intValueAt(this._valueF,g));
-if(op===OP_MULT||op===OP_WALL)return this._mult[g];
-if(op===OP_DIV)return this._flipped[g]?this._mult[g]:GATE_RULES.div.ladder[this._divStage[g]];
+const t=this._op[g];
+if(t===B||t===h||t===D||t===R)return Math.abs(es(this._valueF,g));
+if(t===C||t===l)return this._mult[g];
+if(t===s)return this._flipped[g]?this._mult[g]:e.div.ladder[this._divStage[g]];
 return 0;
 }
 
 
-_wouldBe(g,C){
-const op=this._effectiveOp(g),v=this._effectiveValue(g);
-let r=C;
-if(op===OP_PLUS)r=C+v;
-else if(op===OP_MINUS)r=C-v;
-else if(op===OP_MULT)r=C*v;
-else if(op===OP_DIV)r=v>0?Math.ceil(C/v):C;
-else if(op===OP_MAX)r=Math.min(C,v);
-if(r<1)r=1;
-if(r>SQUAD.countCap)r=SQUAD.countCap;
-return r;
+_wouldBe(g,r){
+const t=this._effectiveOp(g),a=this._effectiveValue(g);
+let o=r;
+if(t===B)o=r+a;
+else if(t===h)o=r-a;
+else if(t===C)o=r*a;
+else if(t===s)o=a>0?Math.ceil(r/a):r;
+else if(t===R)o=Math.min(r,a);
+if(o<1)o=1;
+if(o>V.countCap)o=V.countCap;
+return o;
 }
 
 
 _passOpStr(g){
-const op=this._op[g];
-if(op===OP_ITEM||op===OP_SPRINT||op===OP_WALL)return OP_STR[op];
-if(op===OP_DIV)return'/';
-return OP_STR[this._effectiveOp(g)];
+const t=this._op[g];
+if(t===F||t===D||t===l)return Y[t];
+if(t===s)return'/';
+return Y[this._effectiveOp(g)];
 }
 
-_resolvePass(e,lane){
-const ctx=this.ctx;
-const events=ctx.events;
-const squad=ctx.squad||null;
-const n=this._evLaneCount[e];
-const g=this._evGates[e*3+lane];
-const x=this._x[g],z=this._z[g];
-const panelY=GATE_RULES.panel.bottom+GATE_RULES.panel.h*0.5;
-let before=squad?squad.count:0,after=before;
-const op=this._op[g];
+_resolvePass(a,s){
+const p=this.ctx;
+const i=p.events;
+const t=p.squad||null;
+const r=this._evLaneCount[a];
+const g=this._evGates[a*3+s];
+const c=this._x[g],b=this._z[g];
+const n=e.panel.bottom+e.panel.h*0.5;
+let m=t?t.count:0,w=m;
+const H=this._op[g];
 
-if(op===OP_ITEM){
-if(ctx.pickups&&typeof ctx.pickups.grantItem==='function'&&this._item[g])ctx.pickups.grantItem(this._item[g],x,0);
-if(squad&&typeof squad.setInvulnerable==='function')squad.setInvulnerable(SQUAD.invulnOnPass);
-}else if(op===OP_SPRINT||op===OP_WALL){
-if(squad&&typeof squad.setInvulnerable==='function')squad.setInvulnerable(SQUAD.invulnOnPass);
-}else if(squad&&typeof squad.applyGate==='function'){
-const r=squad.applyGate(OP_STR[this._effectiveOp(g)],this._effectiveValue(g),x,z);
-if(r){before=r.before;after=r.after;}
+if(H===F){
+if(p.pickups&&typeof p.pickups.grantItem==='function'&&this._item[g])p.pickups.grantItem(this._item[g],c,0);
+if(t&&typeof t.setInvulnerable==='function')t.setInvulnerable(V.invulnOnPass);
+}else if(H===D||H===l){
+if(t&&typeof t.setInvulnerable==='function')t.setInvulnerable(V.invulnOnPass);
+}else if(t&&typeof t.applyGate==='function'){
+const z=t.applyGate(Y[this._effectiveOp(g)],this._effectiveValue(g),c,b);
+if(z){m=z.before;w=z.after;}
 }
-this._state[g]=ST_PASSED;
+this._state[g]=J;
 
 
-let other=null;
-if(n>1){
-let bestG=-1,bestWould=-Infinity;
-for(let l=0;l<n;l++){
-if(l===lane)continue;
-const og=this._evGates[e*3+l];
-const wb=this._wouldBe(og,before);
-if(wb>bestWould){bestWould=wb;bestG=og;}
+let k=null;
+if(r>1){
+let g=-1,t=-Infinity;
+for(let l=0;l<r;l++){
+if(l===s)continue;
+const e=this._evGates[a*3+l];
+const k=this._wouldBe(e,m);
+if(k>t){t=k;g=e;}
 }
-if(bestG>=0){
-P_OTHER.op=this._passOpStr(bestG);
-P_OTHER.value=this._op[bestG]===OP_ITEM?0:this._effectiveValue(bestG);
-P_OTHER.wouldBe=bestWould;
-other=P_OTHER;
+if(g>=0){
+N.op=this._passOpStr(g);
+N.value=this._op[g]===F?0:this._effectiveValue(g);
+N.wouldBe=t;
+k=N;
 }
 }
-for(let l=0;l<n;l++)if(l!==lane)this._state[this._evGates[e*3+l]]=ST_MISSED;
+for(let l=0;l<r;l++)if(l!==s)this._state[this._evGates[a*3+l]]=ea;
 
-if(events){
-P_PASS.gate=this._syncView(g);
-P_PASS.op=this._passOpStr(g);
-P_PASS.value=op===OP_ITEM?0:this._effectiveValue(g);
-P_PASS.before=before;P_PASS.after=after;P_PASS.x=x;P_PASS.z=z;P_PASS.other=other;
-events.emit('gate:pass',P_PASS);
-P_COIN.amount=this._maxed[g]?GATE_RULES.coins.max:GATE_RULES.coins.pass;
-P_COIN.x=x;P_COIN.y=panelY;P_COIN.z=z;P_COIN.source='gate';
-events.emit('coin:pickup',P_COIN);
-for(let l=0;l<n;l++){
-if(l===lane)continue;
-P_GATE.gate=this._syncView(this._evGates[e*3+l]);
-events.emit('gate:miss',P_GATE);
+if(i){
+z.gate=this._syncView(g);
+z.op=this._passOpStr(g);
+z.value=H===F?0:this._effectiveValue(g);
+z.before=m;z.after=w;z.x=c;z.z=b;z.other=k;
+i.emit('gate:pass',z);
+Z.amount=this._maxed[g]?e.coins.max:e.coins.pass;
+Z.x=c;Z.y=n;Z.z=b;Z.source='gate';
+i.emit('coin:pickup',Z);
+for(let l=0;l<r;l++){
+if(l===s)continue;
+j.gate=this._syncView(this._evGates[a*3+l]);
+i.emit('gate:miss',j);
 }
 }
 
-if(squad&&typeof squad.lockLane==='function')squad.lockLane(null);
-this._removeEventDecal(e);
-this._evResolved[e]=1;
-this._evLockedLane[e]=-1;
-this._evAttnUntil[e]=0;
+if(t&&typeof t.lockLane==='function')t.lockLane(null);
+this._removeEventDecal(a);
+this._evResolved[a]=1;
+this._evLockedLane[a]=-1;
+this._evAttnUntil[a]=0;
 }
 
 _freeGate(g){
@@ -1506,28 +1506,28 @@ this._generation[g]=(this._generation[g]+1)&0xFFFFF;
 if(this._generation[g]===0)this._generation[g]=1;
 this._item[g]=null;
 this._hintOnHit[g]=null;this._hintOnPass[g]=null;this._hintIfOtherBetter[g]=null;
-const pos=this._livePos[g];
-const last=this._liveCount-1;
-if(pos>=0){
-if(pos!==last){
-const moved=this._liveSlots[last];
-this._liveSlots[pos]=moved;
-this._livePos[moved]=pos;
+const t=this._livePos[g];
+const a=this._liveCount-1;
+if(t>=0){
+if(t!==a){
+const g=this._liveSlots[a];
+this._liveSlots[t]=g;
+this._livePos[g]=t;
 }
-this._liveCount=last;
+this._liveCount=a;
 }
 this._livePos[g]=-1;
 }
 
 _freeEvent(e){
-const n=this._evLaneCount[e];
+const r=this._evLaneCount[e];
 if(!this._evResolved[e]&&!this._evDecorative[e]&&this._evLockedLane[e]>=0){
 
-const squad=this.ctx.squad;
-if(squad&&typeof squad.lockLane==='function')squad.lockLane(null);
+const t=this.ctx.squad;
+if(t&&typeof t.lockLane==='function')t.lockLane(null);
 }
 this._removeEventDecal(e);
-for(let l=0;l<n;l++){
+for(let l=0;l<r;l++){
 const g=this._evGates[e*3+l];
 if(g>=0&&this._live[g])this._freeGate(g);
 this._evGates[e*3+l]=-1;
@@ -1537,15 +1537,15 @@ this._evLockedLane[e]=-1;
 this._evAttnUntil[e]=0;
 this._evGen[e]=(this._evGen[e]+1)&0xFFFFF;
 if(this._evGen[e]===0)this._evGen[e]=1;
-const pos=this._evLivePos[e];
-const last=this._evLiveCount-1;
-if(pos>=0){
-if(pos!==last){
-const moved=this._evLiveSlots[last];
-this._evLiveSlots[pos]=moved;
-this._evLivePos[moved]=pos;
+const t=this._evLivePos[e];
+const a=this._evLiveCount-1;
+if(t>=0){
+if(t!==a){
+const g=this._evLiveSlots[a];
+this._evLiveSlots[t]=g;
+this._evLivePos[g]=t;
 }
-this._evLiveCount=last;
+this._evLiveCount=a;
 }
 this._evLivePos[e]=-1;
 }
@@ -1559,45 +1559,45 @@ this._evLivePos[e]=-1;
 
 
 _rebuildText(g){
-const base=g*GLYPHS_PER_GATE_MAX;
-const idx=this._glyphIdx;
-const op=this._op[g];
-let n=0;
+const s=g*ef;
+const f=this._glyphIdx;
+const t=this._op[g];
+let r=0;
 this._hasIcon[g]=0;this._hasBadge[g]=0;this._hasOp[g]=0;this._textDx[g]=0;this._iconDx[g]=0;
 
-if(op===OP_SPRINT||op===OP_WALL){
+if(t===D||t===l){
 
 if(this._iconUVOk){
 try{
-this.ctx.render.textures.iconUV(op===OP_SPRINT?'sprint':'planks',UV_OUT);
-if(UV_OUT.u1>UV_OUT.u0){
-this._iconUV[g*4]=UV_OUT.u0;this._iconUV[g*4+1]=UV_OUT.v0;this._iconUV[g*4+2]=UV_OUT.u1;this._iconUV[g*4+3]=UV_OUT.v1;
+this.ctx.render.textures.iconUV(t===D?'sprint':'planks',a);
+if(a.u1>a.u0){
+this._iconUV[g*4]=a.u0;this._iconUV[g*4+1]=a.v0;this._iconUV[g*4+2]=a.u1;this._iconUV[g*4+3]=a.v1;
 this._hasIcon[g]=1;
 }
 }catch(_){this._hasIcon[g]=0;}
 }
-let d=this._displayValue(g);
-if(d>99)d=99;
-const nd=d>=10?2:1;
-for(let k=nd-1;k>=0;k--){idx[base+k]=d%10;d=(d/10)|0;}
-n=nd;
-this._textCount[g]=n;
-let digitH=GATE_RULES.glyph.h3*this._glyphScale,iconW=this._hasIcon[g]?digitH*SPECIAL_ICON:0,w=0;
-for(let k=0;k<n;k++)w+=this._glyphAdv[idx[base+k]]*digitH;
-const maxW=GATE_RULES.panel.w*(this._layout[g]===2?GATE_RULES.panel.wTriple/GATE_RULES.panel.w:1)*TEXT_FIT;
-if(w+iconW>maxW&&w+iconW>0){const sc=maxW/(w+iconW);digitH*=sc;iconW*=sc;w*=sc;}
-this._digitH[g]=digitH;this._opH[g]=digitH;this._textW[g]=w;
-this._iconDx[g]=-(w+iconW)*0.5+iconW*0.5;this._textDx[g]=iconW*0.5;
-if(this._maxed[g]){idx[base+n++]=G_M;idx[base+n++]=G_A;idx[base+n++]=G_X;this._hasBadge[g]=1;}
-}else if(op===OP_ITEM){
+let o=this._displayValue(g);
+if(o>99)o=99;
+const d=o>=10?2:1;
+for(let k=d-1;k>=0;k--){f[s+k]=o%10;o=(o/10)|0;}
+r=d;
+this._textCount[g]=r;
+let m=e.glyph.h3*this._glyphScale,l=this._hasIcon[g]?m*eF:0,w=0;
+for(let k=0;k<r;k++)w+=this._glyphAdv[f[s+k]]*m;
+const n=e.panel.w*(this._layout[g]===2?e.panel.wTriple/e.panel.w:1)*ec;
+if(w+l>n&&w+l>0){const i=n/(w+l);m*=i;l*=i;w*=i;}
+this._digitH[g]=m;this._opH[g]=m;this._textW[g]=w;
+this._iconDx[g]=-(w+l)*0.5+l*0.5;this._textDx[g]=l*0.5;
+if(this._maxed[g]){f[s+r++]=W;f[s+r++]=ev;f[s+r++]=ey;this._hasBadge[g]=1;}
+}else if(t===F){
 
-const item=this._item[g];
-if(this._iconUVOk&&item){
+const r=this._item[g];
+if(this._iconUVOk&&r){
 try{
-this.ctx.render.textures.iconUV(item,UV_OUT);
-if(UV_OUT.u1>UV_OUT.u0){
-this._iconUV[g*4]=UV_OUT.u0;this._iconUV[g*4+1]=UV_OUT.v0;
-this._iconUV[g*4+2]=UV_OUT.u1;this._iconUV[g*4+3]=UV_OUT.v1;
+this.ctx.render.textures.iconUV(r,a);
+if(a.u1>a.u0){
+this._iconUV[g*4]=a.u0;this._iconUV[g*4+1]=a.v0;
+this._iconUV[g*4+2]=a.u1;this._iconUV[g*4+3]=a.v1;
 this._hasIcon[g]=1;
 }
 }catch(_){this._hasIcon[g]=0;}
@@ -1605,35 +1605,35 @@ this._hasIcon[g]=1;
 this._textCount[g]=0;
 this._digitH[g]=0;this._opH[g]=0;this._textW[g]=0;
 }else{
-const v=this._displayValue(g);
+const k=this._displayValue(g);
 
 
-let opG=-1;
-if(op===OP_PLUS)opG=G_PLUS;
-else if(op===OP_MINUS)opG=!this._flipped[g]?G_MINUS:(v>0?G_PLUS:-1);
-else if(op===OP_MULT)opG=G_TIMES;
-else if(op!==OP_MAX)opG=this._flipped[g]||v<=1?G_TIMES:G_DIV;
-if(opG>=0){idx[base+n++]=opG;this._hasOp[g]=1;}
+let a=-1;
+if(t===B)a=em;
+else if(t===h)a=!this._flipped[g]?eJ:(k>0?em:-1);
+else if(t===C)a=en;
+else if(t!==R)a=this._flipped[g]||k<=1?en:eb;
+if(a>=0){f[s+r++]=a;this._hasOp[g]=1;}
 
-let d=v<0?-v:v;
-if(d>SQUAD.countCap)d=SQUAD.countCap;
-const nd=d>=1000?4:d>=100?3:d>=10?2:1;
-for(let k=nd-1;k>=0;k--){idx[base+n+k]=d%10;d=(d/10)|0;}
-n+=nd;
-this._textCount[g]=n;
-let digitH=(nd<=3||op===OP_MAX?GATE_RULES.glyph.h3:GATE_RULES.glyph.h4)*this._glyphScale;
+let o=k<0?-k:k;
+if(o>V.countCap)o=V.countCap;
+const d=o>=1000?4:o>=100?3:o>=10?2:1;
+for(let k=d-1;k>=0;k--){f[s+r+k]=o%10;o=(o/10)|0;}
+r+=d;
+this._textCount[g]=r;
+let m=(d<=3||t===R?e.glyph.h3:e.glyph.h4)*this._glyphScale;
 
 
-let opH=(opG===G_TIMES||opG===G_DIV?GATE_RULES.glyph.opMultDiv:GATE_RULES.glyph.icon)*this._glyphScale;
+let l=(a===en||a===eb?e.glyph.opMultDiv:e.glyph.icon)*this._glyphScale;
 let w=0;
-for(let k=0;k<n;k++)w+=this._glyphAdv[idx[base+k]]*(k===0&&this._hasOp[g]?opH:digitH);
+for(let k=0;k<r;k++)w+=this._glyphAdv[f[s+k]]*(k===0&&this._hasOp[g]?l:m);
 
-const maxW=GATE_RULES.panel.w*(this._layout[g]===2?GATE_RULES.panel.wTriple/GATE_RULES.panel.w:1)*(op===OP_MAX?1:TEXT_FIT);
-if(w>maxW&&w>0){const s=maxW/w;digitH*=s;opH*=s;w=maxW;}
-this._digitH[g]=digitH;this._opH[g]=opH;this._textW[g]=w;
-if(this._maxed[g]){idx[base+n++]=G_M;idx[base+n++]=G_A;idx[base+n++]=G_X;this._hasBadge[g]=1;}
+const n=e.panel.w*(this._layout[g]===2?e.panel.wTriple/e.panel.w:1)*(t===R?1:ec);
+if(w>n&&w>0){const i=n/w;m*=i;l*=i;w=n;}
+this._digitH[g]=m;this._opH[g]=l;this._textW[g]=w;
+if(this._maxed[g]){f[s+r++]=W;f[s+r++]=ev;f[s+r++]=ey;this._hasBadge[g]=1;}
 }
-this._glyphCountOf[g]=n;
+this._glyphCountOf[g]=r;
 this._textDirty[g]=0;
 }
 
@@ -1647,373 +1647,373 @@ this._textDirty[g]=0;
 
 
 
-render(alpha){
-const ctx=this.ctx;
-const t=ctx.time?ctx.time.elapsed:0;
-const roadSpeed=ctx.world?ctx.world.roadSpeed:0;
-const exDz=roadSpeed*alpha*WORLD.step;
-const sinkZ0=(ctx.world?ctx.world.squadDepth:0)+SINK_PAD;
-const params=ctx.quality?ctx.quality.params:null;
-const glowGain=params&&params.bloom==='off'?GLOW_GAIN_LOW:GLOW_GAIN_BLOOM;
-const fogNear=WORLD.fog.near,fogFar=params&&params.fogFar>fogNear?params.fogFar:WORLD.fog.far;
-const invFogSpan=1/(fogFar-fogNear);
-const panelW=GATE_RULES.panel.w,panelH=GATE_RULES.panel.h;
-const panelY=GATE_RULES.panel.bottom+panelH*0.5;
-const recolor=GATE_RULES.minus.recolor;
+render(F){
+const a=this.ctx;
+const v=a.time?a.time.elapsed:0;
+const I=a.world?a.world.roadSpeed:0;
+const tj=I*F*n.step;
+const eY=(a.world?a.world.squadDepth:0)+ed;
+const A=a.quality?a.quality.params:null;
+const tq=A&&A.bloom==='off'?eI:eR;
+const g=n.fog.near,eB=A&&A.fogFar>g?A.fogFar:n.fog.far;
+const tz=1/(eB-g);
+const eW=e.panel.w,eb=e.panel.h;
+const Q=e.panel.bottom+eb*0.5;
+const tE=e.minus.recolor;
 
 
-const badgeY=GATE_RULES.panel.bottom+panelH+GATE_RULES.glyph.badgeLift;
-const pillH=GATE_RULES.glyph.pill,pillY=badgeY-GATE_RULES.glyph.badgeLift+GATE_RULES.glyph.pillLift;
-const sxTripleM1=GATE_RULES.panel.wTriple/panelW-1;
-const hitFlashDur=GATE_RULES.panel.hitFlash,emissiveFlash=GATE_RULES.fx.emissiveFlash;
-const flipDur=GATE_RULES.minus.flipFlash,flipPeakM1=FLIP_FLASH_PEAK-1;
-const punchTime=GATE_RULES.fx.stepPunchTime,punchM1=GATE_RULES.mult.punch-1;
-const popTime=GATE_RULES.glyph.popTime,popAmp=GATE_RULES.glyph.pop,stepPopM1=GATE_RULES.fx.stepGlyphPop-1;
-const badgeTime=GATE_RULES.fx.maxBadge.time,badgeFromM1=GATE_RULES.fx.maxBadge.scaleFrom-1;
-const armedM=ARMED_EMISSIVE-FAR_EMISSIVE,glowLitM=1-GLOW_FAR_FRAC;
-const glyphEm=PALETTE.glyph.emissive;
-const maxRGB=this._maxRGB,glyphRGB=this._glyphRGB;
-const gr=glyphRGB[0]*glyphEm,gg=glyphRGB[1]*glyphEm,gb=glyphRGB[2]*glyphEm;
-const mr=maxRGB[0]*glyphEm,mg=maxRGB[1]*glyphEm,mb=maxRGB[2]*glyphEm;
-const idx=this._glyphIdx,uvs=this._glyphUV,advs=this._glyphAdv,aspects=this._glyphAspect;
-const pulseW=Math.PI*2*GLOW_PULSE_HZ;
+const eK=e.panel.bottom+eb+e.glyph.badgeLift;
+const m=e.glyph.pill,tT=eK-e.glyph.badgeLift+e.glyph.pillLift;
+const tA=e.panel.wTriple/eW-1;
+const tN=e.panel.hitFlash,tR=e.fx.emissiveFlash;
+const eX=e.minus.flipFlash,tI=eC-1;
+const tS=e.fx.stepPunchTime,tO=e.mult.punch-1;
+const tC=e.glyph.popTime,tL=e.glyph.pop,tD=e.fx.stepGlyphPop-1;
+const tU=e.fx.maxBadge.time,tH=e.fx.maxBadge.scaleFrom-1;
+const tM=eN-ep,tF=1-eU;
+const M=P.glyph.emissive;
+const i=this._maxRGB,O=this._glyphRGB;
+const gr=O[0]*M,gg=O[1]*M,gb=O[2]*M;
+const mr=i[0]*M,mg=i[1]*M,mb=i[2]*M;
+const V=this._glyphIdx,Y=this._glyphUV,y=this._glyphAdv,ew=this._glyphAspect;
+const eJ=Math.PI*2*eS;
 
-const theatreNow=ctx.time&&typeof ctx.time.theatre==='number'?ctx.time.theatre:0;
-const attnWave=ATTN_GAIN*(0.5+0.5*Math.sin(t*ATTN_W));
+const tP=a.time&&typeof a.time.theatre==='number'?a.time.theatre:0;
+const tG=eL*(0.5+0.5*Math.sin(v*eD));
 
-const invRoad=1/Math.max(roadSpeed,0.1);
+const tV=1/Math.max(I,0.1);
 
 const fm=this.frames.instanceMatrix.array,pm=this.panels.instanceMatrix.array,gm=this.glows.instanceMatrix.array;
 const qm=this.glyphs.instanceMatrix.array,im=this.icons.instanceMatrix.array;
-const iFrame=this._iFrame.array,iPanel=this._iPanel.array,iScale=this._iScale.array;
-const glowCol=this.glows.instanceColor.array;
-const panelCol=this._panelFallbackColor?this._panelFallbackColor.array:null;
-const iGlyph=this._iGlyph.array,iColor=this._iColor.array;
-const iIconUV=this._iIconUV.array,iIconCol=this._iIconColor.array;
-let nF=0,nP=0,nQ=0,nI=0;
+const Z=this._iFrame.array,q=this._iPanel.array,tY=this._iScale.array;
+const ek=this.glows.instanceColor.array;
+const z=this._panelFallbackColor?this._panelFallbackColor.array:null;
+const f=this._iGlyph.array,$=this._iColor.array;
+const X=this._iIconUV.array,ex=this._iIconColor.array;
+let U=0,L=0,N=0,w=0;
 
 
 
-let fadeStep=t-this._fadeT;
-this._fadeT=t;
-fadeStep=fadeStep>0&&fadeStep<0.1?fadeStep/LABEL_YIELD_S:0;
-let labOk=false,lsx=0,lsy=0,lhw=0,lhh=0;
-let crx=0,cry=0,crz=0,cux=0,cuy=0,cuz=0,cfx=0,cfy=0,cfz=0,cpx=0,cpy=0,cpz=0;
-const lab=ctx.fx?ctx.fx.label:null;
-const st=ctx.state?ctx.state.current:'';
-if(fadeStep>0&&lab&&lab.hasPos&&lab.width>0&&(st==='playing'||st==='paused')){
-const cam=this._camera();
-if(cam){
-const e=cam.matrixWorld.elements;
-crx=e[0];cry=e[1];crz=e[2];cux=e[4];cuy=e[5];cuz=e[6];cfx=-e[8];cfy=-e[9];cfz=-e[10];
-cpx=e[12];cpy=e[13];cpz=e[14];
-const dx=lab.x-cpx,dy=lab.y-cpy,dz=lab.z-cpz;
-const d=dx*cfx+dy*cfy+dz*cfz;
-if(d>EPS){
-lsx=(dx*crx+dy*cry+dz*crz)/d;
-lsy=(dx*cux+dy*cuy+dz*cuz)/d;
-lhw=lab.width*0.5/d;
-lhh=lab.plateH*0.5/d;
-labOk=true;
+let k=v-this._fadeT;
+this._fadeT=v;
+k=k>0&&k<0.1?k/eO:0;
+let ej=false,eq=0,ez=0,eE=0,eT=0;
+let _=0,j=0,ee=0,et=0,ea=0,en=0,er=0,ei=0,es=0,eo=0,ec=0,el=0;
+const p=a.fx?a.fx.label:null;
+const H=a.state?a.state.current:'';
+if(k>0&&p&&p.hasPos&&p.width>0&&(H==='playing'||H==='paused')){
+const z=this._camera();
+if(z){
+const O=z.matrixWorld.elements;
+_=O[0];j=O[1];ee=O[2];et=O[4];ea=O[5];en=O[6];er=-O[8];ei=-O[9];es=-O[10];
+eo=O[12];ec=O[13];el=O[14];
+const e=p.x-eo,t=p.y-ec,a=p.z-el;
+const d=e*er+t*ei+a*es;
+if(d>r){
+eq=(e*_+t*j+a*ee)/d;
+ez=(e*et+t*ea+a*en)/d;
+eE=p.width*0.5/d;
+eT=p.plateH*0.5/d;
+ej=true;
 }
 }
 }
 
-let pillLeft=0;
-for(let i=0;i<this._liveCount;i++){const g=this._liveSlots[i];if(this._op[g]===OP_MAX&&this._state[g]!==ST_PASSED)pillLeft+=3;}
-for(let i=0;i<this._liveCount;i++){
-const g=this._liveSlots[i];
-const x=this._x[g];
-const zr=this._z[g]+exDz;
-const sx=1+sxTripleM1*(this._layout[g]===2?1:0);
-const state=this._state[g];
-const op=this._op[g];
+let eA=0;
+for(let i=0;i<this._liveCount;i++){const g=this._liveSlots[i];if(this._op[g]===R&&this._state[g]!==J)eA+=3;}
+for(let eN=0;eN<this._liveCount;eN++){
+const g=this._liveSlots[eN];
+const b=this._x[g];
+const A=this._z[g]+tj;
+const sx=1+tA*(this._layout[g]===2?1:0);
+const a=this._state[g];
+const H=this._op[g];
 
-const litI=state===ST_ARMED||state===ST_LOCKED||(this._decorative[g]===1&&zr>=WORLD.gateArmZ)?1:0;
+const eQ=a===x||a===K||(this._decorative[g]===1&&A>=n.gateArmZ)?1:0;
 
-const sy=this._decorative[g]===1&&zr>sinkZ0?(sinkZ0-zr)*SINK_RATE:0;
-const passed=state===ST_PASSED;
-const maxed=this._maxed[g]===1;
+const p=this._decorative[g]===1&&A>eY?(eY-A)*eV:0;
+const eZ=a===J;
+const ed=this._maxed[g]===1;
 if(this._textDirty[g])this._rebuildText(g);
-const wide=op===OP_MAX&&this._textCount[g]>3;
+const e$=H===R&&this._textCount[g]>3;
 
 
-const ru=(t-this._rampStart[g])/recolor;
-const u=ru*(ru>0&&ru<1?1:0);
-const cur=this._curType[g];
-
-
-
-
-const hitU=(t-this._flashTime[g])/hitFlashDur;
-const hitIn=hitU>=0&&hitU<1?1:0;
-const hitFlash=Math.min(HIT_FLASH_CAP,emissiveFlash*hitIn*(1-hitU)/(1+this._recentHits[g]/FLASH_ATTEN_HITS));
-
-
-const flipAge=t-this._flipTime[g];
-const flipFlash=(flipAge>=0&&flipAge<flipDur?1:0)*(1+flipPeakM1*(1-flipAge/flipDur));
-const flash=Math.max(flipFlash,hitFlash);
-
-const attn=attnWave*(this._evAttnUntil[this._eventSlot[g]]>theatreNow?1:0);
-
-
-MA[0]=x;MA[1]=sy;MA[2]=zr;MA[3]=sx;MA[4]=1;MA[5]=1;
-setMat(fm,nF);
-const fo=nF*4;
-iFrame[fo]=cur;
-iFrame[fo+1]=u;
-iFrame[fo+2]=maxed?1:wide?-1:0;
-iFrame[fo+3]=FAR_EMISSIVE+armedM*litI+hitFlash+flipFlash+attn;
-
-
-TU[0]=u;
-const rgb=maxed?maxRGB:this._currentRGB(g);
-const fogFade=Math.min(1,Math.max(0,(fogFar-(CAMERA_Z-zr))*invFogSpan));
-const gain=(passed?0:1)*glowGain*(GLOW_FAR_FRAC+glowLitM*litI)*fogFade
-*(1+GLOW_PULSE_AMP*Math.sin(t*pulseW+this._glowPhase[g])+flash*0.5+attn*0.5);
-MA[0]=x;MA[1]=panelY+sy;MA[2]=zr+Z_GLOW;MA[3]=panelW*sx*GLOW_SCALE;MA[4]=panelH*GLOW_SCALE;MA[5]=1;
-setMat(gm,nF);
-const go=nF*3;
-glowCol[go]=rgb[0]*gain;glowCol[go+1]=rgb[1]*gain;glowCol[go+2]=rgb[2]*gain;
-nF++;
-
-if(passed)continue;
-
-
-const su=(t-this._stepTime[g])/punchTime;
-const sq=1-su;
-const stepK=sq*sq*(su>=0&&su<1?1:0);
-const punch=1+punchM1*stepK;
-MA[0]=x;MA[1]=panelY+sy;MA[2]=zr;MA[3]=sx*punch;MA[4]=punch;MA[5]=1;
-setMat(pm,nP);
-const po=nP*4;
-const tintIdx=u>0&&u<0.5?T_ZERO:cur;
-
-const from=this._rampFromType[g];
-const curNeg=cur===T_MINUS||cur===T_DIV?1:0;
-const fromNeg=u>0&&(from===T_MINUS||from===T_DIV)?1:0;
-const stripe=Math.max(curNeg,fromNeg*Math.max(0,1-u*2));
+const ru=(v-this._rampStart[g])/tE;
+const I=ru*(ru>0&&ru<1?1:0);
+const eu=this._curType[g];
 
 
 
 
-const isMD=op===OP_MULT||op===OP_DIV||op===OP_WALL?1:0;
-const isPlus=op===OP_PLUS||op===OP_SPRINT||op===OP_MAX?1:0;
-const isMinus=op===OP_MINUS?1:0;
-const divTop=op===OP_DIV&&this._divStage[g]>=DIV_LAST&&(DIV_TOP_FINAL||this._cap[g]<=1)?1:0;
-const full=((op===OP_MULT||op===OP_WALL)&&this._mult[g]>=this._cap[g])||(op===OP_DIV&&this._flipped[g]===1)||divTop===1?1:0;
-if(isMD===1)this._stepNeedTo(g);else NEED[0]=1;
-const vF=this._valueF[g],hits=this._hits[g];
-const baseV=this._base[g];
-const mdRing=Math.min(1,Math.max(full,hits/NEED[0]));
-const plusRing=maxed?1:Math.min(1,Math.max(0,(vF-baseV)/Math.max(1,this._cap[g]-baseV)));
-const minusRing=Math.min(1,Math.max(0,1+vF/Math.max(1,baseV)));
-const closeK=isMD===1&&su>=0&&su<RING_CLOSE?1:0;
-const ring=Math.max(closeK,isMD*mdRing+isPlus*plusRing+isMinus*minusRing);
+const eR=(v-this._flashTime[g])/tN;
+const tB=eR>=0&&eR<1?1:0;
+const e_=Math.min(tm,tR*tB*(1-eR)/(1+this._recentHits[g]/tf));
+
+
+const eI=v-this._flipTime[g];
+const te=(eI>=0&&eI<eX?1:0)*(1+tI*(1-eI/eX));
+const eS=Math.max(te,e_);
+
+const tt=tG*(this._evAttnUntil[this._eventSlot[g]]>tP?1:0);
+
+
+t[0]=b;t[1]=p;t[2]=A;t[3]=sx;t[4]=1;t[5]=1;
+T(fm,U);
+const fo=U*4;
+Z[fo]=eu;
+Z[fo+1]=I;
+Z[fo+2]=ed?1:e$?-1:0;
+Z[fo+3]=ep+tM*eQ+e_+te+tt;
+
+
+TU[0]=I;
+const O=ed?i:this._currentRGB(g);
+const tW=Math.min(1,Math.max(0,(eB-(tw-A))*tz));
+const eO=(eZ?0:1)*tq*(eU+tF*eQ)*tW
+*(1+eM*Math.sin(v*eJ+this._glowPhase[g])+eS*0.5+tt*0.5);
+t[0]=b;t[1]=Q+p;t[2]=A+th;t[3]=eW*sx*eH;t[4]=eb*eH;t[5]=1;
+T(gm,U);
+const go=U*3;
+ek[go]=O[0]*eO;ek[go+1]=O[1]*eO;ek[go+2]=O[2]*eO;
+U++;
+
+if(eZ)continue;
+
+
+const M=(v-this._stepTime[g])/tS;
+const sq=1-M;
+const ta=sq*sq*(M>=0&&M<1?1:0);
+const tn=1+tO*ta;
+t[0]=b;t[1]=Q+p;t[2]=A;t[3]=sx*tn;t[4]=tn;t[5]=1;
+T(pm,L);
+const po=L*4;
+const tK=I>0&&I<0.5?c:eu;
+
+const tr=this._rampFromType[g];
+const tX=eu===o||eu===d?1:0;
+const tJ=I>0&&(tr===o||tr===d)?1:0;
+const tQ=Math.max(tX,tJ*Math.max(0,1-I*2));
 
 
 
-const shot=(state===ST_ARMED||state===ST_LOCKED)&&this._rate[g]>REACH_MIN_RATE&&full===0?1:0;
-const add=shot*Math.min(this._rate[g],INTAKE_PER_SEC)*Math.max(0,(WORLD.gateStopZ-zr)*invRoad);
-const divBelow=op===OP_DIV&&this._divStage[g]<DIV_LAST?1:0;
-const divGoal=divBelow*(DIV_LAST-this._divStage[g])*Math.max(1,this._stepCost[g])+(1-divBelow)*NEED[0];
-const reachI=shot*(
-isMinus*(this._flipped[g]===0&&vF+add>=-EPS?1:0)
-+isPlus*(vF+add>=this._cap[g]-EPS?1:0)
-+(op===OP_MULT||op===OP_WALL?1:0)*(hits+add>=NEED[0]-EPS?1:0)
-+(op===OP_DIV&&this._flipped[g]===0?1:0)*(hits+add>=divGoal-EPS?1:0));
-const pillN=op===OP_MAX?3:0;
-iPanel[po]=tintIdx+(maxed||wide?MAX_FLAG:0)+(pillN>0?PILL_FLAG:0);
-iPanel[po+1]=stripe;
-iPanel[po+2]=flash;
-iPanel[po+3]=ring+(reachI>0?REACH_FLAG:0);
-iScale[nP]=sx;
-if(panelCol){
-const co=nP*3;
-const k=1+flash;
-panelCol[co]=rgb[0]*k;panelCol[co+1]=rgb[1]*k;panelCol[co+2]=rgb[2]*k;
+
+const eC=H===C||H===s||H===l?1:0;
+const ti=H===B||H===D||H===R?1:0;
+const ts=H===h?1:0;
+const tZ=H===s&&this._divStage[g]>=eg&&(tb||this._cap[g]<=1)?1:0;
+const to=((H===C||H===l)&&this._mult[g]>=this._cap[g])||(H===s&&this._flipped[g]===1)||tZ===1?1:0;
+if(eC===1)this._stepNeedTo(g);else S[0]=1;
+const vF=this._valueF[g],eL=this._hits[g];
+const eD=this._base[g];
+const t$=Math.min(1,Math.max(to,eL/S[0]));
+const t_=ed?1:Math.min(1,Math.max(0,(vF-eD)/Math.max(1,this._cap[g]-eD)));
+const ae=Math.min(1,Math.max(0,1+vF/Math.max(1,eD)));
+const at=eC===1&&M>=0&&M<tg?1:0;
+const aa=Math.max(at,eC*t$+ti*t_+ts*ae);
+
+
+
+const tc=(a===x||a===K)&&this._rate[g]>tv&&to===0?1:0;
+const eh=tc*Math.min(this._rate[g],ty)*Math.max(0,(n.gateStopZ-A)*tV);
+const tl=H===s&&this._divStage[g]<eg?1:0;
+const an=tl*(eg-this._divStage[g])*Math.max(1,this._stepCost[g])+(1-tl)*S[0];
+const ar=tc*(
+ts*(this._flipped[g]===0&&vF+eh>=-r?1:0)
++ti*(vF+eh>=this._cap[g]-r?1:0)
++(H===C||H===l?1:0)*(eL+eh>=S[0]-r?1:0)
++(H===s&&this._flipped[g]===0?1:0)*(eL+eh>=an-r?1:0));
+const em=H===R?3:0;
+q[po]=tK+(ed||e$?tk:0)+(em>0?tx:0);
+q[po+1]=tQ;
+q[po+2]=eS;
+q[po+3]=aa+(ar>0?tp:0);
+tY[L]=sx;
+if(z){
+const c=L*3;
+const M=1+eS;
+z[c]=O[0]*M;z[c+1]=O[1]*M;z[c+2]=O[2]*M;
 }
-nP++;
+L++;
 
 
-let n=this._glyphCountOf[g];
-const textCount=this._textCount[g];
-pillLeft-=pillN;
-const room=GLYPH_POOL-pillLeft-pillN;
-if(nQ+n>room){
-if(nQ+textCount<=room)n=textCount;
-else{n=0;this._drop('gateGlyphs');}
+let F=this._glyphCountOf[g];
+const P=this._textCount[g];
+eA-=em;
+const td=E-eA-em;
+if(N+F>td){
+if(N+P<=td)F=P;
+else{F=0;this._drop('gateGlyphs');}
 }
-if(n>0){
-const base=g*GLYPHS_PER_GATE_MAX;
-const digitH=this._digitH[g],opDH=this._opH[g]-digitH;
-const hasOp=this._hasOp[g];
-const popU=(t-this._popTime[g])/popTime;
+if(F>0){
+const s=g*ef;
+const z=this._digitH[g],o=this._opH[g]-z;
+const i=this._hasOp[g];
+const M=(v-this._popTime[g])/tC;
 
-const pop=Math.max(1+popAmp*(1-popU)*(popU>=0&&popU<1?1:0),1+stepPopM1*stepK);
-PEN[0]=x+this._textDx[g]-this._textW[g]*0.5;
-const zq=zr+Z_GLYPH;
-
-
+const d=Math.max(1+tL*(1-M)*(M>=0&&M<1?1:0),1+tD*ta);
+G[0]=b+this._textDx[g]-this._textW[g]*0.5;
+const h=A+eP;
 
 
 
-let tf=this._textFade[g];
-if(fadeStep>0){
-let under=false;
-if(labOk&&this._decorative[g]===0){
-const ev=this._eventSlot[g];
-const locked=this._evLockedLane[ev];
-const passLane=locked>=0?locked:this._nearestLane(this._laneTables[this._evLayout[ev]],this._evLaneCount[ev]);
-if(this._lane[g]===passLane||this._z[g]>=WORLD.gateCommitZ){
-const dx=x-cpx,dy=panelY-cpy,dz=zq-cpz;
-const d=dx*cfx+dy*cfy+dz*cfz;
-if(d>EPS){
-const gx=(dx*crx+dy*cry+dz*crz)/d,gy=(dx*cux+dy*cuy+dz*cuz)/d;
-const hh=(opDH>0?digitH+opDH:digitH)*0.5/d,hw=this._textW[g]*0.5/d;
-under=Math.abs(gx-lsx)<(hw+lhw)*LABEL_YIELD_MARGIN&&Math.abs(gy-lsy)<(hh+lhh)*LABEL_YIELD_MARGIN;
-}
-}
-}
-tf+=under?-fadeStep:fadeStep;
-tf=tf<0?0:(tf>1?1:tf);
-this._textFade[g]=tf;
-}
 
 
-const tk=tf*tf*tf;
-const tr=gr*tk,tg=gg*tk,tb=gb*tk;
-for(let k=0;k<textCount;k++){
-const gi=idx[base+k];
-const h=digitH+opDH*(k===0?hasOp:0);
-const adv=advs[gi]*h;
-const pen=PEN[0];
-MA[0]=pen+adv*0.5;MA[1]=panelY+sy;MA[2]=zq;MA[3]=aspects[gi]*h*pop;MA[4]=h*pop;MA[5]=1;
-setMat(qm,nQ);
-PEN[0]=pen+adv;
-const uo=gi*4,qo=nQ*4,co=nQ*3;
-iGlyph[qo]=uvs[uo];iGlyph[qo+1]=uvs[uo+1];iGlyph[qo+2]=uvs[uo+2];iGlyph[qo+3]=uvs[uo+3];
-iColor[co]=tr;iColor[co+1]=tg;iColor[co+2]=tb;
-nQ++;
-}
-if(this._hasBadge[g]&&textCount+3<=n){
-
-
-
-const bu=(t-this._maxTime[g])/badgeTime;
-const bq=1-bu;
-const bh=GATE_RULES.glyph.icon*(1+badgeFromM1*bq*bq*bq*(bu>=0&&bu<1?1:0));
-const b0=base+textCount;
-PEN[0]=x-(advs[idx[b0]]+advs[idx[b0+1]]+advs[idx[b0+2]])*bh*0.5;
-const zb=zr+Z_BADGE;
-for(let m=0;m<3;m++){
-const gi=idx[b0+m];
-const adv=advs[gi]*bh;
-const pen=PEN[0];
-MA[0]=pen+adv*0.5;MA[1]=badgeY+sy;MA[2]=zb;MA[3]=aspects[gi]*bh;MA[4]=bh;MA[5]=1;
-setMat(qm,nQ);
-PEN[0]=pen+adv;
-const uo=gi*4,qo=nQ*4,co=nQ*3;
-iGlyph[qo]=uvs[uo];iGlyph[qo+1]=uvs[uo+1];iGlyph[qo+2]=uvs[uo+2];iGlyph[qo+3]=uvs[uo+3];
-iColor[co]=mr;iColor[co+1]=mg;iColor[co+2]=mb;
-nQ++;
+let a=this._textFade[g];
+if(k>0){
+let i=false;
+if(ej&&this._decorative[g]===0){
+const e=this._eventSlot[g];
+const t=this._evLockedLane[e];
+const a=t>=0?t:this._nearestLane(this._laneTables[this._evLayout[e]],this._evLaneCount[e]);
+if(this._lane[g]===a||this._z[g]>=n.gateCommitZ){
+const e=b-eo,t=Q-ec,a=h-el;
+const d=e*er+t*ei+a*es;
+if(d>r){
+const r=(e*_+t*j+a*ee)/d,I=(e*et+t*ea+a*en)/d;
+const c=(o>0?z+o:z)*0.5/d,l=this._textW[g]*0.5/d;
+i=Math.abs(r-eq)<(l+eE)*u&&Math.abs(I-ez)<(c+eT)*u;
 }
 }
 }
-if(pillN>0){
-PEN[0]=x-(advs[G_M]+advs[G_A]+advs[G_X])*pillH*0.5;
-for(let m=0;m<3;m++){
-const gi=G_M+m;
-const adv=advs[gi]*pillH;
-const pen=PEN[0];
-MA[0]=pen+adv*0.5;MA[1]=pillY+sy;MA[2]=zr+Z_BADGE;MA[3]=aspects[gi]*pillH;MA[4]=pillH;MA[5]=1;
-setMat(qm,nQ);
-PEN[0]=pen+adv;
-const uo=gi*4,qo=nQ*4,co=nQ*3;
-iGlyph[qo]=uvs[uo];iGlyph[qo+1]=uvs[uo+1];iGlyph[qo+2]=uvs[uo+2];iGlyph[qo+3]=uvs[uo+3];
-iColor[co]=gr;iColor[co+1]=gg;iColor[co+2]=gb;
-nQ++;
+a+=i?-k:k;
+a=a<0?0:(a>1?1:a);
+this._textFade[g]=a;
+}
+
+
+const m=a*a*a;
+const O=gr*m,w=gg*m,I=gb*m;
+for(let n=0;n<P;n++){
+const r=V[s+n];
+const m=z+o*(n===0?i:0);
+const l=y[r]*m;
+const b=G[0];
+t[0]=b+l*0.5;t[1]=Q+p;t[2]=h;t[3]=ew[r]*m*d;t[4]=m*d;t[5]=1;
+T(qm,N);
+G[0]=b+l;
+const e=r*4,a=N*4,c=N*3;
+f[a]=Y[e];f[a+1]=Y[e+1];f[a+2]=Y[e+2];f[a+3]=Y[e+3];
+$[c]=O;$[c+1]=w;$[c+2]=I;
+N++;
+}
+if(this._hasBadge[g]&&P+3<=F){
+
+
+
+const M=(v-this._maxTime[g])/tU;
+const r=1-M;
+const m=e.glyph.icon*(1+tH*r*r*r*(M>=0&&M<1?1:0));
+const a=s+P;
+G[0]=b-(y[V[a]]+y[V[a+1]]+y[V[a+2]])*m*0.5;
+const h=A+eG;
+for(let n=0;n<3;n++){
+const r=V[a+n];
+const l=y[r]*m;
+const b=G[0];
+t[0]=b+l*0.5;t[1]=eK+p;t[2]=h;t[3]=ew[r]*m;t[4]=m;t[5]=1;
+T(qm,N);
+G[0]=b+l;
+const e=r*4,s=N*4,c=N*3;
+f[s]=Y[e];f[s+1]=Y[e+1];f[s+2]=Y[e+2];f[s+3]=Y[e+3];
+$[c]=mr;$[c+1]=mg;$[c+2]=mb;
+N++;
+}
+}
+}
+if(em>0){
+G[0]=b-(y[W]+y[ev]+y[ey])*m*0.5;
+for(let n=0;n<3;n++){
+const r=W+n;
+const l=y[r]*m;
+const b=G[0];
+t[0]=b+l*0.5;t[1]=tT+p;t[2]=A+eG;t[3]=ew[r]*m;t[4]=m;t[5]=1;
+T(qm,N);
+G[0]=b+l;
+const e=r*4,s=N*4,c=N*3;
+f[s]=Y[e];f[s+1]=Y[e+1];f[s+2]=Y[e+2];f[s+3]=Y[e+3];
+$[c]=gr;$[c+1]=gg;$[c+2]=gb;
+N++;
 }
 }
 
 
 if(this._hasIcon[g]){
-const spc=op===OP_SPRINT||op===OP_WALL?1:0;
-const s=(1-spc)*ICON_H*this._glyphScale*(1+GLOW_PULSE_AMP*0.5*Math.sin(t*pulseW*2+this._glowPhase[g]))+spc*this._digitH[g]*SPECIAL_ICON;
-const zi=zr+Z_GLYPH;
+const M=H===D||H===l?1:0;
+const m=(1-M)*tu*this._glyphScale*(1+eM*0.5*Math.sin(v*eJ*2+this._glowPhase[g]))+M*this._digitH[g]*eF;
+const h=A+eP;
 
 
 
-let tfI=this._textFade[g];
-if(fadeStep>0){
-let underI=false;
-if(labOk&&this._decorative[g]===0){
-const evI=this._eventSlot[g];
-const lockedI=this._evLockedLane[evI];
-const passI=lockedI>=0?lockedI:this._nearestLane(this._laneTables[this._evLayout[evI]],this._evLaneCount[evI]);
-if(this._lane[g]===passI||this._z[g]>=WORLD.gateCommitZ){
-const dx=x-cpx,dy=panelY-cpy,dz=zi-cpz;
-const d=dx*cfx+dy*cfy+dz*cfz;
-if(d>EPS){
-const gx=(dx*crx+dy*cry+dz*crz)/d,gy=(dx*cux+dy*cuy+dz*cuz)/d;
-const hi=s*0.5/d;
-underI=Math.abs(gx-lsx)<(hi+lhw)*LABEL_YIELD_MARGIN&&Math.abs(gy-lsy)<(hi+lhh)*LABEL_YIELD_MARGIN;
+let a=this._textFade[g];
+if(k>0){
+let i=false;
+if(ej&&this._decorative[g]===0){
+const e=this._eventSlot[g];
+const t=this._evLockedLane[e];
+const a=t>=0?t:this._nearestLane(this._laneTables[this._evLayout[e]],this._evLaneCount[e]);
+if(this._lane[g]===a||this._z[g]>=n.gateCommitZ){
+const e=b-eo,t=Q-ec,a=h-el;
+const d=e*er+t*ei+a*es;
+if(d>r){
+const r=(e*_+t*j+a*ee)/d,I=(e*et+t*ea+a*en)/d;
+const c=m*0.5/d;
+i=Math.abs(r-eq)<(c+eE)*u&&Math.abs(I-ez)<(c+eT)*u;
 }
 }
 }
-tfI+=underI?-fadeStep:fadeStep;
-tfI=tfI<0?0:(tfI>1?1:tfI);
-this._textFade[g]=tfI;
+a+=i?-k:k;
+a=a<0?0:(a>1?1:a);
+this._textFade[g]=a;
 }
-MA[0]=x+this._iconDx[g];MA[1]=panelY+sy;MA[2]=zi;MA[3]=s;MA[4]=s;MA[5]=1;
-setMat(im,nI);
-const uo=g*4,qo=nI*4,co=nI*3;
-iIconUV[qo]=this._iconUV[uo];iIconUV[qo+1]=this._iconUV[uo+1];iIconUV[qo+2]=this._iconUV[uo+2];iIconUV[qo+3]=this._iconUV[uo+3];
-iIconCol[co]=tfI;iIconCol[co+1]=tfI;iIconCol[co+2]=tfI;
-nI++;
-}
-}
-
-
-this._commit(this.frames,nF);
-this._commit(this.glows,nF);
-if(nF>0){
-markUpdate(this._iFrame,nF*4);
-markUpdate(this.glows.instanceColor,nF*3);
-}
-this._commit(this.panels,nP);
-if(nP>0){
-markUpdate(this._iPanel,nP*4);
-markUpdate(this._iScale,nP);
-if(panelCol)markUpdate(this._panelFallbackColor,nP*3);
-}
-this._commit(this.glyphs,nQ);
-if(nQ>0){
-markUpdate(this._iGlyph,nQ*4);
-markUpdate(this._iColor,nQ*3);
-}
-this._commit(this.icons,nI);
-if(nI>0){
-markUpdate(this._iIconUV,nI*4);
-markUpdate(this._iIconColor,nI*3);
+t[0]=b+this._iconDx[g];t[1]=Q+p;t[2]=h;t[3]=m;t[4]=m;t[5]=1;
+T(im,w);
+const s=g*4,c=w*4,e=w*3;
+X[c]=this._iconUV[s];X[c+1]=this._iconUV[s+1];X[c+2]=this._iconUV[s+2];X[c+3]=this._iconUV[s+3];
+ex[e]=a;ex[e+1]=a;ex[e+2]=a;
+w++;
 }
 }
 
-_commit(mesh,count){
-mesh.count=count;
-mesh.visible=count>0;
-if(count>0)markUpdate(mesh.instanceMatrix,count*16);
+
+this._commit(this.frames,U);
+this._commit(this.glows,U);
+if(U>0){
+b(this._iFrame,U*4);
+b(this.glows.instanceColor,U*3);
+}
+this._commit(this.panels,L);
+if(L>0){
+b(this._iPanel,L*4);
+b(this._iScale,L);
+if(z)b(this._panelFallbackColor,L*3);
+}
+this._commit(this.glyphs,N);
+if(N>0){
+b(this._iGlyph,N*4);
+b(this._iColor,N*3);
+}
+this._commit(this.icons,w);
+if(w>0){
+b(this._iIconUV,w*4);
+b(this._iIconColor,w*3);
+}
+}
+
+_commit(t,r){
+t.count=r;
+t.visible=r>0;
+if(r>0)b(t.instanceMatrix,r*16);
 }
 
 
 _camera(){
-let cam=this._cam;
-if(cam===null){
-const r=this.ctx.render;
-cam=r&&r.camera?r.camera:null;
-this._cam=cam;
+let t=this._cam;
+if(t===null){
+const n=this.ctx.render;
+t=n&&n.camera?n.camera:null;
+this._cam=t;
 }
-return cam;
+return t;
 }
 
 
@@ -2024,20 +2024,20 @@ reset(){
 if(!this._inited)return;
 this._fx=this.ctx.fx||null;
 this._glyphScale=1;
-for(let i=this._evLiveCount-1;i>=0;i--)this._freeEvent(this._evLiveSlots[i]);
+for(let k=this._evLiveCount-1;k>=0;k--)this._freeEvent(this._evLiveSlots[k]);
 this._evLiveCount=0;
-for(let g=0;g<GATE_POOL;g++){
+for(let g=0;g<Q;g++){
 if(this._live[g])this._freeGate(g);
-this._livePos[g]=-1;this._state[g]=ST_FAR;this._item[g]=null;
+this._livePos[g]=-1;this._state[g]=A;this._item[g]=null;
 }
 this._liveCount=0;
-for(let e=0;e<EVENT_POOL;e++){
+for(let e=0;e<O;e++){
 this._evLive[e]=0;this._evLivePos[e]=-1;this._evDecal[e]=-1;this._evDecalLane[e]=-1;
 this._evDecalType[e]=-1;this._evLockedLane[e]=-1;this._evResolved[e]=0;this._evAttnUntil[e]=0;
 this._evGates[e*3]=-1;this._evGates[e*3+1]=-1;this._evGates[e*3+2]=-1;
 }
-const squad=this.ctx.squad;
-if(squad&&typeof squad.lockLane==='function')squad.lockLane(null);
+const t=this.ctx.squad;
+if(t&&typeof t.lockLane==='function')t.lockLane(null);
 this.frames.count=0;this.frames.visible=false;
 this.panels.count=0;this.panels.visible=false;
 this.glows.count=0;this.glows.visible=false;
@@ -2046,10 +2046,10 @@ this.icons.count=0;this.icons.visible=false;
 }
 
 
-setGlyphScale(s){
-const v=s>0?s:1;
-if(v===this._glyphScale)return;
-this._glyphScale=v;
+setGlyphScale(g){
+const t=g>0?g:1;
+if(t===this._glyphScale)return;
+this._glyphScale=t;
 for(let i=0;i<this._liveCount;i++)this._textDirty[this._liveSlots[i]]=1;
 }
 
@@ -2057,13 +2057,13 @@ for(let i=0;i<this._liveCount;i++)this._textDirty[this._liveSlots[i]]=1;
 dispose(){
 if(!this._inited)return;
 this.reset();
-const scene=this._scene;
-const meshes=[this.frames,this.glows,this.panels,this.glyphs,this.icons];
-for(let i=0;i<meshes.length;i++){
-const m=meshes[i];
-if(!m)continue;
-if(scene)scene.remove(m);
-m.dispose();
+const t=this._scene;
+const k=[this.frames,this.glows,this.panels,this.glyphs,this.icons];
+for(let i=0;i<k.length;i++){
+const a=k[i];
+if(!a)continue;
+if(t)t.remove(a);
+a.dispose();
 }
 for(let i=0;i<this._ownGeos.length;i++)this._ownGeos[i].dispose();
 for(let i=0;i<this._ownMats.length;i++)this._ownMats[i].dispose();

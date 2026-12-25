@@ -32,7 +32,7 @@
 //   • Colours: every hex comes from PALETTE (sRGB) and is converted to linear through Color.setHex
 //     before it is written into the `color` vertex attribute (the material colour stays white).
 //
-// Dependencies: three, three/addons BufferGeometryUtils (mergeGeometries), ./util.js, ./data.js.
+// Dependencies: three, three/addons BufferGeometryUtils (mergeGeometries, mergeVertices), ./util.js, ./data.js.
 // No DOM, no WebGL access at import time; ctx.render is read only inside init()/factories.
 
 import {
@@ -42,7 +42,7 @@ import {
   InstancedMesh, Mesh, Group, Color, Vector2, Vector3, Vector4, Euler, Quaternion, Matrix4, DynamicDrawUsage, AdditiveBlending,
   Shape, ExtrudeGeometry,
 } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Rng, hashString, clamp, smoothstep, warnOnce } from './util.js';
 import {
   SQUAD, FIRE, GATE_RULES, ZOMBIES, BOSSES, TROOPS, PICKUPS, RENDER, PALETTE, DISTRICT_PROPS,
@@ -1976,8 +1976,8 @@ function buildDune() {
 }
 
 /** Ash / Frozen: rock cluster within r 1.0 m: 3 faceted boulders + 2 stones (fixed-seed scale / rotation). */
-function buildRock() {
-  const C = DP.rock.colors;
+function buildRock(kind = 'rock') {
+  const C = DP[kind].colors;
   const rng = new Rng(hashString('models.rock'));
   const pieces = [[0.55, -0.3, 0.2], [0.45, 0.38, -0.15], [0.36, 0.0, -0.55], [0.15, 0.62, 0.48], [0.13, -0.7, -0.3]];   // shape: r, x, z
   const entries = [];
@@ -1989,6 +1989,13 @@ function buildRock() {
     g.rotateX(rng.range(-0.25, 0.25));
     g.translate(x, r * 0.42, z);
     entries.push({ geo: g, hex: C.rock[i % C.rock.length], k: i < 3 ? 1 : 0.85 });
+  }
+  if (C.wood) {                                            // Low Tide Road: four old posts of a breakwater beside the rocks, wet at the foot
+    const wood = lin3(C.wood), wet = lin3(C.wet);
+    for (let i = 0; i < 4; i++) {
+      const h = 1.1 + 0.35 * hash3(i, 1, 0);
+      entries.push({ geo: cyl(0.11, 0.13, h, 6, -0.9 - i * 0.3 + i * 0.95, h / 2, 0.75, 0, 0, 0.1 - 0.2 * hash3(i, 2, 0)), fn: (x, y) => (y > 0.6 ? wood : wet) });
+    }
   }
   return mergeKind(entries, 'rock');
 }
@@ -2069,7 +2076,118 @@ function buildPine() {
   return mergeKind(entries, 'pine');
 }
 
-/** The 16 district kinds of docs/DISTRICTS.md §7 (geo.<kind>). */
+/** Blossom Valley: a cherry tree 5.6 m: a slim forked trunk under five round puffs of blossom, almost white on top, candy pink
+ *  underneath and in the folds. A face that lies inside the neighbouring puffs is left out (nobody can see it). */
+function buildBlossom() {
+  const C = DP.blossom.colors, deep = lin3(C.crown[0], 1.5), pale = lin3(C.crown[1], 1.2);   // over 1: we look at the shaded side
+  const puffs = [[0, 4.2, 0, 1.55], [1.2, 3.65, 0.4, 1.1], [-1.2, 3.75, 0.3, 1.1], [0.1, 3.4, 1.1, 1], [0.1, 3.55, -1.15, 1.1]];   // shape: x, y, z, radius
+  const entries = [
+    { geo: cyl(0.12, 0.2, 1.7, 6, 0, 0.85, 0, 0, 0, 0, true), hex: C.trunk },
+    { geo: cyl(0.06, 0.11, 1.6, 4, 0.46, 2.3, 0.08, 0, 0, -0.66, true), hex: C.trunk },
+    { geo: cyl(0.06, 0.11, 1.6, 4, -0.44, 2.25, -0.08, 0, 0, 0.66, true), hex: C.trunk },
+  ];
+  puffs.forEach((q, i) => {
+    const dist = (x, y, z) => Math.min(...puffs.map((o) => (o === q ? 9 : Math.hypot(x - o[0], (y - o[1]) / 0.9, z - o[2]) - o[3])));   // to the other puffs (m), < 0 inside
+    const ball = new IcosahedronGeometry(q[3], 1);
+    ball.attributes.uv.array.fill(0);                       // no texture: equal uvs let the corners merge
+    const g = mergeVertices(ball), p = g.attributes.position, f = g.index.array;
+    g.rotateY(i * 1.3).rotateX(i * 0.7).scale(1, 0.9, 1).translate(q[0], q[1], q[2]);
+    const seen = (k) => dist(p.getX(f[k]), p.getY(f[k]), p.getZ(f[k])) > -0.02;
+    g.setIndex(Array.from(f).filter((_, k) => { k -= k % 3; return seen(k) || seen(k + 1) || seen(k + 2); }));
+    entries.push({ geo: g, fn: (x, y, z, nx, ny) => mix3(deep, pale, clamp(0.19 * y + 0.28 * ny + 0.5 * Math.min(Math.abs(dist(x, y, z)), 0.6) - 0.7, 0, 1)) });
+  });
+  return mergeKind(entries, 'blossom');
+}
+
+/** Blossom Valley: 3 m of a low field fence along x: two posts, two rails, none of them quite straight. */
+function buildFence() {
+  const hex = DP.fence.colors.wood;
+  return mergeKind([
+    { geo: box(0.14, 1.05, 0.14, -0.75, 0.5, 0, 0, 0, 0.04), hex, k: 0.9 },
+    { geo: box(0.14, 1, 0.14, 0.75, 0.48, 0, 0, 0, -0.03), hex, k: 0.9 },
+    { geo: box(3.02, 0.13, 0.06, 0, 0.45, 0.09, 0, 0, 0.012), hex },
+    { geo: box(3.02, 0.13, 0.06, 0, 0.82, 0.09, 0, 0, -0.014), hex, k: 1.08 },
+  ], 'fence');
+}
+
+/** Blossom Valley: meadow flowers 1.9 m across: three low tufts of leaves and 12 open flowers (five petals, a yellow heart) that lie on them. */
+function buildFlowers() {
+  const C = DP.flowers.colors, leaf = lin3(C.leaf, 1.3), foot = lin3(C.leaf, 0.7), heart = lin3(C.heart), entries = [];
+  for (let i = 0; i < 15; i++) {                            // 0-2: the tufts, then four flowers on each
+    const t = i % 3, a = 2.1 * t + 2.8, R = 0.6 - 0.09 * t, h = 0.6 * R, x = 0.35 * Math.cos(a), z = 0.28 * Math.sin(a);
+    if (i < 3) entries.push({ geo: sphere(1, 8, 2, 0, 0, 0, Math.PI / 2).scale(R, h, R).translate(x, -0.02, z), fn: (_, y) => mix3(foot, leaf, clamp(y / h, 0, 1)) });
+    else {
+      const q = 0.06 * i, u = q * Math.cos(0.8 * i), v = q * Math.sin(0.8 * i), hue = lin3(C.flower[i % 5], 0.9);
+      const g = cyl(0, 0.165, 0.05, 10, 0, 0.02, 0, 0, i, 0, true), p = g.attributes.position;
+      for (let k = 11; k < 22; k += 2) p.setXYZ(k, p.getX(k) * 0.7, 0, p.getZ(k) * 0.7);   // every other corner of the rim in: petals
+      let k = 0;                                            // corners 0-10 are the tip of the cone: the heart
+      entries.push({ geo: g.rotateX(v * 0.75).rotateZ(-u * 0.75).translate(x + u * R, Math.sqrt(1 - q * q) * h, z + v * R), fn: () => (k++ < 11 ? heart : hue) });
+    }
+  }
+  return mergeKind(entries, 'flowers');
+}
+
+/** Low Tide Road: a fishing boat 4.6 m (z, bow at −z), and a second one in other colours upside down under it: the ground
+ *  hides the lower one, and the pose "flipped" (roll 180°) shows it. So a white cabin sits on hulls of two colours. */
+function buildBoat() {
+  const C = DP.boat.colors, entries = [];
+  // an oval ring of the hull: pointed bow that rises, flat stern
+  const oval = (rt, rb, h, y, open) => {
+    const g = cyl(rt, rb, h, 10, 0, y, 0, 0, 0, 0, open), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const z = p.getZ(i) * 2.7;
+      p.setZ(i, Math.min(z, 1.9));
+      if (z < 0) p.setY(i, p.getY(i) + 0.07 * z * z);
+    }
+    return g;
+  };
+  for (let k = 0; k < 2; k++) {
+    const parts = [
+      { geo: oval(0.9, 0.5, 0.5, 0.25), hex: C.keel },
+      { geo: oval(1.05, 0.9, 0.5, 0.75), hex: C.hull[k] },
+      { geo: oval(1.1, 1.05, 0.16, 1.08, true), hex: C.trim },
+      { geo: oval(1.0, 1.0, 0.04, 1.0), hex: C.deck },
+      { geo: box(1.05, 0.9, 1.2, 0, 1.45, 0.75), hex: C.trim },
+      { geo: box(1.09, 0.34, 1.24, 0, 1.6, 0.75), hex: C.glass },
+      { geo: box(1.35, 0.12, 1.55, 0, 1.96, 0.7), hex: C.hull[1 - k] },
+      { geo: cyl(0.04, 0.06, 2.4, 5, 0, 2.2, -0.35), hex: C.trim },
+      { geo: box(0.06, 0.06, 1.7, 0, 2.6, -1.05, 0.5), hex: C.trim },
+      { geo: box(0.62, 0.34, 0.5, 0.1, 1.2, -1.1, 0, 0.3), hex: C.crate },
+    ];
+    for (const e of parts) entries.push(k ? { ...e, geo: e.geo.rotateZ(Math.PI) } : e);
+  }
+  return mergeKind(entries, 'boat');
+}
+
+/** Low Tide Road: a red ball buoy with a white belt and a blinking lamp on a short mast, 2.1 m. */
+function buildBuoy() {
+  const K = DP.buoy, C = K.colors;
+  const ball = new SphereGeometry(0.8, 10, 6);
+  ball.translate(0, 0.62, 0);
+  return mergeKind([
+    { geo: ball, hex: C.body },
+    { geo: cyl(0.83, 0.83, 0.26, 10, 0, 0.66, 0, 0, Math.PI / 10, 0, true), hex: C.band },   // turned half a step: the corners of the ball stay under it
+    { geo: cyl(0.1, 0.2, 0.7, 6, 0, 1.55, 0, 0, 0, 0, true), hex: C.band },
+    { geo: sphere(0.2, 6, 4, 0, 1.96, 0), rgb: emis3(C.lamp, K.emissive) },
+  ], 'buoy');
+}
+
+/** Low Tide Road: a lighthouse 11 m (low enough for the phone's picture) on boulders: five red and white bands, gallery, lamp room, cap. */
+function buildLighthouse() {
+  const C = DP.lighthouse.colors, rAt = (y) => 1.6 - 0.07 * y, entries = [];
+  for (let i = 0; i < 6; i++) {
+    const g = new IcosahedronGeometry(1.15 + 0.2 * (i % 2), 0);
+    g.scale(1, 0.7 + 0.25 * (i % 3), 1);
+    g.rotateY(i * 1.9);
+    g.translate(Math.cos(i * 1.05) * 1.55, 0.1, Math.sin(i * 1.05) * 1.55);
+    entries.push({ geo: g, hex: C.rock, k: 0.8 + 0.15 * (i % 3) });
+  }
+  for (let i = 0; i < 5; i++) entries.push({ geo: cyl(rAt(2.6 + i * 1.6), rAt(1 + i * 1.6), 1.6, 10, 0, 1.8 + i * 1.6, 0, 0, 0, 0, true), hex: C.band[i % 2] });
+  entries.push({ geo: cyl(1.4, 1.2, 0.3, 10, 0, 9.05, 0), hex: C.cap }, { geo: cyl(0.7, 0.7, 1.0, 8, 0, 9.7, 0), hex: C.glass }, { geo: cyl(0, 1.05, 0.9, 10, 0, 10.6, 0), hex: C.band[0] });
+  return mergeKind(entries, 'lighthouse');
+}
+
+/** The 23 district kinds of docs/DISTRICTS.md §7 (geo.<kind>). */
 function buildDistrictGeometries(geo) {
   geo.barrier = buildBarrier();
   geo.cones = buildCones();
@@ -2084,9 +2202,16 @@ function buildDistrictGeometries(geo) {
   geo.burningWreck = buildBurningWreck();
   geo.dune = buildDune();
   geo.rock = buildRock();
+  geo.reef = buildRock('reef');
   geo.snowbank = buildSnowbank();
   geo.frozenCar = buildFrozenCar();
   geo.pine = buildPine();
+  geo.lighthouse = buildLighthouse();
+  geo.buoy = buildBuoy();
+  geo.boat = buildBoat();
+  geo.blossom = buildBlossom();
+  geo.fence = buildFence();
+  geo.flowers = buildFlowers();
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -1,13 +1,16 @@
-// tools/lib/strip.cjs — the shipped copy of a source file (1.7.1): the same program without comments and indentation, and the
-// proof that it is the same. tools/package.js starts it as
+// tools/lib/strip.cjs — the shipped copy of a source file (1.7.1): the same program without comments and indentation, since 1.9.0 with
+// short local names, and the proof that it is the same. tools/package.js starts it as
 //   node --expose-internals tools/lib/strip.cjs <root> <notice> <file> …      (files relative to <root>)
 // and reads one JSON object { <file>: <shipped text> } from stdout. The parser is the acorn inside Node (hence the flag), so there
 // is nothing to install. Any problem: a message on stderr, exit code 1, no output. The same input always gives the same bytes.
 //
 //   .js   Only the gaps BETWEEN tokens are rewritten (blanks and comments: to their newlines, else to nothing, or to one space where
 //         the two tokens would run together: 1.8.0, 4 % less to download); strings, templates and regular expressions are copied as
-//         they are. Every newline stays, so a line number in an error report names the source line. Proof, for every file, on every
-//         run: the syntax trees of source and result are the same node by node, line numbers included, literals by their source text.
+//         they are. Every newline stays, so a line number in an error report names the source line. In js/ the names that only one
+//         file sees become short (1.9.0, names.cjs, 11 % less to download). Proof, for every file, on every run (proof.cjs, after it
+//         has refused the wrong copies of proof-test.cjs): the syntax trees of source and result are the same node by node, line
+//         numbers included, literals by their source text, and every name stands for the same declaration in both. sw.js keeps its
+//         names: short ones would save 0.2 KB, in the one file whose failure the game cannot repair.
 //         A template with /* glsl */ right in front of it is shader source (1.8.0, 1 % less to download): its comments go as well,
 //         and the blanks at both ends of its lines. The inside of a line stays as written, because code may look for a piece of it
 //         (night.js, the eye line). Proof: the same tokens on the same lines, with a blank wherever one was, a # line as a whole.
@@ -31,28 +34,13 @@ if (!acorn || typeof acorn.parse !== 'function') {
   fail(`Node ${process.version} does not offer its built-in acorn parser (node --expose-internals), so the shipped js/ cannot be proven equal to the sources. Build with Node 24, which does.`);
 }
 
+const { read, write } = require('./names.cjs');
+const { prove, PUBLIC } = require('./proof.cjs');
+
 const lines = (s) => s.split('\n').length - 1;
 
 /** Source text as acorn sees it: the syntax tree, with the tokens pushed to `onToken` when given. Throws on a syntax error. */
 const parse = (src, sourceType, onToken) => acorn.parse(src, { ecmaVersion: 'latest', sourceType, locations: true, preserveParens: true, onToken });
-
-/** The first difference between two syntax trees (text), or null. Offsets and columns may differ; line numbers may not. */
-function firstDiff(a, b, at) {
-  if (a === null || typeof a !== 'object') return Object.is(a, b) ? null : at;
-  if (b === null || typeof b !== 'object') return at;
-  if (a instanceof RegExp) return String(a) === String(b) ? null : at;
-  const keys = Object.keys(a);
-  if (keys.length !== Object.keys(b).length) return at;
-  const moved = (edge) => a.loc && (!b.loc || a.loc[edge].line !== b.loc[edge].line);
-  if (a.loc) at = `${a.type} at source line ${a.loc.start.line}`;
-  if (moved('start')) return `${at} (on another line in the result)`;
-  for (const k of keys) {
-    if (k === 'start' || k === 'end' || k === 'loc') continue;
-    const d = k in b ? firstDiff(a[k], b[k], at) : at;
-    if (d) return d;
-  }
-  return moved('end') ? `${at} (ends on another line in the result)` : null;
-}
 
 /** Would the token ending in character p and the one starting with q read as something else without a blank between them? */
 const WORD = /[\w$\\#\u0080-\uffff]/;
@@ -102,24 +90,28 @@ function shaderTokens(template) {
   return out;
 }
 
-function stripJs(src, sourceType, notice) {
+/** The shipped text of a script. `short`: its local names become short ones (names.cjs). */
+function stripJs(src, sourceType, notice, short = false) {
   const tokens = [], shader = new Map();   // shader: where a piece of shader source starts → its shipped text
-  const tree = parse(src, sourceType, tokens), marked = templates(tree).map((t) => src.startsWith(SHADER, t.start - SHADER.length));
-  templates(tree).forEach((t, i) => { if (marked[i]) stripShader(t).forEach((text, k) => shader.set(t.quasis[k].start, text)); });
+  const tree = parse(src, sourceType, tokens), literals = templates(tree), marked = literals.map((t) => src.startsWith(SHADER, t.start - SHADER.length));
+  literals.forEach((t, i) => { if (marked[i]) stripShader(t).forEach((text, k) => shader.set(t.quasis[k].start, text)); });
+  const { names, places } = short ? read(tree, (word) => PUBLIC.has(word)) : { names: [], places: new Map() };
+  const pieces = [], cuts = [];            // the text is cut where a name stands that may change
   let out = '', at = 0, regexp = false;
   for (const t of tokens) {          // the last one is the end of the file
     if (t.start > at) {
       const n = lines(src.slice(at, t.start));
       out += n ? '\n'.repeat(n) : runTogether(src[at - 1] || '', src[t.start] || '', regexp) ? ' ' : '';
     }
-    out += t.type.label === 'template' && shader.has(t.start) ? shader.get(t.start) : src.slice(t.start, t.end);
+    if (places.has(t.start)) { pieces.push(out); cuts.push(places.get(t.start)); out = ''; }
+    else out += t.type.label === 'template' && shader.has(t.start) ? shader.get(t.start) : src.slice(t.start, t.end);
     at = t.end; regexp = t.type.label === 'regexp';
   }
+  out = write([...pieces, out], cuts, names);
   out = notice + (out[0] === '\n' ? '' : ' ') + out;
-  const copy = parse(out, sourceType);
-  for (const program of [tree, copy]) templates(program).forEach((t, i) => { if (marked[i]) t.quasis = shaderTokens(t); });
-  const d = firstDiff(tree, copy, 'the program');
-  if (d) throw new Error(`the stripped copy is not the same program: ${d}`);
+  const copyTokens = [], copy = parse(out, sourceType, copyTokens);
+  for (const found of [literals, templates(copy)]) found.forEach((t, i) => { if (marked[i]) t.quasis = shaderTokens(t); });
+  try { prove({ src, tree, tokens }, { src: out, tree: copy, tokens: copyTokens }); } catch (e) { throw new Error(`the shipped copy is not the same program: ${e.message}`); }
   return out;
 }
 
@@ -154,15 +146,16 @@ function stripCss(src, notice) {
 
 function main() {
   const [root, notice, ...files] = process.argv.slice(2);
-  const res = {};
+  const res = {}, holes = require('./proof-test.cjs').test(parse);
+  if (holes.length) fail(`the proof itself is wrong, tools/lib/proof-test.cjs says: ${holes[0]}${holes.length > 1 ? ` (and ${holes.length - 1} more)` : ''}`);
   for (const rel of files) {
     try {
-      const src = fs.readFileSync(path.join(root, rel), 'utf8');
-      res[rel] = rel.endsWith('.css') ? stripCss(src, notice) : stripJs(src, rel.startsWith('js/') ? 'module' : 'script', notice);
+      const src = fs.readFileSync(path.join(root, rel), 'utf8'), game = rel.startsWith('js/');
+      res[rel] = rel.endsWith('.css') ? stripCss(src, notice) : stripJs(src, game ? 'module' : 'script', notice, game);
     } catch (e) { fail(`${rel}: ${e.message}`); }
   }
   process.stdout.write(JSON.stringify(res));   // no process.exit(): a pipe may still be draining
 }
 
 if (require.main === module) main();
-else module.exports = { parse, firstDiff, templates, shaderTokens, stripJs, stripCss };   // for tests
+else module.exports = { parse, templates, shaderTokens, stripJs, stripCss };   // for tests

@@ -1,4 +1,4 @@
-/* Gate Rush 1.8.1 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.9.0 (c) 2026 mrvk64. All rights reserved. */
 
 
 
@@ -28,26 +28,26 @@
 
 
 
-function deepFreeze(root){
-if(root===null||typeof root!=='object')return root;
-if(root instanceof RegExp)return root;
-if(Object.isFrozen(root))return root;
-const keys=Object.getOwnPropertyNames(root);
-for(let i=0;i<keys.length;i++){
-const v=root[keys[i]];
-if(v!==null&&typeof v==='object')deepFreeze(v);
+function J(e){
+if(e===null||typeof e!=='object')return e;
+if(e instanceof RegExp)return e;
+if(Object.isFrozen(e))return e;
+const t=Object.getOwnPropertyNames(e);
+for(let i=0;i<t.length;i++){
+const a=e[t[i]];
+if(a!==null&&typeof a==='object')J(a);
 }
-return Object.freeze(root);
+return Object.freeze(e);
 }
 
 
-function round10(v){return Math.round(v/10)*10;}
+function O(e){return Math.round(e/10)*10;}
 
 
-function hz(midi){return 440*Math.pow(2,(midi-69)/12);}
+function V(e){return 440*Math.pow(2,(e-69)/12);}
 
 
-const N={
+const e={
 C3:48,E3:52,G3:55,A2:45,F2:41,C2:36,G2:43,A1:33,
 F3:53,A3:57,B3:59,C4:60,CS4:61,D4:62,E4:64,F4:65,G4:67,A4:69,B4:71,
 C5:72,CS5:73,D5:74,E5:76,F5:77,G5:79,A5:81,B5:83,C6:84,D6:86,E6:88,G6:91,
@@ -55,7 +55,7 @@ C5:72,CS5:73,D5:74,E5:76,F5:77,G5:79,A5:81,B5:83,C6:84,D6:86,E6:88,G6:91,
 
 
 
-export const WORLD=deepFreeze({
+export const WORLD=J({
 step:1/60,
 
 
@@ -119,7 +119,7 @@ segmentRecycleZ:20,
 
 
 
-export const SQUAD=deepFreeze({
+export const SQUAD=J({
 slotSpacing:0.34,
 rowPitch:0.294,
 rowOffset:0.17,
@@ -183,7 +183,7 @@ aim:{range:3.4,k:6.8,follow:18,maxSpeed:14,keySpeed:12,dragTop:0.35},
 
 
 
-export const FIRE=deepFreeze({
+export const FIRE=J({
 rateBase:2.0,
 dmgBase:1.0,
 shooters:40,
@@ -204,7 +204,7 @@ tracerLength:0.9,
 
 
 
-export const GATE_RULES=deepFreeze({
+export const GATE_RULES=J({
 panel:{
 w:3.6,wTriple:2.4,h:2.4,
 bottom:1.0,
@@ -362,7 +362,7 @@ noSteerPenalty:2,
 
 
 
-export const ZOMBIES=deepFreeze({
+export const ZOMBIES=J({
 walker:{baseHp:3,speed:1.0,bite:1,coins:1,height:1.6,radius:0.45,hpBar:'afterHit',unlock:1,pool:120,slotBase:0,
 drift:{amp:0.4,freq:1.1},
 limb:{uFreq:1.1,uLegAmp:0.45,uArmAmp:0.25,uArmRest:1.1,uBobAmp:0.04,uRecoil:0,uJaw:0.5},shadow:true},
@@ -436,7 +436,7 @@ tintJitter:0.08,
 
 
 
-export const LEAK_MODEL=deepFreeze({
+export const LEAK_MODEL=J({
 usable:0.8,reach:40,fireRate:2.0,damage:1.0,accuracy:0.8,minHp:1,
 
 
@@ -483,7 +483,7 @@ earlyRamp:0.4,
 });
 
 
-export const WAVE_WEIGHTS=deepFreeze([
+export const WAVE_WEIGHTS=J([
 {L:1,w:[100,0,0,0,0]},
 {L:2,w:[80,20,0,0,0]},
 {L:3,w:[65,20,15,0,0]},
@@ -502,7 +502,7 @@ export const WAVE_WEIGHTS=deepFreeze([
 
 
 
-export const WAVE_PATTERNS=deepFreeze({
+export const WAVE_PATTERNS=J({
 line:{xRange:3.5,spread:0,weight:20,guardHalfWidth:1.5},
 column:{gap:2,weight:15},
 horde:{box:[7,8],weight:30},
@@ -512,7 +512,7 @@ wall:{minLevel:8,carpetGap:6,weight:10},
 });
 
 
-export const WAVE_RULES=deepFreeze({
+export const WAVE_RULES=J({
 brutePairFrom:9,
 runnerPackFrom:11,runnerPack:8,
 crawlerSwarmFrom:16,crawlerSwarm:12,
@@ -534,7 +534,7 @@ introHpFrac:0.8,
 });
 
 
-export const LEAK_BANDS=deepFreeze([
+export const LEAK_BANDS=J([
 {L:[1,3],band:[0.10,0.15]},
 {L:[4,9],band:[0.15,0.22]},
 {L:[10,19],band:[0.22,0.28]},
@@ -556,7 +556,7 @@ export const LEAK_BANDS=deepFreeze([
 
 
 
-export const BOSSES=deepFreeze({
+export const BOSSES=J({
 hpPerE:24,
 
 
@@ -726,7 +726,7 @@ colossusPrime:{base:'colossus',name:'COLOSSUS PRIME',hpMult:1.25,shieldHits:160}
 
 
 
-export const BOSS_LOOK=deepFreeze({
+export const BOSS_LOOK=J({
 forms:{hulk:['hulk'],spitterQueen:['queen'],juggernaut:['juggernaut'],colossus:['colossus'],hulkTwins:['twinA','twinB'],colossusPrime:['prime']},
 build:{runMs:1.6,startFrames:60,longMs:9,maxSkips:3,idleMs:8,lowCells:1.35,coarse:2},
 mood:{flash:1.3,flashR:1,windupGlow:1.2,windupFlesh:1.0,windupEyes:0.9,windupCore:0.7,windupSacs:1.1,windupWhite:0.08,rageFlesh:1.5,rageSkin:0.25,
@@ -746,6 +746,8 @@ night:{day:[0xA8B8E8,1.1,0x7FA0FF,1.6],night:[0xA8B8E8,1.1,0x7FA0FF,1.6]},
 toxic:{day:[0xF4F0B0,1.3,0xE8F48C,1.1],night:[0xA8B8E8,1.1,0x7FA0FF,1.6]},
 ash:{day:[0xFFC0A0,1.4,0xFF7A40,1.4],night:[0xA8B8E8,1.1,0x7FA0FF,1.6]},
 frozen:{day:[0xEAF2FF,1.1,0xFFFFFF,0.9],night:[0xA8B8E8,1.1,0x7FA0FF,1.6]},
+tide:{day:[0xF6FBEA,1.2,0xCFF4EC,1.0],night:[0xA8B8E8,1.1,0x7FA0FF,1.6]},
+blossom:{day:[0xFFEAD8,1.2,0xFFD0DC,1.0],night:[0xA8B8E8,1.1,0x7FA0FF,1.6]},
 },
 });
 
@@ -755,7 +757,7 @@ frozen:{day:[0xEAF2FF,1.1,0xFFFFFF,0.9],night:[0xA8B8E8,1.1,0x7FA0FF,1.6]},
 
 
 
-export const WEAPONS=deepFreeze({
+export const WEAPONS=J({
 shotgun:{id:'weapon.shotgun',unlock:1,duration:10,rateMult:0.6,pellets:5,fanDeg:10,range:14,dmgMult:0.5,gateHits:1,
 tracer:[3.0,2.0,1.0],color:0xFF9A3C,sting:'sting_shotgun',
 flashScale:1.7},
@@ -795,7 +797,7 @@ light:{intensity:2.5,distance:10,y:1.4,z:-1.5}},
 
 
 
-export const GEAR=deepFreeze({
+export const GEAR=J({
 armor:{id:'gear.armor',unlock:2,platesCap:50,costBrute:3,costSpit:1,absorbs:['bite','spit'],duration:Infinity,color:0x2E9BFF},
 magnet:{id:'gear.magnet',unlock:16,radius:5.0,baseRadius:1.2,duration:Infinity,color:0xC77DFF},
 chip:{id:'gear.chip',unlock:20,duration:20,rateBonus:0.4,tracerTint:[1.5,3.6,4.0],color:0x4AF0FF},
@@ -807,7 +809,7 @@ tracerScale:1.7},
 
 
 
-export const TROOPS=deepFreeze({
+export const TROOPS=J({
 sniper:{id:'troop.sniper',unlock:5,every:1.5,dmg:40,bossMult:0.5,slot:'rear',crateH:0.25,
 hitY:1.0,shieldWeight:1,scale:1.05,
 bossCapFrac:0.05},
@@ -855,13 +857,13 @@ muzzleParticles:2,shadowScaleGround:1.3,shadowScaleApc:3.2,shadowScaleDrone:0.9,
 
 
 
-export const PICKUP_SCHEDULE=deepFreeze(['weapon.shotgun','gear.armor','weapon.minigun',null,'troop.sniper','troop.medic',null,
+export const PICKUP_SCHEDULE=J(['weapon.shotgun','gear.armor','weapon.minigun',null,'troop.sniper','troop.medic',null,
 'troop.flamer',null,'weapon.rocket','weapon.railgun',null,null,'weapon.laser','troop.drone','gear.magnet','gear.booster',null,null,
 'gear.chip','troop.apc']);
 
 
 
-export const PICKUPS=deepFreeze({
+export const PICKUPS=J({
 crate:{hitsToOpen:5,size:0.8,openOnContact:true,pool:8,
 
 
@@ -908,8 +910,8 @@ eventItems:{'item.kit':{kind:'event',kits:1},'item.kit2':{kind:'event',kits:2}},
 
 
 
-export const UPGRADES=deepFreeze({
-squad:{name:'Start squad',desc:'More soldiers at the start line',base:150,ranks:10,effect:n=>5+2*n,fmt:v=>`${v} soldiers`,fmtDelta:(a,b)=>`${a} → ${b} soldiers`},
+export const UPGRADES=J({
+squad:{name:'Start squad',desc:'More soldiers at the start line',base:150,ranks:10,effect:n=>5+2*n,fmt:n=>`${n} soldiers`,fmtDelta:(e,n)=>`${e} → ${n} soldiers`},
 fireRate:{name:'Fire rate',desc:'Every soldier shoots faster',base:200,ranks:10,effect:n=>2.0*(1+0.1*n),fmt:v=>`${v.toFixed(1)}/s`},
 damage:{name:'Damage',desc:'Every bullet hits harder',base:200,ranks:10,effect:n=>1+0.15*n,fmt:v=>`×${v.toFixed(2)}`},
 coinMult:{name:'Coin multiplier',desc:'More coins from kills and bosses',base:120,ranks:10,effect:n=>1+0.10*n,fmt:v=>`×${v.toFixed(1)}`},
@@ -917,18 +919,18 @@ bossDamage:{name:'Boss damage',desc:'Every shot at a boss hits harder',base:180,
 });
 
 
-export const upgradeCost=(id,n)=>round10(UPGRADES[id].base*Math.pow(ECONOMY.upgradeGrowth,n-1));
+export const upgradeCost=(e,n)=>O(UPGRADES[e].base*Math.pow(ECONOMY.upgradeGrowth,n-1));
 
 
 
-export const ECONOMY=deepFreeze({
+export const ECONOMY=J({
 kill:{walker:1,runner:2,crawler:1,brute:15,spitter:6},
 
 
 upgradeGrowth:1.35,
-bossCoins:L=>15+5*L,
+bossCoins:n=>15+5*n,
 gatePass:3,
-levelBonus:L=>20+10*L,
+levelBonus:n=>20+10*n,
 starBonus:[0,-0.5,0,1.0],
 failBonusFrac:1.0,
 survivorCoins:1.4,survivorFrom:0.6,
@@ -945,7 +947,7 @@ breakdownOf:{kill:'kills',gate:'gates',max:'gates',pile:'piles',crate:'piles',bo
 
 
 
-export const STARS=deepFreeze({two:0.5,three:0.95,threeByLevel:[[5,0.8],[9,0.9]]});
+export const STARS=J({two:0.5,three:0.95,threeByLevel:[[5,0.8],[9,0.9]]});
 
 export function starThree(L){
 const t=STARS.threeByLevel;
@@ -962,14 +964,14 @@ return STARS.three;
 
 
 
-export function starNeed(eBoss,k,L,threeFrac){
-if(!(k>1)||!(eBoss>0))return 0;
-return Math.ceil((k>=3?(threeFrac>0?threeFrac:starThree(L)):STARS.two)*eBoss-1e-9);
+export function starNeed(a,e,L,n){
+if(!(e>1)||!(a>0))return 0;
+return Math.ceil((e>=3?(n>0?n:starThree(L)):STARS.two)*a-1e-9);
 }
 
 
 
-export const SCORE=deepFreeze({
+export const SCORE=J({
 kill:10,peak:15,survivor:20,flipped:200,noRedLoss:500,
 endless:{metre:1,kill:10,gate:25,miniBoss:500,streakSeconds:60,streakMult:2,
 pressure:true},
@@ -993,7 +995,7 @@ chase:{clean:500,perGapM:20},
 
 
 
-const LEVEL_1={
+const B={
 id:1,name:'The Ad',seed:1001,length:400,roadSpeed:8,eBoss:140,
 
 expected:[{at:0,e:5},{at:70,e:25},{at:136,e:44},{at:160,e:42},{at:240,e:66},{at:262,e:64},{at:336,e:139},{at:362,e:133},{at:400,e:133}],
@@ -1025,10 +1027,11 @@ events:[
 ],
 };
 
-export const LEVELS=deepFreeze({
+export const LEVELS=J({
 count:30,
+map:70,
 endlessUnlock:10,
-authored:{1:LEVEL_1},
+authored:{1:B},
 seedBase:1000,
 curve:{
 len:{base:400,per:50,cap:1400},
@@ -1036,7 +1039,7 @@ gatesPer:100,
 wavesEqualGatesFrom:10,
 pop:{base:4,cap:24},
 eStart:{base:5,per4:1,cap:10},
-s0Assumed:L=>5+2*Math.floor(Math.min(L,20)/2),
+s0Assumed:n=>5+2*Math.floor(Math.min(n,20)/2),
 eBoss:{base:140,growth:1.08,cap:600,round:5},
 runup:{base:15,cap:30,metres:60,bursts:4,burstGap:2,pattern:'horde',
 spread:WAVE_PATTERNS.horde.box[1]},
@@ -1051,7 +1054,9 @@ expectedShop:[[0,0,0,0,0],[1,0,0,0,0],[1,0,1,0,0],[2,0,1,1,0],[2,0,1,1,0],[2,1,1
 [9,8,8,10,9],[9,9,8,10,9],[10,9,9,10,9]],
 post:{from:30,eBossPer:10,eBossCap:900,speedFrom:999,speedPer:0,speedCap:12,popPer:0.15,popCap:28,runupPer:0.5,runupCap:45,hpPerEPer:0,cycleFrom:21,cycleLen:10,
 
-late:{from:60,eBossPer:5,eBossCap:1300,popPer:0.05,popCap:32,runupPer:0.1,runupCap:50}},
+late:{from:60,eBossPer:5,eBossCap:1300,popPer:0.05,popCap:32,runupPer:0.1,runupCap:50},
+
+bossAt:{66:'hulk'}},
 introAheadM:60,
 staleEventSkipM:40,
 
@@ -1187,16 +1192,17 @@ export function isFinale(L){const n=Math.max(1,Math.floor(Number.isFinite(L)?L:1
 export function bossIdOf(L){
 const n=Math.max(1,Math.floor(Number.isFinite(L)?L:1));
 const p=LEVELS.curve.post;
+if(p&&p.bossAt[n])return p.bossAt[n];
 if(!p||n<=p.from)return BOSSES.rotation[Math.min(n,BOSSES.rotation.length)-1];
 if(n%5===0)return BOSSES.rotation[5*(((n/5)-1)%6+1)-1];
 return BOSSES.rotation[bossCycleLevel(n)-1];
 }
 
 export function expectedRanksOf(L){
-const t=LEVELS.curve.expectedShop;
+const p=LEVELS.curve.expectedShop;
 const n=Math.max(1,Math.floor(Number.isFinite(L)?L:1));
-if(!t||n>t.length)return[10,10,10,10,10];
-return t[n-1];
+if(!p||n>p.length)return[10,10,10,10,10];
+return p[n-1];
 }
 
 
@@ -1205,35 +1211,35 @@ return t[n-1];
 
 export function eBossOf(L){
 const n=Math.max(1,Math.floor(Number.isFinite(L)?L:1));
-const a=LEVELS.authored[n];
-if(a&&a.eBoss>0)return a.eBoss;
-const c=LEVELS.curve,e=c.eBoss;
-const e0=Math.min(e.cap,Math.round(e.base*Math.pow(e.growth,Math.min(n,c.post?c.post.from:n)-1)/e.round)*e.round);
-if(!(c.post&&n>c.post.from))return e0;
-return Math.min(c.post.eBossCap,e0+c.post.eBossPer*(n-c.post.from))+lateRise(n,'eBoss');
+const p=LEVELS.authored[n];
+if(p&&p.eBoss>0)return p.eBoss;
+const e=LEVELS.curve,c=e.eBoss;
+const t=Math.min(c.cap,Math.round(c.base*Math.pow(c.growth,Math.min(n,e.post?e.post.from:n)-1)/c.round)*c.round);
+if(!(e.post&&n>e.post.from))return t;
+return Math.min(e.post.eBossCap,t+e.post.eBossPer*(n-e.post.from))+lateRise(n,'eBoss');
 }
 
-export function enrageExtra(vc,archetype,r){
-const ex=vc&&vc.extraByArchetype?(vc.extraByArchetype[archetype]||0):0;
-if(!(ex>0))return 0;
-const a=vc.extraFrom>=0?vc.extraFrom:0.8,b=vc.extraFull>a?vc.extraFull:1;
-return ex*Math.min(1,Math.max(0,(r-a)/(b-a)));
+export function enrageExtra(e,i,n){
+const a=e&&e.extraByArchetype?(e.extraByArchetype[i]||0):0;
+if(!(a>0))return 0;
+const t=e.extraFrom>=0?e.extraFrom:0.8,l=e.extraFull>t?e.extraFull:1;
+return a*Math.min(1,Math.max(0,(n-t)/(l-t)));
 }
 
-export function bossUnderT(L){
-const uf=BOSSES.ttkBand&&BOSSES.ttkBand.under;
-if(!uf||!(uf.t>0)||L<(uf.fromLevel|0))return 0;
-if(uf.tAt&&uf.tAt[L]>0)return uf.tAt[L];
-if(!(uf.tPer>0)||!(L>uf.tFrom))return uf.t;
-return Math.min(uf.tCap>uf.t?uf.tCap:uf.t,uf.t+uf.tPer*(L-uf.tFrom));
+export function bossUnderT(n){
+const e=BOSSES.ttkBand&&BOSSES.ttkBand.under;
+if(!e||!(e.t>0)||n<(e.fromLevel|0))return 0;
+if(e.tAt&&e.tAt[n]>0)return e.tAt[n];
+if(!(e.tPer>0)||!(n>e.tFrom))return e.t;
+return Math.min(e.tCap>e.t?e.tCap:e.t,e.t+e.tPer*(n-e.tFrom));
 }
 
-export function lateRise(L,key){
-const p=LEVELS.curve.post,lt=p&&p.late;
-if(!lt||!(L>lt.from))return 0;
-const per=lt[key+'Per'],cap=lt[key+'Cap'],cap0=p[key+'Cap'];
-if(!(per>0)||!(cap>cap0))return 0;
-return Math.min(cap-cap0,per*(L-lt.from));
+export function lateRise(n,r){
+const p=LEVELS.curve.post,e=p&&p.late;
+if(!e||!(n>e.from))return 0;
+const a=e[r+'Per'],t=e[r+'Cap'],i=p[r+'Cap'];
+if(!(a>0)||!(t>i))return 0;
+return Math.min(t-i,a*(n-e.from));
 }
 
 
@@ -1241,7 +1247,7 @@ return Math.min(cap-cap0,per*(L-lt.from));
 
 
 
-export const QUALITY_TIERS=deepFreeze({
+export const QUALITY_TIERS=J({
 order:['low','med','high'],
 pixelCap:1.0e6,
 high:{dpr:2.0,shadowMap:2048,shadows:true,shadowType:'pcf',bloom:'half',msaa:4,msaaIOS:2,vmax:200,drawn:300,particles:1024,tracers:256,propDensity:1.0,dust:300,smoke:true,fogFar:100,hpBars:'all',blur:true,shadowCasters:400,anisotropy:8},
@@ -1326,7 +1332,7 @@ budget:{jsMs:7.5,mainCalls:50,shadowCalls:20,postCalls:14},
 
 
 
-export const RENDER=deepFreeze({
+export const RENDER=J({
 sun:{color:0xFFD2A0,intensity:3.0,offset:[8,12,-14],frustum:{l:-14,r:14,t:40,b:-12,near:1,far:60},bias:-0.0005,normalBias:0.02,shadowRadiusPcf:1},
 hemi:{sky:0x7FB0E0,ground:0x5A4634,intensity:0.9},
 exposure:1.05,
@@ -1468,7 +1474,7 @@ spitter:[-0.4,0.1,0.76,0.06,0.1]},
 
 
 
-export const PALETTE=deepFreeze({
+export const PALETTE=J({
 sky:{
 zenith:0x182544,upper:0x5B3A6E,horizon:0xFF7A2F,glow:0xFFC46B,sun:0xFFF1C2,
 stops:{zenith:1.0,upper:0.45,horizon:0.12,glow:0.0},
@@ -1612,7 +1618,7 @@ rubber:{roughness:0.95,metalness:0.0},
 
 
 
-const DISTRICT_SLOTS=['barricade','sandbags','car','building','tree','rubble','lamppost','smoke'];
+const F=['barricade','sandbags','car','building','tree','rubble','lamppost','smoke'];
 
 
 
@@ -1628,7 +1634,12 @@ const DISTRICT_SLOTS=['barricade','sandbags','car','building','tree','rubble','l
 
 
 
-export const DISTRICT_PROPS=deepFreeze({
+
+
+
+
+
+export const DISTRICT_PROPS=J({
 
 barricade:{slot:'barricade',builtin:true,per:8,placer:'chain'},
 sandbags:{slot:'sandbags',builtin:true,per:5,placer:'scatter'},
@@ -1691,11 +1702,35 @@ colors:{snow:0xF0F4F8,ice:0xB8D0E0,frost:0xE4ECF4}},
 pine:{slot:'tree',per:10,tris:200,placer:'scatter',half:[1.6,1.6],
 layout:{x:[7.8,16],yaw:'random',lean:0.05,scale:[0.8,1.5]},
 colors:{trunk:0x4A3A2E,needles:[0x2E4A3A,0x3A5444],snow:0xEEF4F8}},
+
+lighthouse:{slot:'tree',per:1,tris:312,placer:'scatter',half:[2.8,2.8],castShadow:false,
+layout:{x:[9.5,11.5],yaw:'random',scale:[0.85,1],every:[3,0],keep:3},
+colors:{rock:0x6E6A64,band:[0xD8362A,0xF4F2EA],cap:0x2A3440,glass:0xFFE8A0}},
+reef:{slot:'sandbags',per:4,tris:196,placer:'scatter',half:[1.7,1.0],
+layout:{x:[7.8,13],bias:'shoulder',yaw:'random',scale:[0.8,1.5],squash:[0.85,1.15],sink:0.15,keep:1.9},
+colors:{rock:[0x7C776E,0x8E887C,0x6A665F],wood:0xB8946C,wet:0x5E4E40}},
+buoy:{slot:'barricade',per:3,tris:168,placer:'chain',half:[0.85,0.85],
+layout:{x:[7.4,10],chain:3,maxChain:1,yaw:'random',jitter:0,diagonal:0,toppled:0,emitOn:0.9,sink:0.3,lean:0.5,keep:1.1},
+colors:{body:0xE0301E,band:0xF4F2EA,lamp:0xFFC24A},emissive:2.4},
+boat:{slot:'rubble',per:1,tris:440,placer:'cars',half:[1.1,2.7],poseY:[0,0.75],
+layout:{x:[9,12],cross:0.35,flipped:0.5,onSide:0,yawJitter:1.2,burnt:0,chance:0.9,sink:0.3,lean:0.4,keep:2.9},
+colors:{hull:[0x1E78C8,0xE8452C],keel:0x7A2A24,deck:0xB08858,trim:0xF4F2EA,glass:0x1C2C3C,crate:0xF0A020}},
+
+fence:{slot:'sandbags',per:7,tris:48,placer:'chain',half:[1.5,0.15],
+layout:{x:[5.15,5.25],chain:3,yaw:'along',fence:1},
+colors:{wood:0xC8A684}},
+flowers:{slot:'rubble',per:6,tris:192,placer:'scatter',half:[0.95,0.8],
+layout:{x:[5.6,11],bias:'shoulder',yaw:'random',scale:[0.7,1.3]},
+colors:{leaf:0x6E9A3E,heart:0xF09A10,flower:[0xFFF4F0,0xFF8FB4,0xFFF4F0,0xFF8FB4,0xFFD24A]}},
+blossom:{slot:'tree',per:12,tris:313,placer:'scatter',half:[2.3,2.3],titleOut:2.5,
+layout:{x:[6.6,13],bias:'shoulder',even:0.3,yaw:'random',lean:0.06,scale:[0.85,1.2]},
+colors:{trunk:0x5A3E38,crown:[0xFF6FA4,0xFFD6E0]}},
 });
 
 
-export const DISTRICT_RULES=deepFreeze({
-slots:DISTRICT_SLOTS,
+export const DISTRICT_RULES=J({
+slots:F,
+firstCount:6,
 levelsPerDistrict:5,
 endlessChunksPerDistrict:3,
 fadeSeconds:4,
@@ -1723,19 +1758,19 @@ poolPuddleGlint:0.12,
 banner:{seconds:1.6,newSeconds:2.8,inSeconds:0.22,outSeconds:0.3,risePx:6},
 });
 
-const SKY_ENV=RENDER.env.sky;
-const DIST_SUNSET={
+const G=RENDER.env.sky;
+const X={
 id:'sunset',index:1,name:'SUNSET BOULEVARD',label:'DISTRICT 1 · SUNSET BOULEVARD',levels:[1,5],accent:PALETTE.ui.primary,
 sky:{
 zenith:PALETTE.sky.zenith,upper:PALETTE.sky.upper,horizon:PALETTE.sky.horizon,glow:PALETTE.sky.glow,
 stops:[PALETTE.sky.stops.zenith,PALETTE.sky.stops.upper,PALETTE.sky.stops.horizon,PALETTE.sky.stops.glow],fogMix:PALETTE.sky.fogMix,
 disc:{color:PALETTE.sky.sun,azimuthDeg:PALETTE.sky.sunAzimuthDeg,elevationDeg:PALETTE.sky.sunElevationDeg,
 edge:[0.9995,0.9998],
-boost:SKY_ENV.discBoost,haloWide:SKY_ENV.haloWide,haloTight:SKY_ENV.haloTight,mottle:0},
-horizonWarm:SKY_ENV.horizonWarm,awayDarken:SKY_ENV.awayDarken,
-cloud:{opacity:SKY_ENV.cirrus,cover:0,drift:SKY_ENV.cirrusDrift},
+boost:G.discBoost,haloWide:G.haloWide,haloTight:G.haloTight,mottle:0},
+horizonWarm:G.horizonWarm,awayDarken:G.awayDarken,
+cloud:{opacity:G.cirrus,cover:0,drift:G.cirrusDrift},
 stars:{density:0,gain:0},
-skyline:{mix:SKY_ENV.skylineMix,dark:SKY_ENV.skylineDark,cols:SKY_ENV.skylineCols,lit:SKY_ENV.skylineLit,
+skyline:{mix:G.skylineMix,dark:G.skylineDark,cols:G.skylineCols,lit:G.skylineLit,
 litDensity:0.035,litColor:PALETTE.props.windowLit},
 },
 fog:{color:RENDER.fogColor,near:WORLD.fog.near,farScale:1,runupNear:WORLD.fog.runupNear},
@@ -1765,8 +1800,8 @@ size:RENDER.env.dust.size,drift:RENDER.env.dust.speed,fall:0,sway:1,streak:0,sla
 zombie:{eyesEmissive:PALETTE.zombie.eyesEmissive},
 };
 
-export const DISTRICTS=deepFreeze([
-DIST_SUNSET,
+export const DISTRICTS=J([
+X,
 {
 id:'overcast',index:2,name:'OVERCAST HIGHWAY',label:'DISTRICT 2 · OVERCAST HIGHWAY',levels:[6,10],accent:0x9FB8CC,
 sky:{
@@ -1924,20 +1959,77 @@ smoke:{bottom:0x8A9098,top:0x5A6068,emberColor:PALETTE.fx.flame,ember:0.6,alpha:
 weather:{kind:'snow',color:0xF4F8FF,gain:0.5,opacity:0.85,blend:'normal',density:1,size:0.075,drift:0.15,fall:-1.1,sway:0.8,streak:0,slant:0,flicker:0.15,box:[12,6,34]},
 zombie:{eyesEmissive:1.6},
 },
+{
+id:'blossom',index:7,name:'BLOSSOM VALLEY',label:'DISTRICT 7 · BLOSSOM VALLEY',levels:[61,65],accent:0xFFB3C8,
+sky:{
+zenith:0x1566D0,upper:0x2486F0,horizon:0x8CC6FC,glow:0xE8F2FA,stops:[0.55,0.17,0.045,0.0],fogMix:0.06,
+disc:{color:0xC4E2FF,azimuthDeg:15,elevationDeg:34,edge:[0.9988,0.9995],boost:1.4,haloWide:0.3,haloTight:0.4,mottle:0},
+horizonWarm:0.3,awayDarken:0.94,cloud:{opacity:0.55,cover:0.08,drift:[0.006,0.002]},stars:{density:0,gain:0},
+skyline:{mix:0.35,dark:0.8,cols:22,lit:1.5,litDensity:0,litColor:0x88B4F4,shape:'hills'},
+},
+fog:{color:0xD695AC,near:64,nearLow:50,farScale:0.98,runupNear:44,night:0x281F38},
+sun:{color:0xFFF0D8,intensity:3.0,offset:[2.6,11,-15.7],titleAzimuthDeg:0},
+hemi:{sky:0xD2E4F6,ground:0xA4A888,intensity:2.1,title:2.1},
+exposure:1.0,
+bloom:{strength:0.5,radius:0.4,threshold:RENDER.bloom.threshold},
+grade:{shadowTint:0x5A3A50,shadowMix:0.06,shadowLuma:0.3,highlightTint:0xFFE8EC,highlightMix:0.05,highlightLuma:0.7,saturation:1.14,vignette:{strength:0.25,a:0.5,b:1.4}},
+road:{asphalt:0x323236,dash:0xC4B990,edge:0xB8B4AA,curb:0x5E6250,roughness:0.95,puddles:0,puddleRoughness:0.32,pools:null},
+ground:{ground:0x78A044,shoulder:0x55621A,grass:0xE594AC,band:[6.4,7.6]},
+building:{color:0x9A8272,roofSnow:1,snowColor:0xE8AEBE,litFraction:0.05,windowColor:0xFFE0B0,windowEmissive:1.2,darkFraction:0.3,bounce:0.35},
+props:{
+barricade:{kind:'barricade',weight:0.35,layout:{x:[4.95,5.6],fence:1}},sandbags:{kind:'fence',weight:1},car:{kind:'car',weight:0},
+building:{kind:'building',weight:0,layout:{far:0}},tree:{kind:'blossom',weight:1.6},
+rubble:{kind:'flowers',weight:1},lamppost:{kind:'lamppost',weight:0},smoke:{kind:'smoke',weight:0},
+},
+lamps:{layout:'mixed',lit:'none',gain:1},
+beacon:{gain:1,blinkRate:RENDER.env.lights.blinkRate,blinkDuty:RENDER.env.lights.blinkDuty},
+smoke:{bottom:0xA09490,top:0x6E6668,emberColor:PALETTE.fx.flame,ember:0.6,alpha:0.6,glowBounce:0.05,chance:0,anchor:null,w:[5.5,9.5],h:[16,28]},
+weather:{kind:'petals',color:0xFFA8C4,gain:0.8,opacity:0.95,blend:'normal',density:0.7,size:0.13,drift:0.7,fall:-0.6,sway:1.4,streak:-1,slant:0,flicker:0.1,box:[12,6,34]},
+zombie:{eyesEmissive:1.6},
+},
+{
+id:'tide',index:8,name:'LOW TIDE ROAD',label:'DISTRICT 8 · LOW TIDE ROAD',levels:[66,70],accent:0x5FE0D0,wallAt:655,
+sky:{
+zenith:0x1560C0,upper:0x2E8CE0,horizon:0x90D4F8,glow:0x4C90A6,stops:[0.9,0.08,0.018,0.008],fogMix:0.015,
+disc:{color:0xFFFFF2,azimuthDeg:26,elevationDeg:46,edge:[0.999,0.9996],boost:2.0,haloWide:0.12,haloTight:0.4,mottle:0},
+horizonWarm:0,awayDarken:0.92,cloud:{opacity:0.4,cover:0,drift:[0.01,0.003]},stars:{density:0,gain:0},
+skyline:{mix:0,dark:1,cols:0,lit:0,litDensity:0,litColor:0xFFE0B0},
+},
+fog:{color:0x4C90A6,near:76,farScale:1.05,runupNear:48},
+sun:{color:0xFFF2DC,intensity:3.0,offset:[7,15,-13],titleAzimuthDeg:175},
+hemi:{sky:0xC4D8E4,ground:0xB0B4A4,intensity:1.3,title:1.7},
+exposure:1.05,
+bloom:{strength:0.5,radius:0.4,threshold:RENDER.bloom.threshold},
+grade:{shadowTint:0x1E5A66,shadowMix:0.06,shadowLuma:0.3,highlightTint:0xFFF6E0,highlightMix:0.05,highlightLuma:0.7,saturation:1.14,vignette:{strength:0.3,a:0.5,b:1.4}},
+road:{asphalt:0x2E3137,dash:0xE8D8A0,edge:0xDCDCD6,curb:0x9A968C,roughness:0.8,puddles:0,puddleRoughness:0.3,pools:null},
+ground:{ground:0x127A92,shoulder:0x74706A,grass:0xF0DCAC,band:[6.0,7.0],rough:0.85,wave:1,wade:0.45},
+building:{color:0x8A9490,roofSnow:0,snowColor:0xEEF4F8,litFraction:0,windowColor:0xFFE0B0,windowEmissive:1.2,darkFraction:0.5,bounce:0.35},
+props:{
+barricade:{kind:'buoy',weight:0.5},sandbags:{kind:'reef',weight:0.5},car:{kind:'car',weight:0.25,tint:[1.4,1.4,1.4],layout:{x:[8.3,10.5],flipped:0,onSide:0,burnt:0,sink:0.55,lean:0.3,keep:2.5}},
+building:{kind:'building',weight:0,layout:{far:0}},tree:{kind:'lighthouse',weight:1,tint:[1.15,1.15,1.15]},
+rubble:{kind:'boat',weight:1,tint:[1.2,1.2,1.2]},lamppost:{kind:'lamppost',weight:0.6,tint:[1.4,1.45,1.5]},smoke:{kind:'smoke',weight:0},
+},
+lamps:{layout:'mixed',lit:'none',gain:1},
+beacon:{gain:1,blinkRate:1.6,blinkDuty:[0.2,0.7]},
+smoke:{bottom:0x9AA8A8,top:0x64706E,emberColor:PALETTE.fx.flame,ember:0.6,alpha:0.6,glowBounce:0.05,chance:0,anchor:null,w:[5.5,9.5],h:[16,28]},
+weather:{kind:'dust',color:0xF4FBF6,gain:0.5,opacity:0.35,blend:'normal',density:0.35,size:0.05,drift:1.6,fall:-0.1,sway:0.4,streak:0,slant:0,flicker:0.2,box:[12,6,30]},
+zombie:{eyesEmissive:1.5},
+},
 ]);
 
 
 
-export function districtForLevel(L){
-const n=Number.isFinite(L)&&L>=1?Math.floor(L):1;
-return DISTRICTS[Math.floor((n-1)/DISTRICT_RULES.levelsPerDistrict)%DISTRICTS.length];
+export function districtForLevel(D){
+const n=Number.isFinite(D)&&D>=1?Math.floor(D):1;
+const a=Math.floor((n-1)/DISTRICT_RULES.levelsPerDistrict),t=DISTRICT_RULES.firstCount,i=a-2*t;
+return DISTRICTS[i>=0&&i<DISTRICTS.length-t?t+i:a%t];
 }
 
 
 
 export function districtForChunk(D){
 const n=Number.isFinite(D)&&D>=1?Math.floor(D):1;
-return DISTRICTS[Math.floor((n-1)/DISTRICT_RULES.endlessChunksPerDistrict)%DISTRICTS.length];
+return DISTRICTS[Math.floor((n-1)/DISTRICT_RULES.endlessChunksPerDistrict)%DISTRICT_RULES.firstCount];
 }
 
 
@@ -1953,7 +2045,7 @@ return DISTRICTS[Math.floor((n-1)/DISTRICT_RULES.endlessChunksPerDistrict)%DISTR
 
 
 
-export const MUSIC=deepFreeze({
+export const MUSIC=J({
 bpm:120,bars:8,stepsPerBar:16,
 lookaheadMs:100,schedulerMs:25,
 
@@ -2076,7 +2168,7 @@ hold:{drums:'full',bass:true,bassOctave:-12,brass:1,pad:0.35},
 
 
 
-export const JUICE=deepFreeze({
+export const JUICE=J({
 trauma:{gatePass:0.15,brute:0.35,rocket:0.3,bossSlam:0.35,bossPhase:0.25,bossDeath:0.8,
 bossLand:0.6},
 shake:{x:0.35,y:0.25,rollDeg:2,decay:1.2,clamp:0.3},
@@ -2235,7 +2327,7 @@ fireEmptyMs:900,
 
 
 
-export const LEVEL_TYPES=deepFreeze({
+export const LEVEL_TYPES=J({
 standard:{base:'standard',night:false,debut:1,color:PALETTE.ui.primary,badge:'',bonusMult:1,enabled:true,assist:'soldiers'},
 horde:{base:'horde',night:false,debut:4,color:0xFF7A2F,badge:'planks',bonusMult:1.25,enabled:true,assist:'kits',starThree:0.9,runShare:0.4},
 night:{base:'standard',night:true,debut:7,color:0x6E5CF0,badge:'crescent',bonusMult:1.1,enabled:true,assist:'soldiers'},
@@ -2250,73 +2342,73 @@ combos:false,meetAfter:5,retypeRewardSkip:[],
 
 
 
-export const LEVEL_ROTATION=deepFreeze({
+export const LEVEL_ROTATION=J({
 cycle1:[['S','S','S','H','S'],['S','N','S','H','S'],['S','C','H','N','S'],['S','N','E','H','S'],['S','C','H','E','S'],['S','C','E','H','S']],
 cycle2:[['S','H','C','E','S'],['S','C','N','H','S'],['S','E','H','C','N'],['S','NH','E','C','S'],['S','H','NC','E','S'],['S','C','NE','H','N']],
 nightSlot:3,nightFinales:[3,6],
 codes:{S:'standard',H:'horde',C:'chase',E:'escort'},
 });
-const COMBO_OF={horde:'nightHorde',chase:'nightChase',escort:'nightEscort'};
-const TYPE_MEMO=new Map();
+const f={horde:'nightHorde',chase:'nightChase',escort:'nightEscort'};
+const E=new Map();
 
-function rotationCode(n){
-const R=LEVEL_ROTATION,per=R.cycle1[0].length,nd=R.cycle1.length;
-const slot=(n-1)%per,d=Math.floor((n-1)/per)%nd,k=Math.floor((n-1)/(per*nd))+1;
-if(k<=2)return(k===1?R.cycle1:R.cycle2)[d][slot];
-if(slot===0)return'S';
-if(slot===per-1)return R.nightFinales.indexOf(d+1)!==-1?'N':'S';
-const pat=R.cycle2[(d+k-2)%nd];
-let night=false;
-for(let i=1;i<per-1;i++)if(pat[i].charAt(0)==='N')night=true;
-return!night&&slot===R.nightSlot-1?(pat[slot]==='S'?'N':'N'+pat[slot]):pat[slot];
+function A(n){
+const p=LEVEL_ROTATION,l=p.cycle1[0].length,i=p.cycle1.length;
+const e=(n-1)%l,k=Math.floor((n-1)/l)%i,a=Math.floor((n-1)/(l*i))+1;
+if(a<=2)return(a===1?p.cycle1:p.cycle2)[k][e];
+if(e===0)return'S';
+if(e===l-1)return p.nightFinales.indexOf(k+1)!==-1?'N':'S';
+const t=p.cycle2[(k+a-2)%i];
+let r=false;
+for(let i=1;i<l-1;i++)if(t[i].charAt(0)==='N')r=true;
+return!r&&e===p.nightSlot-1?(t[e]==='S'?'N':'N'+t[e]):t[e];
 }
 
-function typeOn(key,on){return on&&on[key]!==undefined?!!on[key]:!!LEVEL_TYPES[key].enabled;}
+function N(n,e){return e&&e[n]!==undefined?!!e[n]:!!LEVEL_TYPES[n].enabled;}
 
-function keyOfCode(code,on){
-const night=code.charAt(0)==='N';
-let base=LEVEL_ROTATION.codes[(night?code.slice(1):code)||'S'];
-if(base!=='standard'&&!typeOn(base,on))base='standard';
-if(!night||!typeOn('night',on))return base;
-if(base==='standard')return'night';
-const combo=LEVEL_TYPES[COMBO_OF[base]];
-return(on&&on.combos!==undefined?on.combos:LEVEL_TYPES.combos)&&typeOn(COMBO_OF[base],on)?COMBO_OF[base]:combo.offKey||base;
+function Q(L,n){
+const t=L.charAt(0)==='N';
+let e=LEVEL_ROTATION.codes[(t?L.slice(1):L)||'S'];
+if(e!=='standard'&&!N(e,n))e='standard';
+if(!t||!N('night',n))return e;
+if(e==='standard')return'night';
+const p=LEVEL_TYPES[f[e]];
+return(n&&n.combos!==undefined?n.combos:LEVEL_TYPES.combos)&&N(f[e],n)?f[e]:p.offKey||e;
 }
 
 
 
 
-export function levelTypeOf(L,override,on){
+export function levelTypeOf(L,e,r){
 const n=Math.max(1,Math.floor(Number.isFinite(L)?L:1));
-const ov=typeof override==='string'&&LEVEL_TYPES[override]&&LEVEL_TYPES[override].base?override:'';
-const memo=!ov&&!on;
-if(memo&&TYPE_MEMO.has(n))return TYPE_MEMO.get(n);
-const code=rotationCode(n),key=ov||keyOfCode(code,on),t=LEVEL_TYPES[key],per=LEVEL_ROTATION.cycle1[0].length;
-const out=Object.freeze({key,base:t.base,night:t.night,slot:(n-1)%per+1,cycle:Math.floor((n-1)/(per*LEVEL_ROTATION.cycle1.length))+1,finale:(n-1)%per===per-1,code});
-if(memo)TYPE_MEMO.set(n,out);
-return out;
+const G=typeof e==='string'&&LEVEL_TYPES[e]&&LEVEL_TYPES[e].base?e:'';
+const p=!G&&!r;
+if(p&&E.has(n))return E.get(n);
+const a=A(n),i=G||Q(a,r),c=LEVEL_TYPES[i],l=LEVEL_ROTATION.cycle1[0].length;
+const t=Object.freeze({key:i,base:c.base,night:c.night,slot:(n-1)%l+1,cycle:Math.floor((n-1)/(l*LEVEL_ROTATION.cycle1.length))+1,finale:(n-1)%l===l-1,code:a});
+if(p)E.set(n,t);
+return t;
 }
 
-export function eTargetOf(L,override,on){
-const e=eBossOf(L);
-const base=levelTypeOf(L,override,on).base;
-if(base==='horde')return Math.round(HORDE_GEN.eHoldShare*e/5)*5;
+export function eTargetOf(L,i,n){
+const t=eBossOf(L);
+const e=levelTypeOf(L,i,n).base;
+if(e==='horde')return Math.round(HORDE_GEN.eHoldShare*t/5)*5;
 
-if(base==='chase'&&CHASE.eTargetFrac>0)return Math.round(CHASE.eTargetFrac*e/5)*5;
-if(base==='escort'&&typeof ESCORT.survivorsOf==='function')return ESCORT.survivorsOf(L);
-return e;
+if(e==='chase'&&CHASE.eTargetFrac>0)return Math.round(CHASE.eTargetFrac*t/5)*5;
+if(e==='escort'&&typeof ESCORT.survivorsOf==='function')return ESCORT.survivorsOf(L);
+return t;
 }
 
-export function starThreeOf(L,key){
-const t=LEVEL_TYPES[key],a=t&&t.base==='chase'?CHASE_GEN.starThreeAt:null;
-let f=t&&t.starThree>0?t.starThree:starThree(L);
-for(let i=0;a&&i<a.length&&a[i][0]<=L;i++)f=a[i][1];
-return f;
+export function starThreeOf(L,n){
+const e=LEVEL_TYPES[n],t=e&&e.base==='chase'?CHASE_GEN.starThreeAt:null;
+let r=e&&e.starThree>0?e.starThree:starThree(L);
+for(let i=0;t&&i<t.length&&t[i][0]<=L;i++)r=t[i][1];
+return r;
 }
 
-export function nextLevelOfType(key,fromL,on){
-const a=Math.max(1,Math.floor(Number.isFinite(fromL)?fromL:1));
-for(let L=a;L<a+60;L++)if(levelTypeOf(L,null,on).key===key)return L;
+export function nextLevelOfType(e,L,r){
+const n=Math.max(1,Math.floor(Number.isFinite(L)?L:1));
+for(let t=n;t<n+60;t++)if(levelTypeOf(t,null,r).key===e)return t;
 return 0;
 }
 
@@ -2325,16 +2417,16 @@ return 0;
 
 
 
-const TT_NB=String.fromCharCode(0xA0);
-const TT_DASH=TT_NB+'—';
-const ttPct=(f)=>Math.round(f*100);
+const m=String.fromCharCode(0xA0);
+const I=m+'—';
+const q=(f)=>Math.round(f*100);
 
-const KEEP_WORD=ECONOMY.gameOverKeep===0.5?'Half':`${ttPct(ECONOMY.gameOverKeep)} %`;
-export const TYPES_TEXT=deepFreeze({
+const a=ECONOMY.gameOverKeep===0.5?'Half':`${q(ECONOMY.gameOverKeep)} %`;
+export const TYPES_TEXT=J({
 hints:{
 
-'boss.enrage':(stored)=>(stored>0?`ENRAGED! IT EATS MORE SOLDIERS EVERY SECOND${TT_DASH} FIRE YOUR STORED WEAPON`
-:`ENRAGED! IT EATS MORE SOLDIERS EVERY SECOND${TT_DASH} A BIGGER SQUAD KILLS IT IN TIME`),
+'boss.enrage':(e)=>(e>0?`ENRAGED! IT EATS MORE SOLDIERS EVERY SECOND${I} FIRE YOUR STORED WEAPON`
+:`ENRAGED! IT EATS MORE SOLDIERS EVERY SECOND${I} A BIGGER SQUAD KILLS IT IN TIME`),
 },
 strings:{
 
@@ -2342,38 +2434,38 @@ modes:{standard:'RUN',horde:'HORDE',night:'NIGHT',chase:'CHASE',escort:'ESCORT',
 nightChase:'NIGHT CHASE',nightEscort:'NIGHT ESCORT'},
 types:{
 blackout:'BLACKOUT',
-aria:{retype:'new way to play',play:(name)=>`Play · ${name}`,next:(name)=>`Next · ${name}`},
+aria:{retype:'new way to play',play:(n)=>`Play · ${n}`,next:(n)=>`Next · ${n}`},
 
 brief:{
 goal:(n)=>`★★★ at ${n} survivors`,
 horde:{tagline:'RUN, THEN HOLD THE LINE',
-rows:[`RUN THE GATES${TT_DASH} GROW YOUR SQUAD`,`DRAG TO SWEEP YOUR FIRE${TT_DASH} HOLD STILL TO FOCUS`,'TAP REPAIR TO PATCH THE WALL']},
+rows:[`RUN THE GATES${I} GROW YOUR SQUAD`,`DRAG TO SWEEP YOUR FIRE${I} HOLD STILL TO FOCUS`,'TAP REPAIR TO PATCH THE WALL']},
 night:{tagline:'THEY COME OUT OF THE DARK',
-rows:[`WATCH FOR GLOWING EYES${TT_DASH} RED = RUNNER`,'MORE SOLDIERS = LONGER FLASHLIGHTS','CRATES LAUNCH FLARES AT NIGHT']},
+rows:[`WATCH FOR GLOWING EYES${I} RED = RUNNER`,'MORE SOLDIERS = LONGER FLASHLIGHTS','CRATES LAUNCH FLARES AT NIGHT']},
 
 chase:{tagline:'OUTRUN THE HORDE TO THE SAFE ZONE',
-rows:[`MORE SOLDIERS${TT_DASH} THE REAR GUARD HOLDS THEM BACK`,`» GATES SPRINT AHEAD${TT_DASH} DODGE THE WRECKS`,`PLANK GATES GIVE BARRICADES${TT_DASH} TAP DROP`]},
+rows:[`MORE SOLDIERS${I} THE REAR GUARD HOLDS THEM BACK`,`» GATES SPRINT AHEAD${I} DODGE THE WRECKS`,`PLANK GATES GIVE BARRICADES${I} TAP DROP`]},
 escort:{tagline:'GET THE SURVIVORS HOME',
-rows:[`STAY BEHIND THE TRUCK${TT_DASH} SHOOT CLIMBERS OFF`,`LEAVE IT FOR A GATE${TT_DASH} THEY CLIMB ON`,'TAP PLATE TO ARMOR A SIDE']},
+rows:[`STAY BEHIND THE TRUCK${I} SHOOT CLIMBERS OFF`,`LEAVE IT FOR A GATE${I} THEY CLIMB ON`,'TAP PLATE TO ARMOR A SIDE']},
 },
 
 results:{
 horde:{title:'LINE HELD',kills:(n)=>`${n} ZOMBIES DOWN`,score:(s)=>`SCORE ${s}`,lineHeld:'Line held',
-overrun:'LINE OVERRUN',lost:'SQUAD LOST',surge:(k,n)=>`SURGE ${k}/${n}`,
-of:(x,y)=>`${x} OF ${y} ZOMBIES`,down:(x)=>`${x} ZOMBIES DOWN`,kept:(n)=>`${KEEP_WORD} kept +${n}`,idle:'No input: 0 coins',
+overrun:'LINE OVERRUN',lost:'SQUAD LOST',surge:(i,n)=>`SURGE ${i}/${n}`,
+of:(e,n)=>`${e} OF ${n} ZOMBIES`,down:(n)=>`${n} ZOMBIES DOWN`,kept:(n)=>`${a} kept +${n}`,idle:'No input: 0 coins',
 tip:'MOVE YOUR FIRE AND REPAIR THE WALL'},
 night:{title:'NIGHT CLEARED',bonus:'Night bonus'},
 
 chase:{title:'ESCAPED',kills:(n)=>`${n} ZOMBIES DOWN`,score:(s)=>`SCORE ${s}`,bonusMode:'Escaped',bonus:'Chase bonus',
-causes:{squad:'CAUGHT'},tip:`GROW YOUR SQUAD${TT_DASH} THE BACK ROWS HOLD THEM OFF`},
+causes:{squad:'CAUGHT'},tip:`GROW YOUR SQUAD${I} THE BACK ROWS HOLD THEM OFF`},
 
 escort:{title:'SURVIVORS DELIVERED',bonus:'Escort bonus',bonusMode:'Delivered',score:(s)=>`SCORE ${s}`,
 causes:{truck:'TRUCK OVERRUN'},tip:'STAY BEHIND THE TRUCK TO SHOOT THE CLIMBERS'},
 steer:'STEER TO PICK YOUR GATES',
 },
-enrage:{tag:'ENRAGED',aria:(s)=>`Enrage in ${s} s`,ariaTag:'Boss enraged'},
+enrage:{tag:'ENRAGED',aria:(e)=>`Enrage in ${e} s`,ariaTag:'Boss enraged'},
 
-action:(label,n)=>(n>=0?`${label} · ${n}`:label),
+action:(e,n)=>(n>=0?`${e} · ${n}`:e),
 nightBright:{normal:'Normal',bright:'Bright'},
 },
 },
@@ -2382,10 +2474,10 @@ sections:[{id:'types',ids:['type.horde','type.night','type.chase','type.escort']
 titles:{types:'LEVEL TYPES'},
 
 entries:{
-'type.horde':{name:'HORDE',line:`Run the gates, then hold a barricade against thousands: drag to sweep your fire, hold still to focus it, tap REPAIR to patch the wall. ★★★ at ${ttPct(LEVEL_TYPES.horde.starThree)}${TT_NB}% of the level's target squad; +${ttPct(LEVEL_TYPES.horde.bonusMult-1)}${TT_NB}% level bonus.`},
-'type.chase':{name:'CHASE',line:`Outrun the horde to the safe zone: soldiers at the back hold it off, » gates sprint ahead, plank gates give barricades for DROP, wrecks trip you. ★★★ at ${ttPct(LEVEL_TYPES.chase.starThree)}${TT_NB}% of the level's target squad; +${ttPct(LEVEL_TYPES.chase.bonusMult-1)}${TT_NB}% level bonus.`},
-'type.escort':{name:'ESCORT',line:`Guard a rescue truck to the safe zone: stay in its half of the road to shoot climbers off, follow the green line, tap PLATE to armor a side. ★★★ at ${ttPct(LEVEL_TYPES.escort.starThree)}${TT_NB}% of the survivors; +${ttPct(LEVEL_TYPES.escort.bonusMult-1)}${TT_NB}% level bonus.`},
-'type.night':{name:'NIGHT',line:`They come out of the dark: watch the glowing eyes (red = runner). More soldiers light the road farther, crates launch flares; NIGHT CITY is a BLACKOUT. +${ttPct(LEVEL_TYPES.night.bonusMult-1)}${TT_NB}% level bonus.`},
+'type.horde':{name:'HORDE',line:`Run the gates, then hold a barricade against thousands: drag to sweep your fire, hold still to focus it, tap REPAIR to patch the wall. ★★★ at ${q(LEVEL_TYPES.horde.starThree)}${m}% of the level's target squad; +${q(LEVEL_TYPES.horde.bonusMult-1)}${m}% level bonus.`},
+'type.chase':{name:'CHASE',line:`Outrun the horde to the safe zone: soldiers at the back hold it off, » gates sprint ahead, plank gates give barricades for DROP, wrecks trip you. ★★★ at ${q(LEVEL_TYPES.chase.starThree)}${m}% of the level's target squad; +${q(LEVEL_TYPES.chase.bonusMult-1)}${m}% level bonus.`},
+'type.escort':{name:'ESCORT',line:`Guard a rescue truck to the safe zone: stay in its half of the road to shoot climbers off, follow the green line, tap PLATE to armor a side. ★★★ at ${q(LEVEL_TYPES.escort.starThree)}${m}% of the survivors; +${q(LEVEL_TYPES.escort.bonusMult-1)}${m}% level bonus.`},
+'type.night':{name:'NIGHT',line:`They come out of the dark: watch the glowing eyes (red = runner). More soldiers light the road farther, crates launch flares; NIGHT CITY is a BLACKOUT. +${q(LEVEL_TYPES.night.bonusMult-1)}${m}% level bonus.`},
 },
 },
 });
@@ -2396,7 +2488,7 @@ entries:{
 
 
 
-export const HORDE_GEN=deepFreeze({
+export const HORDE_GEN=J({
 eHoldShare:0.75,
 
 
@@ -2474,7 +2566,7 @@ crate:'item.kit',kitsLane:'item.kit2',kitsLaneFrom:13,
 
 
 
-export const CROWD=deepFreeze({
+export const CROWD=J({
 
 slots:3072,feedCap:2048,reserve:256,queueCap:16384,
 grid:{x0:-12,x1:12,z0:-80,z1:2},
@@ -2536,7 +2628,7 @@ killsHz:30,
 
 
 
-export const HORDE=deepFreeze({
+export const HORDE=J({
 
 
 
@@ -2622,6 +2714,8 @@ night:{plank:0x5A4A5E,post:0x2E2A36,sheet:0x46506A,bag:0x6E6658,accent:0xFF4FD8,
 toxic:{plank:0x6A5A3A,post:0x3A3A30,sheet:0x7E7A50,bag:0x8A8460,accent:0xE8D23A,debris:0x4A4838},
 ash:{plank:0x4A3A30,post:0x2A221E,sheet:0x7A4A36,bag:0x7A6E62,accent:0xFF5A2A,debris:0x3A322E},
 frozen:{plank:0x8C8A84,post:0x5E6268,sheet:0xAEC2D0,bag:0xC8C4BA,accent:0xBFE6FF,debris:0x7E848C},
+tide:{plank:0x8E8270,post:0x5A5448,sheet:0x8EB0AE,bag:0xC8B48A,accent:0xFF5A3A,debris:0x6A6456},
+blossom:{plank:0x9A7458,post:0x6A4E3A,sheet:0xB0A49C,bag:0xC8B090,accent:0xFFB3C8,debris:0x7E6656},
 },
 
 marks:{barY:1.35,barW:1.6,barH:0.16,laneY:0.03,laneLen:38,crateRingY:0.9,ok:0x5FE07A,warn:0xFFC23A,bad:0xFF3B3B,lane:0xFFE08A,crate:0x5FD0FF},
@@ -2630,19 +2724,19 @@ marks:{barY:1.35,barW:1.6,barH:0.16,laneY:0.03,laneLen:38,crateRingY:0.9,ok:0x5F
 
 
 
-const HOLD_NB=String.fromCharCode(0xA0),HOLD_DASH=HOLD_NB+'—';
-const HOLD_SUPPLY_L=nextLevelOfType('horde',HORDE_GEN.supply.count.find((r)=>r[1]>0)[0],{horde:true})||LEVEL_TYPES.horde.debut;
-const HOLD_AIR_L=nextLevelOfType('horde',HORDE_GEN.supply.airstrikeFrom,{horde:true})||HORDE_GEN.supply.airstrikeFrom;
-export const HORDE_TEXT=deepFreeze({
+const u=String.fromCharCode(0xA0),l=u+'—';
+const $=nextLevelOfType('horde',HORDE_GEN.supply.count.find((p)=>p[1]>0)[0],{horde:true})||LEVEL_TYPES.horde.debut;
+const _=nextLevelOfType('horde',HORDE_GEN.supply.airstrikeFrom,{horde:true})||HORDE_GEN.supply.airstrikeFrom;
+export const HORDE_TEXT=J({
 hints:{
 'hold.sweep':'DRAG TO SWEEP YOUR FIRE',
-'hold.focus':`HOLD STILL TO FOCUS${HOLD_DASH} FULL FIRE AFTER ${HORDE.fire.focusT}${HOLD_NB}s`,
-'hold.flank':(side)=>`THEY'RE HITTING THE ${side<0?'LEFT':'RIGHT'}${HOLD_DASH} SWEEP THERE`,
+'hold.focus':`HOLD STILL TO FOCUS${l} FULL FIRE AFTER ${HORDE.fire.focusT}${u}s`,
+'hold.flank':(e)=>`THEY'RE HITTING THE ${e<0?'LEFT':'RIGHT'}${l} SWEEP THERE`,
 'hold.repair':'TAP REPAIR TO PATCH IT',
-'hold.stagger':`HIT HIM WHILE HE WINDS UP${HOLD_DASH} STAGGER HIM!`,
-'hold.brute':`BRUTES SMASH THE WALL${HOLD_DASH} FOCUS FIRE ON THEM`,
-'hold.climb':`A BIG PILE CLIMBS THE WALL${HOLD_DASH} THIN IT OUT`,
-'hold.breach':`BREACH!${HOLD_DASH} CLEAR THE GAP, THEN REPAIR`,
+'hold.stagger':`HIT HIM WHILE HE WINDS UP${l} STAGGER HIM!`,
+'hold.brute':`BRUTES SMASH THE WALL${l} FOCUS FIRE ON THEM`,
+'hold.climb':`A BIG PILE CLIMBS THE WALL${l} THIN IT OUT`,
+'hold.breach':`BREACH!${l} CLEAR THE GAP, THEN REPAIR`,
 'hold.supply':'KEEP YOUR LANE ON THE CRATE TO OPEN IT',
 'hold.airstrike':'AIRSTRIKE DOWN YOUR LANE!',
 'hold.weapons':'WEAPONS FIRE DOWN YOUR LANE',
@@ -2653,11 +2747,11 @@ start:'HOLD THE LINE',
 variants:{standard:'',stampede:'STAMPEDE',siege:'SIEGE',swarm:'SWARM',pincer:'PINCER'},
 double:'DOUBLE SURGE',
 surge:(i,n)=>`SURGE ${i}/${n}`,
-next:(s)=>`NEXT SURGE ${s}`,
+next:(n)=>`NEXT SURGE ${n}`,
 boss:'BOSS',
 left:(n)=>`${n.toLocaleString('en-US')} LEFT`,
-collapsing:(s)=>`LINE COLLAPSING ${s}…`,
-reinforcements:(k)=>`REINFORCEMENTS: +${k} REPAIR KIT${k===1?'':'S'}${HOLD_DASH} TAP REPAIR`,
+collapsing:(e)=>`LINE COLLAPSING ${e}…`,
+reinforcements:(n)=>`REINFORCEMENTS: +${n} REPAIR KIT${n===1?'':'S'}${l} TAP REPAIR`,
 breach:'BREACH!',
 stagger:'STAGGER!',
 repair:'REPAIR',
@@ -2676,7 +2770,7 @@ sections:[{id:'hold',ids:['hold.barricade','hold.lane','hold.focus','hold.climb'
 titles:{hold:'THE HOLD'},
 unlock:{'hold.barricade':LEVEL_TYPES.horde.debut,'hold.lane':LEVEL_TYPES.horde.debut,'hold.focus':LEVEL_TYPES.horde.debut,
 'hold.climb':LEVEL_TYPES.horde.debut,'hold.breach':LEVEL_TYPES.horde.debut,'hold.overrun':LEVEL_TYPES.horde.debut,
-'hold.surges':LEVEL_TYPES.horde.debut,'hold.supply':HOLD_SUPPLY_L},
+'hold.surges':LEVEL_TYPES.horde.debut,'hold.supply':$},
 entries:{
 'hold.barricade':{name:'BARRICADE',line:`${HORDE.field.sections} sections of ${HORDE.wall.segHp} HP. Up to ${HORDE.wall.slots} zombies claw each one; tap a section's bubble or REPAIR to patch it (+${HORDE.kits.repairWp} per kit).`},
 'hold.lane':{name:'FIRE LANE',line:`Drag to sweep it along the wall: ${Math.round(HORDE.fire.laneShare*100)} % of your fire goes down it, the rest covers the other sections.`},
@@ -2685,7 +2779,7 @@ entries:{
 'hold.breach':{name:'BREACH',line:`A broken section lets ${HORDE.wall.breachRate} zombies a second through (more the longer it stays open). Clear the gap, then a kit rebuilds it to ${HORDE.kits.rebuildWp}.`},
 'hold.overrun':{name:'LINE OVERRUN',line:`All ${HORDE.field.sections} sections down for ${HORDE.wall.overrunS} s and the hold is lost. Any rebuild resets the countdown.`},
 'hold.surges':{name:'SURGE BAR',line:`Three surges, then the boss. The counter shows how many zombies are left; the boss's death ends the hold.`},
-'hold.supply':{name:'SUPPLY DROP',line:`A crate lands beside the wall: keep your lane on it for ${HORDE.supply.openS} s to open it (+1 kit). From level ${HOLD_AIR_L} the second one, opened with ${HORDE_GEN.supply.airstrikeKits}+ kits, calls an AIRSTRIKE down your lane.`},
+'hold.supply':{name:'SUPPLY DROP',line:`A crate lands beside the wall: keep your lane on it for ${HORDE.supply.openS} s to open it (+1 kit). From level ${_} the second one, opened with ${HORDE_GEN.supply.airstrikeKits}+ kits, calls an AIRSTRIKE down your lane.`},
 },
 },
 });
@@ -2693,11 +2787,11 @@ entries:{
 
 
 
-export const HORDE_AUDIO=deepFreeze({
+export const HORDE_AUDIO=J({
 
 hold_surge:{on:'horde:surge',noAtten:true,
-layers:[{src:'sawtooth',f:hz(N.C3),ms:420,attack:40,decay:300,filter:{type:'lowpass',f:900},gain:0.32},
-{src:'sawtooth',f:hz(N.F3),ms:520,delayMs:300,attack:40,decay:380,filter:{type:'lowpass',f:1000},gain:0.32}]},
+layers:[{src:'sawtooth',f:V(e.C3),ms:420,attack:40,decay:300,filter:{type:'lowpass',f:900},gain:0.32},
+{src:'sawtooth',f:V(e.F3),ms:520,delayMs:300,attack:40,decay:380,filter:{type:'lowpass',f:1000},gain:0.32}]},
 
 hold_breach:{on:'horde:breach',coalesceMs:80,
 layers:[{src:'noise',ms:320,attack:2,decay:220,filter:{type:'bandpass',f:2600,fEnd:500,q:1.1},gain:0.7},
@@ -2710,11 +2804,11 @@ layers:[{src:'band',ms:50,attack:1,decay:20,filter:{type:'lowpass',f:2400},gain:
 {src:'triangle',f:660,ms:90,delayMs:320,gain:0.25}]},
 
 hold_kits:{on:'horde:kits',bus:'reward',noTimeScale:true,
-layers:[{src:'triangle',f:hz(N.E5),ms:90,attack:4,gain:0.45},{src:'triangle',f:hz(N.B5),ms:140,delayMs:90,attack:4,gain:0.45}]},
+layers:[{src:'triangle',f:V(e.E5),ms:90,attack:4,gain:0.45},{src:'triangle',f:V(e.B5),ms:140,delayMs:90,attack:4,gain:0.45}]},
 
 hold_supply:{on:'horde:supply',bus:'reward',noTimeScale:true,
 layers:[{src:'noise',ms:80,attack:1,filter:{type:'lowpass',f:1500},gain:0.5},
-{src:'sine',f:hz(N.A5),ms:220,delayMs:60,attack:5,decay:160,gain:0.35}]},
+{src:'sine',f:V(e.A5),ms:220,delayMs:60,attack:5,decay:160,gain:0.35}]},
 
 hold_airstrike:{on:'horde:airstrike',noAtten:true,
 layers:[{src:'sine',f:1400,fEnd:500,ms:800,attack:30,decay:600,gain:0.25},
@@ -2746,7 +2840,7 @@ layers:[{src:'brown',ms:1700,attack:300,decay:1200,filter:{type:'bandpass',f:380
 
 
 
-export const NIGHT=deepFreeze({
+export const NIGHT=J({
 variant:{high:1,med:2,low:3,software:3},
 vision:{base:14,perSqrt:1.6,min:16,max:30,capFrom:30,capPerLevel:0.13,capFloor:26,firstMeet:0.85,
 outerBase:12,outerGain:8,innerGap:12,innerMin:4},
@@ -2782,64 +2876,64 @@ puddles:0.25,litFraction:0.05,windowK:0.8,beaconK:0.45,weatherK:0.45,eyes:3.2,
 },
 });
 
-const nLin=(v)=>(v<0.04045?v*0.0773993808:Math.pow(v*0.9478672986+0.0521327014,2.4));
-const nSrgb=(v)=>(v<0.0031308?v*12.92:1.055*Math.pow(v,0.41666)-0.055);
-function nightHex(hex,k){
-const N=NIGHT.district;
-let out=0;
-for(let s=16;s>=0;s-=8){
-let c=nLin(((hex>>s)&255)/255);
-c+=(nLin(((N.tint>>s)&255)/255)-c)*N.tintMix;
-out=out*256+Math.round(Math.min(1,Math.max(0,nSrgb(c*k)))*255);
+const Z=(v)=>(v<0.04045?v*0.0773993808:Math.pow(v*0.9478672986+0.0521327014,2.4));
+const ee=(v)=>(v<0.0031308?v*12.92:1.055*Math.pow(v,0.41666)-0.055);
+function Y(n,r){
+const G=NIGHT.district;
+let e=0;
+for(let i=16;i>=0;i-=8){
+let t=Z(((n>>i)&255)/255);
+t+=(Z(((G.tint>>i)&255)/255)-t)*G.tintMix;
+e=e*256+Math.round(Math.min(1,Math.max(0,ee(t*r)))*255);
 }
-return out;
+return e;
 }
 
-function nightDistrict(d){
-const N=NIGHT.district,S=d.sky,G=N.grade;
+function et(c){
+const G=NIGHT.district,e=c.sky,K=G.grade;
 return{
-...d,nightOf:d.id,
-sky:{...S,zenith:nightHex(S.zenith,N.skyK),upper:nightHex(S.upper,N.skyK),horizon:nightHex(S.horizon,N.horizonK),
-glow:nightHex(S.glow,N.horizonK),disc:{...S.disc,...N.disc},horizonWarm:N.horizonWarm,
-cloud:{...S.cloud,opacity:S.cloud.opacity*N.cloudK},stars:N.stars,
-skyline:{...S.skyline,lit:Math.min(S.skyline.lit,N.skylineLit),litDensity:Math.min(S.skyline.litDensity,N.skylineDensity)}},
-fog:{...d.fog,color:nightHex(d.fog.color,N.fogK)},
-sun:{...N.moon,titleAzimuthDeg:d.sun.titleAzimuthDeg},
-hemi:{...d.hemi,...N.hemi},
-exposure:N.exposure,
-bloom:{...d.bloom,...N.bloom},
-grade:{...d.grade,shadowTint:G.shadowTint,shadowMix:G.shadowMix,highlightTint:G.highlightTint,
-saturation:Math.max(G.saturation,d.grade.saturation),vignette:{...d.grade.vignette,strength:G.vignette}},
-road:{...d.road,puddles:Math.max(d.road.puddles,N.puddles),pools:null},
-building:{...d.building,litFraction:N.litFraction,windowEmissive:d.building.windowEmissive*N.windowK},
-lamps:{...d.lamps,lit:'none'},
-beacon:{...d.beacon,gain:d.beacon.gain*N.beaconK},
-weather:{...d.weather,gain:d.weather.gain*N.weatherK},
-zombie:{eyesEmissive:N.eyes},
+...c,nightOf:c.id,
+sky:{...e,zenith:Y(e.zenith,G.skyK),upper:Y(e.upper,G.skyK),horizon:Y(e.horizon,G.horizonK),
+glow:Y(e.glow,G.horizonK),disc:{...e.disc,...G.disc},horizonWarm:G.horizonWarm,
+cloud:{...e.cloud,opacity:e.cloud.opacity*G.cloudK},stars:G.stars,
+skyline:{...e.skyline,lit:Math.min(e.skyline.lit,G.skylineLit),litDensity:Math.min(e.skyline.litDensity,G.skylineDensity)}},
+fog:{...c.fog,color:c.fog.night??Y(c.fog.color,G.fogK)},
+sun:{...G.moon,titleAzimuthDeg:c.sun.titleAzimuthDeg},
+hemi:{...c.hemi,...G.hemi},
+exposure:G.exposure,
+bloom:{...c.bloom,...G.bloom},
+grade:{...c.grade,shadowTint:K.shadowTint,shadowMix:K.shadowMix,highlightTint:K.highlightTint,
+saturation:Math.max(K.saturation,c.grade.saturation),vignette:{...c.grade.vignette,strength:K.vignette}},
+road:{...c.road,puddles:Math.max(c.road.puddles,G.puddles),pools:null},
+building:{...c.building,litFraction:G.litFraction,windowEmissive:c.building.windowEmissive*G.windowK},
+lamps:{...c.lamps,lit:'none'},
+beacon:{...c.beacon,gain:c.beacon.gain*G.beaconK},
+weather:{...c.weather,gain:c.weather.gain*G.weatherK},
+zombie:{eyesEmissive:G.eyes},
 };
 }
-export const NIGHT_DISTRICTS=deepFreeze(DISTRICTS.map(nightDistrict));
+export const NIGHT_DISTRICTS=J(DISTRICTS.map(et));
 
-const nV=NIGHT.vision,nF=NIGHT.flare,nDebut=LEVEL_TYPES.night.debut;
-export const NIGHT_TEXT=deepFreeze({
+const y=NIGHT.vision,W=NIGHT.flare,R=LEVEL_TYPES.night.debut;
+export const NIGHT_TEXT=J({
 hints:{
 'night.eyes':'EYES IN THE DARK — RED EYES = RUNNER',
-'night.flare':`FLARE — LIGHTS THE ROAD FOR ${nF.seconds} S`,
-'night.flareLate':`FLARE — LIGHTS THE ROAD FOR ${nF.late[1]} S`,
+'night.flare':`FLARE — LIGHTS THE ROAD FOR ${W.seconds} S`,
+'night.flareLate':`FLARE — LIGHTS THE ROAD FOR ${W.late[1]} S`,
 },
 codex:{
 sections:[{id:'night',ids:['night.light','night.eyes','night.flare']}],
 titles:{night:'NIGHT'},
-unlock:{'night.light':nDebut,'night.eyes':nDebut,'night.flare':nDebut},
+unlock:{'night.light':R,'night.eyes':R,'night.flare':R},
 entries:{
-'night.light':{name:'FLASHLIGHTS',line:`Only your flashlights light the road: ${nV.min} m with a few soldiers, up to ${nV.max} m with `
-+`${Math.ceil(((nV.max-nV.base)/nV.perSqrt)**2)} or more. The level is the same as by day.`},
+'night.light':{name:'FLASHLIGHTS',line:`Only your flashlights light the road: ${y.min} m with a few soldiers, up to ${y.max} m with `
++`${Math.ceil(((y.max-y.base)/y.perSqrt)**2)} or more. The level is the same as by day.`},
 'night.eyes':{name:'EYES',line:'Eyes glow far beyond your light: yellow walkers and crawlers, red runners, orange brutes, green spitters.'},
-'night.flare':{name:'FLARE',line:`At night a crate also fires a flare: +${nF.bonus} m of light for ${nF.seconds} s (${nF.late[1]} s from level ${nF.late[0]}).`},
+'night.flare':{name:'FLARE',line:`At night a crate also fires a flare: +${W.bonus} m of light for ${W.seconds} s (${W.late[1]} s from level ${W.late[0]}).`},
 },
 },
 });
-export const NIGHT_AUDIO=deepFreeze({
+export const NIGHT_AUDIO=J({
 nightClick:{on:'night:click',layers:[{src:'square',f:2400,fEnd:1400,ms:18,attack:1,filter:{type:'highpass',f:900},gain:0.22},
 {src:'noise',ms:24,attack:1,filter:{type:'bandpass',f:3200,q:1.4},gain:0.18}]},
 nightBed:{repeatMs:3000,layers:[{src:'brown',ms:6000,attack:1500,decay:2600,filter:{type:'lowpass',f:320},gain:0.3},
@@ -2862,7 +2956,7 @@ nightFlare:{on:'night:flare',layers:[{src:'noise',ms:900,attack:20,decay:200,fil
 
 
 
-export const CHASE_GEN=deepFreeze({
+export const CHASE_GEN=J({
 
 
 lenFrac:0.85,runFrac:0.8,eEndK:1.1,eFrac:1.12,
@@ -2895,7 +2989,7 @@ idle:{before:0.8,dropAt:3,weaponS:8,repairs:6},
 starThreeAt:[[57,0.8],[62,0.73]],
 coins:{escapePerL:16},
 });
-export const CHASE=deepFreeze({
+export const CHASE=J({
 eTargetFrac:CHASE_GEN.eFrac,
 rig:'chase',rigS:1.2,rigEnd:'chaseEnd',glyphScale:1.25,despawnZ:22,
 
@@ -2913,35 +3007,35 @@ heartbeatBelow:3,
 });
 
 
-export const OBSTACLES=deepFreeze({
+export const OBSTACLES=J({
 kinds:{
 carL:{spans:[[-4.2,0.4]]},carR:{spans:[[-0.4,4.2]]},rubble:{spans:[[-1.0,1.0]]},
 narrows:{spans:[[-4.4,-1.5],[1.5,4.4]]},
 },
 pool:8,barricades:2,
 });
-const CH_DASH=String.fromCharCode(0xA0)+'—';
-const CH_DEBUT=LEVEL_TYPES.chase.debut;
-export const CHASE_TEXT=deepFreeze({
+const S=String.fromCharCode(0xA0)+'—';
+const L=LEVEL_TYPES.chase.debut;
+export const CHASE_TEXT=J({
 hints:{
 'chase.gap':`THEY'RE CLOSE! TAKE A » GATE OR TAP DROP`,
-'chase.sprint':`» GATE: SPRINT AHEAD${CH_DASH} SHOOT IT FOR MORE METRES`,
+'chase.sprint':`» GATE: SPRINT AHEAD${S} SHOOT IT FOR MORE METRES`,
 'chase.wall':'PLANK GATE: A BARRICADE FOR DROP',
 'chase.drop':'TAP DROP!',
-'chase.wreck':`STEER AROUND WRECKS${CH_DASH} THEY TRIP YOU`,
+'chase.wreck':`STEER AROUND WRECKS${S} THEY TRIP YOU`,
 },
 strings:{
 chase:{
 run:'RUN!',loose:'THE HORDE IS LOOSE',surge:'SURGE!',caught:'CAUGHT!',safeAhead:'SAFE ZONE AHEAD',escaped:'ESCAPED!',
-toSafety:(m)=>`${m} M TO SAFETY`,drop:'DROP',tripped:'TRIPPED!',metres:(m)=>`+${m} M`,
+toSafety:(n)=>`${n} M TO SAFETY`,drop:'DROP',tripped:'TRIPPED!',metres:(n)=>`+${n} M`,
 barricade:(n)=>`+${n} BARRICADE${n===1?'':'S'}`,
-reinforcements:(k)=>`REINFORCEMENTS: +${k} BARRICADE${k===1?'':'S'}${CH_DASH} TAP DROP`,
+reinforcements:(n)=>`REINFORCEMENTS: +${n} BARRICADE${n===1?'':'S'}${S} TAP DROP`,
 },
 },
 codex:{
 sections:[{id:'chase',ids:['chase.gap','chase.sprint','chase.wall','chase.drop','chase.wreck']}],
 titles:{chase:'THE CHASE'},
-unlock:{'chase.gap':CH_DEBUT,'chase.sprint':CH_DEBUT,'chase.wall':CH_DEBUT,'chase.drop':CH_DEBUT,'chase.wreck':CH_DEBUT},
+unlock:{'chase.gap':L,'chase.sprint':L,'chase.wall':L,'chase.drop':L,'chase.wreck':L},
 entries:{
 'chase.gap':{name:'THE GAP',line:`Metres from your back row to the horde. Your back rows fire back: more soldiers hold it off. Under ${CHASE_GEN.danger} m it claws, at 0 it bites.`},
 'chase.sprint':{name:'» SPRINT GATE',line:`Sprint ${CHASE_GEN.sprint.base} m ahead (${CHASE_GEN.sprint.baseLate} from level ${CHASE_GEN.sprint.lateFrom}); shoot it for up to ${CHASE_GEN.sprint.maxMult}×. No soldiers.`},
@@ -2952,16 +3046,16 @@ entries:{
 },
 });
 
-export const CHASE_AUDIO=deepFreeze({
+export const CHASE_AUDIO=J({
 chase_breach:{on:'chase:breach',noAtten:true,
 layers:[{src:'brown',ms:900,attack:4,decay:700,filter:{type:'lowpass',f:700},shaper:0.5,gain:0.9},
 {src:'sawtooth',f:70,fEnd:52,ms:1100,attack:60,decay:800,filter:{type:'lowpass',f:420},shaper:0.5,gain:0.3}]},
 chase_surge:{on:'chase:surge',noAtten:true,
-layers:[{src:'sawtooth',f:hz(N.C3),ms:380,attack:30,decay:260,filter:{type:'lowpass',f:900},gain:0.3},
+layers:[{src:'sawtooth',f:V(e.C3),ms:380,attack:30,decay:260,filter:{type:'lowpass',f:900},gain:0.3},
 {src:'noise',ms:700,attack:60,decay:450,filter:{type:'bandpass',f:600,q:0.7},shaper:0.5,gain:0.35}]},
 chase_sprint:{on:'chase:sprint',bus:'reward',noTimeScale:true,
 layers:[{src:'noise',ms:520,attack:60,decay:380,filter:{type:'bandpass',f:700,fEnd:2600,q:1.2},gain:0.5},
-{src:'triangle',f:hz(N.E5),fEnd:hz(N.B5),ms:240,attack:6,gain:0.25}]},
+{src:'triangle',f:V(e.E5),fEnd:V(e.B5),ms:240,attack:6,gain:0.25}]},
 chase_drop:{on:'chase:drop',noAtten:true,
 layers:[{src:'brown',ms:260,attack:2,decay:200,filter:{type:'lowpass',f:900},shaper:0.4,gain:0.8},
 {src:'band',ms:70,attack:1,gain:0.6}]},
@@ -2981,8 +3075,8 @@ layers:[{src:'sine',f:62,fEnd:48,ms:120,attack:4,decay:100,gain:0.55},
 
 
 
-const escortStep=(t,L)=>{let r=t[0];for(let i=1;i<t.length&&t[i][0]<=L;i++)r=t[i];return r;};
-export const ESCORT=deepFreeze({
+const ea=(t,L)=>{let r=t[0];for(let i=1;i<t.length&&t[i][0]<=L;i++)r=t[i];return r;};
+export const ESCORT=J({
 
 
 truck:{x:1.6,rearZ:-7,length:5,halfW:1.0,changeS:2.2,zigS:1.4,blinkS:1.5,bedY:1.0,cabL:1.6},
@@ -3003,7 +3097,7 @@ plates:{start:1,debutStart:2,checkpoint:1,perStep:1,hp:[[18,4],[30,3],[50,2]],br
 brute:{from:28},
 
 survivors:[[18,8,6],[30,10,6],[45,10,8],[60,12,8],[120,14,10]],
-survivorsOf:(L)=>{const r=escortStep(ESCORT_SURV,L);return r[1]+r[2];},
+survivorsOf:(e)=>{const t=ea(en,e);return t[1]+t[2];},
 
 coins:{perSurvivorL:0.5},
 score:{delivered:150,noLoss:500},
@@ -3027,8 +3121,8 @@ limb:{uFreq:2.6,uLegAmp:0.12,uArmAmp:0.7,uArmRest:0.5,uBobAmp:0.05,uRecoil:0}},
 ribbon:0x5CFF8A,ring:0xFF3B3B,
 },
 });
-const ESCORT_SURV=ESCORT.survivors;
-export const ESCORT_GEN=deepFreeze({
+const en=ESCORT.survivors;
+export const ESCORT_GEN=J({
 
 
 
@@ -3056,20 +3150,20 @@ checkpoint:{lo:0.4,hi:0.6},
 
 
 
-const ESC_NB=String.fromCharCode(0xA0),ESC_DASH=ESC_NB+'—';
-export const ESCORT_TEXT=deepFreeze({
+const D=String.fromCharCode(0xA0),x=D+'—';
+export const ESCORT_TEXT=J({
 hints:{
 'escort.climber':'SHOOT THE CLIMBERS BEFORE THEY GRAB SOMEONE',
 'escort.lane':'THE GREEN LINE SHOWS WHERE THE TRUCK GOES',
 'escort.plate':'TAP PLATE TO KNOCK IT OFF AND ARMOR THAT SIDE',
-'escort.checkpoint':`CHECKPOINT${ESC_DASH} MORE SURVIVORS AND A PLATE`,
-'escort.brute':`BRUTES RIP SURVIVORS OFF${ESC_DASH} PLATE THE FRONT`,
+'escort.checkpoint':`CHECKPOINT${x} MORE SURVIVORS AND A PLATE`,
+'escort.brute':`BRUTES RIP SURVIVORS OFF${x} PLATE THE FRONT`,
 },
 strings:{
 escort:{
 checkpoint:'CHECKPOINT',safeZone:'SAFE ZONE',gauntlet:'GAUNTLET!',safeAhead:'SAFE ZONE AHEAD',start:'GET THEM HOME',
 plate:'PLATE',plus:(n)=>`+${n} PLATE${n===1?'':'S'}`,minus:(n)=>`−${n}`,lost:(n)=>`LOST ${n}`,
-roll:(a,b,n)=>`${a} → ${b} (+${n})`,delivered:(d,t)=>`Delivered${ESC_NB}${d} of${ESC_NB}${t}${ESC_DASH} lost${ESC_NB}${t-d}`,
+roll:(a,e,n)=>`${a} → ${e} (+${n})`,delivered:(e,n)=>`Delivered${D}${e} of${D}${n}${x} lost${D}${n-e}`,
 },
 },
 codex:{
@@ -3089,24 +3183,24 @@ entries:{
 
 
 
-export const HARD=deepFreeze({
+export const HARD=J({
 unlock:30,from:10,base:0.15,
 mods:['GLASS','TIGHT','THICK','FUSE'],pay:[0.3,0.25,0.3,0.2],
 kill:1.6,claw:1.5,ring:1.25,fill:3,step:1.15,hp:1.25,hpRamp:{at:45,perL:-0.01,min:1.1,max:1.4},surge:1.15,chase:1.2,fuseS:3,
 bit:{kill:1,claw:1,ring:1,fill:2,step:2,hp:4,surge:4,chase:4},
 noBoss:['chase','escort'],
 });
-export function hardHp(L,base){const r=HARD.hpRamp;return base==='chase'?HARD.chase:base==='escort'?r.min:Math.min(r.max,Math.max(r.min,HARD.hp+r.perL*(L-r.at)));}
-export function hardPay(m){let p=m?1+HARD.base:1;for(let i=0;i<HARD.pay.length;i++)if(m&(1<<i))p+=HARD.pay[i];return p;}
+export function hardHp(n,e){const c=HARD.hpRamp;return e==='chase'?HARD.chase:e==='escort'?c.min:Math.min(c.max,Math.max(c.min,HARD.hp+c.perL*(n-c.at)));}
+export function hardPay(p){let t=p?1+HARD.base:1;for(let i=0;i<HARD.pay.length;i++)if(p&(1<<i))t+=HARD.pay[i];return t;}
 
 
 
-export const HARD_TEXT=deepFreeze({
+export const HARD_TEXT=J({
 strings:{
 hard:{
-pay:(k,x)=>`${k}${ESC_NB}· PAY${ESC_NB}×${x.toFixed(2)}`,newMark:`${ESC_NB}· NEW${ESC_NB}MARK`,chip:(p)=>`HARD +${p}%`,thick:(p)=>`Zombies ${p} % tougher`,glass:(b)=>b==='chase'?`Claws bite ${HARD.claw}× harder`:b==='escort'?`Grabs fill ${HARD.ring}× faster`:`Hazards hit ${HARD.kill}× harder`,
+pay:(n,v)=>`${n}${D}· PAY${D}×${v.toFixed(2)}`,newMark:`${D}· NEW${D}MARK`,chip:(n)=>`HARD +${n}%`,thick:(e)=>`Zombies ${e} % tougher`,glass:(e)=>e==='chase'?`Claws bite ${HARD.claw}× harder`:e==='escort'?`Grabs fill ${HARD.ring}× faster`:`Hazards hit ${HARD.kill}× harder`,
 shop:`Rank 10 is the standard from L${HARD.unlock}. HARD levels leave a mark and pay more.`,
-tight:`+ gates fill to ${HARD.fill}× (not ${GATE_RULES.plus.capMult}×)`,fuse:`Boss enrages ${HARD.fuseS} s sooner`,view:(n,k)=>`HARD ${n} · IRON ${k}`,
+tight:`+ gates fill to ${HARD.fill}× (not ${GATE_RULES.plus.capMult}×)`,fuse:`Boss enrages ${HARD.fuseS} s sooner`,view:(e,n)=>`HARD ${e} · IRON ${n}`,
 },
 },
 });
@@ -3115,10 +3209,10 @@ tight:`+ gates fill to ${HARD.fill}× (not ${GATE_RULES.plus.capMult}×)`,fuse:`
 
 
 
-export const ESCORT_AUDIO=deepFreeze({
+export const ESCORT_AUDIO=J({
 escortHorn:{on:'escort:horn',noAtten:true,
-layers:[{src:'square',f:hz(N.A4),ms:220,attack:8,decay:90,filter:{type:'lowpass',f:1800},gain:0.24},
-{src:'square',f:hz(N.F4),ms:260,delayMs:240,attack:8,decay:120,filter:{type:'lowpass',f:1800},gain:0.24}]},
+layers:[{src:'square',f:V(e.A4),ms:220,attack:8,decay:90,filter:{type:'lowpass',f:1800},gain:0.24},
+{src:'square',f:V(e.F4),ms:260,delayMs:240,attack:8,decay:120,filter:{type:'lowpass',f:1800},gain:0.24}]},
 escortGrab:{on:'escort:grab',coalesceMs:60,
 layers:[{src:'sawtooth',f:1900,fEnd:1250,ms:340,attack:6,decay:200,filter:{type:'bandpass',f:1700,q:1.6},gain:0.4},
 {src:'triangle',f:880,fEnd:520,ms:300,delayMs:30,gain:0.18}]},
@@ -3129,10 +3223,10 @@ escortBreak:{on:'escort:break',coalesceMs:60,
 layers:[{src:'noise',ms:180,attack:1,decay:120,filter:{type:'bandpass',f:3200,fEnd:1200,q:1.2},gain:0.45},
 {src:'square',f:220,fEnd:120,ms:160,filter:{type:'lowpass',f:1200},gain:0.2}]},
 escortCheckpoint:{on:'escort:checkpoint',bus:'reward',noTimeScale:true,
-layers:[{src:'triangle',f:hz(N.C5),ms:120,attack:4,gain:0.45},{src:'triangle',f:hz(N.E5),ms:120,delayMs:110,attack:4,gain:0.45},
-{src:'triangle',f:hz(N.G5),ms:220,delayMs:220,attack:4,decay:160,gain:0.45}]},
+layers:[{src:'triangle',f:V(e.C5),ms:120,attack:4,gain:0.45},{src:'triangle',f:V(e.E5),ms:120,delayMs:110,attack:4,gain:0.45},
+{src:'triangle',f:V(e.G5),ms:220,delayMs:220,attack:4,decay:160,gain:0.45}]},
 escortTick:{on:'escort:delivered',bus:'reward',noTimeScale:true,ladder:{semitones:1,windowMs:400},
-layers:[{src:'triangle',f:hz(N.E5),ms:80,attack:3,gain:0.35}]},
+layers:[{src:'triangle',f:V(e.E5),ms:80,attack:3,gain:0.35}]},
 });
 
 
@@ -3140,9 +3234,9 @@ layers:[{src:'triangle',f:hz(N.E5),ms:80,attack:3,gain:0.35}]},
 
 export const TEXT_REGIONS=Object.freeze({TYPES_TEXT,HORDE_TEXT,NIGHT_TEXT,CHASE_TEXT,ESCORT_TEXT,HARD_TEXT});
 export const AUDIO_REGIONS=Object.freeze({HORDE_AUDIO,NIGHT_AUDIO,CHASE_AUDIO,ESCORT_AUDIO});
-const textParts=(k,c)=>Object.values(TEXT_REGIONS).map((t)=>(c?t[k]&&t[k][c]:t[k])||[]);
-const textOf=(k,c)=>Object.assign({},...textParts(k,c));
-const textList=(k,c)=>[].concat(...textParts(k,c));
+const H=(i,n)=>Object.values(TEXT_REGIONS).map((t)=>(n?t[i]&&t[i][n]:t[i])||[]);
+const g=(i,n)=>Object.assign({},...H(i,n));
+const M=(i,n)=>[].concat(...H(i,n));
 
 
 
@@ -3191,7 +3285,7 @@ const textList=(k,c)=>[].concat(...textParts(k,c));
 
 
 
-export const AUDIO_CUES=deepFreeze({
+export const AUDIO_CUES=J({
 ...Object.assign({},...Object.values(AUDIO_REGIONS)),
 
 shot:{bus:'gun',maxPerSec:JUICE.caps.voicedShotsPerSec,rateJitter:0.08,countDb:{per:8,db:1,cap:12},
@@ -3250,12 +3344,12 @@ whomp:{layers:[{src:'sine',f:90,fEnd:90*0.85,ms:250,gain:0.35},{src:'sine',f:45,
 
 
 pass_up:{bus:'reward',noTimeScale:true,prerender:{variants:1},
-layers:[{src:'square',f:hz(N.C5),ms:60,delayMs:15,attack:6,decay:30,filter:{type:'lowpass',f:1800},gain:0.8},
-{src:'square',f:hz(N.E5),ms:60,delayMs:75,attack:6,decay:30,filter:{type:'lowpass',f:1800},gain:0.8},
-{src:'square',f:hz(N.G5),ms:60,delayMs:135,attack:6,decay:30,filter:{type:'lowpass',f:1800},gain:0.8},
-{src:'square',f:hz(N.C6),ms:60,delayMs:195,attack:6,decay:30,filter:{type:'lowpass',f:1800},gain:0.8}]},
-pass_down:{layers:[{src:'square',f:hz(N.G4),ms:120,filter:{type:'lowpass',f:1500},gain:0.45},
-{src:'square',f:hz(N.CS4),ms:120,delayMs:120,filter:{type:'lowpass',f:1500},gain:0.45}]},
+layers:[{src:'square',f:V(e.C5),ms:60,delayMs:15,attack:6,decay:30,filter:{type:'lowpass',f:1800},gain:0.8},
+{src:'square',f:V(e.E5),ms:60,delayMs:75,attack:6,decay:30,filter:{type:'lowpass',f:1800},gain:0.8},
+{src:'square',f:V(e.G5),ms:60,delayMs:135,attack:6,decay:30,filter:{type:'lowpass',f:1800},gain:0.8},
+{src:'square',f:V(e.C6),ms:60,delayMs:195,attack:6,decay:30,filter:{type:'lowpass',f:1800},gain:0.8}]},
+pass_down:{layers:[{src:'square',f:V(e.G4),ms:120,filter:{type:'lowpass',f:1500},gain:0.45},
+{src:'square',f:V(e.CS4),ms:120,delayMs:120,filter:{type:'lowpass',f:1500},gain:0.45}]},
 
 
 
@@ -3266,8 +3360,8 @@ prerender:{variants:2},
 layers:[{src:'sawtooth',f:220,ms:70,attack:10,decay:40,delayMs:255,filter:{type:'bandpass',f:700,q:1.0},gain:0.7}]},
 
 pop:{coalesceMs:40,stackDb:{per:2,cap:6},layers:[{src:'sine',f:600,fEnd:900,ms:60,gain:0.6}]},
-jingle:{layers:[{src:'triangle',f:hz(N.E5),ms:90,gain:0.5},{src:'triangle',f:hz(N.G5),ms:90,delayMs:90,gain:0.5},
-{src:'triangle',f:hz(N.B5),ms:90,delayMs:180,gain:0.5}]},
+jingle:{layers:[{src:'triangle',f:V(e.E5),ms:90,gain:0.5},{src:'triangle',f:V(e.G5),ms:90,delayMs:90,gain:0.5},
+{src:'triangle',f:V(e.B5),ms:90,delayMs:180,gain:0.5}]},
 
 
 
@@ -3315,15 +3409,15 @@ crash:{layers:[{src:'noise',ms:300,filter:{type:'highpass',f:1500},gain:0.7},
 
 
 fanfare:{noTimeScale:true,prerender:{variants:1},
-layers:[{src:'triangle',f:hz(N.C5),ms:110,gain:0.5},{src:'triangle',f:hz(N.E5),ms:110,delayMs:110,gain:0.5},
-{src:'triangle',f:hz(N.G5),ms:110,delayMs:220,gain:0.5},{src:'triangle',f:hz(N.C6),ms:110,delayMs:330,gain:0.5},
-{src:'triangle',f:hz(N.E6),ms:110,delayMs:440,gain:0.5},{src:'triangle',f:hz(N.G6),ms:220,delayMs:550,gain:0.5},
-{src:'sawtooth',f:hz(N.C3),ms:110,filter:{type:'lowpass',f:800},gain:0.35},
-{src:'sawtooth',f:hz(N.E3),ms:110,delayMs:110,filter:{type:'lowpass',f:800},gain:0.35},
-{src:'sawtooth',f:hz(N.G3),ms:110,delayMs:220,filter:{type:'lowpass',f:800},gain:0.35},
-{src:'sawtooth',f:hz(N.C4),ms:110,delayMs:330,filter:{type:'lowpass',f:800},gain:0.35},
-{src:'sawtooth',f:hz(N.E4),ms:110,delayMs:440,filter:{type:'lowpass',f:800},gain:0.35},
-{src:'sawtooth',f:hz(N.G4),ms:220,delayMs:550,filter:{type:'lowpass',f:800},gain:0.35}]},
+layers:[{src:'triangle',f:V(e.C5),ms:110,gain:0.5},{src:'triangle',f:V(e.E5),ms:110,delayMs:110,gain:0.5},
+{src:'triangle',f:V(e.G5),ms:110,delayMs:220,gain:0.5},{src:'triangle',f:V(e.C6),ms:110,delayMs:330,gain:0.5},
+{src:'triangle',f:V(e.E6),ms:110,delayMs:440,gain:0.5},{src:'triangle',f:V(e.G6),ms:220,delayMs:550,gain:0.5},
+{src:'sawtooth',f:V(e.C3),ms:110,filter:{type:'lowpass',f:800},gain:0.35},
+{src:'sawtooth',f:V(e.E3),ms:110,delayMs:110,filter:{type:'lowpass',f:800},gain:0.35},
+{src:'sawtooth',f:V(e.G3),ms:110,delayMs:220,filter:{type:'lowpass',f:800},gain:0.35},
+{src:'sawtooth',f:V(e.C4),ms:110,delayMs:330,filter:{type:'lowpass',f:800},gain:0.35},
+{src:'sawtooth',f:V(e.E4),ms:110,delayMs:440,filter:{type:'lowpass',f:800},gain:0.35},
+{src:'sawtooth',f:V(e.G4),ms:220,delayMs:550,filter:{type:'lowpass',f:800},gain:0.35}]},
 
 
 
@@ -3368,6 +3462,13 @@ pfft:{noAtten:true,noTimeScale:true,
 layers:[{src:'sawtooth',f:130,fEnd:48,ms:950,decay:500,filter:{type:'bandpass',f:1300,fEnd:500,q:0.9},gain:0.7},
 {src:'noise',ms:950,decay:500,filter:{type:'bandpass',f:2400,fEnd:900,q:1},gain:0.4}]},
 
+
+
+dawn:{on:'scene:dawn',noTimeScale:true,layers:[
+...[[110,0,0.09],[220,0,0.1],[329.6,450,0.09],[493.9,950,0.06],[659.3,1400,0.045],[987.8,1900,0.02]]
+.map(([L,t,a])=>({src:'triangle',f:L,delayMs:t,attack:1100,decay:1900,ms:4500-t,gain:a,filter:{type:'lowpass',f:500,fEnd:2200,q:0.5}})),
+...[[3100,4300,2300,0.06],[4300,3500,2400,0.06],[3300,4600,2560,0.06],[2700,3700,3250,0.04],[3900,3000,3360,0.04]]
+.map(([V,L,t,a])=>({src:'sine',f:V,fEnd:L,delayMs:t,attack:12,ms:70,gain:a}))]},
 chime3:{noTimeScale:true,layers:[{src:'triangle',f:880,ms:150,gain:0.5},{src:'triangle',f:1109,ms:150,delayMs:150,gain:0.5},{src:'triangle',f:1319,ms:150,delayMs:300,gain:0.5}]},
 
 
@@ -3376,9 +3477,9 @@ drone_down:{layers:[{src:'sawtooth',f:110,fEnd:55,ms:1200,attack:10,decay:600,fi
 coin:{ladder:{semitones:1,windowMs:MUSIC.coinLadderMs},layers:[{src:'sine',f:1760,ms:80,gain:0.45},{src:'sine',f:2637,ms:50,gain:0.3}]},
 
 
-heal:{maxPerSec:2,layers:[{src:'sine',f:hz(N.E5),ms:90,attack:6,gain:0.32},{src:'sine',f:hz(N.B5),ms:120,delayMs:70,attack:6,gain:0.26}]},
+heal:{maxPerSec:2,layers:[{src:'sine',f:V(e.E5),ms:90,attack:6,gain:0.32},{src:'sine',f:V(e.B5),ms:120,delayMs:70,attack:6,gain:0.26}]},
 ui_tap:{noTimeScale:true,layers:[{src:'sine',f:880,ms:40,gain:0.4}]},
-ui_buy:{noTimeScale:true,layers:[{src:'triangle',f:hz(N.C5),ms:100,gain:0.5},{src:'triangle',f:hz(N.E5),ms:100,delayMs:100,gain:0.5}]},
+ui_buy:{noTimeScale:true,layers:[{src:'triangle',f:V(e.C5),ms:100,gain:0.5},{src:'triangle',f:V(e.E5),ms:100,delayMs:100,gain:0.5}]},
 ui_star:{noTimeScale:true,layers:[{src:'triangle',f:1319,ms:120,gain:0.5}]},
 });
 
@@ -3387,27 +3488,27 @@ ui_star:{noTimeScale:true,layers:[{src:'triangle',f:1319,ms:120,gain:0.5}]},
 
 
 
-const pctOf=(f)=>Math.round(f*100);
-const numTxt=(v)=>String(Math.round(v*100)/100);
-const BOSS_ARCH=BOSSES.archetypes;
-const P2_PCT=pctOf(BOSSES.phaseThresholds[0]);
-const P3_PCT=pctOf(BOSSES.phaseThresholds[1]);
+const i=(f)=>Math.round(f*100);
+const s=(f)=>String(Math.round(f*100)/100);
+const c=BOSSES.archetypes;
+const b=i(BOSSES.phaseThresholds[0]);
+const j=i(BOSSES.phaseThresholds[1]);
 
-function phaseAction(arch,i,key){
-const ph=BOSS_ARCH[arch]&&BOSS_ARCH[arch].phases?BOSS_ARCH[arch].phases[i]:null;
-const acts=ph&&ph.onEnter?ph.onEnter:null;
-if(!acts)return null;
-for(let k=0;k<acts.length;k++)if(acts[k][key]!==undefined)return acts[k];
+function w(e,i,n){
+const p=c[e]&&c[e].phases?c[e].phases[i]:null;
+const t=p&&p.onEnter?p.onEnter:null;
+if(!t)return null;
+for(let i=0;i<t.length;i++)if(t[i][n]!==undefined)return t[i];
 return null;
 }
 
-const phaseInterval=(arch,i)=>BOSS_ARCH[arch].phases[i].interval;
-const NB=String.fromCharCode(0xA0);
+const T=(e,n)=>c[e].phases[n].interval;
+const n=String.fromCharCode(0xA0);
 
 
-const DASH=NB+'—';
-export const HINTS=deepFreeze({
-...textOf('hints'),
+const h=n+'—';
+export const HINTS=J({
+...g('hints'),
 steer:'DRAG TO STEER',
 steerDesktop:'DRAG OR ← → TO STEER',
 shoot:'SHOOT THE GATE!',
@@ -3415,27 +3516,27 @@ more:'MORE SOLDIERS!',
 
 
 bite:`EACH ZOMBIE THAT TOUCHES YOU KILLS ${ZOMBIES.walker.bite===1?'A SOLDIER':ZOMBIES.walker.bite+' SOLDIERS'}`,
-x2:n=>`×${n>1?n:2} MULTIPLIES YOUR SQUAD`,
+x2:v=>`×${v>1?v:2} MULTIPLIES YOUR SQUAD`,
 tryx2:'TRY THE ×2 NEXT TIME',
 crate:'GRAB THE CRATE',
 
-red:`RED TAKES SOLDIERS${DASH} SHOOT IT TO TURN IT BLUE`,
+red:`RED TAKES SOLDIERS${h} SHOOT IT TO TURN IT BLUE`,
 
 
 
 
 
-div:(d)=>{
-const ladder=GATE_RULES.div.ladder;
-let from=ladder.indexOf(d>1?d:2);
-if(from<0)from=0;
-const rungs=[];
-for(let i=from;i<ladder.length;i++)rungs.push((ladder[i]>1?'÷':'×')+ladder[i]);
-return`SHOOT${NB}÷${NB}TO${NB}CANCEL${NB}IT: ${rungs.join(NB+'→'+NB)}${NB}(NO${NB}LOSS)`;
+div:(v)=>{
+const t=GATE_RULES.div.ladder;
+let e=t.indexOf(v>1?v:2);
+if(e<0)e=0;
+const a=[];
+for(let i=e;i<t.length;i++)a.push((t[i]>1?'÷':'×')+t[i]);
+return`SHOOT${n}÷${n}TO${n}CANCEL${n}IT: ${a.join(n+'→'+n)}${n}(NO${n}LOSS)`;
 },
 
 
-boss:`YOUR SQUAD SHOOTS THE BOSS${DASH} DODGE ITS ATTACKS`,
+boss:`YOUR SQUAD SHOOTS THE BOSS${h} DODGE ITS ATTACKS`,
 bossFire:'FIRE YOUR STORED WEAPON AT THE BOSS!',
 
 
@@ -3447,39 +3548,39 @@ bossFire:'FIRE YOUR STORED WEAPON AT THE BOSS!',
 
 
 
-'boss.stomp':(stored)=>(stored>0?`STOMPS HIT EVERYONE${DASH} FIRE A STORED WEAPON AT HIM`:`STOMPS HIT EVERYONE${DASH} THEY CANNOT BE DODGED`),
+'boss.stomp':(e)=>(e>0?`STOMPS HIT EVERYONE${h} FIRE A STORED WEAPON AT HIM`:`STOMPS HIT EVERYONE${h} THEY CANNOT BE DODGED`),
 
-'boss.hulk.2':`PHASE 2: HE CHARGES${DASH} WATCH THE RED STRIPE`,
-'boss.hulk.3':`PHASE 3: HE SLAMS EVERY ${numTxt(phaseInterval('hulk',2))} SECONDS`,
-'boss.spitterQueen.2':`PHASE 2: ACID RAIN${DASH} KEEP MOVING`,
+'boss.hulk.2':`PHASE 2: HE CHARGES${h} WATCH THE RED STRIPE`,
+'boss.hulk.3':`PHASE 3: HE SLAMS EVERY ${s(T('hulk',2))} SECONDS`,
+'boss.spitterQueen.2':`PHASE 2: ACID RAIN${h} KEEP MOVING`,
 'boss.spitterQueen.3':(()=>{
-const sp=phaseAction('spitterQueen',2,'spawn');
-const n=sp&&sp.spawn?sp.spawn.crawler|0:0;
-return n>0?`PHASE 3: ${n} CRAWLERS${DASH} SHE SPITS FASTER`:'PHASE 3: SHE SPITS FASTER';
+const e=w('spitterQueen',2,'spawn');
+const a=e&&e.spawn?e.spawn.crawler|0:0;
+return a>0?`PHASE 3: ${a} CRAWLERS${h} SHE SPITS FASTER`:'PHASE 3: SHE SPITS FASTER';
 })(),
 'boss.juggernaut.2':'PHASE 2: LANE CHARGES AND A THROWN CAR',
 'boss.juggernaut.3':(()=>{
-const a=phaseAction('juggernaut',2,'platesOff');
-return`ARMOR OFF! HE TAKES ${numTxt(a&&a.damageMult>0?a.damageMult:1)}× DAMAGE`;
+const e=w('juggernaut',2,'platesOff');
+return`ARMOR OFF! HE TAKES ${s(e&&e.damageMult>0?e.damageMult:1)}× DAMAGE`;
 })(),
 
 
-'boss.colossus.2':`SHIELD UP! YOUR SQUAD'S FIRE BREAKS IT${DASH} A STORED WEAPON HELPS`,
-'boss.colossus.3':`PHASE 3: AN ATTACK EVERY ${numTxt(phaseInterval('colossus',2))} SECONDS`,
+'boss.colossus.2':`SHIELD UP! YOUR SQUAD'S FIRE BREAKS IT${h} A STORED WEAPON HELPS`,
+'boss.colossus.3':`PHASE 3: AN ATTACK EVERY ${s(T('colossus',2))} SECONDS`,
 
-spitter:`SPITTERS LOB ACID${DASH} GREEN CIRCLES MARK WHERE IT LANDS`,
-single:`NO WAY AROUND${DASH} SHOOT IT DOWN`,
+spitter:`SPITTERS LOB ACID${h} GREEN CIRCLES MARK WHERE IT LANDS`,
+single:`NO WAY AROUND${h} SHOOT IT DOWN`,
 
-brute:`BRUTES KEEP SWINGING${DASH} FOCUS FIRE`,
-
-
-runner:`RUNNERS ARE FAST AND CHASE YOU${DASH} SHOOT THEM FIRST`,
-crawler:`CRAWLERS STAY LOW${DASH} THEY LUNGE THE LAST ${numTxt(ZOMBIES.crawler.lunge.dist)}${NB}M`,
+brute:`BRUTES KEEP SWINGING${h} FOCUS FIRE`,
 
 
+runner:`RUNNERS ARE FAST AND CHASE YOU${h} SHOOT THEM FIRST`,
+crawler:`CRAWLERS STAY LOW${h} THEY LUNGE THE LAST ${s(ZOMBIES.crawler.lunge.dist)}${n}M`,
 
-lesser:`BOTH LANES HURT${DASH} TAKE THE SMALLER LOSS, OR SHOOT ONE TO CANCEL IT`,
-toll:`BOSS TOLL${DASH} MAX CUTS YOUR SQUAD DOWN TO IT. PAY THE ONE THAT COSTS LESS`,
+
+
+lesser:`BOTH LANES HURT${h} TAKE THE SMALLER LOSS, OR SHOOT ONE TO CANCEL IT`,
+toll:`BOSS TOLL${h} MAX CUTS YOUR SQUAD DOWN TO IT. PAY THE ONE THAT COSTS LESS`,
 
 
 
@@ -3497,7 +3598,7 @@ specials:'A GOLD DIAMOND ON THE BAR = A SPECIAL IS COMING',
 'gear.booster':'DAMAGE BOOST! BULLETS HIT HARDER',
 'troop.sniper':'A SNIPER JOINS YOUR SQUAD!',
 
-'troop.medic':`A MEDIC JOINS${DASH} +${pctOf(TROOPS.medic.pct)}${NB}% SOLDIERS EVERY ${numTxt(TROOPS.medic.every)}${NB}S WHILE YOU ARE LOW`,
+'troop.medic':`A MEDIC JOINS${h} +${i(TROOPS.medic.pct)}${n}% SOLDIERS EVERY ${s(TROOPS.medic.every)}${n}S WHILE YOU ARE LOW`,
 'troop.flamer':'A FLAMETHROWER JOINS YOUR SQUAD!',
 'troop.drone':'A DRONE TURRET JOINS YOUR SQUAD!',
 
@@ -3526,94 +3627,94 @@ fireDesktop:'CLICK FIRE OR PRESS SPACE TO USE IT',
 
 
 
-const CODEX_ITEMS=Object.freeze({
+const K=Object.freeze({
 weapons:['weapon.shotgun','weapon.minigun','weapon.rocket','weapon.railgun','weapon.laser'],
 gear:['gear.armor','gear.magnet','gear.chip','gear.booster'],
 troops:['troop.sniper','troop.medic','troop.flamer','troop.drone','troop.apc'],
 });
-const CODEX_BOSSES=['hulk','spitterQueen','juggernaut','colossus','hulkTwins','colossusPrime'];
+const d=['hulk','spitterQueen','juggernaut','colossus','hulkTwins','colossusPrime'];
 
-function itemOf(id){
-const dot=id.indexOf('.');
-const cat=id.slice(0,dot),key=id.slice(dot+1);
-return cat==='weapon'?WEAPONS[key]:cat==='gear'?GEAR[key]:cat==='troop'?TROOPS[key]:null;
+function er(L){
+const t=L.indexOf('.');
+const e=L.slice(0,t),i=L.slice(t+1);
+return e==='weapon'?WEAPONS[i]:e==='gear'?GEAR[i]:e==='troop'?TROOPS[i]:null;
 }
-const codexUnlock={};
-for(const k in CODEX_ITEMS)for(const id of CODEX_ITEMS[k])codexUnlock[id]=itemOf(id).unlock;
-for(const t of ZOMBIES.common.types)codexUnlock['zombie.'+t]=ZOMBIES[t].unlock;
-for(const a of CODEX_BOSSES){const i=BOSSES.rotation.indexOf(a);if(i>=0)codexUnlock['boss.'+a]=i+1;}
+const z={};
+for(const k in K)for(const e of K[k])z[e]=er(e).unlock;
+for(const e of ZOMBIES.common.types)z['zombie.'+e]=ZOMBIES[e].unlock;
+for(const e of d){const n=BOSSES.rotation.indexOf(e);if(n>=0)z['boss.'+e]=n+1;}
 
-codexUnlock['item.kit']=LEVEL_TYPES.horde.debut;
-codexUnlock['item.kit2']=nextLevelOfType('horde',HORDE_GEN.run.kitsLaneFrom,{horde:true});
-codexUnlock['gate.toll']=16;
-codexUnlock['mode.hard']=HARD.unlock;
-const codexLegacy={
+z['item.kit']=LEVEL_TYPES.horde.debut;
+z['item.kit2']=nextLevelOfType('horde',HORDE_GEN.run.kitsLaneFrom,{horde:true});
+z['gate.toll']=16;
+z['mode.hard']=HARD.unlock;
+const P={
 'ctl.steer':['steer'],'ctl.fire':['fire'],'gate.plus':['shoot','more'],'gate.minus':['red'],'gate.mult':['x2','tryx2'],
 'gate.div':['div'],'gate.single':['single'],'pickup.crate':['crate'],'zombie.walker':['bite'],'zombie.brute':['brute'],
 'zombie.spitter':['spitter'],'boss.hulk':['boss'],
 };
-for(const k in CODEX_ITEMS)for(const id of CODEX_ITEMS[k])codexLegacy[id]=[id];
-export const CODEX=deepFreeze({
+for(const k in K)for(const e of K[k])P[e]=[e];
+export const CODEX=J({
 sections:[
 {id:'controls',ids:['ctl.steer','ctl.fire','ctl.pause','ctl.mute']},
 {id:'gates',ids:['gate.plus','gate.max','gate.minus','gate.mult','gate.div','gate.zero','gate.item','gate.single','gate.guards','gate.toll']},
 {id:'pickups',ids:['pickup.crate','pickup.coins','coins','pickup.duplicate','item.kit','item.kit2']},
-{id:'weapons',ids:CODEX_ITEMS.weapons.slice()},
-{id:'gear',ids:CODEX_ITEMS.gear.slice()},
-{id:'troops',ids:CODEX_ITEMS.troops.slice()},
+{id:'weapons',ids:K.weapons.slice()},
+{id:'gear',ids:K.gear.slice()},
+{id:'troops',ids:K.troops.slice()},
 {id:'zombies',ids:ZOMBIES.common.types.map((t)=>'zombie.'+t)},
-{id:'bosses',ids:CODEX_BOSSES.map((a)=>'boss.'+a).concat(['boss.valve','mode.hard'])},
+{id:'bosses',ids:d.map((t)=>'boss.'+t).concat(['boss.valve','mode.hard'])},
 {id:'hud',ids:['hud.progress','hud.bossbar','hud.stars','hud.fire','hud.shield','hud.pills']},
-...textList('codex','sections'),
+...M('codex','sections'),
 ],
-unlock:{...textOf('codex','unlock'),...codexUnlock},
-legacy:{...textOf('codex','legacy'),...codexLegacy},
-cards:CODEX_ITEMS.weapons.concat(CODEX_ITEMS.gear,CODEX_ITEMS.troops,['coins','gate.max','gate.zero','item.kit','item.kit2'],textList('codex','cards')),
+unlock:{...g('codex','unlock'),...z},
+legacy:{...g('codex','legacy'),...P},
+cards:K.weapons.concat(K.gear,K.troops,['coins','gate.max','gate.zero','item.kit','item.kit2'],M('codex','cards')),
 });
 
 
 
-const ATTACK_WORD={slam:'SLAM',spit3:'ACID',rain:'ACID RAIN',charge:'CHARGE',lane:'CHARGE',stomp:'STOMP',car:'CAR'};
-const BOSS_TAGLINES={
+const p={slam:'SLAM',spit3:'ACID',rain:'ACID RAIN',charge:'CHARGE',lane:'CHARGE',stomp:'STOMP',car:'CAR'};
+const ei={
 hulk:'DODGE HIS SLAM · HE CHARGES LATER',
 spitterQueen:'ACID FROM ABOVE · STEER OUT OF THE CIRCLES',
 juggernaut:'ARMORED · STOMPS HIT EVERYONE',
 colossus:(()=>{
-const words=(BOSS_ARCH.colossus.cycle||[]).map((k)=>ATTACK_WORD[k]||k.toUpperCase()).join(' · ');
-return phaseAction('colossus',1,'shield')?`${words}${DASH} A SHIELD AT ${P2_PCT}${NB}%`:words;
+const e=(c.colossus.cycle||[]).map((k)=>p[k]||k.toUpperCase()).join(' · ');
+return w('colossus',1,'shield')?`${e}${h} A SHIELD AT ${b}${n}%`:e;
 })(),
 hulkTwins:'TWO HULKS · ONE HP BAR',
-colossusPrime:(BOSS_ARCH.colossusPrime.shieldHits||0)>(BOSS_ARCH.colossus.shieldHits||0)
+colossusPrime:(c.colossusPrime.shieldHits||0)>(c.colossus.shieldHits||0)
 ?'A STRONGER COLOSSUS · A TOUGHER SHIELD':'A STRONGER COLOSSUS',
 };
 
 
 
-const W=WEAPONS,G=GEAR,T=TROOPS,Z=ZOMBIES,GR=GATE_RULES;
-const hulk0=BOSS_ARCH.hulk.phases[0];
-const slamOf=(s)=>`a red ring (${numTxt(s.radius)} m) fills for ${numTxt(s.telegraph)} s — steer out of it`;
-const killsTxt=(a)=>(a.killsPct>0?`${pctOf(a.killsPct)} % of your squad (at least ${a.min|0})`:`${a.kills|0}`);
-const bruteSwing=Z.brute.swing;
-const bruteKills=bruteSwing.killsFrac>0
-?`${pctOf(bruteSwing.killsFrac)} % of your squad (1–${Z.brute.bite})`
-:`${Z.brute.bite} soldiers`;
-const spitKills=`${Z.spitter.spit.kills} soldier${Z.spitter.spit.kills===1?'':'s'} (${Z.spitter.spit.kills2} from level ${Z.spitter.spit.kills2FromLevel})`;
-const ladderTxt=GR.div.ladder.map((d)=>(d>1?'÷':'×')+d).join(' → ');
-const CODEX_STRINGS={
+const o=WEAPONS,r=GEAR,k=TROOPS,v=ZOMBIES,C=GATE_RULES;
+const es=c.hulk.phases[0];
+const eo=(v)=>`a red ring (${s(v.radius)} m) fills for ${s(v.telegraph)} s — steer out of it`;
+const ec=(k)=>(k.killsPct>0?`${i(k.killsPct)} % of your squad (at least ${k.min|0})`:`${k.kills|0}`);
+const U=v.brute.swing;
+const el=U.killsFrac>0
+?`${i(U.killsFrac)} % of your squad (1–${v.brute.bite})`
+:`${v.brute.bite} soldiers`;
+const ed=`${v.spitter.spit.kills} soldier${v.spitter.spit.kills===1?'':'s'} (${v.spitter.spit.kills2} from level ${v.spitter.spit.kills2FromLevel})`;
+const eu=C.div.ladder.map((t)=>(t>1?'÷':'×')+t).join(' → ');
+const eh={
 title:'FIELD GUIDE',
 kicker:'NEW',
 lockedName:'???',
-locked:(L)=>`MEET IT ON LEVEL ${L}`,
-sections:{...textOf('codex','titles'),controls:'CONTROLS',gates:'GATES',pickups:'PICKUPS',weapons:'WEAPONS',gear:'GEAR',troops:'TROOPS',
+locked:(n)=>`MEET IT ON LEVEL ${n}`,
+sections:{...g('codex','titles'),controls:'CONTROLS',gates:'GATES',pickups:'PICKUPS',weapons:'WEAPONS',gear:'GEAR',troops:'TROOPS',
 zombies:'ZOMBIES',bosses:'BOSSES',hud:'ON SCREEN'},
 notes:{
 weapons:`Stored in the FIRE button (${PICKUPS.weaponSlots} at most) — start one when you want.`,
 troops:'They join for the rest of the level, one of each.',
 zombies:'A zombie that touches your squad kills soldiers and dies (a brute keeps swinging). Zombies that walk past you do nothing.',
-bosses:`Every level ends with a boss; your squad shoots it by itself. Skull levels (every 5th: ${BOSSES.milestones.join(', ')} …) are district finales: +${pctOf(BOSSES.milestoneMult-1)} % boss HP.`,
+bosses:`Every level ends with a boss; your squad shoots it by itself. Skull levels (every 5th: ${BOSSES.milestones.join(', ')} …) are district finales: +${i(BOSSES.milestoneMult-1)} % boss HP.`,
 },
 entries:{
-...textOf('codex','entries'),
+...g('codex','entries'),
 
 'ctl.steer':{name:'STEER',line:'Drag anywhere, A / D or ← / →, or a gamepad stick. The squad slides to where you steer.'},
 'ctl.fire':{name:'FIRE',line:`The FIRE button, Space or gamepad A starts a stored weapon (${PICKUPS.weaponSlots} can wait).`},
@@ -3623,22 +3724,22 @@ entries:{
 'ctl.mute':{name:'SOUND',line:'M mutes everything. Volumes are in Settings.',
 nameFs:'SOUND · SCREEN',lineFs:'M mutes everything; F toggles fullscreen. Volumes are in Settings.'},
 
-'gate.plus':{name:'+N GATE',line:`Adds N soldiers. Each hit adds 1, up to MAX: ${GR.plus.capMult}× its start (${HARD.fill}× on HARD TIGHT; at least ${GR.plus.capMin}).`},
+'gate.plus':{name:'+N GATE',line:`Adds N soldiers. Each hit adds 1, up to MAX: ${C.plus.capMult}× its start (${HARD.fill}× on HARD TIGHT; at least ${C.plus.capMin}).`},
 'gate.max':{name:'MAX',card:'EXTRA HITS PAY COINS',
-line:`A gate at MAX pays ${GR.plus.coinPerHit} coin per extra hit (up to ${GR.plus.maxCoins}) and ${GR.coins.max} coins to pass instead of ${GR.coins.pass}.`},
+line:`A gate at MAX pays ${C.plus.coinPerHit} coin per extra hit (up to ${C.plus.maxCoins}) and ${C.coins.max} coins to pass instead of ${C.coins.pass}.`},
 
 
 'gate.minus':{name:'−N GATE',line:'Takes N soldiers (never your last one). Each hit takes 1 off; at 0 it flips blue and keeps climbing as a + gate. A pulsing blue ring means it will flip in time.'},
-'gate.mult':{name:'×N GATE',line:`Multiplies your squad. Hits fill its ring; a full ring adds 1, up to ×${GR.mult.cap}. Starts at ×${GR.mult.base} (×${GR.mult.base+1} too from level ${GR.mult.base3FromLevel}).`},
-'gate.div':{name:'÷N GATE',line:`Divides your squad, rounded up. Shoot it to cancel it: ${ladderTxt} (no change). ÷3 from level ${GR.generation.patterns.find((p)=>p.id==='minusDiv').divThreeFrom}.`},
+'gate.mult':{name:'×N GATE',line:`Multiplies your squad. Hits fill its ring; a full ring adds 1, up to ×${C.mult.cap}. Starts at ×${C.mult.base} (×${C.mult.base+1} too from level ${C.mult.base3FromLevel}).`},
+'gate.div':{name:'÷N GATE',line:`Divides your squad, rounded up. Shoot it to cancel it: ${eu} (no change). ÷3 from level ${C.generation.patterns.find((p)=>p.id==='minusDiv').divThreeFrom}.`},
 'gate.zero':{name:'×1',card:'NO CHANGE, NOTHING LOST',line:'No change, nothing lost — the top of a shot ÷ gate. Take it over a red one.'},
 'gate.item':{name:'PURPLE GATE',line:'Gives the special it shows. It cannot be shot: take it, or the gate beside it.'},
 'gate.single':{name:'SINGLE GATE',line:'Spans the whole road: no way around it. Shoot a red one down before you reach it.'},
-'gate.guards':{name:'GUARDS',line:`${GR.generation.guards.min}–${GR.generation.guards.max} zombies stand ${WORLD.guardOffset} m in front of the richer gate.`},
+'gate.guards':{name:'GUARDS',line:`${C.generation.guards.min}–${C.generation.guards.max} zombies stand ${WORLD.guardOffset} m in front of the richer gate.`},
 'gate.toll':{name:'BOSS TOLL',line:'MAX: a squad above it drops to it; below it, it is free. Compare your count minus MAX with the red number.'},
 
 'pickup.crate':{name:'CRATE',line:`Opens after ${PICKUPS.crate.hitsToOpen} hits or a touch and gives its special.`},
-'pickup.coins':{name:'COIN LINE',line:`${PICKUPS.coinLine.count} coins in a row. A magnet pulls them in from ${numTxt(G.magnet.radius)} m.`},
+'pickup.coins':{name:'COIN LINE',line:`${PICKUPS.coinLine.count} coins in a row. A magnet pulls them in from ${s(r.magnet.radius)} m.`},
 coins:{name:'COIN CRATE',card:`${PICKUPS.crateCoins} COINS`,line:`A crate with ${PICKUPS.crateCoins} coins inside.`},
 'pickup.duplicate':{name:'DUPLICATES',line:`A second troop or magnet, a weapon when ${PICKUPS.weaponSlots} are stored, and every weapon still stored when the boss dies pay ${PICKUPS.duplicateCoins} coins.`},
 
@@ -3647,59 +3748,59 @@ line:`A crate on a Horde level's run: +${PICKUPS.eventItems['item.kit'].kits} re
 'item.kit2':{name:'KITS ×2',card:`+${PICKUPS.eventItems['item.kit2'].kits} KITS FOR THE HOLD`,
 line:`A purple lane on a Horde level's run: +${PICKUPS.eventItems['item.kit2'].kits} repair kits at the barricade.`},
 
-'weapon.shotgun':{name:'SHOTGUN',card:`${W.shotgun.duration}${NB}S WIDE BLAST, PUMPS GATES`,
-line:`${W.shotgun.duration} s. ${W.shotgun.pellets} pellets in a ±${W.shotgun.fanDeg}° fan to ${W.shotgun.range} m; every pellet is a gate hit.`},
-'weapon.minigun':{name:'MINIGUN',card:`${W.minigun.duration}${NB}S, ${numTxt(W.minigun.rateMult)}× FIRE RATE`,
-line:`${W.minigun.duration} s. ${numTxt(W.minigun.rateMult)}× fire rate in a tight ±${W.minigun.spreadDeg}° stream after a short spin-up.`},
-'weapon.rocket':{name:'ROCKETS',card:`${W.rocket.duration}${NB}S, BLASTS WHOLE GROUPS`,
-line:`${W.rocket.duration} s. A rocket every ${numTxt(W.rocket.every)} s; its ${numTxt(W.rocket.splash)} m blast hits a whole group, and a gate ${W.rocket.gateHits} times.`},
-'weapon.railgun':{name:'RAILGUN',card:`${W.railgun.duration}${NB}S, BOLTS PIERCE THE ROAD`,
-line:`${W.railgun.duration} s. A bolt every ${numTxt(W.railgun.every)} s down the whole road pierces every zombie in its ${numTxt(2*W.railgun.halfWidth)} m path.`},
-'weapon.laser':{name:'LASER',card:`${W.laser.duration}${NB}S, BEAMS PIERCE EVERY ZOMBIE`,
-line:`${W.laser.duration} s. One beam per ${W.laser.perBeam} shooters (${W.laser.minBeams}–${W.laser.maxBeams}); each pierces every zombie in its line.`},
+'weapon.shotgun':{name:'SHOTGUN',card:`${o.shotgun.duration}${n}S WIDE BLAST, PUMPS GATES`,
+line:`${o.shotgun.duration} s. ${o.shotgun.pellets} pellets in a ±${o.shotgun.fanDeg}° fan to ${o.shotgun.range} m; every pellet is a gate hit.`},
+'weapon.minigun':{name:'MINIGUN',card:`${o.minigun.duration}${n}S, ${s(o.minigun.rateMult)}× FIRE RATE`,
+line:`${o.minigun.duration} s. ${s(o.minigun.rateMult)}× fire rate in a tight ±${o.minigun.spreadDeg}° stream after a short spin-up.`},
+'weapon.rocket':{name:'ROCKETS',card:`${o.rocket.duration}${n}S, BLASTS WHOLE GROUPS`,
+line:`${o.rocket.duration} s. A rocket every ${s(o.rocket.every)} s; its ${s(o.rocket.splash)} m blast hits a whole group, and a gate ${o.rocket.gateHits} times.`},
+'weapon.railgun':{name:'RAILGUN',card:`${o.railgun.duration}${n}S, BOLTS PIERCE THE ROAD`,
+line:`${o.railgun.duration} s. A bolt every ${s(o.railgun.every)} s down the whole road pierces every zombie in its ${s(2*o.railgun.halfWidth)} m path.`},
+'weapon.laser':{name:'LASER',card:`${o.laser.duration}${n}S, BEAMS PIERCE EVERY ZOMBIE`,
+line:`${o.laser.duration} s. One beam per ${o.laser.perBeam} shooters (${o.laser.minBeams}–${o.laser.maxBeams}); each pierces every zombie in its line.`},
 
 'gear.armor':{name:'ARMOR',card:'EACH PLATE STOPS A BITE',
-line:`Plates = your squad, up to ${G.armor.platesCap} (the blue counter). A plate stops a bite or a spit; a brute swing takes one per soldier it would kill (up to ${G.armor.costBrute}). Boss attacks go through.`},
+line:`Plates = your squad, up to ${r.armor.platesCap} (the blue counter). A plate stops a bite or a spit; a brute swing takes one per soldier it would kill (up to ${r.armor.costBrute}). Boss attacks go through.`},
 'gear.magnet':{name:'MAGNET',card:'COINS FLY TO YOU ALL LEVEL',
-line:`Coins fly to you from ${numTxt(G.magnet.radius)} m instead of ${numTxt(G.magnet.baseRadius)} m for the rest of the level.`},
-'gear.chip':{name:'FIRE-RATE CHIP',card:`+${pctOf(G.chip.rateBonus)}${NB}% FIRE RATE FOR ${G.chip.duration}${NB}S`,
-line:`+${pctOf(G.chip.rateBonus)} % fire rate for ${G.chip.duration} s (cyan tracers).`},
-'gear.booster':{name:'DAMAGE BOOST',card:`+${pctOf(G.booster.dmgBonus)}${NB}% DAMAGE FOR ${G.booster.duration}${NB}S`,
-line:`+${pctOf(G.booster.dmgBonus)} % damage for ${G.booster.duration} s (orange numbers; gate hits stay the same).`},
+line:`Coins fly to you from ${s(r.magnet.radius)} m instead of ${s(r.magnet.baseRadius)} m for the rest of the level.`},
+'gear.chip':{name:'FIRE-RATE CHIP',card:`+${i(r.chip.rateBonus)}${n}% FIRE RATE FOR ${r.chip.duration}${n}S`,
+line:`+${i(r.chip.rateBonus)} % fire rate for ${r.chip.duration} s (cyan tracers).`},
+'gear.booster':{name:'DAMAGE BOOST',card:`+${i(r.booster.dmgBonus)}${n}% DAMAGE FOR ${r.booster.duration}${n}S`,
+line:`+${i(r.booster.dmgBonus)} % damage for ${r.booster.duration} s (orange numbers; gate hits stay the same).`},
 
 'troop.sniper':{name:'SNIPER',card:'SHOOTS THE TOUGHEST ZOMBIE',
-line:`Rides a crate on your left flank: every ${numTxt(T.sniper.every)} s a ${T.sniper.dmg}× shot at the toughest zombie in sight. Bosses take half.`},
-'troop.medic':{name:'MEDIC',card:`+${pctOf(T.medic.pct)}${NB}% SOLDIERS EVERY ${numTxt(T.medic.every)}${NB}S (UP TO +${T.medic.capPerLevel})`,
-line:`Every ${numTxt(T.medic.every)} s, +${pctOf(T.medic.pct)} % soldiers (at least ${T.medic.min}) while your squad is below the level's par; up to +${T.medic.capPerLevel} per level.`},
+line:`Rides a crate on your left flank: every ${s(k.sniper.every)} s a ${k.sniper.dmg}× shot at the toughest zombie in sight. Bosses take half.`},
+'troop.medic':{name:'MEDIC',card:`+${i(k.medic.pct)}${n}% SOLDIERS EVERY ${s(k.medic.every)}${n}S (UP TO +${k.medic.capPerLevel})`,
+line:`Every ${s(k.medic.every)} s, +${i(k.medic.pct)} % soldiers (at least ${k.medic.min}) while your squad is below the level's par; up to +${k.medic.capPerLevel} per level.`},
 'troop.flamer':{name:'FLAMETHROWER',card:'BURNS ZOMBIES AHEAD (NEVER YOU)',
-line:`Burns a ${T.flamer.coneDeg}° cone ${T.flamer.range} m ahead; burning zombies take +${pctOf(T.flamer.burnBonus)} % bullet damage. The fire never hurts your squad.`},
+line:`Burns a ${k.flamer.coneDeg}° cone ${k.flamer.range} m ahead; burning zombies take +${i(k.flamer.burnBonus)} % bullet damage. The fire never hurts your squad.`},
 'troop.drone':{name:'DRONE',card:'AN EXTRA GUN ABOVE YOUR SQUAD',
-line:`${T.drone.rate} shots a second from above, runners first. It never shoots gates.`},
+line:`${k.drone.rate} shots a second from above, runners first. It never shoots gates.`},
 'troop.apc':{name:'APC',card:'SOAKS BITES, CRUSHES CRAWLERS',
-line:`Drives ${numTxt(T.apc.ahead)} m ahead and soaks ${T.apc.poolBase} + ${T.apc.poolPerLevel}×level bites; it crushes the crawlers it touches and explodes when used up.`},
+line:`Drives ${s(k.apc.ahead)} m ahead and soaks ${k.apc.poolBase} + ${k.apc.poolPerLevel}×level bites; it crushes the crawlers it touches and explodes when used up.`},
 
-'zombie.walker':{name:'WALKER',line:`Walks straight down the road. A touch kills ${Z.walker.bite} soldier; a walker that misses your squad does nothing.`},
+'zombie.walker':{name:'WALKER',line:`Walks straight down the road. A touch kills ${v.walker.bite} soldier; a walker that misses your squad does nothing.`},
 
-'zombie.runner':{name:'RUNNER',line:`${numTxt(Z.runner.speed)} m/s (a walker: ${numTxt(Z.walker.speed)} m/s), zig-zags and re-aims at you; screeches at ${-Z.runner.screechZ} m. Shoot runners first.`},
-'zombie.crawler':{name:'CRAWLER',line:`Packs of ${Z.crawler.pack[0]}–${Z.crawler.pack[1]}; under your bullets until ${-Z.crawler.hittableZ} m, then lunges the last ${numTxt(Z.crawler.lunge.dist)} m.`},
-'zombie.brute':{name:'BRUTE',line:`${numTxt(Z.brute.baseHp/Z.walker.baseHp)}× a walker's HP. A mark on the road warns of his swing; a swing every ${numTxt(bruteSwing.cooldown)} s kills ${bruteKills}. Focus fire.`},
-'zombie.spitter':{name:'SPITTER',line:`Stops ${-Z.spitter.hold.z} m out and spits every ${numTxt(Z.spitter.spit.every)} s. A green circle marks where it lands — steer out. Kills ${spitKills}.`},
+'zombie.runner':{name:'RUNNER',line:`${s(v.runner.speed)} m/s (a walker: ${s(v.walker.speed)} m/s), zig-zags and re-aims at you; screeches at ${-v.runner.screechZ} m. Shoot runners first.`},
+'zombie.crawler':{name:'CRAWLER',line:`Packs of ${v.crawler.pack[0]}–${v.crawler.pack[1]}; under your bullets until ${-v.crawler.hittableZ} m, then lunges the last ${s(v.crawler.lunge.dist)} m.`},
+'zombie.brute':{name:'BRUTE',line:`${s(v.brute.baseHp/v.walker.baseHp)}× a walker's HP. A mark on the road warns of his swing; a swing every ${s(U.cooldown)} s kills ${el}. Focus fire.`},
+'zombie.spitter':{name:'SPITTER',line:`Stops ${-v.spitter.hold.z} m out and spits every ${s(v.spitter.spit.every)} s. A green circle marks where it lands — steer out. Kills ${ed}.`},
 
-'boss.hulk':{name:BOSS_ARCH.hulk.name,line:`Slam: ${slamOf(hulk0)}. At ${P2_PCT} % HP he charges down a red stripe; at ${P3_PCT} % he slams every ${numTxt(phaseInterval('hulk',2))} s.`},
-'boss.spitterQueen':{name:BOSS_ARCH.spitterQueen.name,
-line:`Spits 3 acid globs every ${numTxt(phaseInterval('spitterQueen',0))} s — green circles show where. At ${P2_PCT} %: acid rain. At ${P3_PCT} %: crawlers and faster spit.`},
-'boss.juggernaut':{name:BOSS_ARCH.juggernaut.name,
-line:`Armored. Stomps every ${numTxt(phaseInterval('juggernaut',0))} s, killing ${killsTxt(BOSS_ARCH.juggernaut.phases[0])} — no dodging it: a stored weapon fired at him ends the fight sooner. At ${P2_PCT} %: lane charges and a thrown car. At ${P3_PCT} %: armor off.`},
-'boss.colossus':{name:BOSS_ARCH.colossus.name,
-line:`${(BOSS_ARCH.colossus.cycle||[]).map((k)=>(ATTACK_WORD[k]||k).toLowerCase()).join(' → ').replace(/^./,(c)=>c.toUpperCase())}, one every ${numTxt(phaseInterval('colossus',0))} s. At ${P2_PCT} % a shield goes up — ${BOSS_ARCH.colossus.shieldHits} hits break it. At ${P3_PCT} %: an attack every ${numTxt(phaseInterval('colossus',2))} s.`},
-'boss.hulkTwins':{name:BOSS_ARCH.hulkTwins.name,line:`Two Hulks at ${pctOf(BOSS_ARCH.hulkTwins.hpSplit)} % HP each, one HP bar; the fight ends when both fall.`},
-'boss.colossusPrime':{name:BOSS_ARCH.colossusPrime.name,line:`A Colossus whose shield takes ${BOSS_ARCH.colossusPrime.shieldHits} hits.`},
+'boss.hulk':{name:c.hulk.name,line:`Slam: ${eo(es)}. At ${b} % HP he charges down a red stripe; at ${j} % he slams every ${s(T('hulk',2))} s.`},
+'boss.spitterQueen':{name:c.spitterQueen.name,
+line:`Spits 3 acid globs every ${s(T('spitterQueen',0))} s — green circles show where. At ${b} %: acid rain. At ${j} %: crawlers and faster spit.`},
+'boss.juggernaut':{name:c.juggernaut.name,
+line:`Armored. Stomps every ${s(T('juggernaut',0))} s, killing ${ec(c.juggernaut.phases[0])} — no dodging it: a stored weapon fired at him ends the fight sooner. At ${b} %: lane charges and a thrown car. At ${j} %: armor off.`},
+'boss.colossus':{name:c.colossus.name,
+line:`${(c.colossus.cycle||[]).map((k)=>(p[k]||k).toLowerCase()).join(' → ').replace(/^./,(e)=>e.toUpperCase())}, one every ${s(T('colossus',0))} s. At ${b} % a shield goes up — ${c.colossus.shieldHits} hits break it. At ${j} %: an attack every ${s(T('colossus',2))} s.`},
+'boss.hulkTwins':{name:c.hulkTwins.name,line:`Two Hulks at ${i(c.hulkTwins.hpSplit)} % HP each, one HP bar; the fight ends when both fall.`},
+'boss.colossusPrime':{name:c.colossusPrime.name,line:`A Colossus whose shield takes ${c.colossusPrime.shieldHits} hits.`},
 'boss.valve':{name:'ENRAGE',line:`The clock beside the boss bar counts down: after ${BOSSES.valve.campaign.after} s of fight (${BOSSES.valve.campaign.afterMilestone} s on a finale; slow bosses may wait a bit longer) the boss walks in and eats more soldiers every second. Endless: ${BOSSES.valve.after} s, ${BOSSES.valve.perSec} a second.`},
 'mode.hard':{name:'HARD',line:`Opens after level ${HARD.unlock}: play a level from ${HARD.from} with up to ${HARD.mods.length} modifiers for more coins and a skull mark; all of them and ★★★ earn a gold IRON skull.`},
 
 'hud.progress':{name:'ROAD BAR',line:'The road to the boss (the skull). Each gold diamond is a special ahead — a crate or a purple gate.'},
-'hud.bossbar':{name:'BOSS BAR',line:`Ticks at ${P2_PCT} % and ${P3_PCT} % mark new phases: the bar turns orange, then pulses red in phase 3.`},
-'hud.stars':{name:'STARS',line:`★ beat the boss · ★★ ${pctOf(STARS.two)} % of the level's target squad survive · ★★★ ${pctOf(starThree(1))}–${pctOf(STARS.three)} % (it rises to L10). The results name the numbers.`},
+'hud.bossbar':{name:'BOSS BAR',line:`Ticks at ${b} % and ${j} % mark new phases: the bar turns orange, then pulses red in phase 3.`},
+'hud.stars':{name:'STARS',line:`★ beat the boss · ★★ ${i(STARS.two)} % of the level's target squad survive · ★★★ ${i(starThree(1))}–${i(STARS.three)} % (it rises to L10). The results name the numbers.`},
 'hud.fire':{name:'FIRE BUTTON',line:'Shows the next stored weapon (×2 = two stored); its ring drains while one fires.'},
 'hud.shield':{name:'BLUE COUNTER',line:'Armor plates left, beside your squad count.'},
 'hud.pills':{name:'TIMERS',line:`The running weapon and boosts; they blink in their last ${JUICE.powerup.pillBlinkLast} s.`},
@@ -3712,9 +3813,10 @@ line:`${(BOSS_ARCH.colossus.cycle||[]).map((k)=>(ATTACK_WORD[k]||k).toLowerCase(
 
 
 
-const LEVEL_NAME=n=>`LEVEL ${n}`;
-export const STRINGS=deepFreeze({
-...textOf('strings'),
+const t=n=>`LEVEL ${n}`;
+export const STRINGS=J({
+...g('strings'),
+scene:{morning:['THE SNOW IS BEHIND YOU.','THE LAST SHIP LEAVES FROM THE HARBOR.'],skip:'TAP TO SKIP',aria:'Skip the scene'},
 
 noWebGL2:'This browser cannot run 3D graphics (WebGL 2). Try Chrome or Safari.',
 noImportMap:'This browser cannot load the game (no import maps).',
@@ -3729,19 +3831,19 @@ steps:['Building the apocalypse…','Painting the road…','Raising the dead…'
 title:{play:'PLAY',shop:'SHOP',levels:'LEVELS',endless:'ENDLESS',
 
 
-caption:(level,stars,need3)=>LEVEL_NAME(level)
-+(stars>0?` · Best ${'★'.repeat(stars)}${'☆'.repeat(3-stars)}`:'')
-+(stars<3&&need3>0?(stars>0?` · ★★★ at ${need3}`:` · ★★★ at ${need3} survivors`):''),
-version:v=>`v${v}`},
-hud:{level:LEVEL_NAME,endless:'ENDLESS',shield:n=>`${n}`,infinity:'∞',seconds:s=>`${s}s`},
+caption:(a,e,n)=>t(a)
++(e>0?` · Best ${'★'.repeat(e)}${'☆'.repeat(3-e)}`:'')
++(e<3&&n>0?(e>0?` · ★★★ at ${n}`:` · ★★★ at ${n} survivors`):''),
+version:n=>`v${n}`},
+hud:{level:t,endless:'ENDLESS',shield:n=>`${n}`,infinity:'∞',seconds:n=>`${n}s`},
 pause:{title:'PAUSED',resume:'RESUME',restart:'RESTART',settings:'SETTINGS',quit:'QUIT',
 
 
 
-controlsKeys:fs=>'← → / A D STEER · SPACE FIRE · ESC / P PAUSE · M MUTE'+(fs?' · F FULLSCREEN':''),
+controlsKeys:e=>'← → / A D STEER · SPACE FIRE · ESC / P PAUSE · M MUTE'+(e?' · F FULLSCREEN':''),
 controlsTouch:'DRAG TO STEER · TAP FIRE TO USE A STORED WEAPON',
 
-controlsKeysHold:fs=>'← → / A D SWEEP · R REPAIR · SPACE FIRE · ESC / P PAUSE · M MUTE'+(fs?' · F FULLSCREEN':''),
+controlsKeysHold:e=>'← → / A D SWEEP · R REPAIR · SPACE FIRE · ESC / P PAUSE · M MUTE'+(e?' · F FULLSCREEN':''),
 controlsTouchHold:'DRAG TO SWEEP YOUR FIRE · TAP REPAIR TO PATCH THE WALL · TAP FIRE TO USE A STORED WEAPON'},
 settings:{title:'SETTINGS',sound:'Sound',music:'Music',haptics:'Haptics',quality:'Quality',
 qualityOptions:{auto:'Auto',low:'Low',med:'Med',high:'High'},
@@ -3758,39 +3860,41 @@ resetSave:'RESET SAVE',confirmReset:'TAP AGAIN TO CONFIRM',back:'BACK'},
 
 shop:{title:'SHOP',buy:'BUY',max:'MAX',back:'BACK',
 available:'upgrade available',
-delta:(name,from,to)=>`${name} ${from} → ${to}`,
+delta:(a,e,n)=>`${a} ${e} → ${n}`,
 
-estimate:runs=>(runs<=1?'~1 run away':`~${runs} runs away`),
+estimate:n=>(n<=1?'~1 run away':`~${n} runs away`),
 
 
-note:inc=>`1 run = your last level's pay (+${inc})`,
+note:n=>`1 run = your last level's pay (+${n})`,
 maxed:'Fully upgraded',
 
-then:cost=>`then ${cost}`,
-rank:(n,max)=>`${n}/${max}`},
+then:n=>`then ${n}`,
+rank:(e,n)=>`${e}/${n}`},
 
 
 levels:{title:'LEVELS',endless:'ENDLESS',locked:'Locked',finale:'District finale',back:'BACK',tile:n=>`${n}`,
-legend:'DISTRICT FINALE · TOUGHER BOSS'},
+legend:'DISTRICT FINALE · TOUGHER BOSS',
+
+range:(e,n)=>`${e}–${n}`,page:(e,n)=>`Levels ${e} to ${n}`,prev:'Previous levels',next:'Next levels',more:'THE ROAD GOES ON'},
 
 
 
 
 
-complete:{title:n=>`${LEVEL_NAME(n)} CLEAR`,coins:n=>`Earned +${n}`,
+complete:{title:e=>`${t(e)} CLEAR`,coins:c=>`Earned +${c}`,
 breakdown:{kills:'Kills',gates:'Gates',piles:'Pickups',boss:'Boss',bonus:'Bonus',survivors:'Survivors'},
-breakdownLine:(label,n)=>`${label} +${n}`,
-goal:(k,n)=>`${'★'.repeat(k)} at ${n}`,
+breakdownLine:(e,n)=>`${e} +${n}`,
+goal:(e,n)=>`${'★'.repeat(e)} at ${n}`,
 best:n=>`Best ${n}`,survivors:n=>`${n} ${n===1?'survivor':'survivors'}`,
 newBest:'NEW BEST!',
 next:'NEXT',replay:'REPLAY',shop:'SHOP'},
 
 
-gameover:{title:'SQUAD LOST',level:LEVEL_NAME,info:(pct,kept)=>`Reached ${pct} % · ${KEEP_WORD} kept +${kept}`,
-idle:(pct)=>`Reached ${pct} % · No input: 0 coins`,
+gameover:{title:'SQUAD LOST',level:t,info:(e,n)=>`Reached ${e} % · ${a} kept +${n}`,
+idle:(e)=>`Reached ${e} % · No input: 0 coins`,
 retry:'RETRY',shop:'SHOP',home:'HOME',
 retryNote:'New road each retry'},
-endless:{title:'RUN OVER',distance:m=>`Distance ${m} m`,score:s=>`Score ${s}`,best:b=>`Best ${b}`,coins:c=>`Earned +${c}`,
+endless:{title:'RUN OVER',distance:n=>`Distance ${n} m`,score:n=>`Score ${n}`,best:n=>`Best ${n}`,coins:c=>`Earned +${c}`,
 newBest:'NEW BEST!',retry:'RETRY',home:'HOME'},
 
 
@@ -3798,15 +3902,15 @@ newBest:'NEW BEST!',retry:'RETRY',home:'HOME'},
 
 
 boss:{label:'BOSS',finale:'DISTRICT FINALE',phase:n=>`PHASE ${n}`,squad:n=>`${n} ${n===1?'SOLDIER':'SOLDIERS'}`,
-tagline:BOSS_TAGLINES},
+tagline:ei},
 
 
 
-district:{kicker:n=>`NEW DISTRICT ${n}`,endless:'ENDLESS RUN',tag:(name,k,n)=>`${name} · ${k}/${n}`,finale:name=>`${name} · FINALE`},
+district:{kicker:e=>`NEW DISTRICT ${e}`,endless:'ENDLESS RUN',tag:(e,i,n)=>`${e} · ${i}/${n}`,finale:e=>`${e} · FINALE`},
 
-codex:CODEX_STRINGS,
+codex:eh,
 errors:{loadError:'Load error',fatal:'Something broke. Reload to continue.',generic:'Something went wrong',
-listener:name=>`Listener error in ${name}`,reload:'RELOAD',contextLost:'Reloading graphics…',
+listener:e=>`Listener error in ${e}`,reload:'RELOAD',contextLost:'Reloading graphics…',
 
 gpuGone:'Graphics stopped working. Your coins and levels are saved — reload to continue.'},
 update:{ready:'Update — tap to reload',aria:'Update ready. Reload to update the game'},
@@ -3815,7 +3919,7 @@ guide:'Field guide',guideNew:'Field guide, new entries',finale:'District finale'
 
 
 
-fire:{label:'FIRE',badge:n=>`×${n}`,aria:name=>`Fire ${name}`,ariaBusy:name=>`${name} firing`,
+fire:{label:'FIRE',badge:e=>`×${e}`,aria:e=>`Fire ${e}`,ariaBusy:e=>`${e} firing`,
 empty:'EMPTY',ariaEmpty:'No weapon stored',key:'SPACE'},
 common:{back:'BACK',ok:'OK',coins:'coins',star:'★',starEmpty:'☆',separator:' · ',plus:n=>`+${n}`,minus:n=>`−${n}`,times:n=>`x${n}`},
 });

@@ -1,4 +1,4 @@
-/* Gate Rush 1.8.1 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.9.0 (c) 2026 mrvk64. All rights reserved. */
 
 
 
@@ -13,127 +13,134 @@
 
 
 
-import{clamp,lerpExp,isIOS,warnOnce}from'./util.js';
-import{WORLD,SQUAD,QUALITY_TIERS,MUSIC,JUICE,STRINGS}from'./data.js';
+import{clamp as j,lerpExp,isIOS,warnOnce as E}from'./util.js';
+import{WORLD as J,SQUAD,QUALITY_TIERS as t,MUSIC,JUICE as H,STRINGS as M}from'./data.js';
 
 
 
 
 
-const STEP=WORLD.step;
-const MAX_SUBSTEPS=WORLD.maxSubSteps;
-const DT_CLAMP=WORLD.dtClamp;
+const p=J.step;
+const m=J.maxSubSteps;
+const k=J.dtClamp;
 
 
-const DT_CLAMP_MAX=WORLD.dtClampMax;
-const DT_FOLLOW=WORLD.dtFollow;
-const DT_EMA_RATE=WORLD.dtEmaRate;
-const DT_EMA_CAP_MS=WORLD.dtEmaCapMs;
-const TIME_SCALE_MIN=WORLD.timeScaleMin;
-const STEER_RANGE=WORLD.steerRange;
-const STEER=SQUAD.steer;
+const K=J.dtClampMax;
+const C=J.dtFollow;
+const _=J.dtEmaRate;
+const W=J.dtEmaCapMs;
+const x=J.timeScaleMin;
+const B=J.steerRange;
+const T=SQUAD.steer;
 
 
-const KB_LEAD=STEER.maxSpeed/STEER.smoothRate;
-const SCALER=QUALITY_TIERS.scaler;
-const RS=QUALITY_TIERS.renderScale;
-const FILL=QUALITY_TIERS.squadFill;
-const TIER_ORDER=QUALITY_TIERS.order;
-const PAUSE_FRAME_MS=1000/QUALITY_TIERS.pauseFps;
+const f=T.maxSpeed/T.smoothRate;
+const e=t.scaler;
+const d=t.renderScale;
+const u=t.squadFill;
+const r=t.order;
+const D=1000/t.pauseFps;
 
 
-const PAUSE_REDRAW_MAX_MS=2*PAUSE_FRAME_MS;
+const X=2*D;
 
 
-const MENU_STATES=Object.freeze({complete:true,gameover:true,shop:true,levels:true});
-const MENU_LITE_MS=QUALITY_TIERS.menuLiteFrameMs;
-const MENU_SETTLE_MS=QUALITY_TIERS.menuSettleMs;
-const MENU_SETTLE_MAX_FRAME_MS=QUALITY_TIERS.menuSettleMaxFrameMs;
-const SW_AUTO_ONCE='quality.swAuto';
-const RESTORE_GIVEUP_MS=QUALITY_TIERS.restoreGiveUpMs;
-const DIAG=QUALITY_TIERS.diag;
-const BUDGET=QUALITY_TIERS.budget;
-const DEBUG_HZ=JUICE.ui.debugHz;
-const REF_WIDTH_PX=JUICE.ui.refBox[0];
-const REF_HEIGHT_PX=JUICE.ui.refBox[1];
+const P=Object.freeze({complete:true,gameover:true,shop:true,levels:true});
+const Q=t.menuLiteFrameMs;
+const U=t.menuSettleMs;
+const Z=t.menuSettleMaxFrameMs;
+const a='quality.swAuto';
+const s=t.restoreGiveUpMs;
+const l=t.diag;
+const g=t.budget;
+const F=H.ui.debugHz;
+const $=H.ui.refBox[0];
+const L=H.ui.refBox[1];
 
-const RESIZE_DEBOUNCE_MS=JUICE.ui.resizeDebounceMs;
-const HITCH_IGNORE_MS=SCALER.hitchIgnoreMs;
-const TARGET_MIN_MS=SCALER.targetMinMs;
-const HISTOGRAM_CAP=240;
-const EVENT_DEPTH_MAX=8;
-const RESTORE_WARMUP_TIMEOUT_MS=8000;
-
-
-const STEER_UI_SELECTOR='button, input, .seg, .card, [data-ui]';
-
-const PREVENT_KEY_CODES=Object.freeze(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyA','KeyD','KeyP','Escape']);
+const ee=H.ui.resizeDebounceMs;
+const c=e.hitchIgnoreMs;
+const i=e.targetMinMs;
+const et=240;
+const ea=8;
+const en=8000;
 
 
-const FORM_CONTROL_SELECTOR='input, select, textarea, button, [contenteditable]';
+const er='button, input, .seg, .card, [data-ui]';
+
+const ei=Object.freeze(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyA','KeyD','KeyP','Escape']);
 
 
-const TEXT_ENTRY_SELECTOR='input:not([type]), input[type="text"], input[type="search"], input[type="number"], input[type="email"], input[type="password"], input[type="tel"], input[type="url"], textarea, select, [contenteditable]:not([contenteditable="false"])';
-
-const GAMEPAD_START_BUTTON=9;
-const GAMEPAD_X_BUTTON=2;
-const AIM=SQUAD.aim;
-const TAP_SLOTS=4;
+const es='input, select, textarea, button, [contenteditable]';
 
 
+const eo='input:not([type]), input[type="text"], input[type="search"], input[type="number"], input[type="email"], input[type="password"], input[type="tel"], input[type="url"], textarea, select, [contenteditable]:not([contenteditable="false"])';
 
-
-const BACK_GUARD_STATE=Object.freeze({gateRush:'back-guard'});
-const BACK_GUARD_RESYNC_MS=1000;
+const N=9;
+const R=2;
+const n=SQUAD.aim;
+const v=4;
 
 
 
 
-
-const BACK_GUARD_FORWARD_MS=600;
-
-const BACK_HOME_BTN=Object.freeze({complete:'btn-complete-home',gameover:'btn-home',endless:'btn-endless-home'});
-
-const VALID_STATES=Object.freeze(['boot','title','levels','shop','playing','paused','complete','gameover']);
+const S=Object.freeze({gateRush:'back-guard'});
+const ec=1000;
 
 
-const _statePayload={from:'boot',to:'boot',data:null};
-const _resizePayload={w:0,h:0,dpr:1,portrait:true};
-const _qualityPayload={tier:'med',params:null,reason:'init'};
-const _scalePayload={scale:0.5,reason:'init',meanInt:0.5};
-const _emptyPayload={};
-const _errorPayload={message:'',fatal:false};
 
-function nowMs(){
+
+
+const el=600;
+
+const o=Object.freeze({complete:'btn-complete-home',gameover:'btn-home',endless:'btn-endless-home'});
+
+const ed=Object.freeze(['boot','title','levels','shop','playing','paused','complete','gameover']);
+
+
+const y={from:'boot',to:'boot',data:null};
+const z={w:0,h:0,dpr:1,portrait:true};
+const q={tier:'med',params:null,reason:'init'};
+const w={scale:0.5,reason:'init',meanInt:0.5};
+const G={};
+const h={message:'',fatal:false};
+
+function Y(){
 if(typeof performance!=='undefined'&&performance!==null&&typeof performance.now==='function')return performance.now();
 return Date.now();
 }
 
-function isBackGuardState(s){
-return s!==null&&typeof s==='object'&&s.gateRush===BACK_GUARD_STATE.gateRush;
+function I(e){
+return e!==null&&typeof e==='object'&&e.gateRush===S.gateRush;
 }
 
-function tierIndex(tier){
-const i=TIER_ORDER.indexOf(tier);
+function b(a){
+const i=r.indexOf(a);
 return i<0?0:i;
 }
 
 
-function rungIndex(s){
-const L=RS.ladder;
-let k=0;
-for(let j=1;j<L.length;j++)if(Math.abs(L[j]-s)<Math.abs(L[k]-s))k=j;
-return k;
+function eu(a){
+const t=d.ladder;
+let s=0;
+for(let i=1;i<t.length;i++)if(Math.abs(t[i]-a)<Math.abs(t[s]-a))s=i;
+return s;
 }
 
 
-function nodeTag(el){
-if(!el||typeof el!=='object')return'?';
-let s=typeof el.tagName==='string'?el.tagName.toLowerCase():String(el.nodeName||'window');
+
+function A(e){
+const q=/([\w.-]+\.js)(?:\?[^:\s]*)?:(\d+)/.exec((e&&e.stack)||'');
+return q?' @ '+q[1]+':'+q[2]:'';
+}
+
+
+function O(e){
+if(!e||typeof e!=='object')return'?';
+let s=typeof e.tagName==='string'?e.tagName.toLowerCase():String(e.nodeName||'window');
 try{
-if(el.id)s+='#'+el.id;
-const c=typeof el.getAttribute==='function'?el.getAttribute('class'):null;
-if(c)s+='.'+c.trim().split(/\s+/).slice(0,2).join('.');
+if(e.id)s+='#'+e.id;
+const a=typeof e.getAttribute==='function'?e.getAttribute('class'):null;
+if(a)s+='.'+a.trim().split(/\s+/).slice(0,2).join('.');
 }catch(_){}
 return s;
 }
@@ -159,45 +166,45 @@ this._reported=new Set();
 }
 
 
-on(name,fn){
-if(typeof fn!=='function')return()=>{};
-let entry=this._lists.get(name);
-if(entry===undefined){
-entry={fns:[],depth:0};
-this._lists.set(name,entry);
+on(t,a){
+if(typeof a!=='function')return()=>{};
+let e=this._lists.get(t);
+if(e===undefined){
+e={fns:[],depth:0};
+this._lists.set(t,e);
 }
-if(entry.depth>0){
+if(e.depth>0){
 
-entry.fns=entry.fns.slice();
+e.fns=e.fns.slice();
 }
-entry.fns.push(fn);
-return()=>this.off(name,fn);
+e.fns.push(a);
+return()=>this.off(t,a);
 }
 
 
-once(name,fn){
-if(typeof fn!=='function')return()=>{};
-const bus=this;
-const wrapper=function onceWrapper(payload){
-bus.off(name,wrapper);
-fn(payload);
+once(t,a){
+if(typeof a!=='function')return()=>{};
+const q=this;
+const n=function I(e){
+q.off(t,n);
+a(e);
 };
-return this.on(name,wrapper);
+return this.on(t,n);
 }
 
 
-off(name,fn){
-const entry=this._lists.get(name);
-if(entry===undefined)return;
-const i=entry.fns.indexOf(fn);
+off(t,a){
+const e=this._lists.get(t);
+if(e===undefined)return;
+const i=e.fns.indexOf(a);
 if(i<0)return;
-if(entry.depth>0){
+if(e.depth>0){
 
-const copy=entry.fns.slice();
-copy.splice(i,1);
-entry.fns=copy;
+const t=e.fns.slice();
+t.splice(i,1);
+e.fns=t;
 }else{
-entry.fns.splice(i,1);
+e.fns.splice(i,1);
 }
 }
 
@@ -206,32 +213,32 @@ entry.fns.splice(i,1);
 
 
 
-emit(name,payload){
-const entry=this._lists.get(name);
-if(entry===undefined)return;
-const fns=entry.fns;
-const n=fns.length;
+emit(a,h){
+const e=this._lists.get(a);
+if(e===undefined)return;
+const t=e.fns;
+const n=t.length;
 if(n===0)return;
-if(entry.depth>=EVENT_DEPTH_MAX){
-if(this.debug)throw new Error('EventBus: re-entrant emit depth exceeded for "'+name+'"');
-warnOnce('events.depth.'+name,'EventBus: re-entrant emit depth exceeded for "'+name+'" (dropped)');
+if(e.depth>=ea){
+if(this.debug)throw new Error('EventBus: re-entrant emit depth exceeded for "'+a+'"');
+E('events.depth.'+a,'EventBus: re-entrant emit depth exceeded for "'+a+'" (dropped)');
 return;
 }
-entry.depth++;
+e.depth++;
 for(let i=0;i<n;i++){
 try{
-fns[i](payload);
-}catch(err){
-this._listenerError(name,err);
+t[i](h);
+}catch(e){
+this._listenerError(a,e);
 }
 }
-entry.depth--;
+e.depth--;
 }
 
 
-count(name){
-const entry=this._lists.get(name);
-return entry===undefined?0:entry.fns.length;
+count(a){
+const e=this._lists.get(a);
+return e===undefined?0:e.fns.length;
 }
 
 
@@ -240,13 +247,13 @@ this._lists.clear();
 this._reported.clear();
 }
 
-_listenerError(name,err){
-const msg=(err&&err.message)?err.message:String(err);
-warnOnce('events.listener.'+name+':'+msg,'listener error in "'+name+'": '+msg);
-if(this._reported.has(name))return;
-this._reported.add(name);
+_listenerError(a,e){
+const n=(e&&e.message)?e.message:String(e);
+E('events.listener.'+a+':'+n,'listener error in "'+a+'": '+n);
+if(this._reported.has(a))return;
+this._reported.add(a);
 if(typeof this.onListenerError==='function'){
-try{this.onListenerError(name,err);}catch(_){}
+try{this.onListenerError(a,e);}catch(_){}
 }
 }
 }
@@ -255,11 +262,11 @@ try{this.onListenerError(name,err);}catch(_){}
 
 
 
-function matchRule(gpuString){
-const rules=QUALITY_TIERS.heuristics;
-for(let i=0;i<rules.length;i++){
-const rule=rules[i];
-if(rule.re.test(gpuString))return rule;
+function V(a){
+const e=t.heuristics;
+for(let i=0;i<e.length;i++){
+const s=e[i];
+if(s.re.test(a))return s;
 }
 return null;
 }
@@ -274,37 +281,19 @@ return null;
 
 
 
-export function detectTier(gpuString,deviceMemoryGB,configQuality){
-if(typeof configQuality==='string'&&TIER_ORDER.indexOf(configQuality)!==-1)return configQuality;
-let tier;
-if(typeof gpuString!=='string'||gpuString.length===0){
-tier=QUALITY_TIERS.fallbackTier;
+export function detectTier(a,e,i){
+if(typeof i==='string'&&r.indexOf(i)!==-1)return i;
+let s;
+if(typeof a!=='string'||a.length===0){
+s=t.fallbackTier;
 }else{
-const rule=matchRule(gpuString);
-tier=rule!==null?rule.tier:QUALITY_TIERS.unknownGpuTier;
+const q=V(a);
+s=q!==null?q.tier:t.unknownGpuTier;
 }
-if(typeof deviceMemoryGB==='number'&&Number.isFinite(deviceMemoryGB)&&deviceMemoryGB>0&&deviceMemoryGB<=QUALITY_TIERS.lowMemoryGB){
-tier=TIER_ORDER[0];
+if(typeof e==='number'&&Number.isFinite(e)&&e>0&&e<=t.lowMemoryGB){
+s=r[0];
 }
-return tier;
-}
-
-
-
-
-
-
-
-
-
-export function maxAutoTierFor(gpuString,tier){
-let max=tier;
-if(typeof gpuString==='string'&&gpuString.length>0){
-const rule=matchRule(gpuString);
-max=rule!==null?(rule.maxAuto||rule.tier):QUALITY_TIERS.unknownMaxAuto;
-}
-if(TIER_ORDER.indexOf(max)===-1)max=tier;
-return tierIndex(max)>=tierIndex(tier)?max:tier;
+return s;
 }
 
 
@@ -314,10 +303,28 @@ return tierIndex(max)>=tierIndex(tier)?max:tier;
 
 
 
-export function isSoftwareGpu(gpuString){
-if(typeof gpuString!=='string'||gpuString.length===0)return false;
-const rule=matchRule(gpuString);
-return!!(rule&&rule.software);
+
+export function maxAutoTierFor(e,i){
+let a=i;
+if(typeof e==='string'&&e.length>0){
+const q=V(e);
+a=q!==null?(q.maxAuto||q.tier):t.unknownMaxAuto;
+}
+if(r.indexOf(a)===-1)a=i;
+return b(a)>=b(i)?a:i;
+}
+
+
+
+
+
+
+
+
+export function isSoftwareGpu(a){
+if(typeof a!=='string'||a.length===0)return false;
+const q=V(a);
+return!!(q&&q.software);
 }
 
 
@@ -330,8 +337,8 @@ return!!(rule&&rule.software);
 
 
 export class StateMachine{
-constructor(ctx){
-this._ctx=ctx;
+constructor(t){
+this._ctx=t;
 this._current='boot';
 this._prev='boot';
 this._data=null;
@@ -342,26 +349,26 @@ get prev(){return this._prev;}
 get data(){return this._data;}
 
 
-is(name){return this._current===name;}
+is(_){return this._current===_;}
 
 
 
 
 
-set(name,data){
-if(VALID_STATES.indexOf(name)===-1){
-warnOnce('state.unknown.'+name,'StateMachine: unknown state "'+name+'"');
+set(a,i){
+if(ed.indexOf(a)===-1){
+E('state.unknown.'+a,'StateMachine: unknown state "'+a+'"');
 }
-const from=this._current;
-if(name!==from)this._prev=from;
-this._current=name;
-this._data=data===undefined?null:data;
-_statePayload.from=from;
-_statePayload.to=name;
-_statePayload.data=this._data;
-const events=this._ctx&&this._ctx.events;
-if(events)events.emit('state:change',_statePayload);
-_statePayload.data=null;
+const e=this._current;
+if(a!==e)this._prev=e;
+this._current=a;
+this._data=i===undefined?null:i;
+y.from=e;
+y.to=a;
+y.data=this._data;
+const q=this._ctx&&this._ctx.events;
+if(q)q.emit('state:change',y);
+y.data=null;
 }
 }
 
@@ -376,8 +383,8 @@ _statePayload.data=null;
 
 
 export class Engine{
-constructor(ctx){
-this._ctx=ctx;
+constructor(t){
+this._ctx=t;
 
 
 this._running=false;
@@ -408,7 +415,7 @@ this._onGiveUp=()=>this._giveUp();
 
 this._menuSince=0.5;this._menuSince=-1;
 this._menuLite=false;
-this._menuSettle=0.5;this._menuSettle=MENU_SETTLE_MS;
+this._menuSettle=0.5;this._menuSettle=U;
 this._menuDrawDue=false;
 
 
@@ -428,9 +435,9 @@ this._muted=false;
 
 
 this._aiming=false;
-this._aim={range:AIM.range,k:AIM.k/STEER.k,follow:AIM.follow,maxSpeed:AIM.maxSpeed,keySpeed:AIM.keySpeed,dragTop:AIM.dragTop};
-this._tapId=new Int32Array(TAP_SLOTS).fill(-1);
-this._tap=new Float64Array(TAP_SLOTS*4);
+this._aim={range:n.range,k:n.k/T.k,follow:n.follow,maxSpeed:n.maxSpeed,keySpeed:n.keySpeed,dragTop:n.dragTop};
+this._tapId=new Int32Array(v).fill(-1);
+this._tap=new Float64Array(v*4);
 this._actX=0.5;this._actX=0;
 
 this.scalerGuard={exemptMs:0.5,dropOk:true};
@@ -460,8 +467,8 @@ this._visibleSince=0.5;this._visibleSince=0;
 this._dprQuery=null;
 
 
-this._diagT=new Float64Array(DIAG.entries);
-this._diagTxt=new Array(DIAG.entries).fill('');
+this._diagT=new Float64Array(l.entries);
+this._diagTxt=new Array(l.entries).fill('');
 this._diagHead=0;
 this._diagN=0;
 this._diagWatch=0;
@@ -470,7 +477,7 @@ this._diagStall=false;
 this._diagFn=null;
 
 
-this._onFrame=(now)=>this._frameSafe(now);
+this._onFrame=(e)=>this._frameSafe(e);
 this._onPointerDown=(e)=>this._pointerDown(e);
 this._onPointerMove=(e)=>this._pointerMove(e);
 this._onPointerUp=(e)=>this._pointerUp(e);
@@ -488,24 +495,24 @@ this._onDprChange=()=>this._dprChange();
 this._onDiagPointer=(e)=>this._diagPointer(e);
 this._onDiagError=(e)=>this._diag(e&&e.message
 ?'error '+e.message+(e.filename?' @ '+String(e.filename).replace(/^.*\//,'')+':'+(e.lineno|0):'')
-:'load error on '+nodeTag(e?e.target:null));
-this._onDiagRejection=(e)=>{const r=e?e.reason:null;this._diag('rejection '+(r&&r.message?r.message:String(r)));};
+:'load error on '+O(e?e.target:null));
+this._onDiagRejection=(t)=>{const e=t?t.reason:null;this._diag('rejection '+(e&&e.message?e.message:String(e))+A(e));};
 this._onDiagWatch=()=>{this._diagWatchdog();this._pollFocus();};
 this._onDiagScreen=()=>{this._diagScreenTimer=0;this._diag('screens '+this._visibleScreens()+' (state '+this._ctx.state.current+')');};
-this._onDiagState=(p)=>this._diagState(p);
-this._onDiagBusError=(p)=>{if(p)this._diag((p.fatal?'fatal ':'error ')+String(p.message));};
+this._onDiagState=(e)=>this._diagState(e);
+this._onDiagBusError=(e)=>{if(e)this._diag((e.fatal?'fatal ':'error ')+String(e.message));};
 this._onGamepadConnected=()=>{this._gamepadSeen=true;};
 this._onResizeAny=()=>this._scheduleResize();
 this._onResizeTrailing=()=>{this._resizeTimer=0;this._doResize();this.measureRefresh();};
-this._onProbe=(t)=>this._probeFrame(t);
+this._onProbe=(e)=>this._probeFrame(e);
 this._onContextLost=(e)=>this._contextLostHandler(e);
 this._onContextRestored=()=>this._contextRestoredHandler();
 this._onUnlockGesture=()=>this._unlockGesture();
-this._onSettingsChange=(p)=>this._settingsChange(p);
+this._onSettingsChange=(e)=>this._settingsChange(e);
 this._onAudioUnlocked=()=>this._removeUnlockListeners();
-this._onDebugHistogram=(p)=>this._histogram(p);
+this._onDebugHistogram=(e)=>this._histogram(e);
 this._onPopState=(e)=>this._popState(e);
-this._onUiScreen=(p)=>this._uiScreen(p);
+this._onUiScreen=(e)=>this._uiScreen(e);
 this._onGuardResync=()=>this._guardResync();
 this._onGuardForwardTimeout=()=>this._guardForwardTimeout();
 this._unsubs=[];
@@ -515,7 +522,7 @@ this._resizeObserver=null;
 this._orientationTarget=null;
 
 
-this._refreshSamples=new Float64Array(SCALER.refreshSamples);
+this._refreshSamples=new Float64Array(e.refreshSamples);
 this._refreshCount=0;
 
 
@@ -526,8 +533,8 @@ this._probeDeadline=0;
 this._probeDrawMark=-1;
 this._probeDrewPrev=true;
 this._draws=0;
-this._winInt=new Float64Array(SCALER.window);
-this._winJs=new Float64Array(SCALER.window);
+this._winInt=new Float64Array(e.window);
+this._winJs=new Float64Array(e.window);
 this._winIdx=0;
 this._winCount=0;
 this._sumInt=0;
@@ -536,17 +543,17 @@ this._slowSince=-1;
 this._fastSince=-1;
 this._lastChangeAt=-Infinity;
 this._fpsSmooth=0.5;this._fpsSmooth=0;
-this._autoDrops=new Uint8Array(TIER_ORDER.length);
+this._autoDrops=new Uint8Array(r.length);
 
 this._rsChangedAt=-Infinity;
 this._rsFastSince=-1;
-this._rsDrops=new Uint8Array(RS.ladder.length);
+this._rsDrops=new Uint8Array(d.ladder.length);
 
 this._fillRung=0;
 this._fillChangedAt=-Infinity;
 this._fillFastSince=-1;
 this._fillSlowSince=-1;
-this._fillDrops=new Uint8Array(FILL.ladder.length);
+this._fillDrops=new Uint8Array(u.ladder.length);
 this._fillBefore=0.5;this._fillBefore=0;
 this._fillOff=false;
 
@@ -564,48 +571,48 @@ this._debugAccum=0.5;this._debugAccum=0;
 
 
 init(){
-const ctx=this._ctx;
-const t0=nowMs();
+const t=this._ctx;
+const s=Y();
 
 
 
 
 
-const time={
-now:0.5,unscaledDt:0.5,dt:0.5,step:STEP,alpha:0.5,scale:0.5,
+const i={
+now:0.5,unscaledDt:0.5,dt:0.5,step:p,alpha:0.5,scale:0.5,
 elapsed:0.5,levelTime:0.5,frame:0,slowmoLeft:0.5,
 
 
 theatre:0.5,
-refreshMs:SCALER.refreshSnap[SCALER.refreshSnap.length-1],
+refreshMs:e.refreshSnap[e.refreshSnap.length-1],
 };
-time.now=t0;time.unscaledDt=0;time.dt=0;time.alpha=0;time.scale=1;
-time.elapsed=0;time.levelTime=0;time.slowmoLeft=0;time.theatre=t0;
-ctx.time=time;
-ctx.state=new StateMachine(ctx);
+i.now=s;i.unscaledDt=0;i.dt=0;i.alpha=0;i.scale=1;
+i.elapsed=0;i.levelTime=0;i.slowmoLeft=0;i.theatre=s;
+t.time=i;
+t.state=new StateMachine(t);
 
 
-const input={steerDx:0.5,targetX:0.5,pointerDown:false,keyLeft:false,keyRight:false,gamepadX:0.5,hasSteered:false,locked:false,
+const r={steerDx:0.5,targetX:0.5,pointerDown:false,keyLeft:false,keyRight:false,gamepadX:0.5,hasSteered:false,locked:false,
 aimTargetX:0.5,aimX:0.5,aiming:false,activityM:0.5,action:{seq:0,name:'',arg:0},tap:{seq:0,x:0.5,y:0.5,t:0.5}};
-input.steerDx=0;input.targetX=0;input.gamepadX=0;
-input.aimTargetX=0;input.aimX=0;input.activityM=0;input.tap.x=0;input.tap.y=0;input.tap.t=0;
-ctx.input=input;
-const debugOn=!!(ctx.config&&ctx.config.debug);
+r.steerDx=0;r.targetX=0;r.gamepadX=0;
+r.aimTargetX=0;r.aimX=0;r.activityM=0;r.tap.x=0;r.tap.y=0;r.tap.t=0;
+t.input=r;
+const a=!!(t.config&&t.config.debug);
 
 
 
 
-ctx.debug={
-enabled:debugOn,calls:0,jsMs:0.5,dropped:{},
+t.debug={
+enabled:a,calls:0,jsMs:0.5,dropped:{},
 histograms:{hitsPerGate:[],finalVsBase:[],lostPerWave:[],bossTtk:[],countAtBoss:[]},
 shotsPerSec:-1,laserBeams:0,levelGenMs:0.5,levelGenHits:0,levelGenMisses:0,
 };
-ctx.debug.jsMs=0;
-ctx.debug.levelGenMs=0;
+t.debug.jsMs=0;
+t.debug.levelGenMs=0;
 
-if(ctx.events){
-ctx.events.debug=debugOn;
-ctx.events.onListenerError=(name,err)=>this._reportListenerError(name,err);
+if(t.events){
+t.events.debug=a;
+t.events.onListenerError=(a,e)=>this._reportListenerError(a,e);
 }
 
 this._adoptQuality();
@@ -623,7 +630,7 @@ return this;
 start(){
 if(this._running)return;
 if(typeof requestAnimationFrame!=='function'){
-warnOnce('engine.noRaf','requestAnimationFrame is not available; the game loop cannot start');
+E('engine.noRaf','requestAnimationFrame is not available; the game loop cannot start');
 return;
 }
 this._running=true;
@@ -644,17 +651,17 @@ this._stopProbe();
 
 dispose(){
 this.stop();
-const ctx=this._ctx;
-const app=ctx.app;
+const t=this._ctx;
+const e=t.app;
 this._removeUnlockListeners();
-if(app){
+if(e){
 try{
-app.removeEventListener('pointerdown',this._onPointerDown);
-app.removeEventListener('pointermove',this._onPointerMove);
-app.removeEventListener('pointerup',this._onPointerUp);
-app.removeEventListener('pointercancel',this._onPointerUp);
-app.removeEventListener('lostpointercapture',this._onLostCapture);
-app.removeEventListener('contextmenu',this._onContextMenu);
+e.removeEventListener('pointerdown',this._onPointerDown);
+e.removeEventListener('pointermove',this._onPointerMove);
+e.removeEventListener('pointerup',this._onPointerUp);
+e.removeEventListener('pointercancel',this._onPointerUp);
+e.removeEventListener('lostpointercapture',this._onLostCapture);
+e.removeEventListener('contextmenu',this._onContextMenu);
 }catch(_){}
 }
 if(typeof window!=='undefined'){
@@ -699,10 +706,10 @@ if(this._resizeObserver){
 try{this._resizeObserver.disconnect();}catch(_){}
 this._resizeObserver=null;
 }
-if(ctx.canvas){
+if(t.canvas){
 try{
-ctx.canvas.removeEventListener('webglcontextlost',this._onContextLost);
-ctx.canvas.removeEventListener('webglcontextrestored',this._onContextRestored);
+t.canvas.removeEventListener('webglcontextlost',this._onContextLost);
+t.canvas.removeEventListener('webglcontextrestored',this._onContextRestored);
 }catch(_){}
 }
 if(this._resizeTimer){
@@ -712,7 +719,7 @@ this._resizeTimer=0;
 this._clearRestoreTimer();
 for(let i=0;i<this._unsubs.length;i++)this._unsubs[i]();
 this._unsubs.length=0;
-if(ctx.events)ctx.events.onListenerError=null;
+if(t.events)t.events.onListenerError=null;
 }
 
 
@@ -720,32 +727,32 @@ if(ctx.events)ctx.events.onListenerError=null;
 
 
 _adoptQuality(){
-const ctx=this._ctx;
-const cfgQuality=ctx.config?ctx.config.quality:null;
-if(!ctx.quality){
+const e=this._ctx;
+const n=e.config?e.config.quality:null;
+if(!e.quality){
 
-const tier=detectTier(null,null,cfgQuality);
+const a=detectTier(null,null,n);
 
-ctx.quality={tier,initialTier:tier,maxAutoTier:maxAutoTierFor(null,tier),auto:cfgQuality==null,params:QUALITY_TIERS[tier],dpr:0.5,frozenUntil:0,
-renderScale:0.5,software:false,squadFill:FILL.ladder[0]};
-ctx.quality.dpr=1;
-ctx.quality.renderScale=1;
-warnOnce('engine.qualityStub','ctx.quality was missing at Engine.init(); created a fallback (render stubbed?)');
+e.quality={tier:a,initialTier:a,maxAutoTier:maxAutoTierFor(null,a),auto:n==null,params:t[a],dpr:0.5,frozenUntil:0,
+renderScale:0.5,software:false,squadFill:u.ladder[0]};
+e.quality.dpr=1;
+e.quality.renderScale=1;
+E('engine.qualityStub','ctx.quality was missing at Engine.init(); created a fallback (render stubbed?)');
 }
-const q=ctx.quality;
-if(TIER_ORDER.indexOf(q.tier)===-1)q.tier=QUALITY_TIERS.fallbackTier;
-if(!q.params)q.params=QUALITY_TIERS[q.tier];
-if(TIER_ORDER.indexOf(q.maxAutoTier)===-1)q.maxAutoTier=q.tier;
+const q=e.quality;
+if(r.indexOf(q.tier)===-1)q.tier=t.fallbackTier;
+if(!q.params)q.params=t[q.tier];
+if(r.indexOf(q.maxAutoTier)===-1)q.maxAutoTier=q.tier;
 if(typeof q.frozenUntil!=='number')q.frozenUntil=0;
 if(!(q.renderScale>0))q.renderScale=1;
 if(typeof q.software!=='boolean')q.software=false;
 
-let saved=this._savedQuality();
-if(cfgQuality==null&&q.software)saved=this._softwareAutoOnce(saved);
-if(cfgQuality==null&&saved!==null&&saved!=='auto'){
+let a=this._savedQuality();
+if(n==null&&q.software)a=this._softwareAutoOnce(a);
+if(n==null&&a!==null&&a!=='auto'){
 q.auto=false;
-if(saved!==q.tier){q.tier=saved;q.params=QUALITY_TIERS[saved];}
-}else if(cfgQuality!=null){
+if(a!==q.tier){q.tier=a;q.params=t[a];}
+}else if(n!=null){
 q.auto=false;
 }
 
@@ -760,79 +767,79 @@ this._applyFill();
 
 
 
-_softwareAutoOnce(saved){
-const save=this._ctx.save;
-if(!save||typeof save.hintDone!=='function'||typeof save.markHint!=='function')return saved;
+_softwareAutoOnce(s){
+const e=this._ctx.save;
+if(!e||typeof e.hintDone!=='function'||typeof e.markHint!=='function')return s;
 try{
-if(save.hintDone(SW_AUTO_ONCE))return saved;
-save.markHint(SW_AUTO_ONCE);
-if(saved!=='low'||typeof save.setSetting!=='function')return saved;
-save.setSetting('quality','auto');
-}catch(_){return saved;}
+if(e.hintDone(a))return s;
+e.markHint(a);
+if(s!=='low'||typeof e.setSetting!=='function')return s;
+e.setSetting('quality','auto');
+}catch(_){return s;}
 this._diag('quality: the saved Low is Auto now (software GL, once)');
 return'auto';
 }
 
 _savedQuality(){
-const save=this._ctx.save;
-if(!save)return null;
+const e=this._ctx.save;
+if(!e)return null;
 try{
-const s=save.settings;
-if(!s)return null;
-const v=s.quality;
-if(v==='auto'||TIER_ORDER.indexOf(v)!==-1)return v;
+const t=e.settings;
+if(!t)return null;
+const i=t.quality;
+if(i==='auto'||r.indexOf(i)!==-1)return i;
 }catch(_){}
 return null;
 }
 
 _readSensitivity(){
-const save=this._ctx.save;
-if(!save)return 1;
+const e=this._ctx.save;
+if(!e)return 1;
 try{
-const s=save.settings;
-const v=s?parseFloat(s.sensitivity):NaN;
+const t=e.settings;
+const v=t?parseFloat(t.sensitivity):NaN;
 return Number.isFinite(v)&&v>0?v:1;
 }catch(_){
 return 1;
 }
 }
 
-_settingsChange(p){
-if(!p)return;
-if(p.key==='quality'){
-this.setQuality(p.value);
-}else if(p.key==='sensitivity'){
-const v=parseFloat(p.value);
+_settingsChange(e){
+if(!e)return;
+if(e.key==='quality'){
+this.setQuality(e.value);
+}else if(e.key==='sensitivity'){
+const v=parseFloat(e.value);
 this._sensitivity=Number.isFinite(v)&&v>0?v:1;
 }
 }
 
 _subscribe(){
-const events=this._ctx.events;
-if(!events)return;
-this._unsubs.push(events.on('settings:change',this._onSettingsChange));
-this._unsubs.push(events.on('audio:unlocked',this._onAudioUnlocked));
-if(this._ctx.debug.enabled)this._unsubs.push(events.on('debug:histogram',this._onDebugHistogram));
-this._unsubs.push(events.on('state:change',this._onDiagState));
-this._unsubs.push(events.on('error',this._onDiagBusError));
+const t=this._ctx.events;
+if(!t)return;
+this._unsubs.push(t.on('settings:change',this._onSettingsChange));
+this._unsubs.push(t.on('audio:unlocked',this._onAudioUnlocked));
+if(this._ctx.debug.enabled)this._unsubs.push(t.on('debug:histogram',this._onDebugHistogram));
+this._unsubs.push(t.on('state:change',this._onDiagState));
+this._unsubs.push(t.on('error',this._onDiagBusError));
 }
 
-_histogram(p){
-if(!p||typeof p.key!=='string')return;
-const h=this._ctx.debug.histograms;
-let arr=h[p.key];
-if(!arr){arr=[];h[p.key]=arr;}
-if(arr.length>=HISTOGRAM_CAP)arr.shift();
-arr.push(+p.value);
+_histogram(e){
+if(!e||typeof e.key!=='string')return;
+const a=this._ctx.debug.histograms;
+let t=a[e.key];
+if(!t){t=[];a[e.key]=t;}
+if(t.length>=et)t.shift();
+t.push(+e.value);
 }
 
-_reportListenerError(name,err){
-const ctx=this._ctx;
-if(!ctx.debug||!ctx.debug.enabled)return;
-const ui=ctx.ui;
-if(ui&&typeof ui.showError==='function'){
-const msg=STRINGS.errors.listener(name)+': '+((err&&err.message)?err.message:String(err));
-try{ui.showError(msg,false);}catch(_){}
+_reportListenerError(n,e){
+const t=this._ctx;
+if(!t.debug||!t.debug.enabled)return;
+const a=t.ui;
+if(a&&typeof a.showError==='function'){
+const t=M.errors.listener(n)+': '+((e&&e.message)?e.message:String(e));
+try{a.showError(t,false);}catch(_){}
 }
 }
 
@@ -841,20 +848,20 @@ try{ui.showError(msg,false);}catch(_){}
 
 
 _installListeners(){
-const ctx=this._ctx;
-const app=ctx.app;
-const hasWin=typeof window!=='undefined'&&window!==null;
-const hasDoc=typeof document!=='undefined'&&document!==null;
+const t=this._ctx;
+const e=t.app;
+const a=typeof window!=='undefined'&&window!==null;
+const s=typeof document!=='undefined'&&document!==null;
 
-if(app){
-app.addEventListener('pointerdown',this._onPointerDown);
-app.addEventListener('pointermove',this._onPointerMove);
-app.addEventListener('pointerup',this._onPointerUp);
-app.addEventListener('pointercancel',this._onPointerUp);
-app.addEventListener('lostpointercapture',this._onLostCapture);
-app.addEventListener('contextmenu',this._onContextMenu);
+if(e){
+e.addEventListener('pointerdown',this._onPointerDown);
+e.addEventListener('pointermove',this._onPointerMove);
+e.addEventListener('pointerup',this._onPointerUp);
+e.addEventListener('pointercancel',this._onPointerUp);
+e.addEventListener('lostpointercapture',this._onLostCapture);
+e.addEventListener('contextmenu',this._onContextMenu);
 }
-if(hasWin){
+if(a){
 
 
 window.addEventListener('keydown',this._onKeyDown);
@@ -863,7 +870,7 @@ window.addEventListener('blur',this._onBlur);
 window.addEventListener('focus',this._onFocus);
 try{window.addEventListener('gamepadconnected',this._onGamepadConnected);}catch(_){}
 }
-if(hasDoc){
+if(s){
 document.addEventListener('visibilitychange',this._onVisibility);
 
 
@@ -883,34 +890,34 @@ this._gamepadOk=false;
 }
 
 
-let observed=false;
-if(app&&hasWin&&typeof window.ResizeObserver==='function'){
+let n=false;
+if(e&&a&&typeof window.ResizeObserver==='function'){
 try{
 this._resizeObserver=new window.ResizeObserver(this._onResizeAny);
-this._resizeObserver.observe(app);
-observed=true;
+this._resizeObserver.observe(e);
+n=true;
 }catch(_){
 this._resizeObserver=null;
 }
 }
-if(hasWin){
-if(!observed)window.addEventListener('resize',this._onResizeAny);
-let orientationDone=false;
+if(a){
+if(!n)window.addEventListener('resize',this._onResizeAny);
+let u=false;
 try{
 if(typeof screen!=='undefined'&&screen&&screen.orientation&&typeof screen.orientation.addEventListener==='function'){
 screen.orientation.addEventListener('change',this._onResizeAny);
 this._orientationTarget=screen.orientation;
-orientationDone=true;
+u=true;
 }
 }catch(_){}
-if(!orientationDone)window.addEventListener('orientationchange',this._onResizeAny);
+if(!u)window.addEventListener('orientationchange',this._onResizeAny);
 this._watchDpr();
 }
 
 
-if(ctx.canvas){
-ctx.canvas.addEventListener('webglcontextlost',this._onContextLost,false);
-ctx.canvas.addEventListener('webglcontextrestored',this._onContextRestored,false);
+if(t.canvas){
+t.canvas.addEventListener('webglcontextlost',this._onContextLost,false);
+t.canvas.addEventListener('webglcontextrestored',this._onContextRestored,false);
 }
 
 this._armUnlockListeners();
@@ -918,37 +925,37 @@ this._armUnlockListeners();
 
 _armUnlockListeners(){
 if(this._unlockArmed)return;
-const app=this._ctx.app;
-if(!app)return;
-const opts={capture:true,passive:true};
-app.addEventListener('pointerdown',this._onUnlockGesture,opts);
-app.addEventListener('pointerup',this._onUnlockGesture,opts);
-app.addEventListener('touchend',this._onUnlockGesture,opts);
-app.addEventListener('click',this._onUnlockGesture,opts);
-app.addEventListener('keydown',this._onUnlockGesture,opts);
-if(typeof window!=='undefined')window.addEventListener('keydown',this._onUnlockGesture,opts);
+const e=this._ctx.app;
+if(!e)return;
+const t={capture:true,passive:true};
+e.addEventListener('pointerdown',this._onUnlockGesture,t);
+e.addEventListener('pointerup',this._onUnlockGesture,t);
+e.addEventListener('touchend',this._onUnlockGesture,t);
+e.addEventListener('click',this._onUnlockGesture,t);
+e.addEventListener('keydown',this._onUnlockGesture,t);
+if(typeof window!=='undefined')window.addEventListener('keydown',this._onUnlockGesture,t);
 this._unlockArmed=true;
 }
 
 _removeUnlockListeners(){
 if(!this._unlockArmed)return;
-const app=this._ctx.app;
-const opts={capture:true};
-if(app){
-app.removeEventListener('pointerdown',this._onUnlockGesture,opts);
-app.removeEventListener('pointerup',this._onUnlockGesture,opts);
-app.removeEventListener('touchend',this._onUnlockGesture,opts);
-app.removeEventListener('click',this._onUnlockGesture,opts);
-app.removeEventListener('keydown',this._onUnlockGesture,opts);
+const e=this._ctx.app;
+const t={capture:true};
+if(e){
+e.removeEventListener('pointerdown',this._onUnlockGesture,t);
+e.removeEventListener('pointerup',this._onUnlockGesture,t);
+e.removeEventListener('touchend',this._onUnlockGesture,t);
+e.removeEventListener('click',this._onUnlockGesture,t);
+e.removeEventListener('keydown',this._onUnlockGesture,t);
 }
-if(typeof window!=='undefined')window.removeEventListener('keydown',this._onUnlockGesture,opts);
+if(typeof window!=='undefined')window.removeEventListener('keydown',this._onUnlockGesture,t);
 this._unlockArmed=false;
 }
 
 _unlockGesture(){
-const audio=this._ctx.audio;
-if(!audio||typeof audio.unlock!=='function')return;
-try{audio.unlock();}catch(_){}
+const e=this._ctx.audio;
+if(!e||typeof e.unlock!=='function')return;
+try{e.unlock();}catch(_){}
 }
 
 
@@ -956,57 +963,57 @@ try{audio.unlock();}catch(_){}
 
 
 _pointerDown(e){
-const ctx=this._ctx;
-const target=e.target;
-if(target&&typeof target.closest==='function'){
-let hit=null;
-try{hit=target.closest(STEER_UI_SELECTOR);}catch(_){hit=null;}
-if(hit!==null)return;
+const t=this._ctx;
+const a=e.target;
+if(a&&typeof a.closest==='function'){
+let e=null;
+try{e=a.closest(er);}catch(_){e=null;}
+if(e!==null)return;
 }
-if(isIOS&&e.clientX<STEER.iosEdgePx)return;
+if(isIOS&&e.clientX<T.iosEdgePx)return;
 
 
-if(!ctx.state.is('playing'))return;
+if(!t.state.is('playing'))return;
 this._tapDown(e);
 if(this._pointerId!==-1)return;
-const rs=ctx.render&&ctx.render.size;
-if(this._aiming&&rs&&e.clientY<this._aim.dragTop*rs.h)return;
+const q=t.render&&t.render.size;
+if(this._aiming&&q&&e.clientY<this._aim.dragTop*q.h)return;
 this._pointerId=e.pointerId;
 this._lastX=e.clientX;
 this._gestureAbs=0;
-ctx.input.pointerDown=true;
-const app=ctx.app;
-if(app){
-try{app.setPointerCapture(e.pointerId);}catch(_){}
-try{app.focus({preventScroll:true});}catch(_){try{app.focus();}catch(__){}}
+t.input.pointerDown=true;
+const n=t.app;
+if(n){
+try{n.setPointerCapture(e.pointerId);}catch(_){}
+try{n.focus({preventScroll:true});}catch(_){try{n.focus();}catch(_){}}
 }
 }
 
-_pointerMove(e){
-this._tapMove(e);
-if(e.pointerId!==this._pointerId)return;
-if(e.isTrusted)this.lastInputMs=nowMs();
-let list=null;
-if(typeof e.getCoalescedEvents==='function'){
-try{list=e.getCoalescedEvents();}catch(_){list=null;}
-if(list!==null&&list.length===0)list=null;
+_pointerMove(t){
+this._tapMove(t);
+if(t.pointerId!==this._pointerId)return;
+if(t.isTrusted)this.lastInputMs=Y();
+let e=null;
+if(typeof t.getCoalescedEvents==='function'){
+try{e=t.getCoalescedEvents();}catch(_){e=null;}
+if(e!==null&&e.length===0)e=null;
 }
-if(list===null){
-this._acceptDelta(e.clientX);
+if(e===null){
+this._acceptDelta(t.clientX);
 }else{
-for(let i=0;i<list.length;i++)this._acceptDelta(list[i].clientX);
+for(let i=0;i<e.length;i++)this._acceptDelta(e[i].clientX);
 }
 }
 
-_acceptDelta(clientX){
-const input=this._ctx.input;
-const dx=clientX-this._lastX;
-this._lastX=clientX;
-if(dx===0)return;
-this._gestureAbs+=dx<0?-dx:dx;
-if(this._gestureAbs<=STEER.deadZonePx)return;
-input.steerDx+=dx;
-if(!input.locked&&this._ctx.state.is('playing'))input.hasSteered=true;
+_acceptDelta(t){
+const e=this._ctx.input;
+const a=t-this._lastX;
+this._lastX=t;
+if(a===0)return;
+this._gestureAbs+=a<0?-a:a;
+if(this._gestureAbs<=T.deadZonePx)return;
+e.steerDx+=a;
+if(!e.locked&&this._ctx.state.is('playing'))e.hasSteered=true;
 }
 
 _pointerUp(e){
@@ -1018,43 +1025,43 @@ this._releasePointer();
 
 
 _tapDown(e){
-const ids=this._tapId,t=this._tap;
-let k=-1;
-for(let i=TAP_SLOTS-1;i>=0;i--){if(ids[i]===e.pointerId)ids[i]=-1;if(ids[i]===-1)k=i;}
-if(k<0)return;
-ids[k]=e.pointerId;t[k*4]=e.clientX;t[k*4+1]=e.clientY;t[k*4+2]=nowMs();t[k*4+3]=0;
+const t=this._tapId,h=this._tap;
+let i=-1;
+for(let a=v-1;a>=0;a--){if(t[a]===e.pointerId)t[a]=-1;if(t[a]===-1)i=a;}
+if(i<0)return;
+t[i]=e.pointerId;h[i*4]=e.clientX;h[i*4+1]=e.clientY;h[i*4+2]=Y();h[i*4+3]=0;
 }
 
 
 _tapMove(e){
-const i=this._tapId.indexOf(e.pointerId),t=this._tap;
+const i=this._tapId.indexOf(e.pointerId),h=this._tap;
 if(i<0)return-1;
-const dx=e.clientX-t[i*4],dy=e.clientY-t[i*4+1];
-if(dx*dx+dy*dy>t[i*4+3])t[i*4+3]=dx*dx+dy*dy;
+const s=e.clientX-h[i*4],a=e.clientY-h[i*4+1];
+if(s*s+a*a>h[i*4+3])h[i*4+3]=s*s+a*a;
 return i;
 }
 
 _tapUp(e){
-const i=this._tapMove(e),t=this._tap,now=nowMs();
+const i=this._tapMove(e),h=this._tap,s=Y();
 if(i<0)return;
 this._tapId[i]=-1;
-if(e.type==='pointercancel'||!this._ctx.state.is('playing')||t[i*4+3]>=STEER.tapMaxPx*STEER.tapMaxPx||now-t[i*4+2]>=STEER.tapMaxMs)return;
-const tap=this._ctx.input.tap;
-tap.seq++;tap.x=e.clientX;tap.y=e.clientY;tap.t=now;
+if(e.type==='pointercancel'||!this._ctx.state.is('playing')||h[i*4+3]>=T.tapMaxPx*T.tapMaxPx||s-h[i*4+2]>=T.tapMaxMs)return;
+const a=this._ctx.input.tap;
+a.seq++;a.x=e.clientX;a.y=e.clientY;a.t=s;
 }
 
 
-_action(name,arg){
+_action(t,i){
 if(!this._ctx.state.is('playing'))return;
 const a=this._ctx.input.action;
-a.seq++;a.name=name;a.arg=arg;
+a.seq++;a.name=t;a.arg=i;
 }
 
 _releasePointer(){
 if(this._pointerId!==-1){
-const app=this._ctx.app;
-if(app&&typeof app.releasePointerCapture==='function'){
-try{if(app.hasPointerCapture&&app.hasPointerCapture(this._pointerId))app.releasePointerCapture(this._pointerId);}catch(_){}
+const t=this._ctx.app;
+if(t&&typeof t.releasePointerCapture==='function'){
+try{if(t.hasPointerCapture&&t.hasPointerCapture(this._pointerId))t.releasePointerCapture(this._pointerId);}catch(_){}
 }
 }
 this._pointerId=-1;
@@ -1065,121 +1072,121 @@ this._ctx.input.pointerDown=false;
 
 
 
-_keyDown(e){
-const ctx=this._ctx;
-const code=e.code||'';
-const state=ctx.state;
-const inGame=state.is('playing')||state.is('paused');
-const target=e.target;
-let onControl=false;
-let onTextEntry=false;
-if(target&&typeof target.closest==='function'){
-try{onControl=target.closest(FORM_CONTROL_SELECTOR)!==null;}catch(_){onControl=false;}
-if(onControl){
-try{onTextEntry=target.closest(TEXT_ENTRY_SELECTOR)!==null;}catch(_){onTextEntry=false;}
+_keyDown(t){
+const q=this._ctx;
+const i=t.code||'';
+const d=q.state;
+const r=d.is('playing')||d.is('paused');
+const a=t.target;
+let e=false;
+let n=false;
+if(a&&typeof a.closest==='function'){
+try{e=a.closest(es)!==null;}catch(_){e=false;}
+if(e){
+try{n=a.closest(eo)!==null;}catch(_){n=false;}
 }
 }
-const command=code==='KeyP'||code==='Escape';
-if(e.isTrusted){this._userInput=true;this.lastInputMs=nowMs();}
-if(inGame&&(command?!onTextEntry:!onControl)&&PREVENT_KEY_CODES.indexOf(code)!==-1){
-try{e.preventDefault();}catch(_){}
+const p=i==='KeyP'||i==='Escape';
+if(t.isTrusted){this._userInput=true;this.lastInputMs=Y();}
+if(r&&(p?!n:!e)&&ei.indexOf(i)!==-1){
+try{t.preventDefault();}catch(_){}
 }
-switch(code){
+switch(i){
 
 
 
 case'KeyA':case'ArrowLeft':
-if(!onControl){
-ctx.input.keyLeft=true;
-if(!e.repeat){this._kbLastDir=-1;this._kbTap|=1;}
+if(!e){
+q.input.keyLeft=true;
+if(!t.repeat){this._kbLastDir=-1;this._kbTap|=1;}
 }
 break;
 case'KeyD':case'ArrowRight':
-if(!onControl){
-ctx.input.keyRight=true;
-if(!e.repeat){this._kbLastDir=1;this._kbTap|=2;}
+if(!e){
+q.input.keyRight=true;
+if(!t.repeat){this._kbLastDir=1;this._kbTap|=2;}
 }
 break;
 case'KeyP':case'Escape':
-if(!e.repeat&&!onTextEntry)this._togglePause();
+if(!t.repeat&&!n)this._togglePause();
 break;
 case'KeyM':
-if(!e.repeat&&!onTextEntry)this._toggleMute();
+if(!t.repeat&&!n)this._toggleMute();
 break;
 case'Digit1':case'Digit2':case'Digit3':case'Digit4':
-if(!onControl&&!e.repeat)this._action(e.shiftKey?'repair':'snap',code.charCodeAt(5)-49);
+if(!e&&!t.repeat)this._action(t.shiftKey?'repair':'snap',i.charCodeAt(5)-49);
 break;
 case'KeyR':
-if(!onControl&&!e.repeat)this._action('repair',-1);
+if(!e&&!t.repeat)this._action('repair',-1);
 break;
 default:
 break;
 }
 }
 
-_keyUp(e){
-const code=e.code||'';
-if(code==='KeyA'||code==='ArrowLeft')this._ctx.input.keyLeft=false;
-else if(code==='KeyD'||code==='ArrowRight')this._ctx.input.keyRight=false;
+_keyUp(t){
+const a=t.code||'';
+if(a==='KeyA'||a==='ArrowLeft')this._ctx.input.keyLeft=false;
+else if(a==='KeyD'||a==='ArrowRight')this._ctx.input.keyRight=false;
 }
 
 _togglePause(){
-const state=this._ctx.state;
-if(state.is('playing'))this.pause();
-else if(state.is('paused'))this.resume();
+const e=this._ctx.state;
+if(e.is('playing'))this.pause();
+else if(e.is('paused'))this.resume();
 }
 
 _toggleMute(){
-const audio=this._ctx.audio;
-if(!audio||typeof audio.setMuted!=='function')return;
+const e=this._ctx.audio;
+if(!e||typeof e.setMuted!=='function')return;
 this._muted=!this._muted;
-try{audio.setMuted(this._muted);}catch(_){}
+try{e.setMuted(this._muted);}catch(_){}
 }
 
 _pollGamepad(){
 if(!this._gamepadOk||!this._gamepadSeen)return;
-const input=this._ctx.input;
+const t=this._ctx.input;
 try{
-const pads=navigator.getGamepads();
-if(!pads)return;
-let found=false;
-for(let i=0;i<pads.length;i++){
-const pad=pads[i];
-if(!pad||!pad.connected)continue;
-const axes=pad.axes;
-let x=axes&&axes.length>0?axes[0]:0;
-const dz=STEER.gamepadDeadZone;
-const ax=x<0?-x:x;
-x=ax<dz?0:(x<0?-1:1)*(ax-dz)/(1-dz);
-input.gamepadX=clamp(x,-1,1);
-const buttons=pad.buttons;
-const startDown=!!(buttons&&buttons.length>GAMEPAD_START_BUTTON&&buttons[GAMEPAD_START_BUTTON]&&buttons[GAMEPAD_START_BUTTON].pressed);
+const e=navigator.getGamepads();
+if(!e)return;
+let u=false;
+for(let i=0;i<e.length;i++){
+const q=e[i];
+if(!q||!q.connected)continue;
+const s=q.axes;
+let a=s&&s.length>0?s[0]:0;
+const f=T.gamepadDeadZone;
+const p=a<0?-a:a;
+a=p<f?0:(a<0?-1:1)*(p-f)/(1-f);
+t.gamepadX=j(a,-1,1);
+const r=q.buttons;
+const m=!!(r&&r.length>N&&r[N]&&r[N].pressed);
 
-let anyDown=startDown;
-if(buttons)for(let b=0;b<buttons.length&&!anyDown;b++)if(buttons[b]&&buttons[b].pressed)anyDown=true;
-if(x!==0||anyDown)this.lastInputMs=nowMs();
-if(x!==0||startDown)this._userInput=true;
-if(startDown&&!this._gpStartDown)this._togglePause();
-this._gpStartDown=startDown;
-const xDown=!!(buttons&&buttons.length>GAMEPAD_X_BUTTON&&buttons[GAMEPAD_X_BUTTON]&&buttons[GAMEPAD_X_BUTTON].pressed);
-if(xDown&&!this._gpXDown)this._action('repair',-1);
-this._gpXDown=xDown;
-found=true;
+let n=m;
+if(r)for(let i=0;i<r.length&&!n;i++)if(r[i]&&r[i].pressed)n=true;
+if(a!==0||n)this.lastInputMs=Y();
+if(a!==0||m)this._userInput=true;
+if(m&&!this._gpStartDown)this._togglePause();
+this._gpStartDown=m;
+const c=!!(r&&r.length>R&&r[R]&&r[R].pressed);
+if(c&&!this._gpXDown)this._action('repair',-1);
+this._gpXDown=c;
+u=true;
 break;
 }
-if(!found){input.gamepadX=0;this._gpStartDown=false;this._gpXDown=false;}
+if(!u){t.gamepadX=0;this._gpStartDown=false;this._gpXDown=false;}
 }catch(_){
 this._gamepadOk=false;
-input.gamepadX=0;
+t.gamepadX=0;
 }
 }
 
 _clearTransientInput(){
-const input=this._ctx.input;
-input.keyLeft=false;
-input.keyRight=false;
-input.gamepadX=0;
-input.steerDx=0;
+const e=this._ctx.input;
+e.keyLeft=false;
+e.keyRight=false;
+e.gamepadX=0;
+e.steerDx=0;
 this._tapId.fill(-1);
 this._kbRelease();
 this._releasePointer();
@@ -1192,8 +1199,8 @@ this._releasePointer();
 
 _kbRelease(){
 if(this._kbDir!==0&&!this._aiming){
-const w=this._ctx.world;
-if(w)this._ctx.input.targetX=w.squadX;
+const e=this._ctx.world;
+if(e)this._ctx.input.targetX=e.squadX;
 }
 this._kbDir=0;
 this._kbTap=0;
@@ -1219,13 +1226,13 @@ this._diag('focus (state '+this._ctx.state.current+')');
 }
 
 
-_focusLost(how){
+_focusLost(_){
 this._clearTransientInput();
-const st=this._ctx.state;
-const pausing=this._running&&this._hasFocus&&this._userInput&&!!st&&st.is('playing');
-this._diag(how+' (state '+(st?st.current:'?')+(pausing?', pausing':'')+')');
+const t=this._ctx.state;
+const e=this._running&&this._hasFocus&&this._userInput&&!!t&&t.is('playing');
+this._diag(_+' (state '+(t?t.current:'?')+(e?', pausing':'')+')');
 this._hasFocus=false;
-if(pausing)this.pause();
+if(e)this.pause();
 }
 
 
@@ -1236,25 +1243,25 @@ if(pausing)this.pause();
 
 _pollFocus(){
 if(typeof document==='undefined'||document===null||typeof document.hasFocus!=='function')return;
-let f=false;
-try{f=document.hasFocus()===true;}catch(_){return;}
-const was=this._polledFocus;
-this._polledFocus=f;
-if(was&&!f&&this._hasFocus)this._focusLost('focus lost (poll)');
-else if(!was&&f&&!this._hasFocus){this._hasFocus=true;this._diag('focus (poll, state '+this._ctx.state.current+')');}
+let e=false;
+try{e=document.hasFocus()===true;}catch(_){return;}
+const a=this._polledFocus;
+this._polledFocus=e;
+if(a&&!e&&this._hasFocus)this._focusLost('focus lost (poll)');
+else if(!a&&e&&!this._hasFocus){this._hasFocus=true;this._diag('focus (poll, state '+this._ctx.state.current+')');}
 }
 
 _visibilityChange(){
-let hidden=false;
-try{hidden=typeof document!=='undefined'&&document.visibilityState==='hidden';}catch(_){hidden=false;}
-this._visible=!hidden;
-this._diag(hidden?'hidden (state '+this._ctx.state.current+')':'visible (state '+this._ctx.state.current+')');
-if(hidden){
+let e=false;
+try{e=typeof document!=='undefined'&&document.visibilityState==='hidden';}catch(_){e=false;}
+this._visible=!e;
+this._diag(e?'hidden (state '+this._ctx.state.current+')':'visible (state '+this._ctx.state.current+')');
+if(e){
 this._clearTransientInput();
 if(this._ctx.state.is('playing'))this.pause();
 this._clearGiveUp();
 }else{
-this._visibleSince=nowMs();
+this._visibleSince=Y();
 this._resetScalerWindow();
 this.requestRedraw();
 this.measureRefresh();
@@ -1267,23 +1274,23 @@ _watchDpr(){
 this._unwatchDpr();
 try{
 if(typeof window==='undefined'||typeof window.matchMedia!=='function')return;
-const dpr=window.devicePixelRatio>0?window.devicePixelRatio:1;
-const mq=window.matchMedia('(resolution: '+dpr+'dppx)');
-if(!mq)return;
-if(typeof mq.addEventListener==='function')mq.addEventListener('change',this._onDprChange);
-else if(typeof mq.addListener==='function')mq.addListener(this._onDprChange);
+const a=window.devicePixelRatio>0?window.devicePixelRatio:1;
+const e=window.matchMedia('(resolution: '+a+'dppx)');
+if(!e)return;
+if(typeof e.addEventListener==='function')e.addEventListener('change',this._onDprChange);
+else if(typeof e.addListener==='function')e.addListener(this._onDprChange);
 else return;
-this._dprQuery=mq;
+this._dprQuery=e;
 }catch(_){this._dprQuery=null;}
 }
 
 _unwatchDpr(){
-const mq=this._dprQuery;
+const e=this._dprQuery;
 this._dprQuery=null;
-if(!mq)return;
+if(!e)return;
 try{
-if(typeof mq.removeEventListener==='function')mq.removeEventListener('change',this._onDprChange);
-else if(typeof mq.removeListener==='function')mq.removeListener(this._onDprChange);
+if(typeof e.removeEventListener==='function')e.removeEventListener('change',this._onDprChange);
+else if(typeof e.removeListener==='function')e.removeListener(this._onDprChange);
 }catch(_){}
 }
 
@@ -1310,45 +1317,45 @@ this._scheduleResize();
 
 armBackGuard(){
 if(this._guardOk)return;
-const ctx=this._ctx;
-if(ctx.config&&ctx.config.isArtifact)return;
+const t=this._ctx;
+if(t.config&&t.config.isArtifact)return;
 try{
 if(typeof window==='undefined'||window===null||typeof history==='undefined'||history===null)return;
 if(typeof history.pushState!=='function'||typeof history.back!=='function')return;
 if(window.top!==window.self)return;
-this._guardOn=isBackGuardState(history.state);
+this._guardOn=I(history.state);
 window.addEventListener('popstate',this._onPopState);
 }catch(_){
 return;
 }
 this._guardOk=true;
-const st=ctx.state;
-if(st)this._screen=st.is('playing')?null:(st.is('paused')?'pause':st.current);
-if(ctx.events)this._unsubs.push(ctx.events.on('ui:screen',this._onUiScreen));
+const e=t.state;
+if(e)this._screen=e.is('playing')?null:(e.is('paused')?'pause':e.current);
+if(t.events)this._unsubs.push(t.events.on('ui:screen',this._onUiScreen));
 this._syncGuard();
 }
 
 
 _wantsGuard(){
 if(this._screen==='settings'||this._screen==='guide')return true;
-const st=this._ctx.state;
-return!!st&&!st.is('title')&&!st.is('boot');
+const e=this._ctx.state;
+return!!e&&!e.is('title')&&!e.is('boot');
 }
 
 _syncGuard(){
 if(!this._guardOk||this._guardDropping||this._guardForwarding)return;
-const want=this._wantsGuard();
-if(want&&!this._guardOn)this._pushGuard();
-else if(!want&&this._guardOn)this._dropGuard();
+const a=this._wantsGuard();
+if(a&&!this._guardOn)this._pushGuard();
+else if(!a&&this._guardOn)this._dropGuard();
 }
 
 _pushGuard(){
 try{
-history.pushState(BACK_GUARD_STATE,'');
+history.pushState(S,'');
 this._guardOn=true;
-}catch(err){
+}catch(e){
 
-warnOnce('engine.backGuard','back guard: pushState failed: '+((err&&err.message)?err.message:String(err)));
+E('engine.backGuard','back guard: pushState failed: '+((e&&e.message)?e.message:String(e)));
 }
 }
 
@@ -1356,7 +1363,7 @@ warnOnce('engine.backGuard','back guard: pushState failed: '+((err&&err.message)
 _dropGuard(){
 this._guardOn=false;
 try{
-if(!isBackGuardState(history.state))return;
+if(!I(history.state))return;
 this._guardDropping=true;
 history.back();
 }catch(_){
@@ -1364,7 +1371,7 @@ this._guardDropping=false;
 return;
 }
 if(this._guardTimer)clearTimeout(this._guardTimer);
-this._guardTimer=setTimeout(this._onGuardResync,BACK_GUARD_RESYNC_MS);
+this._guardTimer=setTimeout(this._onGuardResync,ec);
 }
 
 
@@ -1372,7 +1379,7 @@ _guardResync(){
 this._guardTimer=0;
 if(!this._guardDropping)return;
 this._guardDropping=false;
-try{this._guardOn=isBackGuardState(history.state);}catch(_){this._guardOn=false;}
+try{this._guardOn=I(history.state);}catch(_){this._guardOn=false;}
 this._syncGuard();
 }
 
@@ -1391,7 +1398,7 @@ this._syncGuard();
 return;
 }
 if(this._guardFwdTimer)clearTimeout(this._guardFwdTimer);
-this._guardFwdTimer=setTimeout(this._onGuardForwardTimeout,BACK_GUARD_FORWARD_MS);
+this._guardFwdTimer=setTimeout(this._onGuardForwardTimeout,el);
 }
 
 
@@ -1399,23 +1406,23 @@ _guardForwardTimeout(){
 this._guardFwdTimer=0;
 if(!this._guardForwarding)return;
 this._guardForwarding=false;
-try{this._guardOn=isBackGuardState(history.state);}catch(_){this._guardOn=false;}
+try{this._guardOn=I(history.state);}catch(_){this._guardOn=false;}
 this._syncGuard();
 }
 
-_uiScreen(p){
-this._screen=p?p.id:null;
+_uiScreen(e){
+this._screen=e?e.id:null;
 this._syncGuard();
 }
 
-_popState(e){
-let onGuard=false;
-try{onGuard=isBackGuardState(e&&e.state!==undefined?e.state:history.state);}catch(_){onGuard=false;}
+_popState(t){
+let e=false;
+try{e=I(t&&t.state!==undefined?t.state:history.state);}catch(_){e=false;}
 if(this._guardDropping){
 
 this._guardDropping=false;
 if(this._guardTimer){clearTimeout(this._guardTimer);this._guardTimer=0;}
-this._guardOn=onGuard;
+this._guardOn=e;
 this._syncGuard();
 return;
 }
@@ -1423,11 +1430,11 @@ if(this._guardForwarding){
 
 this._guardForwarding=false;
 if(this._guardFwdTimer){clearTimeout(this._guardFwdTimer);this._guardFwdTimer=0;}
-this._guardOn=onGuard;
+this._guardOn=e;
 this._syncGuard();
 return;
 }
-if(onGuard){
+if(e){
 this._guardOn=true;
 this._syncGuard();
 return;
@@ -1437,7 +1444,7 @@ return;
 
 this._guardOn=false;
 this._guardForwarding=true;
-try{this._backAction();}catch(err){warnOnce('engine.backAction','back guard: back action failed: '+((err&&err.message)?err.message:String(err)));}
+try{this._backAction();}catch(e){E('engine.backAction','back guard: back action failed: '+((e&&e.message)?e.message:String(e)));}
 if(this._wantsGuard())this._rearmGuard();
 else{this._guardForwarding=false;this._syncGuard();}
 }
@@ -1449,40 +1456,40 @@ else{this._guardForwarding=false;this._syncGuard();}
 
 
 _backAction(){
-const ctx=this._ctx;
-const st=ctx.state;
-if(!st)return;
+const t=this._ctx;
+const e=t.state;
+if(!e)return;
 if(this._screen==='settings'&&this._clickIn('scr-settings','[data-back]'))return;
 if(this._screen==='guide'&&this._clickIn('scr-guide','[data-back]'))return;
-if(st.is('playing')){this.pause();return;}
-if(st.is('paused'))return;
-if(st.is('levels')){this._clickIn('scr-levels','[data-back]');return;}
-if(st.is('shop')){this._clickIn('scr-shop','[data-back]');return;}
-if(st.is('complete')||st.is('gameover')){
-let id=BACK_HOME_BTN[this._screen];
-if(id===undefined)id=st.is('gameover')?BACK_HOME_BTN.gameover:BACK_HOME_BTN.complete;
-if(!this._clickId(id)&&ctx.level&&typeof ctx.level.quitToTitle==='function')ctx.level.quitToTitle();
+if(e.is('playing')){this.pause();return;}
+if(e.is('paused'))return;
+if(e.is('levels')){this._clickIn('scr-levels','[data-back]');return;}
+if(e.is('shop')){this._clickIn('scr-shop','[data-back]');return;}
+if(e.is('complete')||e.is('gameover')){
+let a=o[this._screen];
+if(a===undefined)a=e.is('gameover')?o.gameover:o.complete;
+if(!this._clickId(a)&&t.level&&typeof t.level.quitToTitle==='function')t.level.quitToTitle();
 }
 }
 
 
-_clickIn(screenId,selector){
+_clickIn(a,n){
 try{
-const scr=document.getElementById(screenId);
-const btn=scr?scr.querySelector(selector):null;
-if(!btn||typeof btn.click!=='function')return false;
-btn.click();
+const t=document.getElementById(a);
+const e=t?t.querySelector(n):null;
+if(!e||typeof e.click!=='function')return false;
+e.click();
 return true;
 }catch(_){
 return false;
 }
 }
 
-_clickId(id){
+_clickId(a){
 try{
-const btn=document.getElementById(id);
-if(!btn||typeof btn.click!=='function')return false;
-btn.click();
+const e=document.getElementById(a);
+if(!e||typeof e.click!=='function')return false;
+e.click();
 return true;
 }catch(_){
 return false;
@@ -1497,25 +1504,25 @@ return false;
 
 
 _scheduleResize(){
-const leading=this._resizeTimer===0;
-if(!leading){
+const e=this._resizeTimer===0;
+if(!e){
 try{clearTimeout(this._resizeTimer);}catch(_){}
 }
-this._resizeTimer=setTimeout(this._onResizeTrailing,RESIZE_DEBOUNCE_MS);
-if(leading||this._orientationMismatch())this._doResize();
+this._resizeTimer=setTimeout(this._onResizeTrailing,ee);
+if(e||this._orientationMismatch())this._doResize();
 }
 
 
 _orientationMismatch(){
-const ctx=this._ctx;
-const size=ctx.render&&ctx.render.size;
-const app=ctx.app;
-if(!size||!app||!(size.w>0)||!(size.h>0))return false;
-const w=app.clientWidth,h=app.clientHeight;
-if(!(w>0)||!(h>0))return false;
-const portraitNow=(w/h)<WORLD.camera.portraitBelow;
-const portraitApplied=(size.w/size.h)<WORLD.camera.portraitBelow;
-return portraitNow!==portraitApplied;
+const t=this._ctx;
+const q=t.render&&t.render.size;
+const e=t.app;
+if(!q||!e||!(q.w>0)||!(q.h>0))return false;
+const s=e.clientWidth,h=e.clientHeight;
+if(!(s>0)||!(h>0))return false;
+const a=(s/h)<J.camera.portraitBelow;
+const i=(q.w/q.h)<J.camera.portraitBelow;
+return a!==i;
 }
 
 
@@ -1526,37 +1533,37 @@ return portraitNow!==portraitApplied;
 
 
 _doResize(){
-const ctx=this._ctx;
-const render=ctx.render;
-let drewNow=false;
-let blank=true;
-if(render&&typeof render.resize==='function'){
-try{render.resize();}catch(err){this._reportError('render.resize',err);}
-if(typeof render._sizeDirty==='boolean')blank=render._sizeDirty;
-if(blank&&this._running&&!this._contextLost&&!this._gfxWarming&&typeof render.draw==='function'){
+const e=this._ctx;
+const t=e.render;
+let n=false;
+let a=true;
+if(t&&typeof t.resize==='function'){
+try{t.resize();}catch(e){this._reportError('render.resize',e);}
+if(typeof t._sizeDirty==='boolean')a=t._sizeDirty;
+if(a&&this._running&&!this._contextLost&&!this._gfxWarming&&typeof t.draw==='function'){
 try{
-render.draw();
+t.draw();
 this._draws++;
-drewNow=true;
+n=true;
 if(this._hideOverlayAfterDraw)this._hideRestoreOverlay();
-}catch(err){this._reportError('render.draw',err);}
+}catch(e){this._reportError('render.draw',e);}
 }
 }
-let w=0,h=0,dpr=1;
-if(render&&render.size){
-w=render.size.w;h=render.size.h;dpr=render.size.dpr;
-}else if(ctx.app){
-w=ctx.app.clientWidth;h=ctx.app.clientHeight;
+let s=0,h=0,v=1;
+if(t&&t.size){
+s=t.size.w;h=t.size.h;v=t.size.dpr;
+}else if(e.app){
+s=e.app.clientWidth;h=e.app.clientHeight;
 }
-if(!(w>0))w=REF_WIDTH_PX;
-if(!(h>0))h=JUICE.ui.refBox[1];
-_resizePayload.w=w;
-_resizePayload.h=h;
-_resizePayload.dpr=dpr>0?dpr:1;
-_resizePayload.portrait=(render&&render.size&&typeof render.size.portrait==='boolean')?render.size.portrait:(w/h)<WORLD.camera.portraitBelow;
+if(!(s>0))s=$;
+if(!(h>0))h=H.ui.refBox[1];
+z.w=s;
+z.h=h;
+z.dpr=v>0?v:1;
+z.portrait=(t&&t.size&&typeof t.size.portrait==='boolean')?t.size.portrait:(s/h)<J.camera.portraitBelow;
 
-if(blank&&!drewNow)this.requestRedraw();
-if(ctx.events)ctx.events.emit('resize',_resizePayload);
+if(a&&!n)this.requestRedraw();
+if(e.events)e.events.emit('resize',z);
 }
 
 _contextLostHandler(e){
@@ -1566,12 +1573,12 @@ this._restoreGen++;
 this._gfxWarming=false;
 this._hideOverlayAfterDraw=false;
 this._clearRestoreTimer();
-const ctx=this._ctx;
-this._diag('context lost (state '+ctx.state.current+')');
-if(ctx.ui&&typeof ctx.ui.showOverlay==='function'){
-try{ctx.ui.showOverlay(STRINGS.reloadingGfx);}catch(_){}
+const t=this._ctx;
+this._diag('context lost (state '+t.state.current+')');
+if(t.ui&&typeof t.ui.showOverlay==='function'){
+try{t.ui.showOverlay(M.reloadingGfx);}catch(_){}
 }
-if(ctx.state.is('playing'))this.pause();
+if(t.state.is('playing'))this.pause();
 this._armGiveUp();
 }
 
@@ -1579,7 +1586,7 @@ this._armGiveUp();
 _armGiveUp(){
 this._clearGiveUp();
 if(!this._contextLost||!this._visible||typeof setTimeout!=='function')return;
-try{this._giveUpTimer=setTimeout(this._onGiveUp,RESTORE_GIVEUP_MS);}catch(_){this._giveUpTimer=0;}
+try{this._giveUpTimer=setTimeout(this._onGiveUp,s);}catch(_){this._giveUpTimer=0;}
 }
 
 _clearGiveUp(){
@@ -1597,10 +1604,10 @@ this._giveUpTimer=0;
 _giveUp(){
 this._giveUpTimer=0;
 if(!this._contextLost)return;
-this._diag('context not restored after '+RESTORE_GIVEUP_MS+' ms: showing RELOAD');
-const ui=this._ctx.ui;
-if(ui&&typeof ui.showError==='function'){
-try{ui.showError(STRINGS.errors.gpuGone,true);}catch(_){}
+this._diag('context not restored after '+s+' ms: showing RELOAD');
+const a=this._ctx.ui;
+if(a&&typeof a.showError==='function'){
+try{a.showError(M.errors.gpuGone,true);}catch(_){}
 }
 }
 
@@ -1611,31 +1618,31 @@ try{ui.showError(STRINGS.errors.gpuGone,true);}catch(_){}
 
 
 _contextRestoredHandler(){
-const ctx=this._ctx;
+const e=this._ctx;
 this._contextLost=false;
 this._clearGiveUp();
-this._diag('context restored (state '+ctx.state.current+')');
-const gen=++this._restoreGen;
+this._diag('context restored (state '+e.state.current+')');
+const s=++this._restoreGen;
 this._hideOverlayAfterDraw=false;
 this._clearRestoreTimer();
-const render=ctx.render;
-if(render&&typeof render.rebuild==='function'){
-try{render.rebuild();}catch(err){this._reportError('render.rebuild',err);}
+const t=e.render;
+if(t&&typeof t.rebuild==='function'){
+try{t.rebuild();}catch(e){this._reportError('render.rebuild',e);}
 }
-let p=null;
-if(render&&typeof render.warmup==='function'){
-try{p=render.warmup();}catch(err){warnOnce('engine.restoreWarmup','render.warmup after context restore failed: '+((err&&err.message)?err.message:String(err)));p=null;}
+let a=null;
+if(t&&typeof t.warmup==='function'){
+try{a=t.warmup();}catch(e){E('engine.restoreWarmup','render.warmup after context restore failed: '+((e&&e.message)?e.message:String(e)));a=null;}
 }
-if(p&&typeof p.then==='function'){
+if(a&&typeof a.then==='function'){
 this._gfxWarming=true;
-const done=()=>this._restoreWarmDone(gen);
+const t=()=>this._restoreWarmDone(s);
 try{
-p.then(done,(err)=>{
-warnOnce('engine.restoreWarmup','render.warmup after context restore failed: '+((err&&err.message)?err.message:String(err)));
-done();
+a.then(t,(e)=>{
+E('engine.restoreWarmup','render.warmup after context restore failed: '+((e&&e.message)?e.message:String(e)));
+t();
 });
-}catch(_){done();}
-if(this._gfxWarming&&typeof setTimeout==='function')this._restoreTimer=setTimeout(done,RESTORE_WARMUP_TIMEOUT_MS);
+}catch(_){t();}
+if(this._gfxWarming&&typeof setTimeout==='function')this._restoreTimer=setTimeout(t,en);
 }else{
 this._hideOverlayAfterDraw=true;
 }
@@ -1643,8 +1650,8 @@ this.requestRedraw();
 }
 
 
-_restoreWarmDone(gen){
-if(gen!==this._restoreGen||this._contextLost||!this._gfxWarming)return;
+_restoreWarmDone(a){
+if(a!==this._restoreGen||this._contextLost||!this._gfxWarming)return;
 this._clearRestoreTimer();
 this._gfxWarming=false;
 this._hideOverlayAfterDraw=true;
@@ -1660,23 +1667,23 @@ this._restoreTimer=0;
 
 _hideRestoreOverlay(){
 this._hideOverlayAfterDraw=false;
-const ui=this._ctx.ui;
-if(ui&&typeof ui.hideOverlay==='function'){
-try{ui.hideOverlay();}catch(_){}
+const a=this._ctx.ui;
+if(a&&typeof a.hideOverlay==='function'){
+try{a.hideOverlay();}catch(_){}
 }
 }
 
-_reportError(where,err){
-const msg=where+': '+((err&&err.message)?err.message:String(err));
-warnOnce('engine.error.'+where,msg);
-const ui=this._ctx.ui;
-if(ui&&typeof ui.showError==='function'){
-try{ui.showError(msg,false);}catch(_){}
+_reportError(n,e){
+const t=n+': '+((e&&e.message)?e.message:String(e));
+E('engine.error.'+n,t);
+const a=this._ctx.ui;
+if(a&&typeof a.showError==='function'){
+try{a.showError(t,false);}catch(_){}
 }
 if(this._ctx.events){
-_errorPayload.message=msg;
-_errorPayload.fatal=false;
-this._ctx.events.emit('error',_errorPayload);
+h.message=t;
+h.fatal=false;
+this._ctx.events.emit('error',h);
 }
 }
 
@@ -1684,26 +1691,26 @@ this._ctx.events.emit('error',_errorPayload);
 
 
 
-_frameSafe(now){
+_frameSafe(e){
 if(!this._running)return;
 this._raf=requestAnimationFrame(this._onFrame);
 try{
-this.frame(now);
-}catch(err){
+this.frame(e);
+}catch(e){
 
 if(!this._frameFailed){
 this._frameFailed=true;
-const msg=(err&&err.message)?err.message:String(err);
-warnOnce('engine.frameError','frame error: '+msg+(err&&err.stack?'\n'+err.stack:''));
-this._diag('frame error, loop stopped: '+msg);
-const ctx=this._ctx;
-if(ctx.events){
-_errorPayload.message=msg;
-_errorPayload.fatal=true;
-try{ctx.events.emit('error',_errorPayload);}catch(_){}
+const a=((e&&e.message)?e.message:String(e))+A(e);
+E('engine.frameError','frame error: '+a+(e&&e.stack?'\n'+e.stack:''));
+this._diag('frame error, loop stopped: '+a);
+const t=this._ctx;
+if(t.events){
+h.message=a;
+h.fatal=true;
+try{t.events.emit('error',h);}catch(_){}
 }
-if(ctx.ui&&typeof ctx.ui.showError==='function'){
-try{ctx.ui.showError(msg,true);}catch(_){}
+if(t.ui&&typeof t.ui.showError==='function'){
+try{t.ui.showError(a,true);}catch(_){}
 }
 }
 this.stop();
@@ -1711,281 +1718,281 @@ this.stop();
 }
 
 
-frame(now){
-const ctx=this._ctx;
-const time=ctx.time;
-const state=ctx.state;
+frame(s){
+const e=this._ctx;
+const t=e.time;
+const d=e.state;
 
 
-this.beginFrame(now);
+this.beginFrame(s);
 
 
-if(state.is('playing')){
-this._acc+=time.dt;
+if(d.is('playing')){
+this._acc+=t.dt;
 let n=0;
-while(this._acc>=STEP&&n<MAX_SUBSTEPS&&state.is('playing')){
-this._stepAll(STEP);
-this._acc-=STEP;
+while(this._acc>=p&&n<m&&d.is('playing')){
+this._stepAll(p);
+this._acc-=p;
 n++;
 }
-if(n===MAX_SUBSTEPS)this._acc=0;
-time.alpha=this._acc/STEP;
+if(n===m)this._acc=0;
+t.alpha=this._acc/p;
 
 
 if(n>0)this._kbTap=0;
-}else if(state.is('title')){
-const level=ctx.level;
-this._acc+=time.dt;
+}else if(d.is('title')){
+const a=e.level;
+this._acc+=t.dt;
 let n=0;
-while(this._acc>=STEP&&n<MAX_SUBSTEPS){
-if(level&&typeof level.idleStep==='function')level.idleStep(STEP);
-this._acc-=STEP;
+while(this._acc>=p&&n<m){
+if(a&&typeof a.idleStep==='function')a.idleStep(p);
+this._acc-=p;
 n++;
 }
-if(n===MAX_SUBSTEPS)this._acc=0;
-time.alpha=this._acc/STEP;
+if(n===m)this._acc=0;
+t.alpha=this._acc/p;
 }else{
 this._acc=0;
-time.alpha=0;
+t.alpha=0;
 }
 
-const paused=state.is('paused');
+const i=d.is('paused');
 
 
 
 
 
 
-const menu=!paused&&MENU_STATES[state.current]===true;
-if(!menu){
+const u=!i&&P[d.current]===true;
+if(!u){
 this._menuSince=-1;
 this._menuLite=false;
 this._menuDrawDue=false;
 }else if(this._menuSince<0){
-this._menuSince=now;
-const q=ctx.quality;
-this._menuLite=!!(q&&q.software)||this._ivEma>MENU_LITE_MS;
-this._menuSettle=this._ivEma>MENU_SETTLE_MAX_FRAME_MS?0:MENU_SETTLE_MS;
-if(this._menuLite)this._diag('lite menu ('+state.current+', sustained '+this._ivEma.toFixed(1)+' ms'+(q&&q.software?', software':'')+(this._menuSettle>0?'':', no settle')+')');
+this._menuSince=s;
+const q=e.quality;
+this._menuLite=!!(q&&q.software)||this._ivEma>Q;
+this._menuSettle=this._ivEma>Z?0:U;
+if(this._menuLite)this._diag('lite menu ('+d.current+', sustained '+this._ivEma.toFixed(1)+' ms'+(q&&q.software?', software':'')+(this._menuSettle>0?'':', no settle')+')');
 }
-const live=!paused&&(!this._menuLite||now-this._menuSince<this._menuSettle);
+const c=!i&&(!this._menuLite||s-this._menuSince<this._menuSettle);
 
 
-const fx=ctx.fx;
-if(fx)fx.update(paused?0:time.dt,time.unscaledDt);
+const r=e.fx;
+if(r)r.update(i?0:t.dt,t.unscaledDt);
 
-if(live||this._menuDrawDue){
+if(c||this._menuDrawDue){
 
-const alpha=time.alpha;
-const squad=ctx.squad;if(squad)squad.render(alpha);
-const zombies=ctx.zombies;if(zombies)zombies.render(alpha);
-const crowd=ctx.crowd;if(crowd)crowd.render(alpha);
-const boss=ctx.boss;if(boss)boss.render(alpha);
-const escort=ctx.escort;if(escort)escort.render(alpha);
-const gates=ctx.gates;if(gates)gates.render(alpha);
-const pickups=ctx.pickups;if(pickups)pickups.render(alpha);
-const weapons=ctx.weapons;if(weapons)weapons.render(alpha);
-const troops=ctx.troops;if(troops)troops.render(alpha);
-const hold=ctx.hold;if(hold)hold.render(alpha);
-const chase=ctx.chase;if(chase)chase.render(alpha);
+const a=t.alpha;
+const f=e.squad;if(f)f.render(a);
+const m=e.zombies;if(m)m.render(a);
+const u=e.crowd;if(u)u.render(a);
+const i=e.boss;if(i)i.render(a);
+const q=e.escort;if(q)q.render(a);
+const n=e.gates;if(n)n.render(a);
+const l=e.pickups;if(l)l.render(a);
+const c=e.weapons;if(c)c.render(a);
+const d=e.troops;if(d)d.render(a);
+const h=e.hold;if(h)h.render(a);
+const s=e.chase;if(s)s.render(a);
 
-const render=ctx.render;
-if(render)render.update(time.dt);
+const r=e.render;
+if(r)r.update(t.dt);
 }
 
 
-const ui=ctx.ui;
-if(ui)ui.update(time.unscaledDt);
+const f=e.ui;
+if(f)f.update(t.unscaledDt);
 
 
-const audio=ctx.audio;
-if(audio)audio.update(time.unscaledDt);
+const q=e.audio;
+if(q)q.update(t.unscaledDt);
 
 
-const render=ctx.render;
-let drew=false;
-if(render&&!this._contextLost&&!this._gfxWarming){
-if(live){
-render.draw();
-drew=true;
-}else if(paused){
+const a=e.render;
+let n=false;
+if(a&&!this._contextLost&&!this._gfxWarming){
+if(c){
+a.draw();
+n=true;
+}else if(i){
 
 
-const q=ctx.quality;
-const highTier=!!(q&&q.params&&q.params.blur)&&!(q&&q.software)&&this._pauseEma<=PAUSE_REDRAW_MAX_MS;
-if((highTier&&now-this._lastPausedDraw>=PAUSE_FRAME_MS)||render.dirty){
-render.draw();
-drew=true;
-this._lastPausedDraw=now;
+const q=e.quality;
+const c=!!(q&&q.params&&q.params.blur)&&!(q&&q.software)&&this._pauseEma<=X;
+if((c&&s-this._lastPausedDraw>=D)||a.dirty){
+a.draw();
+n=true;
+this._lastPausedDraw=s;
 }
-}else if(render.dirty){
+}else if(a.dirty){
 
 
 if(this._menuDrawDue){
-render.draw();
-drew=true;
+a.draw();
+n=true;
 this._menuDrawDue=false;
 }else{
 this._menuDrawDue=true;
 }
 }
-if(drew){
+if(n){
 this._draws++;
 if(this._hideOverlayAfterDraw)this._hideRestoreOverlay();
 }
 }
-this._drewFrame=drew;
+this._drewFrame=n;
 
 
 this.endFrame();
 }
 
-_stepAll(dt){
-const ctx=this._ctx;
+_stepAll(a){
+const t=this._ctx;
 
-const input=ctx.input;
+const e=t.input;
 if(this._aiming){
-const a=this._aim,x=input.aimX,m=a.maxSpeed*dt;
-const d=lerpExp(x,input.aimTargetX,a.follow,dt)-x;
-input.aimX=x+(d>m?m:(d<-m?-m:d));
+const t=this._aim,r=e.aimX,n=t.maxSpeed*a;
+const i=lerpExp(r,e.aimTargetX,t.follow,a)-r;
+e.aimX=r+(i>n?n:(i<-n?-n:i));
 }
-const ax=this._aiming?input.aimTargetX:input.targetX;
-const ad=ax-this._actX;
-if(ad!==0){input.activityM+=ad<0?-ad:ad;this._actX=ax;}
-const level=ctx.level;if(level)level.step(dt);
-const squad=ctx.squad;if(squad)squad.step(dt);
-const troops=ctx.troops;if(troops)troops.step(dt);
-const weapons=ctx.weapons;if(weapons)weapons.step(dt);
-const zombies=ctx.zombies;if(zombies)zombies.step(dt);
-const crowd=ctx.crowd;if(crowd)crowd.step(dt);
-const boss=ctx.boss;if(boss)boss.step(dt);
-const gates=ctx.gates;if(gates)gates.step(dt);
-const pickups=ctx.pickups;if(pickups)pickups.step(dt);
-const hold=ctx.hold;if(hold)hold.step(dt);
-const escort=ctx.escort;if(escort)escort.step(dt);
-const chase=ctx.chase;if(chase)chase.step(dt);
-}
-
-
-
-
-
-
-beginFrame(now){
-const ctx=this._ctx;
-const time=ctx.time;
-const input=ctx.input;
-
-this._beginMs=nowMs();
-const render=ctx.render;
-if(render&&render.renderer&&render.renderer.info&&typeof render.renderer.info.reset==='function'){
-render.renderer.info.reset();
+const q=this._aiming?e.aimTargetX:e.targetX;
+const n=q-this._actX;
+if(n!==0){e.activityM+=n<0?-n:n;this._actX=q;}
+const r=t.level;if(r)r.step(a);
+const u=t.squad;if(u)u.step(a);
+const d=t.troops;if(d)d.step(a);
+const c=t.weapons;if(c)c.step(a);
+const m=t.zombies;if(m)m.step(a);
+const g=t.crowd;if(g)g.step(a);
+const i=t.boss;if(i)i.step(a);
+const l=t.gates;if(l)l.step(a);
+const s=t.pickups;if(s)s.step(a);
+const h=t.hold;if(h)h.step(a);
+const f=t.escort;if(f)f.step(a);
+const p=t.chase;if(p)p.step(a);
 }
 
-const rawInterval=this._lastNow<0?0:now-this._lastNow;
-this._lastInterval=rawInterval;
-time.now=now;
 
 
-const ema=this._ivEma;
-let clampS=ema*DT_FOLLOW*0.001;
-if(clampS<DT_CLAMP)clampS=DT_CLAMP;else if(clampS>DT_CLAMP_MAX)clampS=DT_CLAMP_MAX;
-const unscaled=rawInterval>0?Math.min(clampS,rawInterval/1000):0;
-time.unscaledDt=unscaled;
 
 
-if(this._drewFrame&&rawInterval>0&&rawInterval<DT_EMA_CAP_MS){
-this._ivEma=ema>0?ema+(rawInterval-ema)*DT_EMA_RATE:rawInterval;
+
+beginFrame(s){
+const d=this._ctx;
+const t=d.time;
+const e=d.input;
+
+this._beginMs=Y();
+const r=d.render;
+if(r&&r.renderer&&r.renderer.info&&typeof r.renderer.info.reset==='function'){
+r.renderer.info.reset();
 }
 
-if(rawInterval>DIAG.gapMs&&this._visible&&this._visibleSince<this._lastNow){
-this._diag('frame gap '+Math.round(rawInterval)+' ms (state '+ctx.state.current+')');
+const a=this._lastNow<0?0:s-this._lastNow;
+this._lastInterval=a;
+t.now=s;
+
+
+const n=this._ivEma;
+let i=n*C*0.001;
+if(i<k)i=k;else if(i>K)i=K;
+const p=a>0?Math.min(i,a/1000):0;
+t.unscaledDt=p;
+
+
+if(this._drewFrame&&a>0&&a<W){
+this._ivEma=n>0?n+(a-n)*_:a;
+}
+
+if(a>l.gapMs&&this._visible&&this._visibleSince<this._lastNow){
+this._diag('frame gap '+Math.round(a)+' ms (state '+d.state.current+')');
 }
 this._diagStall=false;
 
 
 
-const holdTheatre=ctx.state.is('paused')||this._contextLost;
-if(!holdTheatre)time.theatre+=unscaled*1000;
+const q=d.state.is('paused')||this._contextLost;
+if(!q)t.theatre+=p*1000;
 
 
-if(time.slowmoLeft>0&&!holdTheatre){
-time.slowmoLeft-=unscaled;
-if(time.slowmoLeft<=0){
-time.slowmoLeft=0;
+if(t.slowmoLeft>0&&!q){
+t.slowmoLeft-=p;
+if(t.slowmoLeft<=0){
+t.slowmoLeft=0;
 this.setTimeScale(1,0);
 }
 }
 
-time.dt=unscaled*time.scale;
-time.elapsed+=time.dt;
+t.dt=p*t.scale;
+t.elapsed+=t.dt;
 
-const playing=ctx.state.is('playing');
-if(playing)time.levelTime+=time.dt;
+const c=d.state.is('playing');
+if(c)t.levelTime+=t.dt;
 
 this._pollGamepad();
 
-if(playing&&!input.locked){
+if(c&&!e.locked){
 
 
 
 
 
 
-const L=input.keyLeft||(this._kbTap&1)!==0;
-const R=input.keyRight||(this._kbTap&2)!==0;
-const dir=L&&R?this._kbLastDir:(R?1:(L?-1:0));
+const t=e.keyLeft||(this._kbTap&1)!==0;
+const q=e.keyRight||(this._kbTap&2)!==0;
+const n=t&&q?this._kbLastDir:(q?1:(t?-1:0));
 if(this._aiming){
 
-const a=this._aim,av=dir*a.keySpeed+input.gamepadX*STEER.gamepadSpeed;
-input.aimTargetX=clamp(input.aimTargetX+input.steerDx*this.getSteerK()*a.k+av*unscaled,-a.range,a.range);
-this._kbDir=dir;
+const a=this._aim,r=n*a.keySpeed+e.gamepadX*T.gamepadSpeed;
+e.aimTargetX=j(e.aimTargetX+e.steerDx*this.getSteerK()*a.k+r*p,-a.range,a.range);
+this._kbDir=n;
 }else{
-let tx=input.targetX;
-if(dir!==this._kbDir){
-const sx=ctx.world?ctx.world.squadX:tx;
-if(dir>0){if(tx<sx+KB_LEAD)tx=sx+KB_LEAD;}
-else if(dir<0){if(tx>sx-KB_LEAD)tx=sx-KB_LEAD;}
-else tx=sx;
-this._kbDir=dir;
+let a=e.targetX;
+if(n!==this._kbDir){
+const t=d.world?d.world.squadX:a;
+if(n>0){if(a<t+f)a=t+f;}
+else if(n<0){if(a>t-f)a=t-f;}
+else a=t;
+this._kbDir=n;
 }
-if(dir!==0||input.gamepadX!==0)input.hasSteered=true;
-const vel=dir*STEER.keyboardSpeed+input.gamepadX*STEER.gamepadSpeed;
-input.targetX=clamp(tx+input.steerDx*this.getSteerK()+vel*unscaled,-STEER_RANGE,STEER_RANGE);
+if(n!==0||e.gamepadX!==0)e.hasSteered=true;
+const c=n*T.keyboardSpeed+e.gamepadX*T.gamepadSpeed;
+e.targetX=j(a+e.steerDx*this.getSteerK()+c*p,-B,B);
 }
 }else{
 this._kbRelease();
 }
-input.steerDx=0;
+e.steerDx=0;
 }
 
 
 endFrame(){
-const ctx=this._ctx;
-const time=ctx.time;
-const jsMs=nowMs()-this._beginMs;
-ctx.debug.jsMs=jsMs;
+const e=this._ctx;
+const t=e.time;
+const s=Y()-this._beginMs;
+e.debug.jsMs=s;
 
-const render=ctx.render;
-const info=render&&render.renderer?render.renderer.info:null;
-ctx.debug.calls=info&&info.render?info.render.calls:0;
+const r=e.render;
+const n=r&&r.renderer?r.renderer.info:null;
+e.debug.calls=n&&n.render?n.render.calls:0;
 
-this._sampleScaler(time.now,this._lastInterval,jsMs);
+this._sampleScaler(t.now,this._lastInterval,s);
 
-if(ctx.debug.enabled){
-this._debugAccum+=time.unscaledDt;
-if(this._debugAccum>=1/DEBUG_HZ){
+if(e.debug.enabled){
+this._debugAccum+=t.unscaledDt;
+if(this._debugAccum>=1/F){
 this._debugAccum=0;
-this._writeDebugText(info);
+this._writeDebugText(n);
 }
 }
 
 
-const audio=ctx.audio;
-if(audio&&!this._unlockArmed&&audio.needsGesture===true)this._armUnlockListeners();
+const a=e.audio;
+if(a&&!this._unlockArmed&&a.needsGesture===true)this._armUnlockListeners();
 
-time.frame++;
-this._lastNow=time.now;
+t.frame++;
+this._lastNow=t.now;
 }
 
 
@@ -2015,7 +2022,7 @@ this._fillSlowSince=-1;
 
 measureRefresh(){
 if(typeof requestAnimationFrame!=='function')return;
-this._probeDeadline=nowMs()+SCALER.refreshProbeMs;
+this._probeDeadline=Y()+e.refreshProbeMs;
 if(this._probeOn)return;
 this._probeOn=true;
 this._refreshCount=0;
@@ -2035,27 +2042,27 @@ this._probeOn=false;
 
 
 _drawMark(){
-const render=this._ctx.render;
-const r=render?render.renderer:null;
-if(r&&r.info&&r.info.render&&typeof r.info.render.frame==='number')return r.info.render.frame+this._draws;
+const t=this._ctx.render;
+const e=t?t.renderer:null;
+if(e&&e.info&&e.info.render&&typeof e.info.render.frame==='number')return e.info.render.frame+this._draws;
 return this._draws;
 }
 
 _probeFrame(t){
 this._probeRaf=0;
 if(!this._probeOn)return;
-const mark=this._drawMark();
-const drew=mark!==this._probeDrawMark;
-this._probeDrawMark=mark;
-if(this._probeLast>=0&&!drew&&!this._probeDrewPrev&&!this._contextLost){
-const iv=t-this._probeLast;
-if(iv>0&&iv<HITCH_IGNORE_MS&&this._refreshCount<SCALER.refreshSamples)this._refreshSamples[this._refreshCount++]=iv;
+const a=this._drawMark();
+const m=a!==this._probeDrawMark;
+this._probeDrawMark=a;
+if(this._probeLast>=0&&!m&&!this._probeDrewPrev&&!this._contextLost){
+const a=t-this._probeLast;
+if(a>0&&a<c&&this._refreshCount<e.refreshSamples)this._refreshSamples[this._refreshCount++]=a;
 }
-this._probeDrewPrev=drew;
+this._probeDrewPrev=m;
 this._probeLast=t;
-if(this._refreshCount>=SCALER.refreshSamples||nowMs()>=this._probeDeadline){
+if(this._refreshCount>=e.refreshSamples||Y()>=this._probeDeadline){
 this._probeOn=false;
-if(this._refreshCount>=SCALER.refreshMinSamples)this._finishRefresh();
+if(this._refreshCount>=e.refreshMinSamples)this._finishRefresh();
 return;
 }
 try{this._probeRaf=requestAnimationFrame(this._onProbe);}catch(_){this._probeOn=false;}
@@ -2063,85 +2070,85 @@ try{this._probeRaf=requestAnimationFrame(this._onProbe);}catch(_){this._probeOn=
 
 _finishRefresh(){
 
-const n=this._refreshCount;
-if(n<=0)return;
-const arr=this._refreshSamples.subarray(0,n);
-arr.sort();
-const median=n%2===1?arr[(n-1)>>1]:0.5*(arr[(n>>1)-1]+arr[n>>1]);
-const snaps=SCALER.refreshSnap;
-let best=snaps[snaps.length-1];
-let bestDiff=Infinity;
-for(let i=0;i<snaps.length;i++){
-const d=Math.abs(snaps[i]-median);
-if(d<bestDiff){bestDiff=d;best=snaps[i];}
+const a=this._refreshCount;
+if(a<=0)return;
+const q=this._refreshSamples.subarray(0,a);
+q.sort();
+const p=a%2===1?q[(a-1)>>1]:0.5*(q[(a>>1)-1]+q[a>>1]);
+const t=e.refreshSnap;
+let s=t[t.length-1];
+let n=Infinity;
+for(let i=0;i<t.length;i++){
+const a=Math.abs(t[i]-p);
+if(a<n){n=a;s=t[i];}
 }
-this._ctx.time.refreshMs=best;
+this._ctx.time.refreshMs=s;
 }
 
 
 get frameTargetMs(){
-const rf=this._ctx.time?this._ctx.time.refreshMs:TARGET_MIN_MS;
-return rf>TARGET_MIN_MS?rf:TARGET_MIN_MS;
+const a=this._ctx.time?this._ctx.time.refreshMs:i;
+return a>i?a:i;
 }
 
-_sampleScaler(now,intervalMs,jsMs){
-const ctx=this._ctx;
+_sampleScaler(t,a,_){
+const d=this._ctx;
 
 
-let hitchMs=SCALER.hitchFactor*this._ivEma;
-if(hitchMs>SCALER.hitchMaxMs)hitchMs=SCALER.hitchMaxMs;
-if(hitchMs<HITCH_IGNORE_MS)hitchMs=HITCH_IGNORE_MS;
-const validInterval=intervalMs>0&&intervalMs<hitchMs;
-if(validInterval){
-this._fpsSmooth=this._fpsSmooth===0?intervalMs:this._fpsSmooth+(intervalMs-this._fpsSmooth)*0.1;
+let s=e.hitchFactor*this._ivEma;
+if(s>e.hitchMaxMs)s=e.hitchMaxMs;
+if(s<c)s=c;
+const u=a>0&&a<s;
+if(u){
+this._fpsSmooth=this._fpsSmooth===0?a:this._fpsSmooth+(a-this._fpsSmooth)*0.1;
 }
 
-const q=ctx.quality;
-if(!ctx.state.is('playing')||!q){this._resetScalerWindow();return;}
-if(!q.auto||ctx.time.theatre<q.frozenUntil){this._resetScalerWindow();return;}
-if(!validInterval)return;
+const q=d.quality;
+if(!d.state.is('playing')||!q){this._resetScalerWindow();return;}
+if(!q.auto||d.time.theatre<q.frozenUntil){this._resetScalerWindow();return;}
+if(!u)return;
 
-const W=SCALER.window;
-const i=this._winIdx;
-if(this._winCount===W){
-this._sumInt-=this._winInt[i];
-this._sumJs-=this._winJs[i];
+const m=e.window;
+const o=this._winIdx;
+if(this._winCount===m){
+this._sumInt-=this._winInt[o];
+this._sumJs-=this._winJs[o];
 }else{
 this._winCount++;
 }
-const js=jsMs-this.scalerGuard.exemptMs;
-this._winInt[i]=intervalMs;
-this._winJs[i]=js;
-this._sumInt+=intervalMs;
-this._sumJs+=js;
-this._winIdx=i+1===W?0:i+1;
+const U=_-this.scalerGuard.exemptMs;
+this._winInt[o]=a;
+this._winJs[o]=U;
+this._sumInt+=a;
+this._sumJs+=U;
+this._winIdx=o+1===m?0:o+1;
 
 
-let need=Math.ceil(SCALER.windowSec*1000*this._winCount/this._sumInt);
-if(need<SCALER.windowMin)need=SCALER.windowMin;
-if(need>W)need=W;
-while(this._winCount>need){
+let i=Math.ceil(e.windowSec*1000*this._winCount/this._sumInt);
+if(i<e.windowMin)i=e.windowMin;
+if(i>m)i=m;
+while(this._winCount>i){
 let o=this._winIdx-this._winCount;
-if(o<0)o+=W;
+if(o<0)o+=m;
 this._sumInt-=this._winInt[o];
 this._sumJs-=this._winJs[o];
 this._winCount--;
 }
-if(this._winCount<need)return;
+if(this._winCount<i)return;
 
-const meanInt=this._sumInt/this._winCount;
-const meanJs=this._sumJs/this._winCount;
-const rf=this.frameTargetMs;
-const idx=tierIndex(q.tier);
+const n=this._sumInt/this._winCount;
+const w=this._sumJs/this._winCount;
+const h=this.frameTargetMs;
+const k=b(q.tier);
 
-if(meanInt>SCALER.dropFactor*rf){
-if(this._slowSince<0)this._slowSince=now;
+if(n>e.dropFactor*h){
+if(this._slowSince<0)this._slowSince=t;
 }else{
 this._slowSince=-1;
 }
-const raiseOk=meanInt<=SCALER.raiseFactor*rf&&meanJs<SCALER.raiseJsMs&&idx<tierIndex(q.maxAutoTier);
-if(raiseOk){
-if(this._fastSince<0)this._fastSince=now;
+const f=n<=e.raiseFactor*h&&w<e.raiseJsMs&&k<b(q.maxAutoTier);
+if(f){
+if(this._fastSince<0)this._fastSince=t;
 }else{
 this._fastSince=-1;
 }
@@ -2149,21 +2156,21 @@ this._fastSince=-1;
 
 
 
-if(idx===0&&q.software&&this._sampleRenderScale(now,meanInt,rf))return;
+if(k===0&&q.software&&this._sampleRenderScale(t,n,h))return;
 if(q.renderScale<1)return;
-if(idx===0&&!q.software)this._sampleSquadFill(now,meanInt,rf);
+if(k===0&&!q.software)this._sampleSquadFill(t,n,h);
 
-const slow=this._slowSince>=0&&now-this._slowSince>=SCALER.dropAfter*1000&&idx>0&&this.scalerGuard.dropOk;
+const p=this._slowSince>=0&&t-this._slowSince>=e.dropAfter*1000&&k>0&&this.scalerGuard.dropOk;
 
-const hyst=slow&&meanInt>SCALER.emergencyFactor*rf?SCALER.emergencyHysteresis:SCALER.hysteresis;
-if(now-this._lastChangeAt<hyst*1000)return;
-if(slow){
-if(this._autoDrops[idx]<255)this._autoDrops[idx]++;
-this._applyTier(TIER_ORDER[idx-1],'auto');
-this._fillBefore=meanInt;this._fillChangedAt=now;
-}else if(this._fastSince>=0&&idx<TIER_ORDER.length-1
-&&now-this._fastSince>=SCALER.raiseAfter*1000*Math.pow(SCALER.raiseBackoff,this._autoDrops[idx+1])){
-this._applyTier(TIER_ORDER[idx+1],'auto');
+const v=p&&n>e.emergencyFactor*h?e.emergencyHysteresis:e.hysteresis;
+if(t-this._lastChangeAt<v*1000)return;
+if(p){
+if(this._autoDrops[k]<255)this._autoDrops[k]++;
+this._applyTier(r[k-1],'auto');
+this._fillBefore=n;this._fillChangedAt=t;
+}else if(this._fastSince>=0&&k<r.length-1
+&&t-this._fastSince>=e.raiseAfter*1000*Math.pow(e.raiseBackoff,this._autoDrops[k+1])){
+this._applyTier(r[k+1],'auto');
 }
 }
 
@@ -2182,24 +2189,24 @@ this._applyTier(TIER_ORDER[idx+1],'auto');
 
 
 
-_sampleRenderScale(now,meanInt,rf){
+_sampleRenderScale(t,n,h){
 const q=this._ctx.quality;
-const L=RS.ladder;
-const cur=q.renderScale>0?q.renderScale:1;
-const k=rungIndex(cur);
-if(now-this._rsChangedAt<RS.hysteresis*1000)return false;
-if(this._slowSince>=0&&now-this._slowSince>=RS.dropAfter*1000&&k<L.length-1&&this.scalerGuard.dropOk){
+const r=d.ladder;
+const a=q.renderScale>0?q.renderScale:1;
+const k=eu(a);
+if(t-this._rsChangedAt<d.hysteresis*1000)return false;
+if(this._slowSince>=0&&t-this._slowSince>=d.dropAfter*1000&&k<r.length-1&&this.scalerGuard.dropOk){
 if(this._rsDrops[k]<255)this._rsDrops[k]++;
-this._setRenderScale(L[k+1],'auto',meanInt);
+this._setRenderScale(r[k+1],'auto',n);
 return true;
 }
 if(k>0){
-const nx=L[k-1];
-const r=nx/cur;
-const fits=meanInt*r*r<=RS.raiseMargin*SCALER.dropFactor*rf||meanInt<=SCALER.raiseFactor*rf;
-if(fits){if(this._rsFastSince<0)this._rsFastSince=now;}else this._rsFastSince=-1;
-if(this._rsFastSince>=0&&now-this._rsFastSince>=RS.raiseAfter*1000*Math.pow(SCALER.raiseBackoff,this._rsDrops[k-1])){
-this._setRenderScale(nx,'auto',meanInt);
+const s=r[k-1];
+const q=s/a;
+const c=n*q*q<=d.raiseMargin*e.dropFactor*h||n<=e.raiseFactor*h;
+if(c){if(this._rsFastSince<0)this._rsFastSince=t;}else this._rsFastSince=-1;
+if(this._rsFastSince>=0&&t-this._rsFastSince>=d.raiseAfter*1000*Math.pow(e.raiseBackoff,this._rsDrops[k-1])){
+this._setRenderScale(s,'auto',n);
 return true;
 }
 }else{
@@ -2210,26 +2217,26 @@ return false;
 
 
 
-_setRenderScale(s,reason,meanInt){
-const ctx=this._ctx;
-const q=ctx.quality;
+_setRenderScale(s,a,n){
+const e=this._ctx;
+const q=e.quality;
 if(!q||!(s>0))return;
-this._rsChangedAt=ctx.time?ctx.time.now:0;
+this._rsChangedAt=e.time?e.time.now:0;
 this._rsFastSince=-1;
 this._resetScalerWindow();
 if(q.renderScale===s)return;
 q.renderScale=s;
-const render=ctx.render;
-if(render&&typeof render.setRenderScale==='function'){
-try{render.setRenderScale(s);}catch(err){this._reportError('render.setRenderScale',err);}
+const t=e.render;
+if(t&&typeof t.setRenderScale==='function'){
+try{t.setRenderScale(s);}catch(e){this._reportError('render.setRenderScale',e);}
 }else{
 this.requestRedraw();
 }
-this._diag('render scale '+s+' ('+reason+(meanInt>0?', mean '+meanInt.toFixed(1)+' ms':'')+')');
-_scalePayload.scale=s;
-_scalePayload.reason=reason;
-_scalePayload.meanInt=meanInt>0?meanInt:0;
-if(ctx.events)ctx.events.emit('quality:scale',_scalePayload);
+this._diag('render scale '+s+' ('+a+(n>0?', mean '+n.toFixed(1)+' ms':'')+')');
+w.scale=s;
+w.reason=a;
+w.meanInt=n>0?n:0;
+if(e.events)e.events.emit('quality:scale',w);
 }
 
 
@@ -2240,139 +2247,139 @@ if(ctx.events)ctx.events.emit('quality:scale',_scalePayload);
 
 
 
-_sampleSquadFill(now,meanInt,rf){
-const k=this._fillRung,before=this._fillBefore,since=now-this._fillChangedAt,squad=this._ctx.squad;
-if(meanInt>SCALER.raiseFactor*rf)this._fillFastSince=-1;
-else if(this._fillFastSince<0)this._fillFastSince=now;
-if(this._slowSince<0||!squad||squad.drawn<FILL.ladder[k])this._fillSlowSince=-1;
-else if(this._fillSlowSince<0)this._fillSlowSince=now;
-if(since<(before>0?FILL.judgeAfter:FILL.hysteresis)*1000)return;
-let to=k;
-if(before>0){
+_sampleSquadFill(t,n,h){
+const k=this._fillRung,i=this._fillBefore,o=t-this._fillChangedAt,q=this._ctx.squad;
+if(n>e.raiseFactor*h)this._fillFastSince=-1;
+else if(this._fillFastSince<0)this._fillFastSince=t;
+if(this._slowSince<0||!q||q.drawn<u.ladder[k])this._fillSlowSince=-1;
+else if(this._fillSlowSince<0)this._fillSlowSince=t;
+if(o<(i>0?u.judgeAfter:u.hysteresis)*1000)return;
+let a=k;
+if(i>0){
 this._fillBefore=0;
-if(meanInt<=(1-FILL.minGain)*before)return;
-to=0;
+if(n<=(1-u.minGain)*i)return;
+a=0;
 this._fillOff=true;
-this._diag('squad fill off until the tier changes (auto, mean '+before.toFixed(1)+' → '+meanInt.toFixed(1)+' ms)');
-}else if(!this._fillOff&&k<FILL.ladder.length-1&&this._fillSlowSince>=0
-&&now-this._fillSlowSince>=FILL.dropAfter*1000&&this.scalerGuard.dropOk){
-to=k+1;
-this._fillBefore=meanInt;
+this._diag('squad fill off until the tier changes (auto, mean '+i.toFixed(1)+' → '+n.toFixed(1)+' ms)');
+}else if(!this._fillOff&&k<u.ladder.length-1&&this._fillSlowSince>=0
+&&t-this._fillSlowSince>=u.dropAfter*1000&&this.scalerGuard.dropOk){
+a=k+1;
+this._fillBefore=n;
 if(this._fillDrops[k]<255)this._fillDrops[k]++;
 }else if(k>0&&this._fillFastSince>=0
-&&now-this._fillFastSince>=FILL.raiseAfter*1000*Math.pow(SCALER.raiseBackoff,this._fillDrops[k-1]))to=k-1;
-if(to===k)return;
-this._fillRung=to;
-this._fillChangedAt=now;
+&&t-this._fillFastSince>=u.raiseAfter*1000*Math.pow(e.raiseBackoff,this._fillDrops[k-1]))a=k-1;
+if(a===k)return;
+this._fillRung=a;
+this._fillChangedAt=t;
 this._fillFastSince=-1;
 this._applyFill();
-this._diag('squad fill '+FILL.ladder[to]+' (auto, mean '+meanInt.toFixed(1)+' ms)');
+this._diag('squad fill '+u.ladder[a]+' (auto, mean '+n.toFixed(1)+' ms)');
 }
 
 
 _applyFill(){
 const q=this._ctx.quality;
-q.squadFill=q.software?0:FILL.ladder[q.auto&&q.tier===TIER_ORDER[0]?this._fillRung:0];
+q.squadFill=q.software?0:u.ladder[q.auto&&q.tier===r[0]?this._fillRung:0];
 }
 
-_applyTier(tier,reason){
+_applyTier(a,e){
 const q=this._ctx.quality;
-if(TIER_ORDER.indexOf(tier)===-1)return;
-q.tier=tier;
-q.params=QUALITY_TIERS[tier];
+if(r.indexOf(a)===-1)return;
+q.tier=a;
+q.params=t[a];
 this._fillBefore=0;this._fillOff=false;
 this._applyFill();
 this._lastChangeAt=this._ctx.time.now;
 this._resetScalerWindow();
-this._emitQuality(reason);
+this._emitQuality(e);
 this.requestRedraw();
 }
 
-_emitQuality(reason){
-const ctx=this._ctx;
-const q=ctx.quality;
-_qualityPayload.tier=q.tier;
-_qualityPayload.params=q.params;
-_qualityPayload.reason=reason;
-this._diag('quality '+q.tier+' ('+reason+(q.auto?', auto':', manual')+')');
-if(ctx.events)ctx.events.emit('quality:change',_qualityPayload);
+_emitQuality(a){
+const e=this._ctx;
+const t=e.quality;
+q.tier=t.tier;
+q.params=t.params;
+q.reason=a;
+this._diag('quality '+t.tier+' ('+a+(t.auto?', auto':', manual')+')');
+if(e.events)e.events.emit('quality:change',q);
 }
 
 
 
 
 
-_writeDebugText(info){
-const ctx=this._ctx;
-const ui=ctx.ui;
-if(!ui||typeof ui.setDebugText!=='function')return;
-const time=ctx.time;
-const q=ctx.quality;
-const render=ctx.render;
-const fps=this._fpsSmooth>0?1000/this._fpsSmooth:0;
-const meanJs=this._winCount>0?this._sumJs/this._winCount:ctx.debug.jsMs;
-const calls=info&&info.render?info.render.calls:0;
-const tris=info&&info.render?info.render.triangles:0;
+_writeDebugText(n){
+const e=this._ctx;
+const a=e.ui;
+if(!a||typeof a.setDebugText!=='function')return;
+const d=e.time;
+const q=e.quality;
+const r=e.render;
+const E=this._fpsSmooth>0?1000/this._fpsSmooth:0;
+const w=this._winCount>0?this._sumJs/this._winCount:e.debug.jsMs;
+const c=n&&n.render?n.render.calls:0;
+const T=n&&n.render?n.render.triangles:0;
 
 
 
-const stats=this._drewFrame&&render&&render.callStats?render.callStats:null;
-const mainCalls=stats?stats.main:calls;
-const shadowCalls=stats?stats.shadow:0;
-const postCalls=stats?stats.post:0;
+const t=this._drewFrame&&r&&r.callStats?r.callStats:null;
+const N=t?t.main:c;
+const v=t?t.shadow:0;
+const A=t?t.post:0;
 
-const redCalls=stats?mainCalls>BUDGET.mainCalls:calls>BUDGET.mainCalls+BUDGET.shadowCalls+BUDGET.postCalls;
-const redJs=meanJs>BUDGET.jsMs;
+const y=t?N>g.mainCalls:c>g.mainCalls+g.shadowCalls+g.postCalls;
+const p=w>g.jsMs;
 
-let text='fps '+fps.toFixed(1)+' | refresh '+time.refreshMs.toFixed(2)+' ms (target '+this.frameTargetMs.toFixed(2)+') | js '+meanJs.toFixed(2)+' ms'+(redJs?' !!':'')+'\n';
-text+='calls '+calls+(stats?' (main '+mainCalls+' / shadow '+shadowCalls+' / post '+postCalls+')':(this._drewFrame?'':' (no draw)'))+(redCalls?' !!':'')+' | tris '+tris
-+(stats&&typeof stats.materials==='number'?' | mats '+stats.materials:'')+'\n';
+let s='fps '+E.toFixed(1)+' | refresh '+d.refreshMs.toFixed(2)+' ms (target '+this.frameTargetMs.toFixed(2)+') | js '+w.toFixed(2)+' ms'+(p?' !!':'')+'\n';
+s+='calls '+c+(t?' (main '+N+' / shadow '+v+' / post '+A+')':(this._drewFrame?'':' (no draw)'))+(y?' !!':'')+' | tris '+T
++(t&&typeof t.materials==='number'?' | mats '+t.materials:'')+'\n';
 
 
-const susMs=this._ivEma;
-let clampMs=susMs*DT_FOLLOW;
-if(clampMs<DT_CLAMP*1000)clampMs=DT_CLAMP*1000;else if(clampMs>DT_CLAMP_MAX*1000)clampMs=DT_CLAMP_MAX*1000;
-text+='tier '+(q?q.tier+(q.software?' sw':''):'?')+(q?' (max '+q.maxAutoTier+(q.auto?', auto':', manual')+')':'')
-+' | dpr '+(render&&render.size&&typeof render.size.dpr==='number'?render.size.dpr.toFixed(2):(q?String(q.dpr):'?'))
+const R=this._ivEma;
+let i=R*C;
+if(i<k*1000)i=k*1000;else if(i>K*1000)i=K*1000;
+s+='tier '+(q?q.tier+(q.software?' sw':''):'?')+(q?' (max '+q.maxAutoTier+(q.auto?', auto':', manual')+')':'')
++' | dpr '+(r&&r.size&&typeof r.size.dpr==='number'?r.size.dpr.toFixed(2):(q?String(q.dpr):'?'))
 +' | rscale '+(q&&q.renderScale>0?q.renderScale.toFixed(2):'1.00')
-+' | scale '+time.scale.toFixed(2)+' | state '+ctx.state.current+(this._menuLite?' lite':'')+' | frame '+time.frame+'\n';
-text+='sustained '+susMs.toFixed(1)+' ms | dt clamp '+clampMs.toFixed(0)+' ms\n';
++' | scale '+d.scale.toFixed(2)+' | state '+e.state.current+(this._menuLite?' lite':'')+' | frame '+d.frame+'\n';
+s+='sustained '+R.toFixed(1)+' ms | dt clamp '+i.toFixed(0)+' ms\n';
 
-const squad=ctx.squad,zombies=ctx.zombies,weapons=ctx.weapons,fx=ctx.fx;
-text+='squad '+(squad?squad.count+'/'+squad.drawn:'-')
-+' | zombies '+(zombies?zombies.alive:'-')
-+' | bullets '+(weapons?weapons.liveBullets:'-')
+const f=e.squad,z=e.zombies,b=e.weapons,j=e.fx;
+s+='squad '+(f?f.count+'/'+f.drawn:'-')
++' | zombies '+(z?z.alive:'-')
++' | bullets '+(b?b.liveBullets:'-')
 
-+' | shots/s '+(ctx.debug.shotsPerSec>=0?ctx.debug.shotsPerSec:'-')+(ctx.debug.laserBeams>0?' | beams '+ctx.debug.laserBeams:'')
-+' | particles '+(fx&&typeof fx.particleCount==='number'?fx.particleCount:'-')
-+' | x '+(ctx.world&&typeof ctx.world.squadX==='number'?ctx.world.squadX.toFixed(2):'-')+' target '+ctx.input.targetX.toFixed(2)+'\n';
++' | shots/s '+(e.debug.shotsPerSec>=0?e.debug.shotsPerSec:'-')+(e.debug.laserBeams>0?' | beams '+e.debug.laserBeams:'')
++' | particles '+(j&&typeof j.particleCount==='number'?j.particleCount:'-')
++' | x '+(e.world&&typeof e.world.squadX==='number'?e.world.squadX.toFixed(2):'-')+' target '+e.input.targetX.toFixed(2)+'\n';
 
-const dropped=ctx.debug.dropped;
-let droppedText='';
-for(const k in dropped){
-if(Object.prototype.hasOwnProperty.call(dropped,k)&&dropped[k]>0)droppedText+=(droppedText?', ':'')+k+' '+dropped[k];
+const m=e.debug.dropped;
+let u='';
+for(const t in m){
+if(Object.prototype.hasOwnProperty.call(m,t)&&m[t]>0)u+=(u?', ':'')+t+' '+m[t];
 }
-if(droppedText)text+='dropped: '+droppedText+'\n';
+if(u)s+='dropped: '+u+'\n';
 
-const hist=ctx.debug.histograms;
-for(const key in hist){
-if(!Object.prototype.hasOwnProperty.call(hist,key))continue;
-const arr=hist[key];
-if(!arr||arr.length===0)continue;
-const last=arr[arr.length-1];
-let sum=0;
-for(let i=0;i<arr.length;i++)sum+=arr[i];
-text+=key+' n='+arr.length+' mean '+(sum/arr.length).toFixed(1)+' last '+(Number.isInteger(last)?String(last):last.toFixed(2))+'\n';
+const h=e.debug.histograms;
+for(const t in h){
+if(!Object.prototype.hasOwnProperty.call(h,t))continue;
+const e=h[t];
+if(!e||e.length===0)continue;
+const n=e[e.length-1];
+let u=0;
+for(let i=0;i<e.length;i++)u+=e[i];
+s+=t+' n='+e.length+' mean '+(u/e.length).toFixed(1)+' last '+(Number.isInteger(n)?String(n):n.toFixed(2))+'\n';
 }
 
 
-const nd=this._diagN<DIAG.overlayLines?this._diagN:DIAG.overlayLines;
-for(let j=nd;j>=1;j--)text+='diag '+this._diagLine(j)+'\n';
+const o=this._diagN<l.overlayLines?this._diagN:l.overlayLines;
+for(let a=o;a>=1;a--)s+='diag '+this._diagLine(a)+'\n';
 
 try{
-ui.setDebugText(text);
-const panel=ui.debugPanel;
-if(panel&&panel.classList)panel.classList.toggle('red',redCalls||redJs);
+a.setDebugText(s);
+const e=a.debugPanel;
+if(e&&e.classList)e.classList.toggle('red',y||p);
 }catch(_){}
 }
 
@@ -2388,55 +2395,55 @@ window.addEventListener('pointerdown',this._onDiagPointer,true);
 window.addEventListener('error',this._onDiagError,true);
 window.addEventListener('unhandledrejection',this._onDiagRejection);
 }catch(_){}
-try{if(typeof setInterval==='function')this._diagWatch=setInterval(this._onDiagWatch,DIAG.watchdogMs);}catch(_){this._diagWatch=0;}
-const fn=()=>this.diagText(true);
-try{window.__gateRushDiag=fn;this._diagFn=fn;}catch(_){this._diagFn=null;}
+try{if(typeof setInterval==='function')this._diagWatch=setInterval(this._onDiagWatch,l.watchdogMs);}catch(_){this._diagWatch=0;}
+const t=()=>this.diagText(true);
+try{window.__gateRushDiag=t;this._diagFn=t;}catch(_){this._diagFn=null;}
 const q=this._ctx.quality;
 this._diag('engine init (tier '+(q?q.tier+(q.software?' sw':'')+(q.auto?' auto':' manual'):'?')
 +', focus '+(this._hasFocus?'yes':'no')+', visible '+(this._visible?'yes':'no')+')');
 }
 
 
-_diag(text){
-const i=this._diagHead;
-this._diagT[i]=nowMs();
-this._diagTxt[i]=text;
-this._diagHead=i+1===DIAG.entries?0:i+1;
-if(this._diagN<DIAG.entries)this._diagN++;
+_diag(a){
+const o=this._diagHead;
+this._diagT[o]=Y();
+this._diagTxt[o]=a;
+this._diagHead=o+1===l.entries?0:o+1;
+if(this._diagN<l.entries)this._diagN++;
 }
 
 
-_diagLine(back){
-let i=this._diagHead-back;
-if(i<0)i+=DIAG.entries;
-return(this._diagT[i]/1000).toFixed(2).padStart(8)+' s  '+this._diagTxt[i];
+_diagLine(a){
+let o=this._diagHead-a;
+if(o<0)o+=l.entries;
+return(this._diagT[o]/1000).toFixed(2).padStart(8)+' s  '+this._diagTxt[o];
 }
 
 
 _diagPointer(e){
 if(!e)return;
-if(e.isTrusted){this._userInput=true;this.lastInputMs=nowMs();}
-const st=this._ctx.state;
-this._diag('down '+nodeTag(e.target)+' '+(e.pointerType||'')+' (state '+(st?st.current:'?')+')');
+if(e.isTrusted){this._userInput=true;this.lastInputMs=Y();}
+const t=this._ctx.state;
+this._diag('down '+O(e.target)+' '+(e.pointerType||'')+' (state '+(t?t.current:'?')+')');
 }
 
 
-_diagState(p){
-if(!p)return;
-this._diag('state '+p.from+' → '+p.to);
-if(p.to==='title')this._userInput=false;
+_diagState(e){
+if(!e)return;
+this._diag('state '+e.from+' → '+e.to);
+if(e.to==='title')this._userInput=false;
 if(typeof setTimeout!=='function')return;
 if(this._diagScreenTimer){try{clearTimeout(this._diagScreenTimer);}catch(_){}}
-try{this._diagScreenTimer=setTimeout(this._onDiagScreen,DIAG.screenDelayMs);}catch(_){this._diagScreenTimer=0;}
+try{this._diagScreenTimer=setTimeout(this._onDiagScreen,l.screenDelayMs);}catch(_){this._diagScreenTimer=0;}
 }
 
 
 _diagWatchdog(){
 if(this._diagStall||!this._visible||this._beginMs<=0)return;
-const gap=nowMs()-this._beginMs;
-if(gap<=DIAG.stallMs)return;
+const a=Y()-this._beginMs;
+if(a<=l.stallMs)return;
 this._diagStall=true;
-this._diag('no frame for '+Math.round(gap)+' ms while visible (state '+this._ctx.state.current+', loop '
+this._diag('no frame for '+Math.round(a)+' ms while visible (state '+this._ctx.state.current+', loop '
 +(this._running?'running':'stopped')+', screens '+this._visibleScreens()+')');
 }
 
@@ -2444,10 +2451,10 @@ this._diag('no frame for '+Math.round(gap)+' ms while visible (state '+this._ctx
 _visibleScreens(){
 try{
 if(typeof document==='undefined')return'?';
-const list=document.querySelectorAll('#ui .screen:not([hidden])');
-let s='';
-for(let i=0;i<list.length;i++)s+=(i?',':'')+(list[i].id||'?');
-return s||'none';
+const e=document.querySelectorAll('#ui .screen:not([hidden])');
+let u='';
+for(let i=0;i<e.length;i++)u+=(i?',':'')+(e[i].id||'?');
+return u||'none';
 }catch(_){return'?';}
 }
 
@@ -2459,28 +2466,28 @@ return s||'none';
 
 
 
-diagText(log){
-const ctx=this._ctx;
-const q=ctx.quality;
-const r=ctx.render;
-let canvas='?';
-try{const c=ctx.canvas;if(c)canvas=c.width+'x'+c.height+' (css '+c.clientWidth+'x'+c.clientHeight+')';}catch(_){}
-let focus='?';
-try{focus=typeof document!=='undefined'&&typeof document.hasFocus==='function'?(document.hasFocus()?'yes':'no'):'?';}catch(_){}
-const lines=[];
-lines.push('Gate Rush diagnostics — v'+ctx.version+' · page time '+(nowMs()/1000).toFixed(2)+' s');
-lines.push('state '+ctx.state.current+' · screens '+this._visibleScreens()+' · visible '+(this._visible?'yes':'no')+' · focus '+focus
+diagText(a){
+const e=this._ctx;
+const q=e.quality;
+const r=e.render;
+let u='?';
+try{const t=e.canvas;if(t)u=t.width+'x'+t.height+' (css '+t.clientWidth+'x'+t.clientHeight+')';}catch(_){}
+let n='?';
+try{n=typeof document!=='undefined'&&typeof document.hasFocus==='function'?(document.hasFocus()?'yes':'no'):'?';}catch(_){}
+const t=[];
+t.push('Gate Rush diagnostics — v'+e.version+' · page time '+(Y()/1000).toFixed(2)+' s');
+t.push('state '+e.state.current+' · screens '+this._visibleScreens()+' · visible '+(this._visible?'yes':'no')+' · focus '+n
 +' · loop '+(this._running?'running':'stopped')+(this._frameFailed?' (frame error)':'')
-+' · context '+(this._contextLost?'LOST':(this._gfxWarming?'warming':'ok'))+' · frames '+(ctx.time?ctx.time.frame:0)+' · draws '+this._draws);
-lines.push('quality '+(q?q.tier+(q.software?' (software GL)':'')+' · '+(q.auto?'auto':'manual')+' · max '+q.maxAutoTier+' · detected '+q.initialTier
++' · context '+(this._contextLost?'LOST':(this._gfxWarming?'warming':'ok'))+' · frames '+(e.time?e.time.frame:0)+' · draws '+this._draws);
+t.push('quality '+(q?q.tier+(q.software?' (software GL)':'')+' · '+(q.auto?'auto':'manual')+' · max '+q.maxAutoTier+' · detected '+q.initialTier
 +' · render scale '+q.renderScale+' · dpr '+(r&&r.size?r.size.dpr.toFixed(3):String(q.dpr)):'?')
-+' · canvas '+canvas+' · sustained frame '+this._ivEma.toFixed(1)+' ms'+(this._menuLite?' · lite menu':''));
-lines.push('gpu '+(r&&r.gpu?r.gpu:'unknown'));
-lines.push('--- last '+this._diagN+' events (seconds since page load) ---');
-for(let j=this._diagN;j>=1;j--)lines.push(this._diagLine(j));
-const text=lines.join('\n');
-if(log&&typeof console!=='undefined'&&typeof console.info==='function')console.info(text);
-return text;
++' · canvas '+u+' · sustained frame '+this._ivEma.toFixed(1)+' ms'+(this._menuLite?' · lite menu':''));
+t.push('gpu '+(r&&r.gpu?r.gpu:'unknown'));
+t.push('--- last '+this._diagN+' events (seconds since page load) ---');
+for(let a=this._diagN;a>=1;a--)t.push(this._diagLine(a));
+const s=t.join('\n');
+if(a&&typeof console!=='undefined'&&typeof console.info==='function')console.info(s);
+return s;
 }
 
 
@@ -2491,57 +2498,57 @@ return text;
 
 
 
-setTimeScale(scale,seconds){
-const time=this._ctx.time;
-const s=clamp(Number.isFinite(scale)?scale:1,TIME_SCALE_MIN,1);
-time.scale=s;
-time.slowmoLeft=s<1&&Number.isFinite(seconds)&&seconds>0?seconds:0;
-const audio=this._ctx.audio;
-if(audio&&typeof audio.setTimeScale==='function'){
-try{audio.setTimeScale(s);}catch(_){}
+setTimeScale(n,e){
+const t=this._ctx.time;
+const s=j(Number.isFinite(n)?n:1,x,1);
+t.scale=s;
+t.slowmoLeft=s<1&&Number.isFinite(e)&&e>0?e:0;
+const a=this._ctx.audio;
+if(a&&typeof a.setTimeScale==='function'){
+try{a.setTimeScale(s);}catch(_){}
 }
 }
 
 
 
-pause(data){
-const ctx=this._ctx;
-if(!ctx.state.is('playing'))return;
+pause(a){
+const e=this._ctx;
+if(!e.state.is('playing'))return;
 this._clearTransientInput();
 this._pauseEma=this._ivEma;
 this._diag('pause');
-ctx.state.set('paused',data);
-const audio=ctx.audio;
-if(audio&&typeof audio.duck==='function'){
-try{audio.duck(MUSIC.duck.pause,0);}catch(_){}
+e.state.set('paused',a);
+const t=e.audio;
+if(t&&typeof t.duck==='function'){
+try{t.duck(MUSIC.duck.pause,0);}catch(_){}
 }
 this._lastPausedDraw=0;
 this.requestRedraw();
 this.measureRefresh();
-if(ctx.events)ctx.events.emit('pause',data!=null?data:_emptyPayload);
+if(e.events)e.events.emit('pause',a!=null?a:G);
 }
 
 
 resume(){
-const ctx=this._ctx;
-if(!ctx.state.is('paused'))return;
+const e=this._ctx;
+if(!e.state.is('paused'))return;
 if(this._contextLost||this._gfxWarming)return;
 this._clearTransientInput();
 this._diag('resume');
-ctx.state.set('playing');
-const audio=ctx.audio;
-if(audio&&typeof audio.duck==='function'){
-try{audio.duck(0,0);}catch(_){}
+e.state.set('playing');
+const t=e.audio;
+if(t&&typeof t.duck==='function'){
+try{t.duck(0,0);}catch(_){}
 }
 this._resetScalerWindow();
 this.requestRedraw();
-if(ctx.events)ctx.events.emit('resume',_emptyPayload);
+if(e.events)e.events.emit('resume',G);
 }
 
 
 requestRedraw(){
-const render=this._ctx.render;
-if(render)render.dirty=true;
+const e=this._ctx.render;
+if(e)e.dirty=true;
 }
 
 
@@ -2556,7 +2563,7 @@ this._ctx.time.levelTime=0;
 
 
 inputIdleS(){
-return(nowMs()-this.lastInputMs)/1000;
+return(Y()-this.lastInputMs)/1000;
 }
 
 
@@ -2565,10 +2572,10 @@ return(nowMs()-this.lastInputMs)/1000;
 
 
 
-setQuality(tier){
+setQuality(a){
 const q=this._ctx.quality;
 if(!q)return;
-if(tier==='auto'){
+if(a==='auto'){
 if(q.auto)return;
 q.auto=true;
 this._autoDrops.fill(0);
@@ -2578,47 +2585,47 @@ this._fillRung=0;
 this._fillBefore=0;this._fillOff=false;
 this._applyFill();
 this._diag('quality auto (from '+q.tier+', detected '+q.initialTier+')');
-if(tierIndex(q.tier)>tierIndex(q.initialTier))this._applyTier(q.initialTier,'auto');
-this._setRenderScale(q.software?RS.softwareStart:1,'auto',0);
+if(b(q.tier)>b(q.initialTier))this._applyTier(q.initialTier,'auto');
+this._setRenderScale(q.software?d.softwareStart:1,'auto',0);
 this._resetScalerWindow();
 return;
 }
-if(TIER_ORDER.indexOf(tier)===-1){
-warnOnce('engine.badTier.'+tier,'setQuality: unknown tier "'+tier+'"');
+if(r.indexOf(a)===-1){
+E('engine.badTier.'+a,'setQuality: unknown tier "'+a+'"');
 return;
 }
 q.auto=false;
 this._setRenderScale(1,'manual',0);
 this._applyFill();
-if(tier===q.tier)return;
-this._applyTier(tier,'manual');
+if(a===q.tier)return;
+this._applyTier(a,'manual');
 }
 
 
-freezeQuality(seconds){
+freezeQuality(a){
 const q=this._ctx.quality;
-if(!q||!Number.isFinite(seconds))return;
-const until=this._ctx.time.theatre+seconds*1000;
-if(until>q.frozenUntil)q.frozenUntil=until;
+if(!q||!Number.isFinite(a))return;
+const e=this._ctx.time.theatre+a*1000;
+if(e>q.frozenUntil)q.frozenUntil=e;
 this._resetScalerWindow();
 }
 
 
-lockInput(locked){
-this._ctx.input.locked=!!locked;
-if(locked)this._kbRelease();
+lockInput(e){
+this._ctx.input.locked=!!e;
+if(e)this._kbRelease();
 }
 
 
 
 resetSteering(){
-const input=this._ctx.input;
-input.targetX=0;
-input.steerDx=0;
+const e=this._ctx.input;
+e.targetX=0;
+e.steerDx=0;
 this._kbDir=0;
 this._kbTap=0;
-this._aiming=input.aiming=false;
-input.aimTargetX=input.aimX=this._actX=0;
+this._aiming=e.aiming=false;
+e.aimTargetX=e.aimX=this._actX=0;
 this.scalerGuard.exemptMs=0;this.scalerGuard.dropOk=true;
 }
 
@@ -2627,21 +2634,21 @@ this.scalerGuard.exemptMs=0;this.scalerGuard.dropOk=true;
 
 
 
-setInputMode(mode,opts){
-const input=this._ctx.input;
-const aim=mode==='aim';
-if(mode!=='steer'&&!aim){warnOnce('engine.inputMode.'+mode,'setInputMode: unknown mode '+mode);return;}
+setInputMode(a,h){
+const e=this._ctx.input;
+const t=a==='aim';
+if(a!=='steer'&&!t){E('engine.inputMode.'+a,'setInputMode: unknown mode '+a);return;}
 this._kbRelease();
-input.steerDx=0;
-this._aiming=input.aiming=aim;
-if(aim){
-const o=opts||AIM,a=this._aim;
-a.range=o.range>0?o.range:AIM.range;a.k=(o.k>0?o.k:AIM.k)/STEER.k;a.follow=o.follow>0?o.follow:AIM.follow;
-a.maxSpeed=o.maxSpeed>0?o.maxSpeed:AIM.maxSpeed;a.keySpeed=o.keySpeed>0?o.keySpeed:AIM.keySpeed;
-a.dragTop=o.dragTop>=0?o.dragTop:AIM.dragTop;
-input.aimTargetX=input.aimX=clamp(Number.isFinite(o.x)?o.x:input.aimTargetX,-a.range,a.range);
+e.steerDx=0;
+this._aiming=e.aiming=t;
+if(t){
+const t=h||n,a=this._aim;
+a.range=t.range>0?t.range:n.range;a.k=(t.k>0?t.k:n.k)/T.k;a.follow=t.follow>0?t.follow:n.follow;
+a.maxSpeed=t.maxSpeed>0?t.maxSpeed:n.maxSpeed;a.keySpeed=t.keySpeed>0?t.keySpeed:n.keySpeed;
+a.dragTop=t.dragTop>=0?t.dragTop:n.dragTop;
+e.aimTargetX=e.aimX=j(Number.isFinite(t.x)?t.x:e.aimTargetX,-a.range,a.range);
 }
-this._actX=aim?input.aimTargetX:input.targetX;
+this._actX=t?e.aimTargetX:e.targetX;
 }
 
 
@@ -2655,7 +2662,7 @@ get inputMode(){return this._aiming?'aim':'steer';}
 get sustainedFrameMs(){return this._ivEma;}
 
 
-get frameMs(){return nowMs()-this._beginMs;}
+get frameMs(){return Y()-this._beginMs;}
 
 
 
@@ -2663,17 +2670,17 @@ get frameMs(){return nowMs()-this._beginMs;}
 
 
 getSteerK(){
-const ctx=this._ctx;
-let w=0,h=0;
-const render=ctx.render;
-if(render&&render.size&&render.size.w>0&&render.size.h>0){w=render.size.w;h=render.size.h;}
-else if(ctx.app&&ctx.app.clientWidth>0&&ctx.app.clientHeight>0){w=ctx.app.clientWidth;h=ctx.app.clientHeight;}
-else{w=REF_WIDTH_PX;h=REF_HEIGHT_PX;}
-if(w/h>=WORLD.camera.portraitBelow){
-const lw=STEER.landscapeWidthFactor*h;
-if(lw>0&&lw<w)w=lw;
+const e=this._ctx;
+let s=0,h=0;
+const t=e.render;
+if(t&&t.size&&t.size.w>0&&t.size.h>0){s=t.size.w;h=t.size.h;}
+else if(e.app&&e.app.clientWidth>0&&e.app.clientHeight>0){s=e.app.clientWidth;h=e.app.clientHeight;}
+else{s=$;h=L;}
+if(s/h>=J.camera.portraitBelow){
+const a=T.landscapeWidthFactor*h;
+if(a>0&&a<s)s=a;
 }
-return STEER.k/(STEER.kFraction*w)*this._sensitivity;
+return T.k/(T.kFraction*s)*this._sensitivity;
 }
 
 

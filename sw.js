@@ -63,9 +63,11 @@
 //            v14 shipped in the 1.7.2 dist/.
 //   v15 → v16: release 1.8.1 (round 14: a game kept in memory looks for a new version when the player comes back to it; 40 modules).
 //            v15 shipped in the 1.8.0 dist/.
+//   v16 → v17: release 1.9.0 (round 15: two new places, the morning after level 60, LEVELS in pages, the Hulk on level 66; the shipped scripts
+//            have short local names: 9 % less js to download than 1.8.1; 41 modules). v16 shipped in the 1.8.1 dist/.
 'use strict';
 
-const VERSION = 'v16';
+const VERSION = 'v17';
 const APP_CACHE = 'gaterush-' + VERSION;          // §15.4 cache names gaterush-<VERSION> / gaterush-cdn-<VERSION>
 const CDN_CACHE = 'gaterush-cdn-' + VERSION;
 const CACHE_PREFIX = 'gaterush-';
@@ -122,6 +124,7 @@ const PRECACHE = [
   './js/escortgen.js',
   './js/chase.js', './js/chasegen.js', './js/obstacles.js',   // 1.5.0 (r9 P2)
   './js/night.js',
+  './js/scenes.js',
 ];
 
 // The three.js r170 files the game imports through the import map (three + the addons and their own relative imports;

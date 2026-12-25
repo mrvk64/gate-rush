@@ -26,9 +26,10 @@ import { Troops } from './troops.js';
 import { HoldSystem } from './hold.js';
 import { ChaseSystem } from './chase.js';
 import { EscortSystem } from './escort.js';     // 1.5.0 (P3)
+import { Scenes } from './scenes.js';           // 1.9.0
 import { LevelRunner } from './level.js';
 
-const VERSION = '1.8.1';            // ARCHITECTURE §3 ctx.version (= package.json version; round-14 release 1.8.1, sw.js v16)
+const VERSION = '1.9.0';            // ARCHITECTURE §3 ctx.version (= package.json version; round-15 release 1.9.0, sw.js v17)
 const RNG_BOOT_SEED = 1;            // §4.1 step 1: boot RNG for the title idle scene
 const RNG_FX_FORK = 7;              // §3: ctx.rngFx = ctx.rng.fork(7) — cosmetics never perturb gameplay
 const MAX_LEVEL_PARAM = 999;        // ?level= sanity cap (the campaign loops beyond LEVELS.count, §6.16)
@@ -69,6 +70,7 @@ const SYSTEMS = Object.freeze([
   ['fx', Fx, 136], ['squad', Squad, 28], ['zombies', Zombies, 9], ['crowd', CrowdSystem, 10], ['boss', BossSystem, 43],
   ['gates', Gates, 33], ['pickups', Pickups, 16], ['weapons', Weapons, 8], ['troops', Troops, 13], ['hold', HoldSystem, 10],
   ['chase', ChaseSystem, 4], ['escort', EscortSystem, 4],   // 1.5.0: ctx.chase (P2), ctx.escort (P3)
+  ['scenes', Scenes, 1],                                    // 1.9.0
   ['level', LevelRunner, 76],
 ]);
 
@@ -314,7 +316,7 @@ export async function boot() {
     ui: null, render: null, models: null, audio: null, engine: null,
     time: null, state: null, input: null, debug: null,
     fx: null, squad: null, zombies: null, crowd: null, boss: null, gates: null, pickups: null, weapons: null, troops: null, hold: null,
-    chase: null, escort: null,                            // 1.5.0 (P2, P3)
+    chase: null, escort: null, scenes: null,              // 1.5.0 (P2, P3), 1.9.0
     level: null,
   };
   ctx.config.isArtifact = app.dataset.shell === 'artifact';   // both shells put data-shell on #app (§3)

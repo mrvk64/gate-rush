@@ -1,4 +1,4 @@
-/* Gate Rush 1.8.1 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.9.0 (c) 2026 mrvk64. All rights reserved. */
 
 
 
@@ -9,55 +9,55 @@
 
 
 import{Vector3}from'three';
-import{clamp,warnOnce}from'./util.js';
-import{CHASE,CHASE_GEN,CROWD,FIRE,WORLD,SCORE,STRINGS,HINTS}from'./data.js';
+import{clamp,warnOnce as m}from'./util.js';
+import{CHASE as e,CHASE_GEN as p,CROWD,FIRE,WORLD as y,SCORE,STRINGS,HINTS}from'./data.js';
 import{gapState,gapReset,gapStep,gapSprint,gapTrip,gapDrop,designAt,shopFactor,wreckOverlap}from'./chasegen.js';
 import{Obstacles}from'./obstacles.js';
 
-const S=()=>STRINGS.chase;
-const ST_IDLE=0,ST_RUN=1,ST_DOORS=2,ST_WON=3,ST_LOST=4;
-const SEED=29;
-const HUD_DT=1/CHASE.hud.hz;
-const LOOP_S=1;
-const P_ACTION={on:false,id:'chase.drop',icon:'planks',badge:0,disabled:false,label:''};
-const P_BANNER={text:'',kicker:'',color:0,seconds:-0,top:false};
-const P_PILL={id:'',icon:'',text:'',seconds:-0,x:-0,y:-0};
-const P_COUNTER={on:false,text:'',value:0};
-const P_LOOP={id:'chase_heart',on:false,gain:-0};
-const P_MUSIC={mode:'hold',restart:false,swell:false};
-const P_BURST={kind:'',x:-0,y:-0,z:-0,n:0};
-const P_CUE={x:-0,z:-0};
-const HINT_OPTS={hold:-0,until:null,priority:false,event:-1};
-const V3=new Vector3();
-const SCR={x:-0,y:-0};
-const LIVE=[];
+const x=()=>STRINGS.chase;
+const b=0,f=1,S=2,i=3,r=4;
+const c=29;
+const j=1/e.hud.hz;
+const k=1;
+const a={on:false,id:'chase.drop',icon:'planks',badge:0,disabled:false,label:''};
+const h={text:'',kicker:'',color:0,seconds:-0,top:false};
+const w={id:'',icon:'',text:'',seconds:-0,x:-0,y:-0};
+const d={on:false,text:'',value:0};
+const o={id:'chase_heart',on:false,gain:-0};
+const g={mode:'hold',restart:false,swell:false};
+const n={kind:'',x:-0,y:-0,z:-0,n:0};
+const l={x:-0,z:-0};
+const s={hold:-0,until:null,priority:false,event:-1};
+const t=new Vector3();
+const v={x:-0,y:-0};
+const u=[];
 
 export class ChaseSystem{
-constructor(ctx){
-this.ctx=ctx;this.active=false;this.keepsRun=true;this.programsReady=false;
+constructor(e){
+this.ctx=e;this.active=false;this.keepsRun=true;this.programsReady=false;
 this._prep=null;this._prepRun=null;
 this._st=gapState();
-this._obs=new Obstacles(ctx);
-this._spec=null;this._state=ST_IDLE;
+this._obs=new Obstacles(e);
+this._spec=null;this._state=b;
 this._inp={C:0,ed:1,sf:1,w:1,v:0.5,d:0.5};
 this._glassAcc=0.5;
 }
 
 init(){
 this._reset();
-const ev=this.ctx.events;
-if(ev){
-ev.on('ui:action',(p)=>{if(this.active&&p&&p.id===P_ACTION.id)this._dropQ++;});
-ev.on('gate:pass',(p)=>this._onGatePass(p));
-ev.on('gate:spawn',(p)=>this._onGateSpawn(p));
-ev.on('squad:dead',()=>this._onSquadDead());
+const e=this.ctx.events;
+if(e){
+e.on('ui:action',(e)=>{if(this.active&&e&&e.id===a.id)this._dropQ++;});
+e.on('gate:pass',(p)=>this._onGatePass(p));
+e.on('gate:spawn',(p)=>this._onGateSpawn(p));
+e.on('squad:dead',()=>this._onSquadDead());
 }
 return this;
 }
 
 
 _reset(){
-this._state=ST_IDLE;this._spec=null;this._dropQ=0;this._presses=0;this._drops=0;this._sprints=0;
+this._state=b;this._spec=null;this._dropQ=0;this._presses=0;this._drops=0;this._sprints=0;
 this._trips=0;this._kills=0;this._killAcc=0;this._glassAcc=0;this._hudAcc=0;this._loopAcc=0;this._heart=false;this._surgeWarned=0;
 this._safeShown=false;this._gateOn=false;this._survivors=0;this._gapAtDoors=0;this._sprintQ=0;this._plankQ=0;
 this._lastBadge=-1;this._lastDis=false;this._dangerSeen=false;this._dropHinted=false;this._wreckSeen=false;
@@ -69,11 +69,11 @@ this._sprintSeen=false;this._plankSeen=false;this._lastCounter=-1;this._assistK=
 
 prepare(){
 if(this._prep)return this._prep;
-const r=this.ctx.render;
-const g=r&&r.scene&&r.renderer?this._obs.build():null;
-if(!g){this.programsReady=true;return(this._prep=Promise.resolve());}
-const run=this._prepRun={dead:false};
-return(this._prep=Promise.resolve(r.addWarmable(g,run)).then(()=>{if(!run.dead){this.programsReady=true;this._prepRun=null;}}));
+const t=this.ctx.render;
+const n=t&&t.scene&&t.renderer?this._obs.build():null;
+if(!n){this.programsReady=true;return(this._prep=Promise.resolve());}
+const e=this._prepRun={dead:false};
+return(this._prep=Promise.resolve(t.addWarmable(n,e)).then(()=>{if(!e.dead){this.programsReady=true;this._prepRun=null;}}));
 }
 
 cancelPrepare(){
@@ -86,326 +86,326 @@ reset(){
 if(this.active)this._hudOff();
 this.active=false;
 this._obs.reset();
-const fx=this.ctx.fx;
-if(fx&&fx.ribbon)fx.ribbon(0,0,0,0,0,0);
-if(fx&&fx.label2)fx.label2.hide(0);
+const e=this.ctx.fx;
+if(e&&e.ribbon)e.ribbon(0,0,0,0,0,0);
+if(e&&e.label2)e.label2.hide(0);
 this._reset();
 }
 
 dispose(){this.reset();this._obs.dispose();this._prep=null;this.programsReady=false;}
 
 
-begin(script,opts){
-const ctx=this.ctx,o=opts||{};
-const ev=o.event&&o.event.spec?o.event:(script&&script.events?script.events.find((e)=>e.type==='chase'):null);
-if(!ev||!ev.spec){warnOnce('chase.noSpec','chase.begin without a chase spec');return;}
+begin(s,o){
+const t=this.ctx,a=o||{};
+const v=a.event&&a.event.spec?a.event:(s&&s.events?s.events.find((e)=>e.type==='chase'):null);
+if(!v||!v.spec){m('chase.noSpec','chase.begin without a chase spec');return;}
 this._reset();
-const sp=this._spec=ev.spec;
-this.active=true;this._state=ST_RUN;
-this._assistK=o.assistK>0?o.assistK|0:0;
-gapReset(this._st,sp,this._assistK*CHASE_GEN.assistCharges);
-if(!this._obs.build()&&ctx.render&&ctx.render.scene)warnOnce('chase.obstacles','chase: obstacles not built');
+const n=this._spec=v.spec;
+this.active=true;this._state=f;
+this._assistK=a.assistK>0?a.assistK|0:0;
+gapReset(this._st,n,this._assistK*p.assistCharges);
+if(!this._obs.build()&&t.render&&t.render.scene)m('chase.obstacles','chase: obstacles not built');
 this._obs.show(true);
-const w=ctx.world,squad=ctx.squad;
-w.despawnZ=CHASE.despawnZ;
-if(squad&&squad.setFormation)squad.setFormation('chase');
-if(ctx.gates&&ctx.gates.setGlyphScale)ctx.gates.setGlyphScale(CHASE.glyphScale);
-if(ctx.render&&ctx.render.setRig)ctx.render.setRig(CHASE.rig,CHASE.rigS);
-const crowd=ctx.crowd;
-if(crowd&&crowd.beginBlock){
-const q=ctx.quality,tier=q&&q.software?'sw':(q&&q.tier)||'high';
-crowd.beginBlock({seed:(((o.seed>>>0)||1)+SEED)>>>0,front:this._backZ()+this._st.g,depth:CHASE.crowd.depth,halfX:CHASE.crowd.halfX,
-budget:CHASE.crowd[tier]||CHASE.crowd.low});
+const w=t.world,r=t.squad;
+w.despawnZ=e.despawnZ;
+if(r&&r.setFormation)r.setFormation('chase');
+if(t.gates&&t.gates.setGlyphScale)t.gates.setGlyphScale(e.glyphScale);
+if(t.render&&t.render.setRig)t.render.setRig(e.rig,e.rigS);
+const l=t.crowd;
+if(l&&l.beginBlock){
+const q=t.quality,o=q&&q.software?'sw':(q&&q.tier)||'high';
+l.beginBlock({seed:(((a.seed>>>0)||1)+c)>>>0,front:this._backZ()+this._st.g,depth:e.crowd.depth,halfX:e.crowd.halfX,
+budget:e.crowd[o]||e.crowd.low});
 }
-this._banner(S().run,this._assistK>0?S().reinforcements(this._assistK):S().loose,CHASE.hud.banner,1.6);
+this._banner(x().run,this._assistK>0?x().reinforcements(this._assistK):x().loose,e.hud.banner,1.6);
 this._emit('chase:breach',this._cue(0,this._backZ()+6));
-P_MUSIC.mode='hold';P_MUSIC.swell=false;this._emit('music:mode',P_MUSIC);
+g.mode='hold';g.swell=false;this._emit('music:mode',g);
 this._emitAction(true);
 }
 
 
-fireEvent(ev){
-if(!ev)return false;
-if(ev.type==='wreck'){
+fireEvent(e){
+if(!e)return false;
+if(e.type==='wreck'){
 if(!this.active)return true;
-if(this._obs.spawn(ev.kind,WORLD.spawnZ)<0)warnOnce('chase.wreckPool','chase: the wreck pool is full');
+if(this._obs.spawn(e.kind,y.spawnZ)<0)m('chase.wreckPool','chase: the wreck pool is full');
 if(!this._wreckSeen){this._wreckSeen=true;this._lesson('chase.wreck',4);}
 return true;
 }
-return ev.type==='safezone';
+return e.type==='safezone';
 }
 
 
-_backZ(){const sq=this.ctx.squad;return sq?sq.backZ:2;}
+_backZ(){const e=this.ctx.squad;return e?e.backZ:2;}
 
 
 
-step(dt){
+step(o){
 if(!this.active)return;
-const ctx=this.ctx,sp=this._spec,w=ctx.world,st=this._st,squad=ctx.squad;
-const v=w.roadSpeed,d=w.distance,back=this._backZ();
-this._obs.step(v*dt,dt,w.despawnZ);
-if(this._state===ST_RUN){
-const C=squad?squad.count:0;
+const t=this.ctx,n=this._spec,w=t.world,a=this._st,r=t.squad;
+const v=w.roadSpeed,d=w.distance,s=this._backZ();
+this._obs.step(v*o,o,w.despawnZ);
+if(this._state===f){
+const c=r?r.count:0;
 
-for(let i=0,n=this._obs.size;i<n;i++){
-if(!this._obs.isLive(i)||this._obs.tested(i)||this._obs.wreckZ(i)<0)continue;
-this._obs.markTested(i);
-const o=squad?wreckOverlap(this._obs.wreckKind(i),squad.x,squad.halfWidth):0;
-if(o>0)this._trip(o,v,C);
+for(let e=0,i=this._obs.size;e<i;e++){
+if(!this._obs.isLive(e)||this._obs.tested(e)||this._obs.wreckZ(e)<0)continue;
+this._obs.markTested(e);
+const u=r?wreckOverlap(this._obs.wreckKind(e),r.x,r.halfWidth):0;
+if(u>0)this._trip(u,v,c);
 }
 
-if(this._sprintQ>0){gapSprint(st,this._sprintQ);this._sprintQ=0;}
-if(this._plankQ>0){st.charges=Math.min(CHASE_GEN.maxCharges,st.charges+this._plankQ);this._plankQ=0;this._emitAction(false);}
+if(this._sprintQ>0){gapSprint(a,this._sprintQ);this._sprintQ=0;}
+if(this._plankQ>0){a.charges=Math.min(p.maxCharges,a.charges+this._plankQ);this._plankQ=0;this._emitAction(false);}
 
 while(this._dropQ>0){
 this._dropQ--;
-if(gapDrop(st,sp)){
+if(gapDrop(a,n)){
 this._drops++;this._presses++;
-this._obs.dropBarricade(back+CHASE.barricadeZ);
-this._emit('chase:drop',this._cue(0,back+CHASE.barricadeZ));
-this._burst('wallHit',0,back+CHASE.barricadeZ,10);
+this._obs.dropBarricade(s+e.barricadeZ);
+this._emit('chase:drop',this._cue(0,s+e.barricadeZ));
+this._burst('wallHit',0,s+e.barricadeZ,10);
 this._done('chase.drop');this._done('chase.gap');
 }
 this._emitAction(true);
 }
-if(d>=sp.startM){
-const prof=ctx.profile,inp=this._inp;
-inp.C=C;inp.ed=designAt(sp.ref,d);inp.v=v;inp.d=d;
-inp.sf=shopFactor(prof&&prof.fireRate>0?(prof.fireRate/FIRE.rateBase)*(prof.damage>0?prof.damage:1):sp.pExp,sp.pExp,sp.profileExp,sp.surplusExp);
-const wid=ctx.weapons?ctx.weapons.weapon:null;
-inp.w=wid&&CHASE.rear[wid]>0?CHASE.rear[wid]:1;
-let lost=gapStep(st,sp,inp,dt);
-const hd=ctx.hard;
-if(hd&&st.surged)st.surgeAmp*=hd.chase;
-if(hd&&lost>0&&hd.claw>1){this._glassAcc+=lost*hd.claw;lost=this._glassAcc|0;this._glassAcc-=lost;}
-if(lost>0&&squad)squad.removeSoldiers(lost,'bite',squad.x,back);
-if(st.splintered){const zb=this._obs.splinter();this._burst('breach',0,zb,16);}
-if(st.surged){P_MUSIC.swell=true;this._emit('music:mode',P_MUSIC);P_MUSIC.swell=false;}
+if(d>=n.startM){
+const x=t.profile,w=this._inp;
+w.C=c;w.ed=designAt(n.ref,d);w.v=v;w.d=d;
+w.sf=shopFactor(x&&x.fireRate>0?(x.fireRate/FIRE.rateBase)*(x.damage>0?x.damage:1):n.pExp,n.pExp,n.profileExp,n.surplusExp);
+const q=t.weapons?t.weapons.weapon:null;
+w.w=q&&e.rear[q]>0?e.rear[q]:1;
+let u=gapStep(a,n,w,o);
+const l=t.hard;
+if(l&&a.surged)a.surgeAmp*=l.chase;
+if(l&&u>0&&l.claw>1){this._glassAcc+=u*l.claw;u=this._glassAcc|0;this._glassAcc-=u;}
+if(u>0&&r)r.removeSoldiers(u,'bite',r.x,s);
+if(a.splintered){const e=this._obs.splinter();this._burst('breach',0,e,16);}
+if(a.surged){g.swell=true;this._emit('music:mode',g);g.swell=false;}
 
-if(st.push>0&&st.barT<=0){
-this._killAcc+=st.push*dt*CHASE.crowd.killDens;
-if(this._killAcc>=1){const k=this._killAcc|0;this._killAcc-=k;this._kills+=k;if(ctx.crowd&&ctx.crowd.killNear)ctx.crowd.killNear(k,squad?squad.x:0,back);}
+if(a.push>0&&a.barT<=0){
+this._killAcc+=a.push*o*e.crowd.killDens;
+if(this._killAcc>=1){const e=this._killAcc|0;this._killAcc-=e;this._kills+=e;if(t.crowd&&t.crowd.killNear)t.crowd.killNear(e,r?r.x:0,s);}
 }
 this._surges(d,v);
 this._lessons();
 }
 
-if(!this._gateOn&&d>=sp.doorsM+WORLD.spawnZ){this._gateOn=true;this._obs.showGatehouse(WORLD.spawnZ+(d-(sp.doorsM+WORLD.spawnZ)));}
-if(!this._safeShown&&d>=sp.doorsM-CHASE.hud.counterFromM){this._safeShown=true;this._banner(S().safeAhead,'',CHASE.hud.safe,1.6);}
-if(this._gateOn&&this._obs.gatehouseZ>=back+0.6)this._doors();
+if(!this._gateOn&&d>=n.doorsM+y.spawnZ){this._gateOn=true;this._obs.showGatehouse(y.spawnZ+(d-(n.doorsM+y.spawnZ)));}
+if(!this._safeShown&&d>=n.doorsM-e.hud.counterFromM){this._safeShown=true;this._banner(x().safeAhead,'',e.hud.safe,1.6);}
+if(this._gateOn&&this._obs.gatehouseZ>=s+0.6)this._doors();
 }
-const crowd=ctx.crowd;
-if(crowd&&crowd.setFront){
-if(this._state===ST_DOORS||this._state===ST_WON)crowd.setFront(this._obs.gatehouseZ+0.6,0.45);
-else crowd.setFront(back+st.g,st.barT>0?0.6:1);
+const l=t.crowd;
+if(l&&l.setFront){
+if(this._state===S||this._state===i)l.setFront(this._obs.gatehouseZ+0.6,0.45);
+else l.setFront(s+a.g,a.barT>0?0.6:1);
 }
-this._hudAcc+=dt;
-if(this._hudAcc>=HUD_DT){this._hudAcc-=HUD_DT;this._hud();}
+this._hudAcc+=o;
+if(this._hudAcc>=j){this._hudAcc-=j;this._hud();}
 }
 
 
-_trip(o,v,C){
-const ctx=this.ctx,squad=ctx.squad,n=gapTrip(this._st,o,v,C);
+_trip(o,z,n){
+const t=this.ctx,r=t.squad,u=gapTrip(this._st,o,z,n);
 this._trips++;
-if(n>0&&squad)squad.removeSoldiers(n,'wreck',squad.x,0);
-this._pill('chase.trip',S().tripped,squad?squad.x:0,1.5,0,1.0);
-this._emit('chase:trip',this._cue(squad?squad.x:0,0));
-this._burst('breach',squad?squad.x:0,-0.5,12);
+if(u>0&&r)r.removeSoldiers(u,'wreck',r.x,0);
+this._pill('chase.trip',x().tripped,r?r.x:0,1.5,0,1.0);
+this._emit('chase:trip',this._cue(r?r.x:0,0));
+this._burst('breach',r?r.x:0,-0.5,12);
 }
 
 
-_surges(d,v){
-const sp=this._spec,list=sp.surges,warnM=CHASE_GEN.warnS*v;
-while(this._surgeWarned<list.length&&d>=list[this._surgeWarned].d-warnM){
+_surges(d,n){
+const t=this._spec,w=t.surges,o=p.warnS*n;
+while(this._surgeWarned<w.length&&d>=w[this._surgeWarned].d-o){
 this._surgeWarned++;
-const last=this._surgeWarned===list.length;
-const gs=this.ctx.gates;
-P_BANNER.top=false;
-for(let i=0,n=gs?gs.liveEvents(LIVE,3):0;i<n;i++)if(LIVE[i].z>=-45&&LIVE[i].z<=-4)P_BANNER.top=true;
-this._banner(S().surge,last?S().safeAhead:'',CHASE.zones.danger,1.2);
-P_BANNER.top=false;
+const n=this._surgeWarned===w.length;
+const t=this.ctx.gates;
+h.top=false;
+for(let e=0,i=t?t.liveEvents(u,3):0;e<i;e++)if(u[e].z>=-45&&u[e].z<=-4)h.top=true;
+this._banner(x().surge,n?x().safeAhead:'',e.zones.danger,1.2);
+h.top=false;
 this._emit('chase:surge',this._cue(0,this._backZ()+8));
 }
 }
 
 
 _doors(){
-const ctx=this.ctx,squad=ctx.squad,lvl=ctx.level;
-this._state=ST_DOORS;
-this._survivors=squad?squad.count:0;
+const t=this.ctx,r=t.squad,a=t.level;
+this._state=S;
+this._survivors=r?r.count:0;
 this._gapAtDoors=this._st.g;
-if(squad&&squad.setInvulnerable)squad.setInvulnerable(Infinity);
-if(lvl&&lvl.stopRoad)lvl.stopRoad(CHASE.doors.stopS);
+if(r&&r.setInvulnerable)r.setInvulnerable(Infinity);
+if(a&&a.stopRoad)a.stopRoad(e.doors.stopS);
 this._obs.doorsShut();
 this._emit('chase:doors',this._cue(0,this._obs.gatehouseZ));
 this._burst('blast',0,this._obs.gatehouseZ+1,24);
-if(ctx.render&&ctx.render.setRig)ctx.render.setRig(CHASE.rigEnd,1.0);
-const crowd=ctx.crowd,q=ctx.quality;
-if(crowd&&crowd.setDrawBudget)crowd.setDrawBudget(CROWD.tiers[q&&q.software?'sw':(q&&q.tier)||'high'].cap);
-this._banner(S().escaped,'',CHASE.hud.safe,CHASE.doors.theatreS);
+if(t.render&&t.render.setRig)t.render.setRig(e.rigEnd,1.0);
+const l=t.crowd,q=t.quality;
+if(l&&l.setDrawBudget)l.setDrawBudget(CROWD.tiers[q&&q.software?'sw':(q&&q.tier)||'high'].cap);
+this._banner(x().escaped,'',e.hud.safe,e.doors.theatreS);
 this._hudOff();
-if(lvl&&lvl.finish)lvl.finish(true,'escaped');
-this._state=ST_WON;
+if(a&&a.finish)a.finish(true,'escaped');
+this._state=i;
 }
 
 _onSquadDead(){
-if(!this.active||this._state===ST_WON||this._state===ST_LOST)return;
-this._state=ST_LOST;
+if(!this.active||this._state===i||this._state===r)return;
+this._state=r;
 this._hudOff();
 }
 
-_onGatePass(p){
-if(!this.active||this._state!==ST_RUN||!p)return;
-if(p.op==='sprint'&&p.value>0){
-this._sprintQ+=p.value;this._sprints++;
-this._pill('chase.sprint',S().metres(p.value),p.x,2.4,p.z,1.0);
-this._emit('chase:sprint',this._cue(p.x,p.z));
+_onGatePass(e){
+if(!this.active||this._state!==f||!e)return;
+if(e.op==='sprint'&&e.value>0){
+this._sprintQ+=e.value;this._sprints++;
+this._pill('chase.sprint',x().metres(e.value),e.x,2.4,e.z,1.0);
+this._emit('chase:sprint',this._cue(e.x,e.z));
 this._done('chase.sprint');
-}else if(p.op==='wall'&&p.value>0){
-this._plankQ+=p.value;
-this._pill('chase.plank',S().barricade(p.value),p.x,2.4,p.z,1.0);
+}else if(e.op==='wall'&&e.value>0){
+this._plankQ+=e.value;
+this._pill('chase.plank',x().barricade(e.value),e.x,2.4,e.z,1.0);
 this._done('chase.wall');
 }
 }
 
 
-_onGateSpawn(p){
-if(!this.active||!p||!p.gate)return;
-if(p.gate.op==='sprint'&&!this._sprintSeen){this._sprintSeen=true;this._lesson('chase.sprint',4);}
-else if(p.gate.op==='wall'&&!this._plankSeen){this._plankSeen=true;this._lesson('chase.wall',4);}
+_onGateSpawn(e){
+if(!this.active||!e||!e.gate)return;
+if(e.gate.op==='sprint'&&!this._sprintSeen){this._sprintSeen=true;this._lesson('chase.sprint',4);}
+else if(e.gate.op==='wall'&&!this._plankSeen){this._plankSeen=true;this._lesson('chase.wall',4);}
 }
 
 _lessons(){
-const st=this._st;
-if(!this._dangerSeen&&st.g<CHASE_GEN.danger){this._dangerSeen=true;this._lesson('chase.gap',3,true);}
-if(!this._dropHinted&&st.charges>0&&st.g<4){this._dropHinted=true;this._lesson('chase.drop',3,true);}
+const t=this._st;
+if(!this._dangerSeen&&t.g<p.danger){this._dangerSeen=true;this._lesson('chase.gap',3,true);}
+if(!this._dropHinted&&t.charges>0&&t.g<4){this._dropHinted=true;this._lesson('chase.drop',3,true);}
 }
 
 
 
 
-metric(){return this._state===ST_WON?this._survivors:(this.ctx.squad?this.ctx.squad.count:0);}
+metric(){return this._state===i?this._survivors:(this.ctx.squad?this.ctx.squad.count:0);}
 
 
-fraction(){const sp=this._spec;return sp&&sp.doorsM>0?clamp(this.ctx.world.distance/sp.doorsM,0,1):0;}
+fraction(){const e=this._spec;return e&&e.doorsM>0?clamp(this.ctx.world.distance/e.doorsM,0,1):0;}
 
 
-stat(out){
-out.kills=this._kills;
-out.presses=this._presses;
-const won=this._state===ST_WON,sp=this._spec;
-out.score=won?(this._st.everCaught?0:SCORE.chase.clean)+SCORE.chase.perGapM*Math.round(this._gapAtDoors):0;
-out.bonus=won&&sp?CHASE_GEN.coins.escapePerL*sp.L:0;
-return out;
+stat(e){
+e.kills=this._kills;
+e.presses=this._presses;
+const t=this._state===i,n=this._spec;
+e.score=t?(this._st.everCaught?0:SCORE.chase.clean)+SCORE.chase.perGapM*Math.round(this._gapAtDoors):0;
+e.bonus=t&&n?p.coins.escapePerL*n.L:0;
+return e;
 }
 
 
-debugSkip(kind){
-if(!this.active||this._state!==ST_RUN)return false;
-const sp=this._spec,w=this.ctx.world;
-if(kind==='run'){if(w.distance<sp.doorsM-160){w.distance=sp.doorsM-150;return true;}return false;}
-if(kind==='doors'){w.distance=Math.max(w.distance,sp.doorsM+WORLD.spawnZ);return true;}
-if(kind==='caught'){this._st.g=0;return true;}
+debugSkip(u){
+if(!this.active||this._state!==f)return false;
+const n=this._spec,w=this.ctx.world;
+if(u==='run'){if(w.distance<n.doorsM-160){w.distance=n.doorsM-150;return true;}return false;}
+if(u==='doors'){w.distance=Math.max(w.distance,n.doorsM+y.spawnZ);return true;}
+if(u==='caught'){this._st.g=0;return true;}
 return false;
 }
 
 
 end(){
 if(!this.active)return;
-if(this._state===ST_RUN)this._state=ST_LOST;
+if(this._state===f)this._state=r;
 this._hudOff();
 }
 
 
 
 _hud(){
-const st=this._st,sp=this._spec,w=this.ctx.world;
-if(this._state===ST_RUN){
-if(st.charges!==this._lastBadge||(st.cool>0||st.barT>0)!==this._lastDis)this._emitAction(false);
-const left=Math.max(0,Math.ceil(sp.doorsM+this._backZ()-w.distance));
-if(left<=CHASE.hud.counterFromM&&left!==this._lastCounter){
-this._lastCounter=left;P_COUNTER.on=true;P_COUNTER.value=left;P_COUNTER.text=S().toSafety(left);
-this._emit('hud:counter',P_COUNTER);
+const t=this._st,n=this._spec,w=this.ctx.world;
+if(this._state===f){
+if(t.charges!==this._lastBadge||(t.cool>0||t.barT>0)!==this._lastDis)this._emitAction(false);
+const v=Math.max(0,Math.ceil(n.doorsM+this._backZ()-w.distance));
+if(v<=e.hud.counterFromM&&v!==this._lastCounter){
+this._lastCounter=v;d.on=true;d.value=v;d.text=x().toSafety(v);
+this._emit('hud:counter',d);
 }
-const heart=st.g<CHASE.heartbeatBelow&&w.distance>=sp.startM;
-this._loopAcc+=HUD_DT;
-if(heart!==this._heart||(heart&&this._loopAcc>=LOOP_S)){
-this._heart=heart;this._loopAcc=0;
-P_LOOP.on=heart;P_LOOP.gain=clamp(1.1-st.g/CHASE.heartbeatBelow,0.4,1);
-this._emit('audio:loop',P_LOOP);
+const l=t.g<e.heartbeatBelow&&w.distance>=n.startM;
+this._loopAcc+=j;
+if(l!==this._heart||(l&&this._loopAcc>=k)){
+this._heart=l;this._loopAcc=0;
+o.on=l;o.gain=clamp(1.1-t.g/e.heartbeatBelow,0.4,1);
+this._emit('audio:loop',o);
 }
 }
 }
 
-_emitAction(force){
-const st=this._st,dis=st.charges<=0||st.cool>0||st.barT>0;
-if(!force&&st.charges===this._lastBadge&&dis===this._lastDis)return;
-this._lastBadge=st.charges;this._lastDis=dis;
-P_ACTION.on=this._state===ST_RUN;P_ACTION.badge=st.charges;P_ACTION.disabled=dis;P_ACTION.label=S().drop;
-this._emit('hud:action',P_ACTION);
+_emitAction(e){
+const t=this._st,r=t.charges<=0||t.cool>0||t.barT>0;
+if(!e&&t.charges===this._lastBadge&&r===this._lastDis)return;
+this._lastBadge=t.charges;this._lastDis=r;
+a.on=this._state===f;a.badge=t.charges;a.disabled=r;a.label=x().drop;
+this._emit('hud:action',a);
 }
 
 _hudOff(){
-if(this._heart){this._heart=false;P_LOOP.on=false;this._emit('audio:loop',P_LOOP);}
-P_COUNTER.on=false;P_COUNTER.text='';this._emit('hud:counter',P_COUNTER);
-P_ACTION.on=false;this._emit('hud:action',P_ACTION);
+if(this._heart){this._heart=false;o.on=false;this._emit('audio:loop',o);}
+d.on=false;d.text='';this._emit('hud:counter',d);
+a.on=false;this._emit('hud:action',a);
 this._lastBadge=-1;
 }
 
-_banner(text,kicker,color,seconds){
-P_BANNER.text=text;P_BANNER.kicker=kicker||'';P_BANNER.color=color;P_BANNER.seconds=seconds;
-this._emit('hud:banner',P_BANNER);
+_banner(x,i,z,n){
+h.text=x;h.kicker=i||'';h.color=z;h.seconds=n;
+this._emit('hud:banner',h);
 }
 
 
-_pill(id,text,x,y,z,seconds){
-const r=this.ctx.render;
-P_PILL.id=id;P_PILL.icon=id;P_PILL.text=text;P_PILL.seconds=seconds;P_PILL.x=0;P_PILL.y=0;
-if(r&&r.worldToScreen){V3.set(x,y,z);r.worldToScreen(V3,SCR);P_PILL.x=SCR.x;P_PILL.y=SCR.y;}
-this._emit('hud:pill',P_PILL);
+_pill(c,x,o,i,z,n){
+const e=this.ctx.render;
+w.id=c;w.icon=c;w.text=x;w.seconds=n;w.x=0;w.y=0;
+if(e&&e.worldToScreen){t.set(o,i,z);e.worldToScreen(t,v);w.x=v.x;w.y=v.y;}
+this._emit('hud:pill',w);
 }
 
-_burst(kind,x,z,n){P_BURST.kind=kind;P_BURST.x=x;P_BURST.y=0.6;P_BURST.z=z;P_BURST.n=n;this._emit('fx:burst',P_BURST);}
-_cue(x,z){P_CUE.x=x;P_CUE.z=z;return P_CUE;}
+_burst(o,i,z,e){n.kind=o;n.x=i;n.y=0.6;n.z=z;n.n=e;this._emit('fx:burst',n);}
+_cue(e,n){l.x=e;l.z=n;return l;}
 
 
-_lesson(id,hold,priority){
-const lvl=this.ctx.level;
-if(!lvl||!lvl.showHint||HINTS[id]===undefined)return false;
-HINT_OPTS.hold=hold>0?hold:0;HINT_OPTS.until=null;HINT_OPTS.priority=!!priority;HINT_OPTS.event=-1;
-return lvl.showHint(id,null,HINT_OPTS);
+_lesson(o,z,n){
+const e=this.ctx.level;
+if(!e||!e.showHint||HINTS[o]===undefined)return false;
+s.hold=z>0?z:0;s.until=null;s.priority=!!n;s.event=-1;
+return e.showHint(o,null,s);
 }
 
 
-_done(id){const save=this.ctx.save;if(save&&save.markHint)save.markHint(id);}
+_done(a){const e=this.ctx.save;if(e&&e.markHint)e.markHint(a);}
 
-_emit(name,payload){const ev=this.ctx.events;if(ev)ev.emit(name,payload);}
+_emit(o,a){const e=this.ctx.events;if(e)e.emit(o,a);}
 
 
 
 render(){
 this._obs.render();
 if(!this.active)return;
-const ctx=this.ctx,fx=ctx.fx,squad=ctx.squad,st=this._st;
-if(!fx)return;
-const show=this._state===ST_RUN&&ctx.world.distance>=this._spec.breachM;
-const x=squad?squad.x:0,back=this._backZ(),g=st.g;
-const zone=g<=0?3:(g<3?2:(g<=8?1:0));
-const col=zone>=2?CHASE.zones.danger:(zone===1?CHASE.zones.chased:CHASE.zones.safe);
-if(fx.label2){
-if(!show)fx.label2.hide(0);
+const t=this.ctx,a=t.fx,r=t.squad,w=this._st;
+if(!a)return;
+const n=this._state===f&&t.world.distance>=this._spec.breachM;
+const x=r?r.x:0,s=this._backZ(),d=w.g;
+const u=d<=0?3:(d<3?2:(d<=8?1:0));
+const c=u>=2?e.zones.danger:(u===1?e.zones.chased:e.zones.safe);
+if(a.label2){
+if(!n)a.label2.hide(0);
 else{
-const t=ctx.time?ctx.time.elapsed:0,pulse=zone>=2?0.75+0.25*Math.sin(t*18.85):1;
+const l=t.time?t.time.elapsed:0,o=u>=2?0.75+0.25*Math.sin(l*18.85):1;
 
-if(zone===3)fx.label2.set(0,-1,'⚡',CHASE.zones.danger,CHASE.label.px*pulse,x,CHASE.label.y,back+0.4,CHASE.label.pinFrac);
-else fx.label2.set(0,Math.round(g),'M',col,CHASE.label.px*pulse,x,CHASE.label.y,back+g,CHASE.label.pinFrac);
+if(u===3)a.label2.set(0,-1,'⚡',e.zones.danger,e.label.px*o,x,e.label.y,s+0.4,e.label.pinFrac);
+else a.label2.set(0,Math.round(d),'M',c,e.label.px*o,x,e.label.y,s+d,e.label.pinFrac);
 }
 }
-if(fx.ribbon){
-const R=CHASE.ribbon,hw=squad?squad.halfWidth+0.3:1.2;
-const a=!show?0:(zone>=2?R.alphaDanger*(0.7+0.3*Math.sin((ctx.time?ctx.time.elapsed:0)*18.85)):R.alpha);
-fx.ribbon(x,back+0.2,back+Math.max(0.3,g),hw,col,a);
+if(a.ribbon){
+const l=e.ribbon,i=r?r.halfWidth+0.3:1.2;
+const o=!n?0:(u>=2?l.alphaDanger*(0.7+0.3*Math.sin((t.time?t.time.elapsed:0)*18.85)):l.alpha);
+a.ribbon(x,s+0.2,s+Math.max(0.3,d),i,c,o);
 }
 }
 }

@@ -1,4 +1,4 @@
-/* Gate Rush 1.8.1 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.9.0 (c) 2026 mrvk64. All rights reserved. */
 
 
 
@@ -37,162 +37,162 @@
 
 
 import{
-Mesh,InstancedMesh,MeshBasicMaterial,Vector3,Color,DynamicDrawUsage,
+Mesh,InstancedMesh,MeshBasicMaterial,Vector3 as b,Color,DynamicDrawUsage,
 }from'three';
-import{clamp,lerp,lerpExp,warnOnce}from'./util.js';
-import{WORLD,ZOMBIES,BOSSES,BOSS_LOOK,ECONOMY,RENDER,PALETTE,JUICE,GATE_RULES,HORDE}from'./data.js';
-import{BALL_AT,writeBall}from'./models.js';
+import{clamp as X,lerp as U,lerpExp as D,warnOnce as O}from'./util.js';
+import{WORLD as E,ZOMBIES as H,BOSSES as t,BOSS_LOOK as w,ECONOMY,RENDER,PALETTE as Z,JUICE as M,GATE_RULES as ed,HORDE}from'./data.js';
+import{BALL_AT as f,writeBall}from'./models.js';
 import{BossSkin,bruteRig,sculptRig,standIn}from'./bossrig.js';
-import{BLOWS,C,Show,showOf}from'./bossacts.js';
+import{BLOWS as h,C as i,Show,showOf}from'./bossacts.js';
 
 
 
 
-const APPROACH_SPEED=BOSSES.approachSpeed;
-const HOLD_GAIN=BOSSES.holdGain;
-const ARRIVE_M=BOSSES.arriveM;
-const ATTACK_RANGE_M=BOSSES.attackRangeM;
-const FIRST_ATTACK_DELAY=BOSSES.firstAttackDelay;
-const RECOVER_SECONDS=BOSSES.recoverSeconds;
-const CHARGE_SPEED=BOSSES.chargeDefaults.speed,CHARGE_DURATION=BOSSES.chargeDefaults.duration;
-const CHARGE_STOP_Z=BOSSES.chargeStopZ;
-const STOMP_RADIUS=BOSSES.stompRadius;
-const SPIT3_SPREAD=BOSSES.spit3SpreadM;
-const SPIT_JITTER=BOSSES.spitJitterM;
-const RAIN_HALF_X=BOSSES.rainBox.halfX,RAIN_Z_BACK=BOSSES.rainBox.zBack,RAIN_Z_FWD=BOSSES.rainBox.zFwd;
-const GLOB=BOSSES.glob,GLOB_POOL=GLOB.pool;
-const MINION_BEHIND_M=BOSSES.minionSpawnBehindM;
-const CAR=BOSSES.car;
-const ANIM=BOSSES.anim;
-const HP_EMIT_HZ=JUICE.ui.hudHz;
-const BLOB_SCALE=BOSSES.blobShadowScale;
-const FLASH_RETRIGGER=ZOMBIES.common.hitFlashRetrigger;
-const SHIELD_RATE=GATE_RULES.intakePerSec,SHIELD_BURST=GATE_RULES.intakePerSec*GATE_RULES.intakeWindowS;
+const eD=t.approachSpeed;
+const eU=t.holdGain;
+const ev=t.arriveM;
+const ey=t.attackRangeM;
+const eH=t.firstAttackDelay;
+const p=t.recoverSeconds;
+const eM=t.chargeDefaults.speed,eF=t.chargeDefaults.duration;
+const eb=t.chargeStopZ;
+const eP=t.stompRadius;
+const eG=t.spit3SpreadM;
+const x=t.spitJitterM;
+const J=t.rainBox.halfX,eV=t.rainBox.zBack,eY=t.rainBox.zFwd;
+const K=t.glob,ew=K.pool;
+const ek=t.minionSpawnBehindM;
+const A=t.car;
+const s=t.anim;
+const ex=M.ui.hudHz;
+const eB=t.blobShadowScale;
+const eW=H.common.hitFlashRetrigger;
+const eu=ed.intakePerSec,Y=ed.intakePerSec*ed.intakeWindowS;
 
-const RETREAT_SPEED=BOSSES.retreatSpeed;
-const GAIT_REF_MS=BOSSES.gaitRefMs;
-const PHASE_ENTRY_COOL=BOSSES.phaseEntryCool;
-const TARGET_Z=BOSSES.targetZ;
-const INTRO_SPARK_EVERY=BOSSES.introSparkEvery;
-
-
-const HIT_Y0=BOSSES.coreY*BOSSES.hitYRange[0],HIT_Y1=BOSSES.coreY*BOSSES.hitYRange[1];
-const HIT_X_SPREAD=0.3*BOSSES.radius;
-const BOSS_R=BOSSES.radius;
-const LIGHT_OFFSET_Z=ANIM.lightOffsetZ;
-
-const HB=HORDE.boss,HF=HORDE.field;
-const H_SLAM='slam',H_ACID='acid',H_CHARGE='charge';
-const H_REPORT=Object.freeze({slam:'slam',acid:'spit3',charge:'charge'});
+const eK=t.retreatSpeed;
+const eX=t.gaitRefMs;
+const eJ=t.phaseEntryCool;
+const ej=t.targetZ;
+const eQ=t.introSparkEvery;
 
 
-const K_SLAM='slam',K_CHARGE='charge',K_SPIT3='spit3',K_RAIN='rain',K_STOMP='stomp',
-K_LANE='lane',K_CAR='car',K_CHEW='chew',K_CYCLE='cycle';
+const eq=t.coreY*t.hitYRange[0],eZ=t.coreY*t.hitYRange[1];
+const e$=0.3*t.radius;
+const Q=t.radius;
+const ez=s.lightOffsetZ;
 
-const REASON_OF=Object.freeze({slam:'slam',charge:'charge',lane:'charge',stomp:'stomp',car:'car',chew:'chew',spit3:'spit',rain:'spit'});
-
-
-const A_IDLE=0,A_TELEGRAPH=1,A_EXECUTE=2,A_RECOVER=3;
-
-const U_FREE=0,U_ALIVE=1,U_DYING=2,U_GONE=3;
-
-const J_BUILD=0,J_LOAD=1,J_LOADING=2,J_REHEARSE=3,J_READY=4;
-const BUILD=BOSS_LOOK.build,BRUTE=Infinity;
-const WIND_FALL=9,RAGE_RISE=3;
-
-const BLOW_OF=Object.freeze({slam:BLOWS.slam,stomp:BLOWS.stomp,charge:BLOWS.charge,lane:BLOWS.charge,car:BLOWS.car,spit3:BLOWS.spit,rain:BLOWS.rain});
-const TORN=BOSS_LOOK.torn,SHOW=BOSS_LOOK.show,BLOOM=RENDER.bloom;
+const a=HORDE.boss,S=HORDE.field;
+const e_='slam',R='acid',te='charge';
+const tt=Object.freeze({slam:'slam',acid:'spit3',charge:'charge'});
 
 
+const d='slam',P='charge',q='spit3',ee='rain',et='stomp',
+_='lane',eh='car',G='chew',eE='cycle';
+
+const ta=Object.freeze({slam:'slam',charge:'charge',lane:'charge',stomp:'stomp',car:'car',chew:'chew',spit3:'spit',rain:'spit'});
 
 
-const P_SPAWN={id:'',name:'',hp:-0,maxHp:-0,archetype:'hulk',twins:false,mini:false,hold:false};
-const P_STAGGER={id:'',x:-0,z:-0,twin:0};
-const P_INTRO={id:'',name:'',duration:-0,roarAt:0.5};
-const P_FIGHT={id:'',enrageAt:-0};
-const P_ENRAGE={id:'',after:-0,extra:-0};
-const P_HP={hp:-0,maxHp:-0,fraction:0.5};
-const P_PHASE={phase:1,fraction:0.5,beatAt:0.5};
-const P_ATTACK={kind:K_SLAM,x:-0,z:-0,radius:-0,delay:-0,lane:-1};
-const P_HIT={damage:-0,x:-0,y:-0,z:-0,crit:false};
-const EV_SHIELD={hits:0,needed:0,up:false,x:-0,z:-0};
-const P_DEAD={id:'',x:-0,z:-0};
-const P_COIN={amount:-0,x:-0,y:-0,z:-0,source:'boss'};
-const P_SPIT={x:-0,z:-0,radius:-0,kills:-0};
+const T=0,V=1,F=2,j=3;
 
-const WAVE={pattern:'horde',units:{walker:0,runner:0,crawler:0,brute:0,spitter:0},spread:0.5,x:-0,z:-0.5};
-WAVE.spread=0;WAVE.z=WORLD.spawnZ;
+const ea=0,N=1,en=2,er=3;
 
+const o=0,eT=1,eA=2,em=3,ei=4;
+const g=w.build,$=Infinity;
+const tn=9,tr=3;
 
-const WARM_MINION_HP={walker:1,runner:1,crawler:1,brute:1,spitter:1};
-const WARM_SPEC={id:'boss.warm',archetype:'hulk',hp:1000,phases:null,minionHp:WARM_MINION_HP,mini:false};
-const WARM_AFTER_RESET_STEPS=45;
-const WARM_POS=new Vector3();
-const WARM_COLOR=new Color();
-const TYPES=ZOMBIES.common.types;
-
-const _v=new Vector3(),_v2=new Vector3(),SCR={x:0.5,y:0.5};
-const _dollyPos=new Vector3(),_dollyLook=new Vector3();
-const _shieldColor=new Color(PALETTE.boss.shield);
-
-const SEG_B=new Float64Array(4);
+const ef=Object.freeze({slam:h.slam,stomp:h.stomp,charge:h.charge,lane:h.charge,car:h.car,spit3:h.spit,rain:h.rain});
+const r=w.torn,B=w.show,eN=RENDER.bloom;
 
 
 
 
+const y={id:'',name:'',hp:-0,maxHp:-0,archetype:'hulk',twins:false,mini:false,hold:false};
+const z={id:'',x:-0,z:-0,twin:0};
+const C={id:'',name:'',duration:-0,roarAt:0.5};
+const ep={id:'',enrageAt:-0};
+const c={id:'',after:-0,extra:-0};
+const es={hp:-0,maxHp:-0,fraction:0.5};
+const eo={phase:1,fraction:0.5,beatAt:0.5};
+const I={kind:d,x:-0,z:-0,radius:-0,delay:-0,lane:-1};
+const u={damage:-0,x:-0,y:-0,z:-0,crit:false};
+const W={hits:0,needed:0,up:false,x:-0,z:-0};
+const ec={id:'',x:-0,z:-0};
+const l={amount:-0,x:-0,y:-0,z:-0,source:'boss'};
+const v={x:-0,z:-0,radius:-0,kills:-0};
+
+const m={pattern:'horde',units:{walker:0,runner:0,crawler:0,brute:0,spitter:0},spread:0.5,x:-0,z:-0.5};
+m.spread=0;m.z=E.spawnZ;
 
 
-function keepUpdateRanges(){}
+const ti={walker:1,runner:1,crawler:1,brute:1,spitter:1};
+const eR={id:'boss.warm',archetype:'hulk',hp:1000,phases:null,minionHp:ti,mini:false};
+const ts=45;
+const eI=new b();
+const eS=new Color();
+const n=H.common.types;
 
-function nowMs(){return typeof performance!=='undefined'?performance.now():0;}
+const e=new b(),el=new b(),eg={x:0.5,y:0.5};
+const eO=new b(),eC=new b();
+const to=new Color(Z.boss.shield);
+
+const k=new Float64Array(4);
 
 
-function theatreNow(time){
-if(!time)return 0;
-const th=time.theatre;
-return typeof th==='number'?th:time.now;
+
+
+
+
+function tc(){}
+
+function eL(){return typeof performance!=='undefined'?performance.now():0;}
+
+
+function L(e){
+if(!e)return 0;
+const t=e.theatre;
+return typeof t==='number'?t:e.now;
 }
 
 
 
-function resolveArchetype(key){
-const table=BOSSES.archetypes;
-let node=table[key];
-if(!node)return null;
-const chain=[node];
-let rootKey=key;
-let guard=0;
-while(node.base&&table[node.base]&&guard++<8){
-rootKey=node.base;
-node=table[node.base];
-chain.push(node);
+function tl(i){
+const n=t.archetypes;
+let e=n[i];
+if(!e)return null;
+const f=[e];
+let a=i;
+let u=0;
+while(e.base&&n[e.base]&&u++<8){
+a=e.base;
+e=n[e.base];
+f.push(e);
 }
-const out={key,root:rootKey,name:node.name||key,twins:false,hpSplit:1,hpMult:1};
+const k={key:i,root:a,name:e.name||i,twins:false,hpSplit:1,hpMult:1};
 
-for(let i=chain.length-1;i>=0;i--){
-const src=chain[i];
-const ks=Object.keys(src);
-for(let k=0;k<ks.length;k++){
-if(ks[k]==='base')continue;
-out[ks[k]]=src[ks[k]];
+for(let i=f.length-1;i>=0;i--){
+const t=f[i];
+const n=Object.keys(t);
+for(let i=0;i<n.length;i++){
+if(n[i]==='base')continue;
+k[n[i]]=t[n[i]];
 }
 }
-if(!out.name)out.name=key;
-return out;
+if(!k.name)k.name=i;
+return k;
 }
 
 
 
-function phaseIndexFor(phases,fraction){
-let i=0;
-const last=phases.length-1;
-while(i<last&&fraction<=phases[i].until)i++;
-return i;
+function td(e,t){
+let k=0;
+const r=e.length-1;
+while(k<r&&t<=e[k].until)k++;
+return k;
 }
 
 export class BossSystem{
-constructor(ctx){
-this.ctx=ctx;
+constructor(e){
+this.ctx=e;
 
 this._fx=null;this._squad=null;this._zombies=null;this._troops=null;this._weapons=null;
 this._engine=null;this._render=null;this._events=null;this._level=null;
@@ -233,19 +233,19 @@ this._hold=null;this._holdArriveAt=-0.5;this._holdArriveAt=-1;this._holdEnraged=
 
 
 init(){
-const ctx=this.ctx;
-this._fx=ctx.fx||null;this._squad=ctx.squad||null;this._zombies=ctx.zombies||null;
-this._engine=ctx.engine||null;this._render=ctx.render||null;this._events=ctx.events||null;
+const e=this.ctx;
+this._fx=e.fx||null;this._squad=e.squad||null;this._zombies=e.zombies||null;
+this._engine=e.engine||null;this._render=e.render||null;this._events=e.events||null;
 this._scene=(this._render&&this._render.scene)||null;
 this._light=(this._render&&this._render.lights&&this._render.lights.bossCore)||null;
-if(this._light){this._light.intensity=0;this._light.distance=ANIM.lightDistance;this._light.decay=ANIM.lightDecay;}
+if(this._light){this._light.intensity=0;this._light.distance=s.lightDistance;this._light.decay=s.lightDecay;}
 
 
 this._initSkins();
-const keys=Object.keys(BOSSES.archetypes);
-for(let i=0;i<keys.length;i++){
-const a=resolveArchetype(keys[i]);
-if(a)this._archetypes[keys[i]]=a;
+const n=Object.keys(t.archetypes);
+for(let i=0;i<n.length;i++){
+const e=tl(n[i]);
+if(e)this._archetypes[n[i]]=e;
 }
 this._warmKeys=Object.keys(this._archetypes);
 
@@ -272,9 +272,9 @@ this._warmArchetype(this._warmKeys[0]);
 
 _initSkins(){
 for(let i=0;i<2;i++){
-const s=new BossSkin(i,this._render&&this._render.uniforms,this.ctx.models.bossGlowMaterial());
-this._skins.push(s);this._ownMats.push(s.body,s.glow,s.shield);
-this._stand.push(this._sculptRecord(standIn(s)));
+const e=new BossSkin(i,this._render&&this._render.uniforms,this.ctx.models.bossGlowMaterial());
+this._skins.push(e);this._ownMats.push(e.body,e.glow,e.shield);
+this._stand.push(this._sculptRecord(standIn(e)));
 }
 }
 
@@ -284,16 +284,16 @@ this._stand.push(this._sculptRecord(standIn(s)));
 
 
 
-want(key,only){
-const f=BOSS_LOOK.forms[key];
+want(u,t){
+const f=w.forms[u];
 if(!f||this._disposed)return;
-if(only){this._todo.length=0;this._skips=-BUILD.startFrames;}
+if(t){this._todo.length=0;this._skips=-g.startFrames;}
 for(let i=f.length-1;i>=0;i--){
-const j=this._jobs[f[i]]||(this._jobs[f[i]]={root:f[i],slot:i,key,stage:J_BUILD,cells:1,least:0,gen:null,rec:null});
-if(j.stage===J_READY){if(j.cells>this._cells(j))j.stage=J_BUILD;else continue;}
-const at=this._todo.indexOf(j);
-if(at>=0)this._todo.splice(at,1);
-this._todo.unshift(j);
+const e=this._jobs[f[i]]||(this._jobs[f[i]]={root:f[i],slot:i,key:u,stage:o,cells:1,least:0,gen:null,rec:null});
+if(e.stage===ei){if(e.cells>this._cells(e))e.stage=o;else continue;}
+const t=this._todo.indexOf(e);
+if(t>=0)this._todo.splice(t,1);
+this._todo.unshift(e);
 }
 }
 
@@ -301,99 +301,99 @@ this._todo.unshift(j);
 get working(){return!this.active&&this._todo.length>0;}
 
 
-work(ms){
+work(i){
 if(this.active||this._disposed||this._warmingRig)return;
 if(this._todo.length===0)return;
-const j=this._todo[0];
-if(this._spawned&&(j.stage===J_REHEARSE||j.rec!==null&&j.stage===J_BUILD))return;
-if(j.stage===J_BUILD){
-const t0=nowMs();
-while(!this._slice(j)&&nowMs()-t0<ms);
-}else if(j.stage===J_LOAD){
-const r=this.ctx.render,done=()=>{if(j.stage===J_LOADING)j.stage=J_REHEARSE;};
-j.stage=J_LOADING;
-if(r&&r.loadBuffers)r.loadBuffers(j.rec.group).then(done,done);else done();
-}else if(j.stage===J_REHEARSE){
+const e=this._todo[0];
+if(this._spawned&&(e.stage===em||e.rec!==null&&e.stage===o))return;
+if(e.stage===o){
+const t=eL();
+while(!this._slice(e)&&eL()-t<i);
+}else if(e.stage===eT){
+const r=this.ctx.render,t=()=>{if(e.stage===eA)e.stage=em;};
+e.stage=eA;
+if(r&&r.loadBuffers)r.loadBuffers(e.rec.group).then(t,t);else t();
+}else if(e.stage===em){
 this._todo.shift();
-j.stage=J_READY;
-const f=BOSS_LOOK.forms[j.key];
-let all=true;
-for(let i=0;i<f.length;i++)if(!this._jobs[f[i]]||this._jobs[f[i]].rec===null)all=false;
-if(all&&!this._warmArchetype(j.key)){
+e.stage=ei;
+const f=w.forms[e.key];
+let t=true;
+for(let i=0;i<f.length;i++)if(!this._jobs[f[i]]||this._jobs[f[i]].rec===null)t=false;
+if(t&&!this._warmArchetype(e.key)){
 for(let i=0;i<f.length;i++){
-const k=this._jobs[f[i]];
-if(k.least<BRUTE){this._dropRig(k.rec);k.rec=null;k.least=BRUTE;k.stage=J_BUILD;}
+const t=this._jobs[f[i]];
+if(t.least<$){this._dropRig(t.rec);t.rec=null;t.least=$;t.stage=o;}
 }
-this.want(j.key);
+this.want(e.key);
 }
 }
 }
 
 
 _workFrame(){
-const ctx=this.ctx,e=ctx.engine;
-if(!ctx.state||!ctx.state.is('playing'))return;
-if(this._skips<0||(e&&e.frameMs>BUILD.longMs&&this._skips<BUILD.maxSkips)){this._skips++;return;}
+const e=this.ctx,t=e.engine;
+if(!e.state||!e.state.is('playing'))return;
+if(this._skips<0||(t&&t.frameMs>g.longMs&&this._skips<g.maxSkips)){this._skips++;return;}
 this._skips=0;
-this.work(BUILD.runMs);
+this.work(g.runMs);
 }
 
 
-_cells(j){const q=this.ctx.quality;return Math.max(j.least,q&&q.tier==='low'?BUILD.lowCells:1);}
+_cells(t){const e=this.ctx.quality;return Math.max(t.least,e&&e.tier==='low'?g.lowCells:1);}
 
 
 
 
 
-_slice(j){
-const skin=this._skins[j.slot];
+_slice(t){
+const a=this._skins[t.slot];
 try{
-if(j.gen===null){j.cells=this._cells(j);j.gen=j.least===BRUTE?bruteRig(this.ctx.models.geo.brute,skin):sculptRig(j.root,j.cells,skin);}
-const r=j.gen.next();
-if(!r.done)return false;
-if(j.rec!==null)this._dropRig(j.rec);
-j.gen=null;j.rec=this._sculptRecord(r.value);j.stage=J_LOAD;
+if(t.gen===null){t.cells=this._cells(t);t.gen=t.least===$?bruteRig(this.ctx.models.geo.brute,a):sculptRig(t.root,t.cells,a);}
+const e=t.gen.next();
+if(!e.done)return false;
+if(t.rec!==null)this._dropRig(t.rec);
+t.gen=null;t.rec=this._sculptRecord(e.value);t.stage=eT;
 }catch(e){
-if(j.least===BRUTE)throw e;
-warnOnce('boss.form.'+j.root+j.least,'the boss form '+j.root+' failed (cells '+j.cells+'): '+(e&&e.message));
-j.gen=null;
-if(j.rec===null){j.least=j.least<BUILD.coarse?BUILD.coarse:BRUTE;return false;}
-j.least=j.cells=j.rec.sculpt.cells;j.stage=J_READY;
-this._todo.splice(this._todo.indexOf(j),1);
+if(t.least===$)throw e;
+O('boss.form.'+t.root+t.least,'the boss form '+t.root+' failed (cells '+t.cells+'): '+(e&&e.message));
+t.gen=null;
+if(t.rec===null){t.least=t.least<g.coarse?g.coarse:$;return false;}
+t.least=t.cells=t.rec.sculpt.cells;t.stage=ei;
+this._todo.splice(this._todo.indexOf(t),1);
 }
 return true;
 }
 
-_dropRig(rec){if(rec.group.parent)rec.group.parent.remove(rec.group);rec.sculpt.dispose();}
+_dropRig(t){if(t.group.parent)t.group.parent.remove(t.group);t.sculpt.dispose();}
 
 
-_rigsFor(arch){
-const f=BOSS_LOOK.forms[arch.key],out=this._pair;
-out.length=f.length;
+_rigsFor(e){
+const f=w.forms[e.key],k=this._pair;
+k.length=f.length;
 for(let i=0;i<f.length;i++){
-let j=this._jobs[f[i]];
-if(j===undefined||j.rec===null){
+let t=this._jobs[f[i]];
+if(t===undefined||t.rec===null){
 if(this._warmingRig)return this._stand;
-if(j===undefined||this._todo.indexOf(j)<0){this.want(arch.key);j=this._jobs[f[i]];}
-while(!this._slice(j));
-j.stage=J_READY;this._todo.splice(this._todo.indexOf(j),1);
+if(t===undefined||this._todo.indexOf(t)<0){this.want(e.key);t=this._jobs[f[i]];}
+while(!this._slice(t));
+t.stage=ei;this._todo.splice(this._todo.indexOf(t),1);
 }
-out[i]=j.rec;
+k[i]=t.rec;
 }
-return out;
+return k;
 }
 
 
-_sculptRecord(group){
-const S=group.userData.sculpt,by=S.by,plates=[],chains=[];
-for(let i=1;i<=BOSSES.plates;i++)if(by['plate'+i])plates.push(by['plate'+i]);
-for(let i=1;by['chain'+i];i++)chains.push(by['chain'+i]);
-group.visible=false;
-if(this._scene)this._scene.add(group);
-const n=plates.length;
+_sculptRecord(e){
+const r=e.userData.sculpt,n=r.by,f=[],a=[];
+for(let i=1;i<=t.plates;i++)if(n['plate'+i])f.push(n['plate'+i]);
+for(let i=1;n['chain'+i];i++)a.push(n['chain'+i]);
+e.visible=false;
+if(this._scene)this._scene.add(e);
+const i=f.length;
 return{
-group,sculpt:S,plates,chains,shield:group.getObjectByName('shield')||null,
-plateFly:new Float32Array(n*7),plateDetached:new Uint8Array(n),platesGone:false,
+group:e,sculpt:r,plates:f,chains:a,shield:e.getObjectByName('shield')||null,
+plateFly:new Float32Array(i*7),plateDetached:new Uint8Array(i),platesGone:false,
 };
 }
 
@@ -405,51 +405,51 @@ plateFly:new Float32Array(n*7),plateDetached:new Uint8Array(n),platesGone:false,
 
 
 
-_warmArchetype(key){
-if(this._spawned||this._disposed||!this._archetypes[key])return true;
-const ctx=this.ctx,world=ctx.world,light=this._light;
-const sEvents=this._events,sEngine=this._engine,sSquad=this._squad,sWeapons=this._weapons,sRender=this._render;
-const sFx=this._fx,sZombies=this._zombies,sTroops=this._troops,sLevel=this._level,sHold=this._hold;
-const wActive=world?world.bossActive:false,wX=world?world.bossX:0,wZ=world?world.bossZ:0;
-let lI=0,ok=true;
-if(light){lI=light.intensity;WARM_POS.copy(light.position);WARM_COLOR.copy(light.color);}
+_warmArchetype(i){
+if(this._spawned||this._disposed||!this._archetypes[i])return true;
+const r=this.ctx,e=r.world,a=this._light;
+const m=this._events,A=this._engine,o=this._squad,c=this._weapons,V=this._render;
+const g=this._fx,f=this._zombies,u=this._troops,l=this._level,d=this._hold;
+const s=e?e.bossActive:false,b=e?e.bossX:0,w=e?e.bossZ:0;
+let n=0,k=true;
+if(a){n=a.intensity;eI.copy(a.position);eS.copy(a.color);}
 this._events=null;this._engine=null;this._squad=null;this._weapons=null;this._render=null;
 this._fx=null;this._zombies=null;this._troops=null;this._level=null;this._hold=null;
 this._warmingRig=true;
 try{
-WARM_SPEC.archetype=key;
-this.spawn(WARM_SPEC);
-const dt=WORLD.step;
-this.step(dt);
-this.step(dt);
+eR.archetype=i;
+this.spawn(eR);
+const a=E.step;
+this.step(a);
+this.step(a);
 this.render(0.5);
 this._beginFight();
-this.step(dt);
+this.step(a);
 this.render(0.5);
-const u=this._units[0];
-this.damage(1,1,u.x,BOSSES.coreY,u.z,false);
-this.aimPoint(_dollyLook);
+const e=this._units[0];
+this.damage(1,1,e.x,t.coreY,e.z,false);
+this.aimPoint(eC);
 this.intersectsSquad();
-this._tearPlates(u);this._act(u,'die');u.rig.sculpt.behead(1,u.show.p,0);
+this._tearPlates(e);this._act(e,'die');e.rig.sculpt.behead(1,e.show.p,0);
 this.render(0.5);
 }catch(e){
-ok=false;
-warnOnce('boss.warm','boss warm-up failed: '+(e&&e.message));
+k=false;
+O('boss.warm','boss warm-up failed: '+(e&&e.message));
 }finally{
 this.reset();
 this._warmingRig=false;
-this._events=sEvents;this._engine=sEngine;this._squad=sSquad;this._weapons=sWeapons;this._render=sRender;
-this._fx=sFx;this._zombies=sZombies;this._troops=sTroops;this._level=sLevel;this._hold=sHold;
-if(world){world.bossActive=wActive;world.bossX=wX;world.bossZ=wZ;}
-if(light){light.intensity=lI;light.position.copy(WARM_POS);light.color.copy(WARM_COLOR);}
+this._events=m;this._engine=A;this._squad=o;this._weapons=c;this._render=V;
+this._fx=g;this._zombies=f;this._troops=u;this._level=l;this._hold=d;
+if(e){e.bossActive=s;e.bossX=b;e.bossZ=w;}
+if(a){a.intensity=n;a.position.copy(eI);a.color.copy(eS);}
 }
-return ok;
+return k;
 }
 
 
 
 reset(){
-const ctx=this.ctx;
+const e=this.ctx;
 if(this._inIntro){
 
 if(this._engine&&this._engine.lockInput)this._engine.lockInput(false);
@@ -477,10 +477,10 @@ this._shooting=false;
 if(this._render.cancelDolly)this._render.cancelDolly();
 if(this._weapons&&this._weapons.setTracerClip)this._weapons.setTracerClip(NaN,NaN,NaN);
 }
-if(ctx.world){ctx.world.bossActive=false;ctx.world.bossX=0;ctx.world.bossZ=0;}
+if(e.world){e.world.bossActive=false;e.world.bossX=0;e.world.bossZ=0;}
 
 
-if(!this._warmingRig&&this._warmKeys!==null){this._warmCountdown=WARM_AFTER_RESET_STEPS;this._warmAt=0;}
+if(!this._warmingRig&&this._warmKeys!==null){this._warmCountdown=ts;this._warmAt=0;}
 }
 
 dispose(){
@@ -491,7 +491,7 @@ if(this._globMesh&&this._globMesh.parent)this._globMesh.parent.remove(this._glob
 if(this._car&&this._car.mesh&&this._car.mesh.parent)this._car.mesh.parent.remove(this._car.mesh);
 for(let i=0;i<this._ownMats.length;i++)this._ownMats[i].dispose();
 this._ownMats.length=0;
-for(const k in this._jobs)if(this._jobs[k].rec!==null)this._dropRig(this._jobs[k].rec);
+for(const u in this._jobs)if(this._jobs[u].rec!==null)this._dropRig(this._jobs[u].rec);
 for(let i=0;i<this._stand.length;i++)this._dropRig(this._stand[i]);
 this._todo.length=0;
 }
@@ -500,57 +500,57 @@ this._todo.length=0;
 
 
 
-_newUnit(idx){
+_newUnit(i){
 
 
 
-const u={
-idx,state:U_FREE,hp:0.5,maxHp:0.5,phaseIdx:0,x:0.5,z:0.5,vz:0.5,homeX:0.5,zOff:0.5,
+const e={
+idx:i,state:ea,hp:0.5,maxHp:0.5,phaseIdx:0,x:0.5,z:0.5,vz:0.5,homeX:0.5,zOff:0.5,
 targetZ:0.5,arrived:false,yaw:0.5,rig:null,cool:0.5,pendingAttack:null,cycleIdx:0,
 dmgMult:0.5,hitT:0.5,chewT:0.5,
-atk:{state:A_IDLE,kind:K_SLAM,params:null,timer:0.5,dur:0.5,exec:0.5,ax:0.5,az:0.5,radius:0.5,laneX:0.5,lane:-1,decal:-1,speed:0.5,launched:0,total:0},
+atk:{state:T,kind:d,params:null,timer:0.5,dur:0.5,exec:0.5,ax:0.5,az:0.5,radius:0.5,laneX:0.5,lane:-1,decal:-1,speed:0.5,launched:0,total:0},
 
 
-hcool:0.5,hwind:-0.5,hwindLen:0.5,hwindDmg:0.5,hkind:H_SLAM,htarget:0,hstag:0.5,hcyc:0,hdecal:-1,
+hcool:0.5,hwind:-0.5,hwindLen:0.5,hwindDmg:0.5,hkind:e_,htarget:0,hstag:0.5,hcyc:0,hdecal:-1,
 hbroken:false,hchewAcc:0.5,hchewAt:-0.5,hchewSec:-1,hpose:0.5,
 show:new Show(),
 };
-u.hp=0;u.maxHp=0;u.x=0;u.z=BOSSES.approachZ;u.vz=0;u.homeX=0;u.zOff=0;
-u.targetZ=BOSSES.holdZ[0];u.yaw=0;u.cool=0;u.dmgMult=1;u.hitT=-10;u.chewT=-10;
-u.hcool=0;u.hwind=-1;u.hwindLen=0;u.hwindDmg=0;u.hstag=0;u.hchewAcc=0;u.hchewAt=-1;u.hpose=0;
-const a=u.atk;a.timer=0;a.dur=0;a.exec=0;a.ax=0;a.az=0;a.radius=0;a.laneX=0;a.speed=0;
-return u;
+e.hp=0;e.maxHp=0;e.x=0;e.z=t.approachZ;e.vz=0;e.homeX=0;e.zOff=0;
+e.targetZ=t.holdZ[0];e.yaw=0;e.cool=0;e.dmgMult=1;e.hitT=-10;e.chewT=-10;
+e.hcool=0;e.hwind=-1;e.hwindLen=0;e.hwindDmg=0;e.hstag=0;e.hchewAcc=0;e.hchewAt=-1;e.hpose=0;
+const a=e.atk;a.timer=0;a.dur=0;a.exec=0;a.ax=0;a.az=0;a.radius=0;a.laneX=0;a.speed=0;
+return e;
 }
 
 _initGlobs(){
-const n=GLOB_POOL;
+const i=ew;
 this._glob={
-count:0,unit:new Array(n).fill(null),x0:new Float32Array(n),y0:new Float32Array(n),z0:new Float32Array(n),tx:new Float32Array(n),tz:new Float32Array(n),
-t0:new Float32Array(n),T:new Float32Array(n),kills:new Float32Array(n),decal:new Int32Array(n),arc:new Float32Array(n),out:new Float32Array(n),
+count:0,unit:new Array(i).fill(null),x0:new Float32Array(i),y0:new Float32Array(i),z0:new Float32Array(i),tx:new Float32Array(i),tz:new Float32Array(i),
+t0:new Float32Array(i),T:new Float32Array(i),kills:new Float32Array(i),decal:new Int32Array(i),arc:new Float32Array(i),out:new Float32Array(i),
 };
-const mat=new MeshBasicMaterial({vertexColors:true}),mesh=new InstancedMesh(this.ctx.models.geo.glob,mat,n);
-this._ownMats.push(mat);
-mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=false;
-mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+const n=new MeshBasicMaterial({vertexColors:true}),e=new InstancedMesh(this.ctx.models.geo.glob,n,i);
+this._ownMats.push(n);
+e.count=0;e.visible=false;e.frustumCulled=false;e.castShadow=false;e.receiveShadow=false;
+e.instanceMatrix.setUsage(DynamicDrawUsage);
 
-const attr=mesh.instanceMatrix;
-attr._grRange={start:0,count:0};
-attr.updateRanges.length=0;
-attr.updateRanges.push(attr._grRange);
-attr.clearUpdateRanges=keepUpdateRanges;
-mesh.name='boss.globs';
-this._globMesh=mesh;
-if(this._scene)this._scene.add(mesh);
+const t=e.instanceMatrix;
+t._grRange={start:0,count:0};
+t.updateRanges.length=0;
+t.updateRanges.push(t._grRange);
+t.clearUpdateRanges=tc;
+e.name='boss.globs';
+this._globMesh=e;
+if(this._scene)this._scene.add(e);
 }
 
 _initCar(){
-const models=this.ctx.models;
-const render=this._render;
-const geo=models.geo.thrownCar,mat=render.materials.standard(0xffffff,{vertexColors:true,roughness:PALETTE.material.car.roughness,metalness:0});
-const mesh=new Mesh(geo,mat);
-mesh.name='boss.car';mesh.visible=false;mesh.castShadow=true;mesh.frustumCulled=false;
-if(this._scene)this._scene.add(mesh);
-this._car={mesh,state:0,x0:0,y0:0,z0:0,tx:0,tz:0,t0:0,T:1,hold:0.5,unit:null,side:1};
+const t=this.ctx.models;
+const r=this._render;
+const n=t.geo.thrownCar,h=r.materials.standard(0xffffff,{vertexColors:true,roughness:Z.material.car.roughness,metalness:0});
+const e=new Mesh(n,h);
+e.name='boss.car';e.visible=false;e.castShadow=true;e.frustumCulled=false;
+if(this._scene)this._scene.add(e);
+this._car={mesh:e,state:0,x0:0,y0:0,z0:0,tx:0,tz:0,t0:0,T:1,hold:0.5,unit:null,side:1};
 }
 
 
@@ -562,122 +562,122 @@ this._car={mesh,state:0,x0:0,y0:0,z0:0,tx:0,tz:0,t0:0,T:1,hold:0.5,unit:null,sid
 
 
 
-spawn(spec){
-const ctx=this.ctx;
+spawn(r){
+const e=this.ctx;
 if(this._spawned)this.reset();
 
 if(!this._warmingRig){
-this._fx=ctx.fx||null;this._squad=ctx.squad||null;this._zombies=ctx.zombies||null;
-this._troops=ctx.troops||null;this._weapons=ctx.weapons||null;this._engine=ctx.engine||null;
-this._render=ctx.render||null;this._events=ctx.events||null;this._level=ctx.level||null;
+this._fx=e.fx||null;this._squad=e.squad||null;this._zombies=e.zombies||null;
+this._troops=e.troops||null;this._weapons=e.weapons||null;this._engine=e.engine||null;
+this._render=e.render||null;this._events=e.events||null;this._level=e.level||null;
 }
 
-const arch=this._archetypes[spec.archetype]||this._archetypes.hulk;
-if(!this._archetypes[spec.archetype])warnOnce('boss.arch.'+spec.archetype,'unknown boss archetype '+spec.archetype+', using hulk');
-this._arch=arch;this._archKey=spec.archetype in this._archetypes?spec.archetype:'hulk';
-this._phases=(spec.phases&&spec.phases.length)?spec.phases:arch.phases;
-this._twins=!!arch.twins;
-this._mini=!!spec.mini;
-this._valveAfter=spec.valveAfter>0?spec.valveAfter:0;
-this._chewKills=spec.chew>0?spec.chew:0;
-this._chewRamp=spec.chewRamp>0?spec.chewRamp:0;this._chewN=0;
-this._enrageExtra=spec.enrageExtra>0?spec.enrageExtra:0;
-this._id=spec.id||('boss.'+this._archKey);
-this._name=arch.name;
+const i=this._archetypes[r.archetype]||this._archetypes.hulk;
+if(!this._archetypes[r.archetype])O('boss.arch.'+r.archetype,'unknown boss archetype '+r.archetype+', using hulk');
+this._arch=i;this._archKey=r.archetype in this._archetypes?r.archetype:'hulk';
+this._phases=(r.phases&&r.phases.length)?r.phases:i.phases;
+this._twins=!!i.twins;
+this._mini=!!r.mini;
+this._valveAfter=r.valveAfter>0?r.valveAfter:0;
+this._chewKills=r.chew>0?r.chew:0;
+this._chewRamp=r.chewRamp>0?r.chewRamp:0;this._chewN=0;
+this._enrageExtra=r.enrageExtra>0?r.enrageExtra:0;
+this._id=r.id||('boss.'+this._archKey);
+this._name=i.name;
 this._L=Math.max(1,((this._level&&this._level.level)|0));
 this._platesOffGoverned=this._hasPlatesOffAction(this._phases);
 
 
-for(let i=0;i<TYPES.length;i++){
-const t=TYPES[i];
-const v=spec.minionHp?spec.minionHp[t]:undefined;
-this._minionHp[t]=(typeof v==='number'&&v>0)?v:ZOMBIES[t].baseHp;
+for(let i=0;i<n.length;i++){
+const e=n[i];
+const t=r.minionHp?r.minionHp[e]:undefined;
+this._minionHp[e]=(typeof t==='number'&&t>0)?t:H[e].baseHp;
 }
-if(!spec.minionHp)warnOnce('boss.minionHp','boss.spawn without minionHp — minions use base HP');
+if(!r.minionHp)O('boss.minionHp','boss.spawn without minionHp — minions use base HP');
 
-const total=Math.max(1,+spec.hp||1);
+const T=Math.max(1,+r.hp||1);
 
-this._capFrac=spec.capHp>0?Math.min(1,spec.capHp/total):1;
-const unitHp=this._twins?total*(arch.hpSplit||0.5):total;
-const n=this._twins?2:1;
-const rigs=this._rigsFor(arch);
-const hold=this._hold;
-const z0=(typeof spec.z==='number')?spec.z:(hold?HB.spawnZ:BOSSES.approachZ);
-const x0=(typeof spec.x==='number')?spec.x:0;
+this._capFrac=r.capHp>0?Math.min(1,r.capHp/T):1;
+const g=this._twins?T*(i.hpSplit||0.5):T;
+const k=this._twins?2:1;
+const m=this._rigsFor(i);
+const d=this._hold;
+const o=(typeof r.z==='number')?r.z:(d?a.spawnZ:t.approachZ);
+const l=(typeof r.x==='number')?r.x:0;
 this._maxHpTotal=0;
-const twinMaxX=WORLD.roadWidth/2-BOSSES.radius*0.5;
-const twinX=hold?HB.twinX:BOSSES.twinOffsetX,twinZ=hold?HB.twinBack:BOSSES.twinStaggerZ;
-for(let u=0;u<n;u++){
-const unit=this._units[u];
-const rig=rigs[u];
-unit.state=U_ALIVE;unit.hp=unitHp;unit.maxHp=unitHp;unit.phaseIdx=0;
-unit.homeX=this._twins?clamp(x0+(u===0?-twinX:twinX),-twinMaxX,twinMaxX):x0;
-unit.zOff=(this._twins&&u===1)?-twinZ:0;
-unit.x=unit.homeX;unit.z=z0+unit.zOff;unit.vz=0;unit.arrived=false;unit.yaw=0;
-unit.targetZ=(hold?hold.holdZ:BOSSES.holdZ[0])+unit.zOff;
-unit.cool=FIRST_ATTACK_DELAY;unit.pendingAttack=null;unit.cycleIdx=0;unit.dmgMult=1;unit.hitT=-10;unit.chewT=-10;
+const c=E.roadWidth/2-t.radius*0.5;
+const f=d?a.twinX:t.twinOffsetX,h=d?a.twinBack:t.twinStaggerZ;
+for(let u=0;u<k;u++){
+const e=this._units[u];
+const i=m[u];
+e.state=N;e.hp=g;e.maxHp=g;e.phaseIdx=0;
+e.homeX=this._twins?X(l+(u===0?-f:f),-c,c):l;
+e.zOff=(this._twins&&u===1)?-h:0;
+e.x=e.homeX;e.z=o+e.zOff;e.vz=0;e.arrived=false;e.yaw=0;
+e.targetZ=(d?d.holdZ:t.holdZ[0])+e.zOff;
+e.cool=eH;e.pendingAttack=null;e.cycleIdx=0;e.dmgMult=1;e.hitT=-10;e.chewT=-10;
 
-unit.hcool=HB.firstWindup+(this._twins?u*HB.twinOffset:0);unit.hwind=-1;unit.hwindDmg=0;unit.hstag=0;
-unit.hcyc=0;unit.hdecal=-1;unit.hbroken=false;unit.hchewAcc=0;unit.hchewAt=-1;unit.hchewSec=-1;unit.hpose=0;
-this._resetAttack(unit);
-unit.rig=rig;
-unit.show.clear();
-this._restoreRig(rig);
-rig.group.visible=true;
-rig.group.position.set(unit.x,0,unit.z);
-rig.group.rotation.set(0,0,0);
-this._maxHpTotal+=unitHp;
+e.hcool=a.firstWindup+(this._twins?u*a.twinOffset:0);e.hwind=-1;e.hwindDmg=0;e.hstag=0;
+e.hcyc=0;e.hdecal=-1;e.hbroken=false;e.hchewAcc=0;e.hchewAt=-1;e.hchewSec=-1;e.hpose=0;
+this._resetAttack(e);
+e.rig=i;
+e.show.clear();
+this._restoreRig(i);
+i.group.visible=true;
+i.group.position.set(e.x,0,e.z);
+i.group.rotation.set(0,0,0);
+this._maxHpTotal+=g;
 }
-this._unitCount=n;
+this._unitCount=k;
 this._spawned=true;this._dead=false;this._t=0;this._fightTime=0;
 this._reportedPhase=1;this._hordeDone=false;this._burstTimer=0;this._valve=false;this._chewAcc=0;
 this._hpEmitAcc=0;this._hpDirty=false;
-this._shield.up=false;this._shield.hits=0;this._shield.needed=arch.shieldHits||0;this._shield.pool=0;
-this._shield.regenPerSec=arch.shieldRegenPerSec||0;this._shield.unit=null;this._shield.everUp=false;
+this._shield.up=false;this._shield.hits=0;this._shield.needed=i.shieldHits||0;this._shield.pool=0;
+this._shield.regenPerSec=i.shieldRegenPerSec||0;this._shield.unit=null;this._shield.everUp=false;
 this._shield.upAt=0;this._shield.tokens=0;this._introSparkT=-10;
 this._mirrorUnit=this._units[0];this._mirrorX=this._units[0].x;this._mirrorZ=this._units[0].z;
-if(ctx.world){ctx.world.bossActive=true;ctx.world.bossX=this._mirrorX;ctx.world.bossZ=this._mirrorZ;}
-if(this._light){this._light.color.copy(this._coreTint(this._units[0],false));this._light.intensity=ANIM.lightIntensity;}
+if(e.world){e.world.bossActive=true;e.world.bossX=this._mirrorX;e.world.bossZ=this._mirrorZ;}
+if(this._light){this._light.color.copy(this._coreTint(this._units[0],false));this._light.intensity=s.lightIntensity;}
 
 
-P_SPAWN.id=this._id;P_SPAWN.name=this._name;P_SPAWN.hp=this._maxHpTotal;P_SPAWN.maxHp=this._maxHpTotal;
-P_SPAWN.archetype=this._archKey;P_SPAWN.twins=this._twins;P_SPAWN.mini=this._mini;P_SPAWN.hold=!!hold;
-this._emit('boss:spawn',P_SPAWN);
+y.id=this._id;y.name=this._name;y.hp=this._maxHpTotal;y.maxHp=this._maxHpTotal;
+y.archetype=this._archKey;y.twins=this._twins;y.mini=this._mini;y.hold=!!d;
+this._emit('boss:spawn',y);
 
 
-const now=theatreNow(ctx.time);
-this._introAt=now;
-if(hold){
+const p=L(e.time);
+this._introAt=p;
+if(d){
 
 
 this._holdArriveAt=-1;this._holdEnraged=false;
-P_INTRO.id=this._id;P_INTRO.name=this._name;P_INTRO.duration=0;
-this._emit('boss:intro',P_INTRO);
+C.id=this._id;C.name=this._name;C.duration=0;
+this._emit('boss:intro',C);
 this._inIntro=true;
-this._fightAt=now;
+this._fightAt=p;
 this._beginFight();
 }else if(!this._mini){
-const intro=BOSSES.intro;
+const e=t.intro;
 this._inIntro=true;
-this._fightAt=now+intro.fightAfter*1000;
+this._fightAt=p+e.fightAfter*1000;
 if(this._engine){
 if(this._engine.lockInput)this._engine.lockInput(true);
-if(this._engine.freezeQuality)this._engine.freezeQuality(intro.fightAfter);
+if(this._engine.freezeQuality)this._engine.freezeQuality(e.fightAfter);
 }
-if(this._squad&&this._squad.setInvulnerable)this._squad.setInvulnerable(intro.invuln);
+if(this._squad&&this._squad.setInvulnerable)this._squad.setInvulnerable(e.invuln);
 if(this._weapons&&this._weapons.pauseTimers)this._weapons.pauseTimers(true);
-const enter=this._render&&this._render.reducedMotion?'calm':'enter';
-for(let u=0;u<n;u++)this._units[u].show.play(showOf(this._units[u].rig.sculpt.root,enter),now);
-P_INTRO.id=this._id;P_INTRO.name=this._name;P_INTRO.duration=intro.fightAfter;P_INTRO.roarAt=this._units[0].show.act.roarAt||intro.roarAt;
-this._emit('boss:intro',P_INTRO);
-P_INTRO.roarAt=0;
+const r=this._render&&this._render.reducedMotion?'calm':'enter';
+for(let u=0;u<k;u++)this._units[u].show.play(showOf(this._units[u].rig.sculpt.root,r),p);
+C.id=this._id;C.name=this._name;C.duration=e.fightAfter;C.roarAt=this._units[0].show.act.roarAt||e.roarAt;
+this._emit('boss:intro',C);
+C.roarAt=0;
 }else{
 
 
-P_INTRO.id=this._id;P_INTRO.name=this._name;P_INTRO.duration=0;
-this._emit('boss:intro',P_INTRO);
+C.id=this._id;C.name=this._name;C.duration=0;
+this._emit('boss:intro',C);
 this._inIntro=true;
-this._fightAt=now;
+this._fightAt=p;
 this._beginFight();
 }
 }
@@ -690,32 +690,32 @@ if(!this._mini){
 if(this._engine&&this._engine.lockInput)this._engine.lockInput(false);
 if(this._weapons&&this._weapons.pauseTimers)this._weapons.pauseTimers(false);
 }
-for(let u=0;u<this._unitCount;u++)if(this._units[u].show.act!==null)this._units[u].show.play(null,theatreNow(this.ctx.time));
-P_FIGHT.id=this._id;
-const h=this._hold;
-P_FIGHT.enrageAt=h?Math.max(0,h.holdZ-HB.spawnZ)/HB.walk+h.enrageS:(this._valveAfter>0?this._valveAfter:BOSSES.valve.after);
-this._emit('boss:fight',P_FIGHT);
+for(let u=0;u<this._unitCount;u++)if(this._units[u].show.act!==null)this._units[u].show.play(null,L(this.ctx.time));
+ep.id=this._id;
+const e=this._hold;
+ep.enrageAt=e?Math.max(0,e.holdZ-a.spawnZ)/a.walk+e.enrageS:(this._valveAfter>0?this._valveAfter:t.valve.after);
+this._emit('boss:fight',ep);
 }
 
 
 skipIntro(){
 if(!this._spawned||!this._inIntro)return;
-this._fightAt=theatreNow(this.ctx.time);
+this._fightAt=L(this.ctx.time);
 if(this._render&&this._render.cancelDolly)this._render.cancelDolly();
 this._beginFight();
 }
 
-_hasPlatesOffAction(phases){
-for(let i=0;i<phases.length;i++){
-const acts=phases[i].onEnter;
-if(!acts)continue;
-for(let k=0;k<acts.length;k++)if(acts[k].platesOff)return true;
+_hasPlatesOffAction(n){
+for(let i=0;i<n.length;i++){
+const e=n[i].onEnter;
+if(!e)continue;
+for(let i=0;i<e.length;i++)if(e[i].platesOff)return true;
 }
 return false;
 }
 
-_emit(name,payload){
-if(this._events)this._events.emit(name,payload);
+_emit(i,h){
+if(this._events)this._events.emit(i,h);
 }
 
 
@@ -725,9 +725,9 @@ if(this._events)this._events.emit(name,payload);
 
 get active(){return this._spawned&&!this._dead;}
 get hp(){
-let s=0;
-for(let u=0;u<this._unitCount;u++)if(this._units[u].state===U_ALIVE)s+=this._units[u].hp;
-return s;
+let k=0;
+for(let u=0;u<this._unitCount;u++)if(this._units[u].state===N)k+=this._units[u].hp;
+return k;
 }
 get maxHp(){return this._maxHpTotal;}
 
@@ -739,9 +739,9 @@ get z(){return this._mirrorZ;}
 get inIntro(){return this._inIntro;}
 
 
-hitTestSegment(x0,z0,x1,z1,radius,out){
-SEG_B[0]=x0;SEG_B[1]=z0;SEG_B[2]=x1;SEG_B[3]=z1;
-return this.hitTestSeg(SEG_B,radius,out);
+hitTestSegment(e,t,a,n,i,h){
+k[0]=e;k[1]=t;k[2]=a;k[3]=n;
+return this.hitTestSeg(k,i,h);
 }
 
 
@@ -751,60 +751,60 @@ return this.hitTestSeg(SEG_B,radius,out);
 
 
 
-hitTestSeg(seg,radius,out){
+hitTestSeg(f,T,m){
 if(!this._spawned||this._dead)return false;
-const x0=seg[0],z0=seg[1],x1=seg[2],z1=seg[3];
-const R=BOSS_R+radius;
-const dx=x1-x0,dz=z1-z0;
-const len2=dx*dx+dz*dz;
-let bestT=2,bestX=0;
+const o=f[0],z=f[1],c=f[2],K=f[3];
+const k=Q+T;
+const r=c-o,i=K-z;
+const a=r*r+i*i;
+let n=2,l=0;
 for(let u=0;u<this._unitCount;u++){
-const unit=this._units[u];
-if(unit.state!==U_ALIVE)continue;
-const ux=unit.x,uz=unit.z;
+const e=this._units[u];
+if(e.state!==N)continue;
+const g=e.x,s=e.z;
 let t=0;
-if(len2>1e-12){
-t=((ux-x0)*dx+(uz-z0)*dz)/len2;
+if(a>1e-12){
+t=((g-o)*r+(s-z)*i)/a;
 if(t<0)t=0;else if(t>1)t=1;
 }
-const px=x0+dx*t-ux,pz=z0+dz*t-uz;
-if(px*px+pz*pz<=R*R&&t<bestT){bestT=t;bestX=ux;}
+const d=o+r*t-g,c=z+i*t-s;
+if(d*d+c*c<=k*k&&t<n){n=t;l=g;}
 }
-if(bestT>1)return false;
-const rf=this.ctx.rngShot;
-const ry=rf?rf.next():0.5,rx=rf?rf.next():0.5;
-let hx=x0+dx*bestT+(rx*2-1)*HIT_X_SPREAD;
-if(hx<bestX-BOSS_R)hx=bestX-BOSS_R;else if(hx>bestX+BOSS_R)hx=bestX+BOSS_R;
-out.x=hx;out.z=z0+dz*bestT;out.y=HIT_Y0+(HIT_Y1-HIT_Y0)*ry;out.t=bestT;
+if(n>1)return false;
+const e=this.ctx.rngShot;
+const s=e?e.next():0.5,d=e?e.next():0.5;
+let t=o+r*n+(d*2-1)*e$;
+if(t<l-Q)t=l-Q;else if(t>l+Q)t=l+Q;
+m.x=t;m.z=z+i*n;m.y=eq+(eZ-eq)*s;m.t=n;
 return true;
 }
 
 
-aimPoint(out){
-const unit=this._nearestAlive(this.ctx.world?this.ctx.world.squadX:0,0)||this._mirrorUnit||this._units[0];
-out.set(unit.x,BOSSES.coreY,unit.z);
-return out;
+aimPoint(e){
+const a=this._nearestAlive(this.ctx.world?this.ctx.world.squadX:0,0)||this._mirrorUnit||this._units[0];
+e.set(a.x,t.coreY,a.z);
+return e;
 }
 
 intersectsSquad(){
 if(!this._spawned||this._dead||!this._squad||!this._squad.intersectsCircle)return false;
 for(let u=0;u<this._unitCount;u++){
-const unit=this._units[u];
-if(unit.state===U_ALIVE&&this._squad.intersectsCircle(unit.x,unit.z,BOSSES.radius))return true;
+const e=this._units[u];
+if(e.state===N&&this._squad.intersectsCircle(e.x,e.z,t.radius))return true;
 }
 return false;
 }
 
 _nearestAlive(x,z){
-let best=null,bestD=Infinity;
+let k=null,l=Infinity;
 for(let u=0;u<this._unitCount;u++){
-const unit=this._units[u];
-if(unit.state!==U_ALIVE)continue;
-const dx=unit.x-x,dz=unit.z-z;
-const d=dx*dx+dz*dz;
-if(d<bestD){bestD=d;best=unit;}
+const e=this._units[u];
+if(e.state!==N)continue;
+const r=e.x-x,i=e.z-z;
+const a=r*r+i*i;
+if(a<l){l=a;k=e;}
 }
-return best;
+return k;
 }
 
 
@@ -816,211 +816,211 @@ return best;
 
 
 
-damage(amount,weight,x,y,z,crit=false){
+damage(i,n,x,l,z,d=false){
 if(!this._spawned||this._dead)return false;
 if(this._inIntro){
 
 
-if(this._t-this._introSparkT>=INTRO_SPARK_EVERY){
+if(this._t-this._introSparkT>=eQ){
 this._introSparkT=this._t;
-const unit=this._nearestAlive(x,z),g=unit&&unit.rig?unit.rig.group.position:null;
+const e=this._nearestAlive(x,z),t=e&&e.rig?e.rig.group.position:null;
 
-if(this._fx&&this._fx.emit&&g!==null&&g.y<1)this._fx.emit('spark',x+g.x-unit.x,y,z+g.z-unit.z,1);
+if(this._fx&&this._fx.emit&&t!==null&&t.y<1)this._fx.emit('spark',x+t.x-e.x,l,z+t.z-e.z,1);
 }
 return false;
 }
-const sh=this._shield;
-if(sh.up){
-if(weight>0){
+const t=this._shield;
+if(t.up){
+if(n>0){
 
-const w=weight<sh.tokens?weight:sh.tokens;
-if(w>0){
-sh.tokens-=w;
-sh.hits+=w;
-if(sh.hits>sh.needed)sh.hits=sh.needed;
+const a=n<t.tokens?n:t.tokens;
+if(a>0){
+t.tokens-=a;
+t.hits+=a;
+if(t.hits>t.needed)t.hits=t.needed;
 if(!this._tryDropShield())this._emitShield();
 }
 }
 return false;
 }
-const unit=this._nearestAlive(x,z);
-if(!unit)return false;
-const prof=this.ctx.profile;
-const mult=(prof&&prof.bossDamage)||1;
-let dmg=amount*mult*unit.dmgMult;
-if(!(dmg>0))return false;
-if(dmg>unit.hp)dmg=unit.hp;
-unit.hp-=dmg;
-if(unit.hwind>=0)unit.hwindDmg+=dmg;
-if(this._t-unit.hitT>=FLASH_RETRIGGER){
-unit.hitT=this._t;
-unit.rig.sculpt.skin.hit.set(x-unit.x,y);
+const e=this._nearestAlive(x,z);
+if(!e)return false;
+const r=this.ctx.profile;
+const s=(r&&r.bossDamage)||1;
+let a=i*s*e.dmgMult;
+if(!(a>0))return false;
+if(a>e.hp)a=e.hp;
+e.hp-=a;
+if(e.hwind>=0)e.hwindDmg+=a;
+if(this._t-e.hitT>=eW){
+e.hitT=this._t;
+e.rig.sculpt.skin.hit.set(x-e.x,l);
 }
-P_HIT.damage=dmg;P_HIT.x=x;P_HIT.y=y;P_HIT.z=z;P_HIT.crit=!!crit;
-this._emit('boss:hit',P_HIT);
+u.damage=a;u.x=x;u.y=l;u.z=z;u.crit=!!d;
+this._emit('boss:hit',u);
 this._emitHp();
-if(unit.hp<=0){
-unit.hp=0;
-this._killUnit(unit);
+if(e.hp<=0){
+e.hp=0;
+this._killUnit(e);
 return this._dead;
 }
-this._checkPhase(unit);
+this._checkPhase(e);
 return false;
 }
 
 _emitHp(){
-const hp=this.hp,max=this._maxHpTotal||1;
-const raw=clamp(hp/max,0,1);
+const e=this.hp,g=this._maxHpTotal||1;
+const s=X(e/g,0,1);
 
-const chunk=BOSSES.hpChunk;
-let frac=Math.ceil(raw/chunk-1e-6)*chunk;
-if(hp<=0)frac=0;
-P_HP.hp=hp;P_HP.maxHp=max;P_HP.fraction=clamp(frac,0,1);
-this._emit('boss:hp',P_HP);
+const a=t.hpChunk;
+let k=Math.ceil(s/a-1e-6)*a;
+if(e<=0)k=0;
+es.hp=e;es.maxHp=g;es.fraction=X(k,0,1);
+this._emit('boss:hp',es);
 this._hpDirty=false;
 }
 
 _emitShield(){
-const sh=this._shield;
-const unit=sh.unit||this._mirrorUnit||this._units[0];
-EV_SHIELD.hits=sh.hits;EV_SHIELD.needed=sh.needed;EV_SHIELD.up=sh.up;EV_SHIELD.x=unit.x;EV_SHIELD.z=unit.z;
-this._emit('boss:shield',EV_SHIELD);
+const e=this._shield;
+const i=e.unit||this._mirrorUnit||this._units[0];
+W.hits=e.hits;W.needed=e.needed;W.up=e.up;W.x=i.x;W.z=i.z;
+this._emit('boss:shield',W);
 }
 
 
-_raiseShield(unit,fraction){
-const sh=this._shield;
-if(!(sh.needed>0))sh.needed=BOSSES.archetypes.colossus.shieldHits;
-sh.up=true;sh.everUp=true;sh.hits=0;sh.unit=unit;
-sh.upAt=this._t;sh.tokens=0;
-sh.pool=(fraction||this._arch.shieldPct||0)*this._maxHpTotal;
-sh.regenPerSec=(this._arch.shieldRegenPerSec||0)*this._maxHpTotal;
-if(unit.rig.shield!==null)unit.rig.shield.visible=true;
-if(this._light)this._light.color.copy(_shieldColor);
+_raiseShield(a,n){
+const e=this._shield;
+if(!(e.needed>0))e.needed=t.archetypes.colossus.shieldHits;
+e.up=true;e.everUp=true;e.hits=0;e.unit=a;
+e.upAt=this._t;e.tokens=0;
+e.pool=(n||this._arch.shieldPct||0)*this._maxHpTotal;
+e.regenPerSec=(this._arch.shieldRegenPerSec||0)*this._maxHpTotal;
+if(a.rig.shield!==null)a.rig.shield.visible=true;
+if(this._light)this._light.color.copy(to);
 this._emitShield();
 }
 
 
 _tryDropShield(){
-const sh=this._shield;
-if(!sh.up||sh.hits<sh.needed)return false;
-if(this._t-sh.upAt<sh.needed/SHIELD_RATE-1e-6)return false;
+const e=this._shield;
+if(!e.up||e.hits<e.needed)return false;
+if(this._t-e.upAt<e.needed/eu-1e-6)return false;
 this._dropShield();
 return true;
 }
 
 _dropShield(){
-const sh=this._shield;
-if(!sh.up)return;
-sh.up=false;sh.hits=sh.needed;
-const unit=sh.unit;
-if(unit.rig.shield!==null)unit.rig.shield.visible=false;
-if(this._light)this._light.color.copy(this._coreTint(unit,this._reportedPhase>=3));
-if(this._fx&&this._fx.emit)this._fx.emit('spark',unit.x,BOSSES.coreY,unit.z,JUICE.bursts.flip);
+const e=this._shield;
+if(!e.up)return;
+e.up=false;e.hits=e.needed;
+const a=e.unit;
+if(a.rig.shield!==null)a.rig.shield.visible=false;
+if(this._light)this._light.color.copy(this._coreTint(a,this._reportedPhase>=3));
+if(this._fx&&this._fx.emit)this._fx.emit('spark',a.x,t.coreY,a.z,M.bursts.flip);
 this._emitShield();
-sh.unit=null;
+e.unit=null;
 }
 
 
-_coreTint(unit,rage){return rage?unit.rig.sculpt.hot:unit.rig.sculpt.core;}
+_coreTint(e,u){return u?e.rig.sculpt.hot:e.rig.sculpt.core;}
 
 
-_checkPhase(unit){
-const idx=phaseIndexFor(this._phases,unit.maxHp>0?unit.hp/unit.maxHp:0);
-while(unit.phaseIdx<idx)this._enterPhase(unit,unit.phaseIdx+1);
+_checkPhase(e){
+const n=td(this._phases,e.maxHp>0?e.hp/e.maxHp:0);
+while(e.phaseIdx<n)this._enterPhase(e,e.phaseIdx+1);
 }
 
-_enterPhase(unit,idx){
-unit.phaseIdx=idx;
-const phase=this._phases[idx];
-const hold=this._hold!==null;
-if(!hold)unit.targetZ=BOSSES.holdZ[Math.min(idx,BOSSES.holdZ.length-1)]+unit.zOff;
-unit.cool=Math.min(unit.cool,PHASE_ENTRY_COOL);
+_enterPhase(e,i){
+e.phaseIdx=i;
+const r=this._phases[i];
+const k=this._hold!==null;
+if(!k)e.targetZ=t.holdZ[Math.min(i,t.holdZ.length-1)]+e.zOff;
+e.cool=Math.min(e.cool,eJ);
 
-if(idx===1&&!this._platesOffGoverned)this._armourOff(unit);
-else if(idx>=2&&!(phase.onEnter&&this._platesOffGoverned))this._act(unit,'rage');
+if(i===1&&!this._platesOffGoverned)this._armourOff(e);
+else if(i>=2&&!(r.onEnter&&this._platesOffGoverned))this._act(e,'rage');
 
-if(idx>=2&&!this._hordeDone){
+if(i>=2&&!this._hordeDone){
 this._hordeDone=true;
-this._spawnMinions(unit,'walker',BOSSES.lastHorde);
-if(this._light&&!this._shield.up)this._light.color.copy(this._coreTint(unit,true));
+this._spawnMinions(e,'walker',t.lastHorde);
+if(this._light&&!this._shield.up)this._light.color.copy(this._coreTint(e,true));
 }
-const acts=phase.onEnter;
-if(acts){
-for(let k=0;k<acts.length;k++){
-const a=acts[k];
-if(a.spawn)this._spawnUnits(unit,a.spawn);
-else if(a.attack){if(!hold)unit.pendingAttack=a;}
-else if(typeof a.shield==='number')this._raiseShield(unit,a.shield);
-else if(a.platesOff){unit.dmgMult=a.damageMult||1;this._armourOff(unit);}
+const n=r.onEnter;
+if(n){
+for(let i=0;i<n.length;i++){
+const t=n[i];
+if(t.spawn)this._spawnUnits(e,t.spawn);
+else if(t.attack){if(!k)e.pendingAttack=t;}
+else if(typeof t.shield==='number')this._raiseShield(e,t.shield);
+else if(t.platesOff){e.dmgMult=t.damageMult||1;this._armourOff(e);}
 }
 }
-const phaseNo=idx+1;
-if(phaseNo>this._reportedPhase){
-this._reportedPhase=phaseNo;
-P_PHASE.phase=phaseNo;P_PHASE.fraction=clamp(unit.hp/(unit.maxHp||1),0,1);
-P_PHASE.beatAt=unit.show.act!==null?unit.show.act.beat:0;
-this._emit('boss:phase',P_PHASE);
+const a=i+1;
+if(a>this._reportedPhase){
+this._reportedPhase=a;
+eo.phase=a;eo.fraction=X(e.hp/(e.maxHp||1),0,1);
+eo.beatAt=e.show.act!==null?e.show.act.beat:0;
+this._emit('boss:phase',eo);
 }
 }
 
 
-_spawnUnits(unit,counts){
-if(this._hold!==null){for(let i=0;i<TYPES.length;i++)this._holdBurst(unit,TYPES[i],counts[TYPES[i]]|0);return;}
+_spawnUnits(e,t){
+if(this._hold!==null){for(let i=0;i<n.length;i++)this._holdBurst(e,n[i],t[n[i]]|0);return;}
 if(!this._zombies||!this._zombies.spawnWave)return;
-for(let i=0;i<TYPES.length;i++)WAVE.units[TYPES[i]]=counts[TYPES[i]]|0;
-WAVE.x=unit.x;
-WAVE.z=Math.max(WORLD.spawnZ,unit.z-MINION_BEHIND_M);
-WAVE.spread=0;
-this._zombies.spawnWave(WAVE,this._minionHp);
+for(let i=0;i<n.length;i++)m.units[n[i]]=t[n[i]]|0;
+m.x=e.x;
+m.z=Math.max(E.spawnZ,e.z-ek);
+m.spread=0;
+this._zombies.spawnWave(m,this._minionHp);
 }
 
-_spawnMinions(unit,type,count){
-if(this._hold!==null){this._holdBurst(unit,type,count);return;}
+_spawnMinions(e,i,h){
+if(this._hold!==null){this._holdBurst(e,i,h);return;}
 if(!this._zombies||!this._zombies.spawnWave)return;
-for(let i=0;i<TYPES.length;i++)WAVE.units[TYPES[i]]=0;
-WAVE.units[type]=count|0;
-WAVE.x=unit.x;
-WAVE.z=Math.max(WORLD.spawnZ,unit.z-MINION_BEHIND_M);
-WAVE.spread=0;
-this._zombies.spawnWave(WAVE,this._minionHp);
+for(let i=0;i<n.length;i++)m.units[n[i]]=0;
+m.units[i]=h|0;
+m.x=e.x;
+m.z=Math.max(E.spawnZ,e.z-ek);
+m.spread=0;
+this._zombies.spawnWave(m,this._minionHp);
 }
 
 
-_killUnit(unit){
-if(unit.state!==U_ALIVE)return;
-unit.state=U_DYING;
-unit.vz=0;
-this._cancelAttack(unit);
-this._act(unit,'die');
-if(this._twins)this._stepAside(unit,this._units[1-unit.idx]);
-if(this._shield.up&&this._shield.unit===unit)this._dropShield();
-let anyAlive=false;
-for(let u=0;u<this._unitCount;u++)if(this._units[u].state===U_ALIVE)anyAlive=true;
-if(!anyAlive)this._die(unit);
-else if(this._mirrorUnit===unit)this._mirrorUnit=this._nearestAlive(unit.x,unit.z);
+_killUnit(e){
+if(e.state!==N)return;
+e.state=en;
+e.vz=0;
+this._cancelAttack(e);
+this._act(e,'die');
+if(this._twins)this._stepAside(e,this._units[1-e.idx]);
+if(this._shield.up&&this._shield.unit===e)this._dropShield();
+let k=false;
+for(let u=0;u<this._unitCount;u++)if(this._units[u].state===N)k=true;
+if(!k)this._die(e);
+else if(this._mirrorUnit===e)this._mirrorUnit=this._nearestAlive(e.x,e.z);
 }
 
 
-_stepAside(unit,o){
-const side=unit.homeX<0?-1:1,[gap,most,edge]=SHOW.apart;
-if(o.rig.sculpt.loose||o.state===U_GONE)return;
-unit.show.aside=side*clamp((clamp(o.x+o.show.aside+side*gap,-edge,edge)-unit.x)*side,0,most);
+_stepAside(e,t){
+const r=e.homeX<0?-1:1,[s,h,c]=B.apart;
+if(t.rig.sculpt.loose||t.state===er)return;
+e.show.aside=r*X((X(t.x+t.show.aside+r*s,-c,c)-e.x)*r,0,h);
 }
 
 
-_die(unit){
+_die(e){
 this._dead=true;
 this._inIntro=false;
 if(this._shield.up)this._dropShield();
 this._clearGlobs();
 if(this.ctx.world)this.ctx.world.bossActive=false;
-if(this._fx&&this._fx.slowmo)this._fx.slowmo(BOSSES.death.slowmo,BOSSES.death.slowmoTime);
-P_DEAD.id=this._id;P_DEAD.x=unit.x;P_DEAD.z=unit.z;
-if(this._fx&&this._fx.addTrauma)this._fx.addTrauma(JUICE.trauma.bossDeath*0.5);
-this._emit('boss:dead',P_DEAD);
-P_COIN.amount=ECONOMY.bossCoins(this._L);P_COIN.x=unit.x;P_COIN.y=BOSSES.coreY;P_COIN.z=unit.z;P_COIN.source='boss';
-this._emit('coin:pickup',P_COIN);
+if(this._fx&&this._fx.slowmo)this._fx.slowmo(t.death.slowmo,t.death.slowmoTime);
+ec.id=this._id;ec.x=e.x;ec.z=e.z;
+if(this._fx&&this._fx.addTrauma)this._fx.addTrauma(M.trauma.bossDeath*0.5);
+this._emit('boss:dead',ec);
+l.amount=ECONOMY.bossCoins(this._L);l.x=e.x;l.y=t.coreY;l.z=e.z;l.source='boss';
+this._emit('coin:pickup',l);
 this._emitHp();
 }
 
@@ -1028,75 +1028,75 @@ this._emitHp();
 
 
 
-_restoreRig(rig){
-rig.sculpt.whole();rig.sculpt.calm();
-for(let i=0;i<rig.plates.length;i++)rig.plates[i].visible=true;
-rig.plateDetached.fill(0);rig.platesGone=false;
-if(rig.shield!==null){rig.shield.visible=false;rig.shield.scale.setScalar(1);}
-rig.group.position.y=0;
-rig.group.rotation.set(0,0,0);
-rig.group.scale.setScalar(1);
+_restoreRig(t){
+t.sculpt.whole();t.sculpt.calm();
+for(let i=0;i<t.plates.length;i++)t.plates[i].visible=true;
+t.plateDetached.fill(0);t.platesGone=false;
+if(t.shield!==null){t.shield.visible=false;t.shield.scale.setScalar(1);}
+t.group.position.y=0;
+t.group.rotation.set(0,0,0);
+t.group.scale.setScalar(1);
 }
 
-_releaseUnit(unit){
-if(unit.state===U_FREE)return;
-this._cancelAttack(unit);
-const rig=unit.rig;
-if(rig){this._restoreRig(rig);rig.group.visible=false;}
-unit.rig=null;unit.state=U_FREE;unit.hp=0;unit.maxHp=0;unit.pendingAttack=null;
-}
-
-
-_act(unit,name){
-if(name==='rage')this._tearPlates(unit);
-unit.show.play(showOf(unit.rig.sculpt.root,name),theatreNow(this.ctx.time));
+_releaseUnit(e){
+if(e.state===ea)return;
+this._cancelAttack(e);
+const t=e.rig;
+if(t){this._restoreRig(t);t.group.visible=false;}
+e.rig=null;e.state=ea;e.hp=0;e.maxHp=0;e.pendingAttack=null;
 }
 
 
-_armourOff(unit){if(!unit.rig.platesGone)this._act(unit,'armour');}
+_act(e,t){
+if(t==='rage')this._tearPlates(e);
+e.show.play(showOf(e.rig.sculpt.root,t),L(this.ctx.time));
+}
 
 
-_tearPlates(unit){
-const rig=unit.rig,fx=this._fx,r=this._render,at=rig.group.position,T=TORN.flight,stays=unit.state===U_ALIVE&&!this._mini,cam=stays&&r&&!r.reducedMotion&&r.camera;
-const between=(a,b)=>(this._warmingRig?b:this.ctx.rngFx.range(a,b));
-if(rig.platesGone||!this._scene)return;
-rig.platesGone=true;
-for(let i=0;i<rig.plates.length;i++){
-const plate=rig.plates[i],f=rig.plateFly,o=i*7;
-if(rig.plateDetached[i]||!plate.visible)continue;
-plate.getWorldPosition(_v);
-this._scene.attach(plate);
-rig.plateDetached[i]=1;
-const j=between(0.85,1.15),side=Math.abs(_v.x-at.x)>0.5?Math.sign(_v.x-at.x):(i&1?1:-1);
+_armourOff(e){if(!e.rig.platesGone)this._act(e,'armour');}
+
+
+_tearPlates(i){
+const t=i.rig,c=this._fx,f=this._render,a=t.group.position,h=r.flight,d=i.state===N&&!this._mini,g=d&&f&&!f.reducedMotion&&f.camera;
+const X=(e,t)=>(this._warmingRig?t:this.ctx.rngFx.range(e,t));
+if(t.platesGone||!this._scene)return;
+t.platesGone=true;
+for(let i=0;i<t.plates.length;i++){
+const n=t.plates[i],f=t.plateFly,o=i*7;
+if(t.plateDetached[i]||!n.visible)continue;
+n.getWorldPosition(e);
+this._scene.attach(n);
+t.plateDetached[i]=1;
+const s=X(0.85,1.15),k=Math.abs(e.x-a.x)>0.5?Math.sign(e.x-a.x):(i&1?1:-1);
 f[o]=0;f[o+6]=0;
-if(i===TORN.toUs&&cam){
-const h=TORN.near*Math.tan(cam.fov*Math.PI/360);
-_v2.set(side*(h*cam.aspect+TORN.reach),h*0.5,-TORN.near).applyMatrix4(cam.matrixWorld);
-f[o+1]=(_v2.x-_v.x)/T;f[o+2]=(_v2.y-_v.y)/T+TORN.gravity*T/2;f[o+3]=(_v2.z-_v.z)/T;
-}else{f[o+1]=side*TORN.side*j;f[o+2]=TORN.up*(1.15-0.12*i)*j;f[o+3]=stays?(_v.z-at.z)*2+(i&1?TORN.back:TORN.front)*j:-TORN.away*j;}
-f[o+4]=between(0.5,1)*TORN.spin;f[o+5]=-side*between(0.3,1)*TORN.spin;
-if(fx){fx.emit('spark',_v.x,_v.y,_v.z,TORN.sparks);fx.goo(_v.x,_v.y,_v.z,5,4);fx.shards(_v.x,_v.y,_v.z,3,PALETTE.boss.plates);}
+if(i===r.toUs&&g){
+const n=r.near*Math.tan(g.fov*Math.PI/360);
+el.set(k*(n*g.aspect+r.reach),n*0.5,-r.near).applyMatrix4(g.matrixWorld);
+f[o+1]=(el.x-e.x)/h;f[o+2]=(el.y-e.y)/h+r.gravity*h/2;f[o+3]=(el.z-e.z)/h;
+}else{f[o+1]=k*r.side*s;f[o+2]=r.up*(1.15-0.12*i)*s;f[o+3]=d?(e.z-a.z)*2+(i&1?r.back:r.front)*s:-r.away*s;}
+f[o+4]=X(0.5,1)*r.spin;f[o+5]=-k*X(0.3,1)*r.spin;
+if(c){c.emit('spark',e.x,e.y,e.z,r.sparks);c.goo(e.x,e.y,e.z,5,4);c.shards(e.x,e.y,e.z,3,Z.boss.plates);}
 }
 }
 
 
-_flyPlates(rig,dt){
-for(let i=0;i<rig.plates.length;i++){
-const plate=rig.plates[i],at=plate.position,f=rig.plateFly,o=i*7;
-if(!rig.plateDetached[i]||!plate.visible)continue;
-f[o]+=dt;f[o+2]-=TORN.gravity*dt;
-at.x+=f[o+1]*dt;at.y+=f[o+2]*dt;at.z+=f[o+3]*dt;
-plate.rotation.x+=f[o+4]*dt;plate.rotation.z+=f[o+5]*dt;
-const fit=Math.min(1,TORN.reach/rig.sculpt.plateR[i]);
-if(plate.scale.x>fit)plate.scale.setScalar(Math.max(fit,plate.scale.x-TORN.shrink*dt/this.ctx.time.scale));
-if(at.y<TORN.rest&&f[o+2]<0){
-at.y=TORN.rest;f[o+6]++;
-f[o+1]*=0.55;f[o+2]*=-TORN.bounce;f[o+3]=0.5*(f[o+3]+this.ctx.world.roadSpeed);f[o+4]*=-0.7;f[o+5]*=0.6;
-if(this._fx)this._fx.emit('dust',at.x,0.1,at.z,4);
+_flyPlates(t,a){
+for(let i=0;i<t.plates.length;i++){
+const e=t.plates[i],c=e.position,f=t.plateFly,o=i*7;
+if(!t.plateDetached[i]||!e.visible)continue;
+f[o]+=a;f[o+2]-=r.gravity*a;
+c.x+=f[o+1]*a;c.y+=f[o+2]*a;c.z+=f[o+3]*a;
+e.rotation.x+=f[o+4]*a;e.rotation.z+=f[o+5]*a;
+const n=Math.min(1,r.reach/t.sculpt.plateR[i]);
+if(e.scale.x>n)e.scale.setScalar(Math.max(n,e.scale.x-r.shrink*a/this.ctx.time.scale));
+if(c.y<r.rest&&f[o+2]<0){
+c.y=r.rest;f[o+6]++;
+f[o+1]*=0.55;f[o+2]*=-r.bounce;f[o+3]=0.5*(f[o+3]+this.ctx.world.roadSpeed);f[o+4]*=-0.7;f[o+5]*=0.6;
+if(this._fx)this._fx.emit('dust',c.x,0.1,c.z,4);
 }
-if(f[o+6]>1||f[o]>TORN.seconds){
-const k=Math.max(0,plate.scale.x-dt*7);
-plate.scale.setScalar(k);plate.visible=k>0;
+if(f[o+6]>1||f[o]>r.seconds){
+const n=Math.max(0,e.scale.x-a*7);
+e.scale.setScalar(n);e.visible=n>0;
 }
 }
 }
@@ -1105,11 +1105,11 @@ plate.scale.setScalar(k);plate.visible=k>0;
 
 
 
-step(dt){
-const ctx=this.ctx;
-const world=ctx.world;
+step(a){
+const r=this.ctx;
+const e=r.world;
 if(!this._spawned){
-if(world)world.bossActive=false;
+if(e)e.bossActive=false;
 
 if(this._warmCountdown>=0){
 if(this._warmCountdown>0)this._warmCountdown--;
@@ -1118,148 +1118,148 @@ else this._warmCountdown=-1;
 }
 return;
 }
-this._t+=dt;
-if(this._hold!==null){this._holdStep(dt);return;}
-if(this._inIntro&&theatreNow(ctx.time)>=this._fightAt)this._beginFight();
-const fighting=!this._inIntro&&!this._dead;
-const roadSpeed=world?world.roadSpeed:0;
+this._t+=a;
+if(this._hold!==null){this._holdStep(a);return;}
+if(this._inIntro&&L(r.time)>=this._fightAt)this._beginFight();
+const n=!this._inIntro&&!this._dead;
+const s=e?e.roadSpeed:0;
 
-if(fighting){
-this._fightTime+=dt;
-if(!this._valve&&this._fightTime>=(this._valveAfter>0?this._valveAfter:BOSSES.valve.after)){
+if(n){
+this._fightTime+=a;
+if(!this._valve&&this._fightTime>=(this._valveAfter>0?this._valveAfter:t.valve.after)){
 this._valve=true;
 if(this._valveAfter>0){
-P_ENRAGE.id=this._id;P_ENRAGE.after=this._valveAfter;P_ENRAGE.extra=this._enrageExtra;
-this._emit('boss:enrage',P_ENRAGE);
+c.id=this._id;c.after=this._valveAfter;c.extra=this._enrageExtra;
+this._emit('boss:enrage',c);
 }
 }
 
 if(this._reportedPhase<=1){
-this._burstTimer+=dt;
-if(this._burstTimer>=BOSSES.minionBurst.every){
-this._burstTimer-=BOSSES.minionBurst.every;
-this._spawnMinions(this._mirrorUnit||this._units[0],'walker',BOSSES.minionBurst.count);
+this._burstTimer+=a;
+if(this._burstTimer>=t.minionBurst.every){
+this._burstTimer-=t.minionBurst.every;
+this._spawnMinions(this._mirrorUnit||this._units[0],'walker',t.minionBurst.count);
 }
 }
 
-const sh=this._shield;
-if(sh.up){
-sh.tokens+=SHIELD_RATE*dt;
-if(sh.tokens>SHIELD_BURST)sh.tokens=SHIELD_BURST;
+const e=this._shield;
+if(e.up){
+e.tokens+=eu*a;
+if(e.tokens>Y)e.tokens=Y;
 this._tryDropShield();
 }
-if(sh.up&&sh.pool>0&&sh.unit&&sh.unit.state===U_ALIVE){
-let heal=sh.regenPerSec*dt;
-if(heal>sh.pool)heal=sh.pool;
-const room=sh.unit.maxHp-sh.unit.hp;
-if(heal>room)heal=room;
-if(heal>0){sh.unit.hp+=heal;sh.pool-=heal;this._hpDirty=true;}
+if(e.up&&e.pool>0&&e.unit&&e.unit.state===N){
+let t=e.regenPerSec*a;
+if(t>e.pool)t=e.pool;
+const n=e.unit.maxHp-e.unit.hp;
+if(t>n)t=n;
+if(t>0){e.unit.hp+=t;e.pool-=t;this._hpDirty=true;}
 }
 }
 
 for(let u=0;u<this._unitCount;u++){
-const unit=this._units[u];
-if(unit.state===U_ALIVE){
-this._moveUnit(unit,dt,roadSpeed);
-if(fighting)this._attackStep(unit,dt);
-}else if(unit.state===U_DYING){
-unit.z+=roadSpeed*dt;
+const e=this._units[u];
+if(e.state===N){
+this._moveUnit(e,a,s);
+if(n)this._attackStep(e,a);
+}else if(e.state===en){
+e.z+=s*a;
 }
 }
-if(fighting&&this._valve)this._valveStep(dt);
-this._globStep(dt);
+if(n&&this._valve)this._valveStep(a);
+this._globStep(a);
 
 if(this._hpDirty){
-this._hpEmitAcc+=dt;
-if(this._hpEmitAcc>=1/HP_EMIT_HZ){this._hpEmitAcc=0;this._emitHp();}
+this._hpEmitAcc+=a;
+if(this._hpEmitAcc>=1/ex){this._hpEmitAcc=0;this._emitHp();}
 }
 
 
-const near=this._nearestAlive(world?world.squadX:0,0);
-if(near){this._mirrorUnit=near;this._mirrorX=near.x;this._mirrorZ=near.z;}
-if(world){world.bossActive=this._spawned&&!this._dead;world.bossX=this._mirrorX;world.bossZ=this._mirrorZ;}
+const i=this._nearestAlive(e?e.squadX:0,0);
+if(i){this._mirrorUnit=i;this._mirrorX=i.x;this._mirrorZ=i.z;}
+if(e){e.bossActive=this._spawned&&!this._dead;e.bossX=this._mirrorX;e.bossZ=this._mirrorZ;}
 }
 
 
 
 
-_moveUnit(unit,dt,roadSpeed){
-const atk=unit.atk;
-const target=this._valve?BOSSES.valve.z:unit.targetZ;
-let vz;
-if(atk.state===A_EXECUTE&&(atk.kind===K_CHARGE||atk.kind===K_LANE)){
-vz=atk.speed;
-if(unit.z+vz*dt>CHARGE_STOP_Z)vz=Math.max(0,(CHARGE_STOP_Z-unit.z)/dt);
-unit.x=lerpExp(unit.x,atk.laneX,ANIM.chargeXRate,dt);
+_moveUnit(e,h,c){
+const r=e.atk;
+const g=this._valve?t.valve.z:e.targetZ;
+let k;
+if(r.state===F&&(r.kind===P||r.kind===_)){
+k=r.speed;
+if(e.z+k*h>eb)k=Math.max(0,(eb-e.z)/h);
+e.x=D(e.x,r.laneX,s.chargeXRate,h);
 }else{
-vz=clamp((target-unit.z)*HOLD_GAIN,-RETREAT_SPEED,roadSpeed+APPROACH_SPEED);
-unit.x=lerpExp(unit.x,unit.homeX,ANIM.homeXRate,dt);
+k=X((g-e.z)*eU,-eK,c+eD);
+e.x=D(e.x,e.homeX,s.homeXRate,h);
 }
-unit.z+=vz*dt;
-unit.vz=vz;
-unit.arrived=Math.abs(target-unit.z)<=ARRIVE_M;
+e.z+=k*h;
+e.vz=k;
+e.arrived=Math.abs(g-e.z)<=ev;
 
-const squad=this._squad;
-const sx=squad?squad.x:(this.ctx.world?this.ctx.world.squadX:0);
-const sz=squad?squad.centerZ:0;
-const yawT=Math.atan2(sx-unit.x,sz-unit.z);
-unit.yaw=lerpExp(unit.yaw,yawT,ANIM.yawRate,dt);
+const a=this._squad;
+const o=a?a.x:(this.ctx.world?this.ctx.world.squadX:0);
+const l=a?a.centerZ:0;
+const n=Math.atan2(o-e.x,l-e.z);
+e.yaw=D(e.yaw,n,s.yawRate,h);
 }
 
 
 
 
-_attackStep(unit,dt){
-const atk=unit.atk;
-if(!this._valve)unit.cool-=dt;
-switch(atk.state){
-case A_IDLE:{
+_attackStep(i,a){
+const e=i.atk;
+if(!this._valve)i.cool-=a;
+switch(e.state){
+case T:{
 if(this._valve)return;
-if(unit.pendingAttack){
-const a=unit.pendingAttack;
-unit.pendingAttack=null;
-this._startAttack(unit,a.attack,a);
+if(i.pendingAttack){
+const e=i.pendingAttack;
+i.pendingAttack=null;
+this._startAttack(i,e.attack,e);
 return;
 }
-if(unit.cool<=0&&unit.z>=-ATTACK_RANGE_M){
-const phase=this._phases[unit.phaseIdx];
-let kind=phase.attack,params=phase;
-if(kind===K_CYCLE){
-const cyc=this._arch.cycle;
-if(cyc&&cyc.length){
-kind=cyc[unit.cycleIdx%cyc.length];
-unit.cycleIdx++;
-params=this._arch[kind]||phase;
-}else kind=K_SLAM;
+if(i.cool<=0&&i.z>=-ey){
+const r=this._phases[i.phaseIdx];
+let n=r.attack,a=r;
+if(n===eE){
+const t=this._arch.cycle;
+if(t&&t.length){
+n=t[i.cycleIdx%t.length];
+i.cycleIdx++;
+a=this._arch[n]||r;
+}else n=d;
 }
-unit.cool=phase.interval||BOSSES.archetypes.hulk.phases[0].interval;
-this._startAttack(unit,kind,params);
+i.cool=r.interval||t.archetypes.hulk.phases[0].interval;
+this._startAttack(i,n,a);
 }
 break;
 }
-case A_TELEGRAPH:{
-atk.timer+=dt;
-if(atk.decal>=0&&this._fx&&this._fx.decalProgress)this._fx.decalProgress(atk.decal,clamp(atk.timer/atk.dur,0,1));
-if(atk.timer>=atk.dur)this._telegraphDone(unit);
+case V:{
+e.timer+=a;
+if(e.decal>=0&&this._fx&&this._fx.decalProgress)this._fx.decalProgress(e.decal,X(e.timer/e.dur,0,1));
+if(e.timer>=e.dur)this._telegraphDone(i);
 break;
 }
-case A_EXECUTE:{
-atk.timer+=dt;
-if(atk.kind===K_CHARGE||atk.kind===K_LANE){
-if(atk.timer>=atk.exec)this._resolveCharge(unit);
-}else if(atk.kind===K_RAIN){
+case F:{
+e.timer+=a;
+if(e.kind===P||e.kind===_){
+if(e.timer>=e.exec)this._resolveCharge(i);
+}else if(e.kind===ee){
 
-while(atk.launched<atk.total&&atk.timer>=atk.launched*atk.exec/atk.total){
-this._launchRainGlob(unit,atk.params);
-atk.launched++;
+while(e.launched<e.total&&e.timer>=e.launched*e.exec/e.total){
+this._launchRainGlob(i,e.params);
+e.launched++;
 }
-if(atk.launched>=atk.total){atk.state=A_RECOVER;atk.timer=0;}
+if(e.launched>=e.total){e.state=j;e.timer=0;}
 }
 break;
 }
-case A_RECOVER:{
-atk.timer+=dt;
-if(atk.timer>=RECOVER_SECONDS){atk.state=A_IDLE;atk.timer=0;}
+case j:{
+e.timer+=a;
+if(e.timer>=p){e.state=T;e.timer=0;}
 break;
 }
 default:break;
@@ -1267,202 +1267,202 @@ default:break;
 }
 
 
-_startAttack(unit,kind,params){
-const atk=unit.atk;
-const squad=this._squad,world=this.ctx.world;
-const cx=squad?squad.x:(world?world.squadX:0);
+_startAttack(i,n,a){
+const e=i.atk;
+const r=this._squad,c=this.ctx.world;
+const s=r?r.x:(c?c.squadX:0);
 
 
-const cz=TARGET_Z;
-atk.kind=kind;atk.params=params;atk.timer=0;atk.launched=0;atk.lane=-1;atk.decal=-1;atk.exec=0;atk.total=0;
-const hulkSlam=BOSSES.archetypes.hulk.phases[0];
-switch(kind){
-case K_SLAM:{
-atk.ax=cx;atk.az=cz;
-atk.radius=params.radius||hulkSlam.radius;
-atk.dur=params.telegraph||hulkSlam.telegraph;
-atk.decal=this._decal('ring',atk.ax,atk.az,atk.radius*2,atk.dur,PALETTE.boss.rage,true);
-atk.state=A_TELEGRAPH;
-this._emitAttack(kind,atk.ax,atk.az,atk.radius,atk.dur,-1);
+const l=ej;
+e.kind=n;e.params=a;e.timer=0;e.launched=0;e.lane=-1;e.decal=-1;e.exec=0;e.total=0;
+const k=t.archetypes.hulk.phases[0];
+switch(n){
+case d:{
+e.ax=s;e.az=l;
+e.radius=a.radius||k.radius;
+e.dur=a.telegraph||k.telegraph;
+e.decal=this._decal('ring',e.ax,e.az,e.radius*2,e.dur,Z.boss.rage,true);
+e.state=V;
+this._emitAttack(n,e.ax,e.az,e.radius,e.dur,-1);
 break;
 }
-case K_STOMP:{
-atk.ax=unit.x;atk.az=unit.z;atk.radius=STOMP_RADIUS;
-atk.dur=params.telegraph||BOSSES.archetypes.juggernaut.phases[0].telegraph;
-atk.decal=this._decal('ring',atk.ax,atk.az,atk.radius*2,atk.dur,PALETTE.boss.rage);
-atk.state=A_TELEGRAPH;
-this._emitAttack(kind,atk.ax,atk.az,atk.radius,atk.dur,-1);
+case et:{
+e.ax=i.x;e.az=i.z;e.radius=eP;
+e.dur=a.telegraph||t.archetypes.juggernaut.phases[0].telegraph;
+e.decal=this._decal('ring',e.ax,e.az,e.radius*2,e.dur,Z.boss.rage);
+e.state=V;
+this._emitAttack(n,e.ax,e.az,e.radius,e.dur,-1);
 break;
 }
-case K_CHARGE:
-case K_LANE:{
-const width=params.width||BOSSES.archetypes.hulk.phases[1].onEnter[0].width;
-const half=width/2;
-if(kind===K_LANE){
-const pair=WORLD.laneCenters.pair;
-atk.laneX=cx<0?pair[0]:pair[1];
+case P:
+case _:{
+const o=a.width||t.archetypes.hulk.phases[1].onEnter[0].width;
+const r=o/2;
+if(n===_){
+const a=E.laneCenters.pair;
+e.laneX=s<0?a[0]:a[1];
 }else{
-atk.laneX=clamp(cx,-(WORLD.roadWidth/2-half),WORLD.roadWidth/2-half);
+e.laneX=X(s,-(E.roadWidth/2-r),E.roadWidth/2-r);
 }
-atk.lane=atk.laneX<0?0:1;
-atk.radius=half;
-atk.speed=params.speed||CHARGE_SPEED;
-atk.exec=params.duration||CHARGE_DURATION;
-atk.dur=params.telegraph||BOSSES.archetypes.hulk.phases[1].onEnter[0].telegraph;
-atk.ax=atk.laneX;atk.az=(unit.z+cz)/2;
-atk.decal=this._decal('lane',atk.laneX,atk.az,width,atk.dur+atk.exec,PALETTE.boss.rage,true);
-atk.state=A_TELEGRAPH;
-this._emitAttack(kind,atk.laneX,unit.z,half,atk.dur,atk.lane);
+e.lane=e.laneX<0?0:1;
+e.radius=r;
+e.speed=a.speed||eM;
+e.exec=a.duration||eF;
+e.dur=a.telegraph||t.archetypes.hulk.phases[1].onEnter[0].telegraph;
+e.ax=e.laneX;e.az=(i.z+l)/2;
+e.decal=this._decal('lane',e.laneX,e.az,o,e.dur+e.exec,Z.boss.rage,true);
+e.state=V;
+this._emitAttack(n,e.laneX,i.z,r,e.dur,e.lane);
 break;
 }
-case K_CAR:{
-const band=params.band||BOSSES.archetypes.juggernaut.phases[1].onEnter[0].band;
-atk.ax=cx;atk.az=cz;atk.radius=band/2;
-atk.dur=params.telegraph||BOSSES.archetypes.juggernaut.phases[1].onEnter[0].telegraph;
-atk.decal=this._decal('xband',atk.ax,atk.az,band,atk.dur,PALETTE.boss.rage,true);
-this._throwCar(unit,atk.ax,atk.az,atk.dur);
-atk.state=A_TELEGRAPH;
-this._emitAttack(kind,atk.ax,atk.az,atk.radius,atk.dur,-1);
+case eh:{
+const o=a.band||t.archetypes.juggernaut.phases[1].onEnter[0].band;
+e.ax=s;e.az=l;e.radius=o/2;
+e.dur=a.telegraph||t.archetypes.juggernaut.phases[1].onEnter[0].telegraph;
+e.decal=this._decal('xband',e.ax,e.az,o,e.dur,Z.boss.rage,true);
+this._throwCar(i,e.ax,e.az,e.dur);
+e.state=V;
+this._emitAttack(n,e.ax,e.az,e.radius,e.dur,-1);
 break;
 }
-case K_SPIT3:{
-const kills=this._spitKills(params);
-const preview=params.preview||ZOMBIES.spitter.spit.preview;
-const rng=this.ctx.rng;
-const dz=cz-unit.z,dx=cx-unit.x;
-const T=Math.max(preview,Math.sqrt(dx*dx+dz*dz)/ZOMBIES.spitter.spit.speed);
-for(let i=-1;i<=1;i++){
-const jx=rng?rng.range(-SPIT_JITTER,SPIT_JITTER):0,jz=rng?rng.range(-SPIT_JITTER,SPIT_JITTER):0;
-this._launchGlob(unit,clamp(cx+i*SPIT3_SPREAD+jx,-WORLD.roadWidth/2,WORLD.roadWidth/2),cz+jz,kills,T,GLOB.flat[i&1]);
+case q:{
+const r=this._spitKills(a);
+const o=a.preview||H.spitter.spit.preview;
+const t=this.ctx.rng;
+const g=l-i.z,d=s-i.x;
+const T=Math.max(o,Math.sqrt(d*d+g*g)/H.spitter.spit.speed);
+for(let u=-1;u<=1;u++){
+const n=t?t.range(-x,x):0,d=t?t.range(-x,x):0;
+this._launchGlob(i,X(s+u*eG+n,-E.roadWidth/2,E.roadWidth/2),l+d,r,T,K.flat[u&1]);
 }
-atk.ax=cx;atk.az=cz;atk.radius=ZOMBIES.spitter.spit.splash;atk.dur=T;
-atk.state=A_RECOVER;
-this._emitAttack(kind,cx,cz,atk.radius,T,-1);
+e.ax=s;e.az=l;e.radius=H.spitter.spit.splash;e.dur=T;
+e.state=j;
+this._emitAttack(n,s,l,e.radius,T,-1);
 break;
 }
-case K_RAIN:{
-atk.total=params.splashes||BOSSES.archetypes.spitterQueen.phases[1].onEnter[0].splashes;
-atk.exec=params.duration||BOSSES.archetypes.spitterQueen.phases[1].onEnter[0].duration;
-atk.ax=cx;atk.az=cz;atk.radius=RAIN_HALF_X;atk.dur=atk.exec;
-atk.state=A_EXECUTE;
-this._emitAttack(kind,cx,cz,RAIN_HALF_X,atk.exec,-1);
+case ee:{
+e.total=a.splashes||t.archetypes.spitterQueen.phases[1].onEnter[0].splashes;
+e.exec=a.duration||t.archetypes.spitterQueen.phases[1].onEnter[0].duration;
+e.ax=s;e.az=l;e.radius=J;e.dur=e.exec;
+e.state=F;
+this._emitAttack(n,s,l,J,e.exec,-1);
 break;
 }
 default:{
-warnOnce('boss.attack.'+kind,'unknown boss attack kind '+kind);
-atk.state=A_IDLE;
+O('boss.attack.'+n,'unknown boss attack kind '+n);
+e.state=T;
 break;
 }
 }
 }
 
-_emitAttack(kind,x,z,radius,delay,lane){
-P_ATTACK.kind=kind;P_ATTACK.x=x;P_ATTACK.z=z;P_ATTACK.radius=radius;P_ATTACK.delay=delay;P_ATTACK.lane=lane;
-this._emit('boss:attack',P_ATTACK);
+_emitAttack(n,l,i,r,a,V){
+I.kind=n;I.x=l;I.z=i;I.radius=r;I.delay=a;I.lane=V;
+this._emit('boss:attack',I);
 }
 
 
-_telegraphDone(unit){
-const atk=unit.atk;
-const squad=this._squad;
-const cx=squad?squad.x:(this.ctx.world?this.ctx.world.squadX:0);
-switch(atk.kind){
-case K_SLAM:{
-this._removeDecal(atk);
-if(Math.abs(cx-atk.ax)<=atk.radius){
-this._applyKills(unit,this._killsFor(atk.params),K_SLAM,atk.ax,atk.az,atk.radius);
+_telegraphDone(t){
+const e=t.atk;
+const a=this._squad;
+const n=a?a.x:(this.ctx.world?this.ctx.world.squadX:0);
+switch(e.kind){
+case d:{
+this._removeDecal(e);
+if(Math.abs(n-e.ax)<=e.radius){
+this._applyKills(t,this._killsFor(e.params),d,e.ax,e.az,e.radius);
 }
-this._impactJuice(atk.ax,atk.az,JUICE.bursts.splat);
-atk.state=A_RECOVER;atk.timer=0;
+this._impactJuice(e.ax,e.az,M.bursts.splat);
+e.state=j;e.timer=0;
 break;
 }
-case K_STOMP:{
-this._removeDecal(atk);
+case et:{
+this._removeDecal(e);
 
-this._applyKills(unit,this._killsFor(atk.params),K_STOMP,unit.x,unit.z,atk.radius);
-this._impactJuice(unit.x,unit.z,JUICE.bursts.rocket);
-atk.state=A_RECOVER;atk.timer=0;
+this._applyKills(t,this._killsFor(e.params),et,t.x,t.z,e.radius);
+this._impactJuice(t.x,t.z,M.bursts.rocket);
+e.state=j;e.timer=0;
 break;
 }
-case K_CHARGE:
-case K_LANE:{
-atk.state=A_EXECUTE;atk.timer=0;
+case P:
+case _:{
+e.state=F;e.timer=0;
 break;
 }
-case K_CAR:{
-this._removeDecal(atk);
+case eh:{
+this._removeDecal(e);
 this._landCar();
-if(Math.abs(cx-atk.ax)<=atk.radius){
-this._applyKills(unit,this._killsFor(atk.params),K_CAR,atk.ax,atk.az,atk.radius);
+if(Math.abs(n-e.ax)<=e.radius){
+this._applyKills(t,this._killsFor(e.params),eh,e.ax,e.az,e.radius);
 }
 this._car.side=-this._squad.pastSide;
-this._impactJuice(atk.ax,atk.az,JUICE.bursts.rocket);
-atk.state=A_RECOVER;atk.timer=0;
+this._impactJuice(e.ax,e.az,M.bursts.rocket);
+e.state=j;e.timer=0;
 break;
 }
-default:{atk.state=A_RECOVER;atk.timer=0;break;}
+default:{e.state=j;e.timer=0;break;}
 }
 }
 
-_resolveCharge(unit){
-const atk=unit.atk;
-const squad=this._squad;
-const cx=squad?squad.x:(this.ctx.world?this.ctx.world.squadX:0);
-this._removeDecal(atk);
-if(Math.abs(cx-atk.laneX)<=atk.radius){
-this._applyKills(unit,this._killsFor(atk.params),atk.kind,atk.laneX,unit.z,atk.radius);
+_resolveCharge(t){
+const e=t.atk;
+const a=this._squad;
+const n=a?a.x:(this.ctx.world?this.ctx.world.squadX:0);
+this._removeDecal(e);
+if(Math.abs(n-e.laneX)<=e.radius){
+this._applyKills(t,this._killsFor(e.params),e.kind,e.laneX,t.z,e.radius);
 }
-this._impactJuice(unit.x,unit.z,JUICE.bursts.splat);
-unit.arrived=false;
-atk.state=A_RECOVER;atk.timer=0;
+this._impactJuice(t.x,t.z,M.bursts.splat);
+t.arrived=false;
+e.state=j;e.timer=0;
 }
 
 
 
-_killsFor(params){
-const C=this._squad?this._squad.count:(this.ctx.world?this.ctx.world.squadCount:0);
-const pct=params.killsPct||(!this._mini&&params.campaignKillsPct)||0;
-let k=pct?Math.max(params.min|0,Math.round(pct*C)):(params.kills|0);
-k+=Math.floor(this._L*(params.killsPerLevel||0));
+_killsFor(e){
+const t=this._squad?this._squad.count:(this.ctx.world?this.ctx.world.squadCount:0);
+const a=e.killsPct||(!this._mini&&e.campaignKillsPct)||0;
+let k=a?Math.max(e.min|0,Math.round(a*t)):(e.kills|0);
+k+=Math.floor(this._L*(e.killsPerLevel||0));
 return k;
 }
 
 
-_spitKills(params){
-const base=(params.kills!=null)?params.kills:ZOMBIES.spitter.spit.kills;
-const from=(params.kills2FromLevel!=null)?params.kills2FromLevel:ZOMBIES.spitter.spit.kills2FromLevel;
-const k=this._L>=from?base+1:base;
-const pct=this._mini?0:params.campaignKillsPct;
-if(!(pct>0))return k;
-const C=this._squad?this._squad.count:0;
-return Math.max(k,Math.round(pct*C));
+_spitKills(e){
+const i=(e.kills!=null)?e.kills:H.spitter.spit.kills;
+const n=(e.kills2FromLevel!=null)?e.kills2FromLevel:H.spitter.spit.kills2FromLevel;
+const k=this._L>=n?i+1:i;
+const a=this._mini?0:e.campaignKillsPct;
+if(!(a>0))return k;
+const t=this._squad?this._squad.count:0;
+return Math.max(k,Math.round(a*t));
 }
 
 
 
-_applyKills(unit,n,kind,x,z,radius){
+_applyKills(a,n,l,s,i,h){
 if(!(n>0))return 0;
-const hd=this.ctx.hard;
-if(hd&&kind!==K_STOMP&&kind!==K_CHEW)n=Math.round(n*hd.kill);
-let remaining=n;
-const troops=this._troops;
-if(troops&&troops.apcAbsorb){
-const hits=(!troops.apcIntersects||troops.apcIntersects(x,z,radius))?troops.apcAbsorb(n)|0:0;
-remaining-=hits;
+const r=this.ctx.hard;
+if(r&&l!==et&&l!==G)n=Math.round(n*r.kill);
+let k=n;
+const t=this._troops;
+if(t&&t.apcAbsorb){
+const a=(!t.apcIntersects||t.apcIntersects(s,i,h))?t.apcAbsorb(n)|0:0;
+k-=a;
 }
-const squad=this._squad;
-if(remaining>0&&squad&&squad.removeSoldiers&&!squad.invulnerable){
-squad.removeSoldiers(remaining,REASON_OF[kind]||'slam',x,z);
-return remaining;
+const e=this._squad;
+if(k>0&&e&&e.removeSoldiers&&!e.invulnerable){
+e.removeSoldiers(k,ta[l]||'slam',s,i);
+return k;
 }
 return 0;
 }
 
-_impactJuice(x,z,dust){
-const fx=this._fx;
-if(!fx)return;
-if(fx.addTrauma)fx.addTrauma(JUICE.trauma.bossSlam);
-if(fx.emit)fx.emit('dust',x,0.1,z,dust);
+_impactJuice(s,i,h){
+const e=this._fx;
+if(!e)return;
+if(e.addTrauma)e.addTrauma(M.trauma.bossSlam);
+if(e.emit)e.emit('dust',s,0.1,i,h);
 }
 
 
@@ -1470,89 +1470,89 @@ if(fx.emit)fx.emit('dust',x,0.1,z,dust);
 
 
 
-_decal(kind,x,z,size,seconds,color,onTop){
-const fx=this._fx;
-if(!fx||!fx.decal)return-1;
-const id=fx.decal(kind,x,z,size,seconds,color,onTop===true);
-return(typeof id==='number')?id:-1;
+_decal(r,T,K,n,s,i,h){
+const e=this._fx;
+if(!e||!e.decal)return-1;
+const t=e.decal(r,T,K,n,s,i,h===true);
+return(typeof t==='number')?t:-1;
 }
 
-_removeDecal(atk){
-if(atk.decal>=0&&this._fx&&this._fx.removeDecal)this._fx.removeDecal(atk.decal);
-atk.decal=-1;
+_removeDecal(e){
+if(e.decal>=0&&this._fx&&this._fx.removeDecal)this._fx.removeDecal(e.decal);
+e.decal=-1;
 }
 
-_resetAttack(unit){
-const atk=unit.atk;
-atk.state=A_IDLE;atk.timer=0;atk.dur=0;atk.exec=0;atk.decal=-1;atk.launched=0;atk.total=0;atk.params=null;atk.lane=-1;
+_resetAttack(i){
+const e=i.atk;
+e.state=T;e.timer=0;e.dur=0;e.exec=0;e.decal=-1;e.launched=0;e.total=0;e.params=null;e.lane=-1;
 }
 
-_cancelAttack(unit){
-const atk=unit.atk;
-this._removeDecal(atk);
-if(unit.hdecal>=0&&this._fx&&this._fx.removeDecal)this._fx.removeDecal(unit.hdecal);
-unit.hdecal=-1;unit.hwind=-1;
-if(this._car&&this._car.state===1&&this._car.unit===unit)this._hideCar();
-this._resetAttack(unit);
+_cancelAttack(e){
+const t=e.atk;
+this._removeDecal(t);
+if(e.hdecal>=0&&this._fx&&this._fx.removeDecal)this._fx.removeDecal(e.hdecal);
+e.hdecal=-1;e.hwind=-1;
+if(this._car&&this._car.state===1&&this._car.unit===e)this._hideCar();
+this._resetAttack(e);
 }
 
 
 
-_valveStep(dt){
-const unit=this._mirrorUnit&&this._mirrorUnit.state===U_ALIVE?this._mirrorUnit:this._nearestAlive(0,0);
-if(!unit)return;
-if(unit.z<BOSSES.valve.z-ARRIVE_M*0.5)return;
-this._chewAcc+=dt;
+_valveStep(a){
+const e=this._mirrorUnit&&this._mirrorUnit.state===N?this._mirrorUnit:this._nearestAlive(0,0);
+if(!e)return;
+if(e.z<t.valve.z-ev*0.5)return;
+this._chewAcc+=a;
 if(this._chewAcc>=1){
 this._chewAcc-=1;
-this._chew(unit);
+this._chew(e);
 }
 }
 
-_chew(unit){
-unit.chewT=this._t;
-this._emitAttack(K_CHEW,unit.x,unit.z,0,0,-1);
-const ramp=this._chewKills>0?1+(this._chewRamp||0)*(this._chewN++|0):1;
-this._applyKills(unit,this._chewKills>0?Math.round(this._chewKills*ramp):BOSSES.valve.perSec,K_CHEW,unit.x,unit.z,BOSSES.radius);
-if(this._fx&&this._fx.vignette)this._fx.vignette(PALETTE.flash.red,JUICE.flashes.chewVignette);
+_chew(e){
+e.chewT=this._t;
+this._emitAttack(G,e.x,e.z,0,0,-1);
+const r=this._chewKills>0?1+(this._chewRamp||0)*(this._chewN++|0):1;
+this._applyKills(e,this._chewKills>0?Math.round(this._chewKills*r):t.valve.perSec,G,e.x,e.z,t.radius);
+if(this._fx&&this._fx.vignette)this._fx.vignette(Z.flash.red,M.flashes.chewVignette);
 }
 
 
 
 
-_launchGlob(unit,tx,tz,kills,T,arc=GLOB.flat[0]){
-const g=this._glob;
-if(g.count>=GLOB_POOL){
-const dbg=this.ctx.debug;
-if(dbg&&dbg.enabled&&dbg.dropped)dbg.dropped['boss.globs']=(dbg.dropped['boss.globs']|0)+1;
+_launchGlob(a,t,T,n,s,l=K.flat[0]){
+const e=this._glob;
+if(e.count>=ew){
+const e=this.ctx.debug;
+if(e&&e.enabled&&e.dropped)e.dropped['boss.globs']=(e.dropped['boss.globs']|0)+1;
 return;
 }
-const i=g.count++;
-g.unit[i]=unit;g.tx[i]=tx;g.tz[i]=tz;g.t0[i]=this._t;g.T[i]=T;g.kills[i]=kills;g.arc[i]=arc;g.out[i]=-1;
-g.decal[i]=this._decal('arc',tx,tz,ZOMBIES.spitter.spit.splash*2,T,PALETTE.fx.acid,true);
+const i=e.count++;
+e.unit[i]=a;e.tx[i]=t;e.tz[i]=T;e.t0[i]=this._t;e.T[i]=s;e.kills[i]=n;e.arc[i]=l;e.out[i]=-1;
+e.decal[i]=this._decal('arc',t,T,H.spitter.spit.splash*2,s,Z.fx.acid,true);
 }
 
-_launchRainGlob(unit,params){
-const rng=this.ctx.rng;
-const tx=rng?rng.range(-RAIN_HALF_X,RAIN_HALF_X):0;
-const tz=TARGET_Z+(rng?rng.range(RAIN_Z_BACK,RAIN_Z_FWD):0);
-const dx=tx-unit.x,dz=tz-unit.z;
-const preview=ZOMBIES.spitter.spit.preview;
-const T=Math.max(preview,Math.sqrt(dx*dx+dz*dz)/ZOMBIES.spitter.spit.speed);
-this._launchGlob(unit,tx,tz,this._spitKills(params),T,GLOB.rain);
+_launchRainGlob(e,a){
+const t=this.ctx.rng;
+const n=t?t.range(-J,J):0;
+const l=ej+(t?t.range(eV,eY):0);
+const r=n-e.x,i=l-e.z;
+const o=H.spitter.spit.preview;
+const T=Math.max(o,Math.sqrt(r*r+i*i)/H.spitter.spit.speed);
+this._launchGlob(e,n,l,this._spitKills(a),T,K.rain);
 }
 
-_globStep(dt){
-const g=this._glob;
-const fx=this._fx;
-for(let i=0;i<g.count;i++){
-const s=(this._t-g.t0[i])/g.T[i];
-if(s>=1){
+_globStep(a){
+const e=this._glob;
+const t=this._fx;
+for(let i=0;i<e.count;i++){
+const n=(this._t-e.t0[i])/e.T[i];
+if(n>=1){
 this._globImpact(i);
 this._globFree(i);
 i--;
-}else if(g.decal[i]>=0&&fx&&fx.decalProgress){
-fx.decalProgress(g.decal[i],s);
+}else if(e.decal[i]>=0&&t&&t.decalProgress){
+t.decalProgress(e.decal[i],n);
 }
 }
 }
@@ -1561,65 +1561,65 @@ fx.decalProgress(g.decal[i],s);
 
 
 _globImpact(i){
-const g=this._glob;
-const x=g.tx[i],z=g.tz[i];
-const splash=ZOMBIES.spitter.spit.splash;
-const squad=this._squad;
-let applied=0;
-if(squad){
-const world=this.ctx.world;
-const hw=(typeof squad.halfWidth==='number')?squad.halfWidth:(world?world.squadHalfWidth:0);
-if(Math.abs(squad.x-x)<=hw+splash*0.5){
-applied=this._applyKills(this._mirrorUnit||this._units[0],g.kills[i],K_SPIT3,x,z,splash);
+const a=this._glob;
+const r=a.tx[i],h=a.tz[i];
+const n=H.spitter.spit.splash;
+const t=this._squad;
+let k=0;
+if(t){
+const e=this.ctx.world;
+const o=(typeof t.halfWidth==='number')?t.halfWidth:(e?e.squadHalfWidth:0);
+if(Math.abs(t.x-r)<=o+n*0.5){
+k=this._applyKills(this._mirrorUnit||this._units[0],a.kills[i],q,r,h,n);
 }
 }
-P_SPIT.x=x;P_SPIT.z=z;P_SPIT.radius=splash;P_SPIT.kills=applied;
-this._emit('spit:impact',P_SPIT);
+v.x=r;v.z=h;v.radius=n;v.kills=k;
+this._emit('spit:impact',v);
 }
 
 _globFree(i){
-const g=this._glob;
-if(g.decal[i]>=0&&this._fx&&this._fx.removeDecal)this._fx.removeDecal(g.decal[i]);
-const last=g.count-1;
-if(i!==last){
-g.unit[i]=g.unit[last];g.x0[i]=g.x0[last];g.y0[i]=g.y0[last];g.z0[i]=g.z0[last];g.tx[i]=g.tx[last];g.tz[i]=g.tz[last];
-g.t0[i]=g.t0[last];g.T[i]=g.T[last];g.kills[i]=g.kills[last];g.decal[i]=g.decal[last];g.arc[i]=g.arc[last];g.out[i]=g.out[last];
+const e=this._glob;
+if(e.decal[i]>=0&&this._fx&&this._fx.removeDecal)this._fx.removeDecal(e.decal[i]);
+const n=e.count-1;
+if(i!==n){
+e.unit[i]=e.unit[n];e.x0[i]=e.x0[n];e.y0[i]=e.y0[n];e.z0[i]=e.z0[n];e.tx[i]=e.tx[n];e.tz[i]=e.tz[n];
+e.t0[i]=e.t0[n];e.T[i]=e.T[n];e.kills[i]=e.kills[n];e.decal[i]=e.decal[n];e.arc[i]=e.arc[n];e.out[i]=e.out[n];
 }
-g.count=last;
-if(this._globMesh)this._globMesh.count=last;
+e.count=n;
+if(this._globMesh)this._globMesh.count=n;
 }
 
 _clearGlobs(){
-const g=this._glob;
-if(!g)return;
-for(let i=0;i<g.count;i++)if(g.decal[i]>=0&&this._fx&&this._fx.removeDecal)this._fx.removeDecal(g.decal[i]);
-g.count=0;
+const e=this._glob;
+if(!e)return;
+for(let i=0;i<e.count;i++)if(e.decal[i]>=0&&this._fx&&this._fx.removeDecal)this._fx.removeDecal(e.decal[i]);
+e.count=0;
 if(this._globMesh){this._globMesh.count=0;this._globMesh.visible=false;}
 }
 
 
 
-_throwCar(unit,tx,tz,T){
-const car=this._car;
-if(!car)return;
-car.state=1;car.unit=unit;
-car.x0=unit.x;car.y0=CAR.launchY;car.z0=unit.z;car.tx=tx;car.tz=tz;car.t0=this._t;car.T=T;
-car.hold=BOSS_LOOK.car.hold*T;
-car.mesh.visible=true;
+_throwCar(i,s,n,h){
+const e=this._car;
+if(!e)return;
+e.state=1;e.unit=i;
+e.x0=i.x;e.y0=A.launchY;e.z0=i.z;e.tx=s;e.tz=n;e.t0=this._t;e.T=h;
+e.hold=w.car.hold*h;
+e.mesh.visible=true;
 }
 
 _landCar(){
-const car=this._car;
-if(!car||car.state!==1)return;
-car.state=2;car.t0=this._t;
-if(this._fx)this._fx.shards(car.tx,1,car.tz,8,PALETTE.props.barricade);
+const e=this._car;
+if(!e||e.state!==1)return;
+e.state=2;e.t0=this._t;
+if(this._fx)this._fx.shards(e.tx,1,e.tz,8,Z.props.barricade);
 }
 
 _hideCar(){
-const car=this._car;
-if(!car)return;
-car.state=0;car.unit=null;
-car.mesh.visible=false;
+const e=this._car;
+if(!e)return;
+e.state=0;e.unit=null;
+e.mesh.visible=false;
 }
 
 
@@ -1638,7 +1638,7 @@ car.mesh.visible=false;
 
 
 
-setHoldMode(o){this._hold=o||null;}
+setHoldMode(i){this._hold=i||null;}
 
 
 get holdMode(){return this._hold!==null;}
@@ -1650,201 +1650,201 @@ get shieldUp(){return this._shield.up;}
 get holdEnraged(){return this._holdEnraged;}
 
 
-holdWindup(u){const unit=this._units[u];return unit&&unit.state===U_ALIVE&&unit.hwind>=0?unit.hwind:-1;}
+holdWindup(u){const e=this._units[u];return e&&e.state===N&&e.hwind>=0?e.hwind:-1;}
 
 
-unitAlive(u){return u<this._unitCount&&this._units[u].state===U_ALIVE;}
+unitAlive(u){return u<this._unitCount&&this._units[u].state===N;}
 unitX(u){return this._units[u].x;}
 unitZ(u){return this._units[u].z;}
 unitHp(u){return this._units[u].hp;}
 
 
-_holdStep(dt){
-const world=this.ctx.world,h=this._hold;
+_holdStep(a){
+const e=this.ctx.world,t=this._hold;
 if(!this._dead){
-this._fightTime+=dt;
-const sh=this._shield;
-if(sh.up){
-sh.tokens+=SHIELD_RATE*dt;
-if(sh.tokens>SHIELD_BURST)sh.tokens=SHIELD_BURST;
+this._fightTime+=a;
+const e=this._shield;
+if(e.up){
+e.tokens+=eu*a;
+if(e.tokens>Y)e.tokens=Y;
 this._tryDropShield();
 }
-if(sh.up&&sh.pool>0&&sh.unit&&sh.unit.state===U_ALIVE){
-let heal=sh.regenPerSec*dt;
-if(heal>sh.pool)heal=sh.pool;
-const room=sh.unit.maxHp-sh.unit.hp;
-if(heal>room)heal=room;
-if(heal>0){sh.unit.hp+=heal;sh.pool-=heal;this._hpDirty=true;}
+if(e.up&&e.pool>0&&e.unit&&e.unit.state===N){
+let t=e.regenPerSec*a;
+if(t>e.pool)t=e.pool;
+const n=e.unit.maxHp-e.unit.hp;
+if(t>n)t=n;
+if(t>0){e.unit.hp+=t;e.pool-=t;this._hpDirty=true;}
 }
-for(let u=0;u<this._unitCount;u++)if(this._units[u].state===U_ALIVE)this._holdUnit(this._units[u],dt,h);
-if(this._holdArriveAt>=0&&!this._holdEnraged&&this._t-this._holdArriveAt>=h.enrageS)this._holdEnrage(h);
+for(let u=0;u<this._unitCount;u++)if(this._units[u].state===N)this._holdUnit(this._units[u],a,t);
+if(this._holdArriveAt>=0&&!this._holdEnraged&&this._t-this._holdArriveAt>=t.enrageS)this._holdEnrage(t);
 }
-this._globStep(dt);
+this._globStep(a);
 if(this._hpDirty){
-this._hpEmitAcc+=dt;
-if(this._hpEmitAcc>=1/HP_EMIT_HZ){this._hpEmitAcc=0;this._emitHp();}
+this._hpEmitAcc+=a;
+if(this._hpEmitAcc>=1/ex){this._hpEmitAcc=0;this._emitHp();}
 }
-const near=this._nearestAlive(0,0);
-if(near){this._mirrorUnit=near;this._mirrorX=near.x;this._mirrorZ=near.z;}
-if(world){world.bossActive=this._spawned&&!this._dead;world.bossX=this._mirrorX;world.bossZ=this._mirrorZ;}
+const i=this._nearestAlive(0,0);
+if(i){this._mirrorUnit=i;this._mirrorX=i.x;this._mirrorZ=i.z;}
+if(e){e.bossActive=this._spawned&&!this._dead;e.bossX=this._mirrorX;e.bossZ=this._mirrorZ;}
 }
 
 
-_holdUnit(unit,dt,h){
-const z0=unit.z;
+_holdUnit(e,h,t){
+const r=e.z;
 if(this._holdEnraged){
-const stopZ=HF.wallZ-HB.enrageStop;
-if(unit.z<stopZ)unit.z=Math.min(stopZ,unit.z+HB.enrageWalk*dt);
-else if(h.breakSection(this._holdSection(unit.x),dt)===true)this._holdChew(unit,dt,h);
-}else if(unit.z<unit.targetZ){
-unit.z=Math.min(unit.targetZ,unit.z+HB.walk*dt);
+const n=S.wallZ-a.enrageStop;
+if(e.z<n)e.z=Math.min(n,e.z+a.enrageWalk*h);
+else if(t.breakSection(this._holdSection(e.x),h)===true)this._holdChew(e,h,t);
+}else if(e.z<e.targetZ){
+e.z=Math.min(e.targetZ,e.z+a.walk*h);
 }else{
 if(this._holdArriveAt<0)this._holdArriveAt=this._t;
-if(unit.hstag>0)unit.hstag-=dt;
-else if(unit.hwind<0){
-unit.hcool-=dt;
-if(unit.hcool<=0&&h.attacks)this._holdWindup(unit,h);
+if(e.hstag>0)e.hstag-=h;
+else if(e.hwind<0){
+e.hcool-=h;
+if(e.hcool<=0&&t.attacks)this._holdWindup(e,t);
 }else{
-unit.hwind-=dt;
-if(unit.hdecal>=0&&this._fx&&this._fx.decalProgress)this._fx.decalProgress(unit.hdecal,clamp(1-unit.hwind/unit.hwindLen,0,1));
-const need=(this._archKey==='juggernaut'?HB.staggerJug:HB.stagger)*unit.maxHp;
-if(unit.hwindDmg>=need)this._holdStagger(unit,h);
-else if(unit.hwind<0)this._holdAttack(unit,h);
+e.hwind-=h;
+if(e.hdecal>=0&&this._fx&&this._fx.decalProgress)this._fx.decalProgress(e.hdecal,X(1-e.hwind/e.hwindLen,0,1));
+const n=(this._archKey==='juggernaut'?a.staggerJug:a.stagger)*e.maxHp;
+if(e.hwindDmg>=n)this._holdStagger(e,t);
+else if(e.hwind<0)this._holdAttack(e,t);
 }
 }
-if(unit.hpose>0)unit.hpose-=dt;
-unit.vz=(unit.z-z0)/dt;
-unit.yaw=lerpExp(unit.yaw,Math.atan2(-unit.x,HF.frontZ-unit.z),ANIM.yawRate,dt);
-if(h.pushCrowd)h.pushCrowd(unit.x,unit.z,HB.push);
-}
-
-
-_holdSection(x){
-const s=Math.floor((x+HF.wallHalf)/HF.segW);
-return s<0?0:(s>=HF.sections?HF.sections-1:s);
+if(e.hpose>0)e.hpose-=h;
+e.vz=(e.z-r)/h;
+e.yaw=D(e.yaw,Math.atan2(-e.x,S.frontZ-e.z),s.yawRate,h);
+if(t.pushCrowd)t.pushCrowd(e.x,e.z,a.push);
 }
 
 
-_holdWindup(unit,h){
-const cyc=HB.archetypes[this._archKey]||HB.archetypes.hulk;
-const kind=cyc.attacks[unit.hcyc++%cyc.attacks.length];
-const sec=h.pickSection(kind,unit.x)|0;
-unit.hkind=kind;unit.htarget=sec;unit.hwind=unit.hwindLen=HB.windup[kind];unit.hwindDmg=0;
-
-const two=kind===H_CHARGE,sec2=sec<HF.sections-1?sec+1:sec-1;
-const cx=-HF.wallHalf+HF.segW*((two?(sec+sec2)*0.5:sec)+0.5),size=HF.segW*(two?2.1:1.1);
-if(unit.hdecal>=0&&this._fx&&this._fx.removeDecal)this._fx.removeDecal(unit.hdecal);
-unit.hdecal=this._decal('ring',cx,HF.wallZ-HF.depth*0.5,size,unit.hwind,kind===H_ACID?PALETTE.fx.acid:PALETTE.boss.rage,true);
-if(kind===H_ACID)for(let g=0;g<HB.acidGlobs;g++)this._launchGlob(unit,cx+(g-1)*HF.segW*0.3,HF.wallZ+0.6,0,unit.hwind);
-unit.hpose=0;
-this._emitAttack(H_REPORT[kind],cx,HF.wallZ,size*0.5,unit.hwind,sec);
-if(h.onWindup)h.onWindup(kind,sec,unit.hwind);
+_holdSection(e){
+const n=Math.floor((e+S.wallHalf)/S.segW);
+return n<0?0:(n>=S.sections?S.sections-1:n);
 }
 
 
-_holdStagger(unit,h){
-const cyc=HB.archetypes[this._archKey]||HB.archetypes.hulk;
-if(unit.hkind===H_ACID)this._clearGlobs();
-unit.hwind=-1;unit.hstag=HB.staggerS;unit.hcool=cyc.interval[Math.min(unit.phaseIdx,cyc.interval.length-1)];
-if(unit.hdecal>=0&&this._fx&&this._fx.removeDecal)this._fx.removeDecal(unit.hdecal);
-unit.hdecal=-1;
-unit.hpose=HB.staggerS;
-unit.hitT=this._t;
+_holdWindup(e,h){
+const r=a.archetypes[this._archKey]||a.archetypes.hulk;
+const n=r.attacks[e.hcyc++%r.attacks.length];
+const l=h.pickSection(n,e.x)|0;
+e.hkind=n;e.htarget=l;e.hwind=e.hwindLen=a.windup[n];e.hwindDmg=0;
+
+const t=n===te,k=l<S.sections-1?l+1:l-1;
+const s=-S.wallHalf+S.segW*((t?(l+k)*0.5:l)+0.5),i=S.segW*(t?2.1:1.1);
+if(e.hdecal>=0&&this._fx&&this._fx.removeDecal)this._fx.removeDecal(e.hdecal);
+e.hdecal=this._decal('ring',s,S.wallZ-S.depth*0.5,i,e.hwind,n===R?Z.fx.acid:Z.boss.rage,true);
+if(n===R)for(let u=0;u<a.acidGlobs;u++)this._launchGlob(e,s+(u-1)*S.segW*0.3,S.wallZ+0.6,0,e.hwind);
+e.hpose=0;
+this._emitAttack(tt[n],s,S.wallZ,i*0.5,e.hwind,l);
+if(h.onWindup)h.onWindup(n,l,e.hwind);
+}
+
+
+_holdStagger(e,h){
+const r=a.archetypes[this._archKey]||a.archetypes.hulk;
+if(e.hkind===R)this._clearGlobs();
+e.hwind=-1;e.hstag=a.staggerS;e.hcool=r.interval[Math.min(e.phaseIdx,r.interval.length-1)];
+if(e.hdecal>=0&&this._fx&&this._fx.removeDecal)this._fx.removeDecal(e.hdecal);
+e.hdecal=-1;
+e.hpose=a.staggerS;
+e.hitT=this._t;
 if(this._fx){
-if(this._fx.emit)this._fx.emit('spark',unit.x,BOSSES.coreY,unit.z,JUICE.bursts.flip);
-if(this._fx.addTrauma)this._fx.addTrauma(JUICE.trauma.bossSlam*0.5);
+if(this._fx.emit)this._fx.emit('spark',e.x,t.coreY,e.z,M.bursts.flip);
+if(this._fx.addTrauma)this._fx.addTrauma(M.trauma.bossSlam*0.5);
 }
-P_STAGGER.id=this._id;P_STAGGER.x=unit.x;P_STAGGER.z=unit.z;P_STAGGER.twin=unit.idx;
-this._emit('boss:stagger',P_STAGGER);
-if(h.onStagger)h.onStagger(unit.x,unit.z);
-}
-
-
-_holdAttack(unit,h){
-const cyc=HB.archetypes[this._archKey]||HB.archetypes.hulk;
-const kind=unit.hkind,sec=unit.htarget;
-unit.hcool=cyc.interval[Math.min(unit.phaseIdx,cyc.interval.length-1)];
-if(unit.hdecal>=0&&this._fx&&this._fx.removeDecal)this._fx.removeDecal(unit.hdecal);
-unit.hdecal=-1;
-const cx=-HF.wallHalf+HF.segW*(sec+0.5);
-h.segmentAttack(kind,sec,unit.x,unit.z);
-this._impactJuice(cx,HF.wallZ,kind===H_ACID?JUICE.bursts.splat:JUICE.bursts.rocket);
-unit.hpose=RECOVER_SECONDS;
+z.id=this._id;z.x=e.x;z.z=e.z;z.twin=e.idx;
+this._emit('boss:stagger',z);
+if(h.onStagger)h.onStagger(e.x,e.z);
 }
 
 
-_holdEnrage(h){
+_holdAttack(e,t){
+const r=a.archetypes[this._archKey]||a.archetypes.hulk;
+const n=e.hkind,l=e.htarget;
+e.hcool=r.interval[Math.min(e.phaseIdx,r.interval.length-1)];
+if(e.hdecal>=0&&this._fx&&this._fx.removeDecal)this._fx.removeDecal(e.hdecal);
+e.hdecal=-1;
+const s=-S.wallHalf+S.segW*(l+0.5);
+t.segmentAttack(n,l,e.x,e.z);
+this._impactJuice(s,S.wallZ,n===R?M.bursts.splat:M.bursts.rocket);
+e.hpose=p;
+}
+
+
+_holdEnrage(e){
 this._holdEnraged=true;
 for(let u=0;u<this._unitCount;u++){
-const unit=this._units[u];
-if(unit.state!==U_ALIVE)continue;
-if(unit.hdecal>=0&&this._fx&&this._fx.removeDecal)this._fx.removeDecal(unit.hdecal);
-unit.hdecal=-1;unit.hwind=-1;unit.hstag=0;unit.hpose=0;
+const e=this._units[u];
+if(e.state!==N)continue;
+if(e.hdecal>=0&&this._fx&&this._fx.removeDecal)this._fx.removeDecal(e.hdecal);
+e.hdecal=-1;e.hwind=-1;e.hstag=0;e.hpose=0;
 }
 if(this._light&&!this._shield.up)this._light.color.copy(this._coreTint(this._units[0],true));
-P_ENRAGE.id=this._id;P_ENRAGE.after=h.enrageS;P_ENRAGE.extra=0;
-this._emit('boss:enrage',P_ENRAGE);
+c.id=this._id;c.after=e.enrageS;c.extra=0;
+this._emit('boss:enrage',c);
 }
 
 
-_holdChew(unit,dt,h){
-if(unit.hchewAt<0){unit.hchewAt=this._t;unit.hchewSec=-1;}
-const n=Math.floor(this._t-unit.hchewAt);
-unit.hchewAcc+=dt*h.chew*(1+n);
-if(n!==unit.hchewSec){
-unit.hchewSec=n;unit.chewT=this._t;
-this._emitAttack(K_CHEW,unit.x,unit.z,0,0,-1);
-if(this._fx&&this._fx.vignette)this._fx.vignette(PALETTE.flash.red,JUICE.flashes.chewVignette);
+_holdChew(e,i,h){
+if(e.hchewAt<0){e.hchewAt=this._t;e.hchewSec=-1;}
+const n=Math.floor(this._t-e.hchewAt);
+e.hchewAcc+=i*h.chew*(1+n);
+if(n!==e.hchewSec){
+e.hchewSec=n;e.chewT=this._t;
+this._emitAttack(G,e.x,e.z,0,0,-1);
+if(this._fx&&this._fx.vignette)this._fx.vignette(Z.flash.red,M.flashes.chewVignette);
 }
-if(unit.hchewAcc>=1){
-const k=Math.floor(unit.hchewAcc);
-unit.hchewAcc-=k;
-this._applyKills(unit,k,K_CHEW,unit.x,unit.z,BOSSES.radius);
+if(e.hchewAcc>=1){
+const n=Math.floor(e.hchewAcc);
+e.hchewAcc-=n;
+this._applyKills(e,n,G,e.x,e.z,t.radius);
 }
-}
-
-
-_holdBurst(unit,type,count){
-const h=this._hold;
-if(!(count>0)||!h.spawnBurst)return;
-const brute=type==='brute';
-if(brute&&h.debut)return;
-h.spawnBurst(type,count*(brute?HB.bruteMinionScale:HB.minionScale),unit.x,unit.z-HB.minionBack);
 }
 
 
+_holdBurst(e,i,n){
+const t=this._hold;
+if(!(n>0)||!t.spawnBurst)return;
+const r=i==='brute';
+if(r&&t.debut)return;
+t.spawnBurst(i,n*(r?a.bruteMinionScale:a.minionScale),e.x,e.z-a.minionBack);
+}
 
 
 
-render(alpha){
+
+
+render(i){
 if(!this._spawned){if(this.working)this._workFrame();return;}
-const ctx=this.ctx;
-const time=ctx.time;
-const now=theatreNow(time);
-const dt=time?time.dt:0;
-const render=this._render;
-const uT=(render&&render.uniforms&&render.uniforms.uTime)?render.uniforms.uTime.value:this._t;
+const r=this.ctx;
+const a=r.time;
+const p=L(a);
+const o=a?a.dt:0;
+const e=this._render;
+const n=(e&&e.uniforms&&e.uniforms.uTime)?e.uniforms.uTime.value:this._t;
 
-let anyVisible=false,body=false;
-let lightUnit=null,lightFade=0;
+let k=false,d=false;
+let t=null,l=0;
 for(let u=0;u<this._unitCount;u++){
-const unit=this._units[u];
-if(unit.state===U_FREE||unit.state===U_GONE)continue;
-const fade=this._renderShow(unit,alpha,now,dt,uT);
-if(unit.state!==U_GONE)anyVisible=true;
-if(!unit.rig.sculpt.loose)body=true;
+const e=this._units[u];
+if(e.state===ea||e.state===er)continue;
+const g=this._renderShow(e,i,p,o,n);
+if(e.state!==er)k=true;
+if(!e.rig.sculpt.loose)d=true;
 
-if(unit.state===U_ALIVE){
-if(!lightUnit||lightUnit.state!==U_ALIVE||unit===this._mirrorUnit){lightUnit=unit;lightFade=1;}
-}else if(!lightUnit||(lightUnit.state!==U_ALIVE&&fade>lightFade)){lightUnit=unit;lightFade=fade;}
+if(e.state===N){
+if(!t||t.state!==N||e===this._mirrorUnit){t=e;l=1;}
+}else if(!t||(t.state!==N&&g>l)){t=e;l=g;}
 }
-const near=this._shoot();
-if(render&&render.shareBloom)render.shareBloom(body?lerp(BLOOM.boss,BLOOM.bossNear,near):1);
-this._renderLight(lightUnit,lightFade,uT);
-this._renderGlobs(alpha);
+const g=this._shoot();
+if(e&&e.shareBloom)e.shareBloom(d?U(eN.boss,eN.bossNear,g):1);
+this._renderLight(t,l,n);
+this._renderGlobs(i);
 this._renderCar();
 
-if(this._dead&&!anyVisible){
+if(this._dead&&!k){
 
 for(let u=0;u<this._unitCount;u++)this._releaseUnit(this._units[u]);
 this._unitCount=0;
@@ -1854,155 +1854,155 @@ if(this._light)this._light.intensity=0;
 }
 
 
-_renderChains(unit,rig,uT,gait){
-for(let i=0;i<rig.chains.length;i++){
-const c=rig.chains[i];
-const ph=uT*ANIM.chainHz*Math.PI*2+i*1.7;
-c.rotation.z=Math.sin(ph)*ANIM.chainAmp*(0.6+gait);
-c.rotation.x=Math.cos(ph*0.8)*ANIM.chainAmp*0.5;
+_renderChains(i,e,n,a){
+for(let i=0;i<e.chains.length;i++){
+const m=e.chains[i];
+const t=n*s.chainHz*Math.PI*2+i*1.7;
+m.rotation.z=Math.sin(t)*s.chainAmp*(0.6+a);
+m.rotation.x=Math.cos(t*0.8)*s.chainAmp*0.5;
 }
-const sh=this._shield,p=rig.shield;
-if(p!==null&&p.visible){
-const sp=Math.sin(uT*Math.PI*2*ANIM.shieldPulseHz);
-p.scale.setScalar(1+0.04*sp);
-const gaugeT=sh.needed>0?clamp(sh.hits/sh.needed,0,1):0;
-rig.sculpt.skin.shield.opacity=ANIM.shieldOpacity+ANIM.shieldOpacityPulse*sp+0.25*gaugeT*Math.max(0,1-(this._t-unit.hitT)/ZOMBIES.common.hitFlash);
+const t=this._shield,m=e.shield;
+if(m!==null&&m.visible){
+const T=Math.sin(n*Math.PI*2*s.shieldPulseHz);
+m.scale.setScalar(1+0.04*T);
+const k=t.needed>0?X(t.hits/t.needed,0,1):0;
+e.sculpt.skin.shield.opacity=s.shieldOpacity+s.shieldOpacityPulse*T+0.25*k*Math.max(0,1-(this._t-i.hitT)/H.common.hitFlash);
 }
 }
 
 
-_renderShow(unit,alpha,now,dt,uT){
-const rig=unit.rig,S=rig.sculpt,show=unit.show,g=rig.group,w=this.ctx.world,sq=this._squad,fx=this._fx,r=this._render;
-const step=alpha*WORLD.step,z=unit.z+(unit.state===U_ALIVE?unit.vz:w.roadSpeed)*step,rage=unit.phaseIdx>=2||this._holdEnraged?1:0,front=this._hold!==null?HF.frontZ:0;
-this._strike(unit,step);
-const p=show.frame(now,dt,w.distance+w.roadSpeed*step,S,z,Math.atan2((sq?sq.x:0)-unit.x,(front||(sq?sq.centerZ:0))-unit.z)-unit.yaw,S.rage,unit.yaw),xr=unit.x+p[C.x]*(unit.state===U_DYING?show.aside:1)+p[C.stray]*show.side,zr=z+show.dz,gait=Math.min(1,Math.abs(show.v)/GAIT_REF_MS);
-if(S.loose){g.position.set(xr,0,zr);g.rotation.set(0,0,0);g.scale.setScalar(1);}
+_renderShow(t,u,G,l,n){
+const K=t.rig,r=K.sculpt,M=t.show,m=K.group,A=this.ctx.world,a=this._squad,c=this._fx,f=this._render;
+const C=u*E.step,o=t.z+(t.state===N?t.vz:A.roadSpeed)*C,k=t.phaseIdx>=2||this._holdEnraged?1:0,d=this._hold!==null?S.frontZ:0;
+this._strike(t,C);
+const p=M.frame(G,l,A.distance+A.roadSpeed*C,r,o,Math.atan2((a?a.x:0)-t.x,(d||(a?a.centerZ:0))-t.z)-t.yaw,r.rage,t.yaw),x=t.x+p[i.x]*(t.state===en?M.aside:1)+p[i.stray]*M.side,z=o+M.dz,h=Math.min(1,Math.abs(M.v)/eX);
+if(r.loose){m.position.set(x,0,z);m.rotation.set(0,0,0);m.scale.setScalar(1);}
 else{
-g.position.set(xr,p[C.y]+p[C.hub]*(1-Math.cos(p[C.tip])),zr-p[C.hub]*Math.sin(p[C.tip]));
-g.rotation.set(p[C.tip],unit.yaw+p[C.turn],0);
-g.scale.set(1+0.5*p[C.squash],1-p[C.squash],1+0.5*p[C.squash]);
+m.position.set(x,p[i.y]+p[i.hub]*(1-Math.cos(p[i.tip])),z-p[i.hub]*Math.sin(p[i.tip]));
+m.rotation.set(p[i.tip],t.yaw+p[i.turn],0);
+m.scale.set(1+0.5*p[i.squash],1-p[i.squash],1+0.5*p[i.squash]);
 }
-if(S.loose&&p[C.hx]<1)S.lies=this._beside(S,zr+p[C.hz])-xr;
-S.pose(p,show.trail,gait,uT);
-const pulse=0.5+0.5*Math.sin(uT*Math.PI*2*ANIM.corePulseHz*(1+rage));
-const at=S.loose?S.skullAt(_v):g.position;
-if(S.loose){
-const pop=show.t>show.act.len+SHOW.stay||(sq&&_v.z>front-SHOW.boots[0]&&Math.abs(_v.x-sq.x)<sq.halfWidth+SHOW.boots[1]);
-if(pop&&fx){fx.goo(_v.x,_v.y,_v.z,16,5);fx.splat(_v.x,_v.z,1.3);}
-if(pop||_v.z>SHOW.gone){unit.state=U_GONE;g.visible=false;return 0;}
+if(r.loose&&p[i.hx]<1)r.lies=this._beside(r,z+p[i.hz])-x;
+r.pose(p,M.trail,h,n);
+const T=0.5+0.5*Math.sin(n*Math.PI*2*s.corePulseHz*(1+k));
+const g=r.loose?r.skullAt(e):m.position;
+if(r.loose){
+const r=M.t>M.act.len+B.stay||(a&&e.z>d-B.boots[0]&&Math.abs(e.x-a.x)<a.halfWidth+B.boots[1]);
+if(r&&c){c.goo(e.x,e.y,e.z,16,5);c.splat(e.x,e.z,1.3);}
+if(r||e.z>B.gone){t.state=er;m.visible=false;return 0;}
 }else{
-S.by.core.scale.setScalar(1+ANIM.coreScale*(pulse*2-1));
-this._renderChains(unit,rig,uT,gait);
+r.by.core.scale.setScalar(1+s.coreScale*(T*2-1));
+this._renderChains(t,K,n,h);
 }
-if(r&&r.blobShadowSlot)r.blobShadowSlot(RENDER.blobShadow.slots.boss+unit.idx,at.x,at.z,BLOB_SCALE*(S.loose?0.35:clamp(1+p[C.y]/5,0,1)/(1+0.12*Math.max(0,p[C.y]))));
-this._flyPlates(rig,dt);
-this._sculptMood(unit,S,uT,pulse,rage,dt,p);
-show.marks(this,unit,dt,unit.state===U_DYING||this._inIntro?0:S.rage);
-return S.loose?0:1+Math.max(0,p[C.core])*0.4+p[C.glow];
-}
-
-
-
-
-
-_beside(S,z){
-const r=this._render,L=this._fx&&this._fx.label,k=S.side,R=S.skullR.x,kerb=WORLD.roadWidth/2;
-if(!L||!L.hasPos)return k*(kerb-R);
-const mid=r.worldToScreen(_v.set(0,R,z),SCR).x,m=(r.worldToScreen(_v.set(k*kerb,R,z),SCR).x-mid)*k/kerb;
-const near=((r.worldToScreen(_v.set(L.x,L.y,L.z),SCR).x-mid)*k+L.width/L.mPerPx/2)/m+R,far=Math.min(kerb,((k>0?r.size.w:0)-mid)*k/m-SHOW.rim)-R;
-return k*(far>near?near+(far-near)*SHOW.lane:far);
+if(f&&f.blobShadowSlot)f.blobShadowSlot(RENDER.blobShadow.slots.boss+t.idx,g.x,g.z,eB*(r.loose?0.35:X(1+p[i.y]/5,0,1)/(1+0.12*Math.max(0,p[i.y]))));
+this._flyPlates(K,l);
+this._sculptMood(t,r,n,T,k,l,p);
+M.marks(this,t,l,t.state===en||this._inIntro?0:r.rage);
+return r.loose?0:1+Math.max(0,p[i.core])*0.4+p[i.glow];
 }
 
 
-_strike(unit,step){
-const a=unit.atk,k=a.kind,t=a.timer+step,bite=this._t+step-unit.chewT,hold=this._hold!==null;
-let B=null,at=0,wind=0;
-if(unit.state!==U_ALIVE||this._inIntro)B=null;
-else if(hold&&unit.hstag>0){B=BLOWS.reel;at=1-(unit.hstag-step)/HB.staggerS;}
-else if(a.state===A_TELEGRAPH){B=BLOW_OF[k];at=t-a.dur;wind=a.dur;}
-else if(a.state===A_EXECUTE){B=BLOW_OF[k];at=t*(k===K_RAIN?3:1)/a.exec;}
-else if(a.state===A_RECOVER){B=BLOW_OF[k];at=t+(k===K_RAIN?3:(k===K_CHARGE||k===K_LANE?1:0));}
-else if(bite<BLOWS.bite.len){B=BLOWS.bite;at=bite;}
-else if(!hold){if(this._spitsNext(unit))B=BLOWS.spit;at=step-unit.cool;}
-else if(this._holdEnraged){if(unit.z>=HF.wallZ-HB.enrageStop)B=BLOWS.hammer;at=(this._t+step)%1;}
-else if(unit.hwind>=0){if(unit.hkind===H_ACID){B=BLOWS.spit;at=unit.hwindLen-unit.hwind+step;}else{B=BLOWS.slam;at=step-unit.hwind;wind=unit.hwindLen;}}
-else if(unit.hpose>0&&unit.hkind!==H_ACID){B=BLOWS.slam;at=RECOVER_SECONDS-unit.hpose+step;}
-unit.show.strike(B,at,wind);
+
+
+
+_beside(i,h){
+const r=this._render,t=this._fx&&this._fx.label,k=i.side,z=i.skullR.x,a=E.roadWidth/2;
+if(!t||!t.hasPos)return k*(a-z);
+const s=r.worldToScreen(e.set(0,z,h),eg).x,l=(r.worldToScreen(e.set(k*a,z,h),eg).x-s)*k/a;
+const o=((r.worldToScreen(e.set(t.x,t.y,t.z),eg).x-s)*k+t.width/t.mPerPx/2)/l+z,n=Math.min(a,((k>0?r.size.w:0)-s)*k/l-B.rim)-z;
+return k*(n>o?o+(n-o)*B.lane:n);
 }
 
 
-_spitsNext(unit){
-const ph=this._phases[unit.phaseIdx],cyc=this._arch.cycle;
-return!this._valve&&!unit.pendingAttack&&unit.cool<BLOWS.spit.wind&&unit.z>=-ATTACK_RANGE_M&&(ph.attack===K_CYCLE&&cyc?cyc[unit.cycleIdx%cyc.length]:ph.attack)===K_SPIT3;
+_strike(e,n){
+const t=e.atk,i=t.kind,s=t.timer+n,g=this._t+n-e.chewT,r=this._hold!==null;
+let k=null,l=0,c=0;
+if(e.state!==N||this._inIntro)k=null;
+else if(r&&e.hstag>0){k=h.reel;l=1-(e.hstag-n)/a.staggerS;}
+else if(t.state===V){k=ef[i];l=s-t.dur;c=t.dur;}
+else if(t.state===F){k=ef[i];l=s*(i===ee?3:1)/t.exec;}
+else if(t.state===j){k=ef[i];l=s+(i===ee?3:(i===P||i===_?1:0));}
+else if(g<h.bite.len){k=h.bite;l=g;}
+else if(!r){if(this._spitsNext(e))k=h.spit;l=n-e.cool;}
+else if(this._holdEnraged){if(e.z>=S.wallZ-a.enrageStop)k=h.hammer;l=(this._t+n)%1;}
+else if(e.hwind>=0){if(e.hkind===R){k=h.spit;l=e.hwindLen-e.hwind+n;}else{k=h.slam;l=n-e.hwind;c=e.hwindLen;}}
+else if(e.hpose>0&&e.hkind!==R){k=h.slam;l=p-e.hpose+n;}
+e.show.strike(k,l,c);
+}
+
+
+_spitsNext(i){
+const r=this._phases[i.phaseIdx],t=this._arch.cycle;
+return!this._valve&&!i.pendingAttack&&i.cool<h.spit.wind&&i.z>=-ey&&(r.attack===eE&&t?t[i.cycleIdx%t.length]:r.attack)===q;
 }
 
 
 _shoot(){
-const r=this._render,w=this._weapons,u=this._units[0],on=this._inIntro&&u.rig!==null&&u.show.act!==null;
-if(!r||!r.shot||(!on&&!this._shooting))return 0;
+const e=this._render,r=this._weapons,t=this._units[0],a=this._inIntro&&t.rig!==null&&t.show.act!==null;
+if(!e||!e.shot||(!a&&!this._shooting))return 0;
 if(!this._shooting)this._bar=0;
-this._shooting=on;
-if(!(this._bar>0))this._bar=r.barShare||0;
-const p=u.show.p,z=u.rig.group.position.z+p[C.hub]*Math.sin(p[C.tip]),V=SHOW.view,k=u.rig.sculpt.top/V.top*V.room/(V.room-Math.max(0,this._bar-V.bar));
-_dollyPos.set(p[C.cx],p[C.cy],z+p[C.ch]*k/(2*Math.tan(r.camera.fov*Math.PI/360)));
-r.shot(_dollyPos,_dollyLook.set(0,p[C.cl]*k+Math.max(0,p[C.y]),z),on?p[C.cam]:0,on?p[C.dim]:0);
-if(w&&w.setTracerClip){if(on&&r.dollying)w.setTracerClip(-99,99,r.camera.position.z-SHOW.clip*(1+4*p[C.cam]));else w.setTracerClip(NaN,NaN,NaN);}
-return on&&r.dollying?p[C.cam]:0;
+this._shooting=a;
+if(!(this._bar>0))this._bar=e.barShare||0;
+const p=t.show.p,n=t.rig.group.position.z+p[i.hub]*Math.sin(p[i.tip]),E=B.view,k=t.rig.sculpt.top/E.top*E.room/(E.room-Math.max(0,this._bar-E.bar));
+eO.set(p[i.cx],p[i.cy],n+p[i.ch]*k/(2*Math.tan(e.camera.fov*Math.PI/360)));
+e.shot(eO,eC.set(0,p[i.cl]*k+Math.max(0,p[i.y]),n),a?p[i.cam]:0,a?p[i.dim]:0);
+if(r&&r.setTracerClip){if(a&&e.dollying)r.setTracerClip(-99,99,e.camera.position.z-B.clip*(1+4*p[i.cam]));else r.setTracerClip(NaN,NaN,NaN);}
+return a&&e.dollying?p[i.cam]:0;
 }
 
 
-_sculptMood(unit,S,uT,pulse,rage,dt,p){
-const a=unit.atk;
-let w=0;
-if(unit.hwind>=0)w=1-unit.hwind/unit.hwindLen;
-else if(a.state===A_TELEGRAPH)w=a.dur>0?a.timer/a.dur:1;
-else if(a.state===A_EXECUTE)w=1;
-else if(a.state===A_RECOVER&&a.kind===K_SPIT3)w=1-a.timer/RECOVER_SECONDS;
-w=clamp(w,0,1);
-S.wind=w>S.wind?w:S.wind+(w-S.wind)*(1-Math.exp(-WIND_FALL*dt));
-S.rage+=(rage-S.rage)*(1-Math.exp(-RAGE_RISE*dt));
-const flash=clamp(1-(this._t-unit.hitT)/ZOMBIES.common.hitFlash,0,1);
-S.mood(flash,S.wind*S.wind,S.rage,pulse,0.5+0.5*Math.sin(uT*Math.PI*2*ANIM.sacPulseHz+unit.idx*1.3),p);
+_sculptMood(e,a,n,l,K,h,c){
+const t=e.atk;
+let k=0;
+if(e.hwind>=0)k=1-e.hwind/e.hwindLen;
+else if(t.state===V)k=t.dur>0?t.timer/t.dur:1;
+else if(t.state===F)k=1;
+else if(t.state===j&&t.kind===q)k=1-t.timer/p;
+k=X(k,0,1);
+a.wind=k>a.wind?k:a.wind+(k-a.wind)*(1-Math.exp(-tn*h));
+a.rage+=(K-a.rage)*(1-Math.exp(-tr*h));
+const r=X(1-(this._t-e.hitT)/H.common.hitFlash,0,1);
+a.mood(r,a.wind*a.wind,a.rage,l,0.5+0.5*Math.sin(n*Math.PI*2*s.sacPulseHz+e.idx*1.3),c);
 }
 
-_renderLight(unit,fade,uT){
-const light=this._light;
-if(!light)return;
-if(!unit){light.intensity=0;return;}
-unit.rig.sculpt.by.core.getWorldPosition(_v);
+_renderLight(t,l,n){
+const r=this._light;
+if(!r)return;
+if(!t){r.intensity=0;return;}
+t.rig.sculpt.by.core.getWorldPosition(e);
 
 
 
 
-_v.x+=Math.sin(unit.yaw)*LIGHT_OFFSET_Z;
-_v.z+=Math.cos(unit.yaw)*LIGHT_OFFSET_Z;
-light.position.copy(_v);
-const rage=unit.phaseIdx>=2?1:0;
-const pulse=0.5+0.5*Math.sin(uT*Math.PI*2*ANIM.corePulseHz*(1+rage));
-light.intensity=ANIM.lightIntensity*(0.8+0.2*pulse)*(this._shield.up?1.3:1)*fade*unit.rig.sculpt.alive;
+e.x+=Math.sin(t.yaw)*ez;
+e.z+=Math.cos(t.yaw)*ez;
+r.position.copy(e);
+const k=t.phaseIdx>=2?1:0;
+const T=0.5+0.5*Math.sin(n*Math.PI*2*s.corePulseHz*(1+k));
+r.intensity=s.lightIntensity*(0.8+0.2*T)*(this._shield.up?1.3:1)*l*t.rig.sculpt.alive;
 }
 
 
-_renderGlobs(alpha){
-const mesh=this._globMesh,g=this._glob;
-if(!mesh)return;
-const now=this._t+(this.ctx.time?this.ctx.time.step:WORLD.step)*alpha;
+_renderGlobs(i){
+const r=this._globMesh,t=this._glob;
+if(!r)return;
+const a=this._t+(this.ctx.time?this.ctx.time.step:E.step)*i;
 let n=0;
-for(let i=0;i<g.count;i++){
-if(now<g.t0[i]+GLOB.leaveS)continue;
-if(g.out[i]<0){g.unit[i].rig.sculpt.mouth(_v);g.x0[i]=_v.x;g.y0[i]=_v.y;g.z0[i]=_v.z;g.out[i]=now;}
-const t=now-g.out[i],T=g.t0[i]+g.T[i]-g.out[i],s=Math.min(1,t/T),x0=g.x0[i],y0=g.y0[i],z0=g.z0[i],up=4*g.arc[i];
-BALL_AT[0]=x0+(g.tx[i]-x0)*s*(2-s);BALL_AT[1]=y0+(0.2-y0+up*(1-s))*s;BALL_AT[2]=z0+(g.tz[i]-z0)*s;
-BALL_AT[3]=(g.tx[i]-x0)*(2-2*s)/T;BALL_AT[4]=(0.2-y0+up*(1-2*s))/T;BALL_AT[5]=(g.tz[i]-z0)/T;BALL_AT[6]=GLOB.scale*Math.min(1,GLOB.small+t/GLOB.growS);
-writeBall(mesh.instanceMatrix.array,n++*16);
+for(let i=0;i<t.count;i++){
+if(a<t.t0[i]+K.leaveS)continue;
+if(t.out[i]<0){t.unit[i].rig.sculpt.mouth(e);t.x0[i]=e.x;t.y0[i]=e.y;t.z0[i]=e.z;t.out[i]=a;}
+const k=a-t.out[i],h=t.t0[i]+t.T[i]-t.out[i],s=Math.min(1,k/h),z=t.x0[i],l=t.y0[i],o=t.z0[i],c=4*t.arc[i];
+f[0]=z+(t.tx[i]-z)*s*(2-s);f[1]=l+(0.2-l+c*(1-s))*s;f[2]=o+(t.tz[i]-o)*s;
+f[3]=(t.tx[i]-z)*(2-2*s)/h;f[4]=(0.2-l+c*(1-2*s))/h;f[5]=(t.tz[i]-o)/h;f[6]=K.scale*Math.min(1,K.small+k/K.growS);
+writeBall(r.instanceMatrix.array,n++*16);
 }
-mesh.count=n;
-mesh.visible=n>0;
+r.count=n;
+r.visible=n>0;
 if(n>0){
-const attr=mesh.instanceMatrix;
-const r=attr._grRange;
-r.start=0;r.count=n*16;
-attr.needsUpdate=true;
+const e=r.instanceMatrix;
+const t=e._grRange;
+t.start=0;t.count=n*16;
+e.needsUpdate=true;
 }
 }
 
@@ -2012,20 +2012,20 @@ attr.needsUpdate=true;
 
 
 _renderCar(){
-const car=this._car;
-if(!car||car.state===0)return;
-const m=car.mesh,t=this._t-car.t0,B=CAR.bounce;
+const t=this._car;
+if(!t||t.state===0)return;
+const m=t.mesh,a=this._t-t.t0,r=A.bounce;
 let k=0;
-if(car.state===1){
-const s=clamp((t-car.hold)/(car.T-car.hold),0,1);
-if(t<car.hold){car.unit.rig.sculpt.hands(_v);car.x0=_v.x;car.y0=_v.y;car.z0=_v.z;}
-m.position.set(lerp(car.x0,car.tx,s),lerp(car.y0,CAR.restY,s)+CAR.arcHeight*4*s*(1-s),lerp(car.z0,car.tz,s));
+if(t.state===1){
+const s=X((a-t.hold)/(t.T-t.hold),0,1);
+if(a<t.hold){t.unit.rig.sculpt.hands(e);t.x0=e.x;t.y0=e.y;t.z0=e.z;}
+m.position.set(U(t.x0,t.tx,s),U(t.y0,A.restY,s)+A.arcHeight*4*s*(1-s),U(t.z0,t.tz,s));
 m.rotation.set(-2*Math.PI*s,Math.PI/2*(1-s),0);
 }else{
-const s=clamp((t-B.flatS)/B.s,0,1);
-if(t<B.flatS)k=B.flat*Math.sin(Math.PI*t/B.flatS);
-m.position.set(lerp(car.tx,car.side*B.side,s),CAR.restY*(1-k)+B.up*4*s*(1-s),lerp(car.tz,B.z,s));
-m.rotation.set(0,car.side*s,-2*Math.PI*car.side*s);
+const s=X((a-r.flatS)/r.s,0,1);
+if(a<r.flatS)k=r.flat*Math.sin(Math.PI*a/r.flatS);
+m.position.set(U(t.tx,t.side*r.side,s),A.restY*(1-k)+r.up*4*s*(1-s),U(t.tz,r.z,s));
+m.rotation.set(0,t.side*s,-2*Math.PI*t.side*s);
 if(s===1)this._hideCar();
 }
 m.scale.set(1+k/3,1-k,1+k/3);

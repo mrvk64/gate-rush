@@ -1,4 +1,4 @@
-/* Gate Rush 1.8.1 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.9.0 (c) 2026 mrvk64. All rights reserved. */
 
 
 
@@ -6,8 +6,8 @@
 
 
 
-import{Rng,warnOnce,storage}from'./util.js';
-import{STRINGS,WORLD}from'./data.js';
+import{Rng,warnOnce as d,storage}from'./util.js';
+import{STRINGS as z,WORLD as p}from'./data.js';
 import{EventBus,Engine}from'./engine.js';
 import{SaveStore}from'./save.js';
 import{UI}from'./ui.js';
@@ -26,12 +26,13 @@ import{Troops}from'./troops.js';
 import{HoldSystem}from'./hold.js';
 import{ChaseSystem}from'./chase.js';
 import{EscortSystem}from'./escort.js';
+import{Scenes}from'./scenes.js';
 import{LevelRunner}from'./level.js';
 
-const VERSION='1.8.1';
-const RNG_BOOT_SEED=1;
-const RNG_FX_FORK=7;
-const MAX_LEVEL_PARAM=999;
+const VERSION='1.9.0';
+const q=1;
+const j=7;
+const l=999;
 
 
 
@@ -39,93 +40,94 @@ const MAX_LEVEL_PARAM=999;
 
 
 
-const PROGRESS=Object.freeze({
+const x=Object.freeze({
 uiReady:0.04,renderFrom:0.05,renderTo:0.30,models:0.39,audio:0.43,engine:0.44,systemsTo:0.63,
 warmFrom:0.63,warmTo:0.90,prewarmTo:0.98,done:1,
 });
 
 
-const STEP=Object.freeze({page:0,textures:1,models:2,audio:3,systems:4,shaders:5,ui:6});
-const YIELD_FALLBACK_MS=100;
-const WARMUP_TIMEOUT_MS=8000;
-const WARMUP_TICK_MS=100;
-const WARMUP_CREEP=0.15;
-const WARMUP_CREEP_AHEAD=0.25;
+const n=Object.freeze({page:0,textures:1,models:2,audio:3,systems:4,shaders:5,ui:6});
+const w=100;
+const i=8000;
+const y=100;
+const b=0.15;
+const v=0.25;
 
 
-const PREWARM_TIMEOUT_MS=5000;
-
-
-
-const SYSTEMS_SLICE_MS=16;
-
-const SYSTEMS_ALONE_MS=100;
+const s=5000;
 
 
 
+const k=16;
+
+const t=100;
 
 
-const SYSTEMS=Object.freeze([
+
+
+
+const u=Object.freeze([
 ['fx',Fx,136],['squad',Squad,28],['zombies',Zombies,9],['crowd',CrowdSystem,10],['boss',BossSystem,43],
 ['gates',Gates,33],['pickups',Pickups,16],['weapons',Weapons,8],['troops',Troops,13],['hold',HoldSystem,10],
 ['chase',ChaseSystem,4],['escort',EscortSystem,4],
+['scenes',Scenes,1],
 ['level',LevelRunner,76],
 ]);
 
 
-let ctx=null;
-let fatalShown=false;
+let e=null;
+let r=false;
 
 
 
 
 
-function errorMessage(err){
-if(err===null||err===undefined)return STRINGS.errors.fatal;
-if(typeof err==='string')return err;
-if(typeof err.message==='string'&&err.message.length>0)return err.message;
-if(err.reason)return errorMessage(err.reason);
-try{return String(err);}catch(_){return STRINGS.errors.fatal;}
+function c(e){
+if(e===null||e===undefined)return z.errors.fatal;
+if(typeof e==='string')return e;
+if(typeof e.message==='string'&&e.message.length>0)return e.message;
+if(e.reason)return c(e.reason);
+try{return String(e);}catch(_){return z.errors.fatal;}
 }
 
 
 
 
 
-export function showFatal(err){
-const msg=errorMessage(err);
-warnOnce('fatal:'+msg,'fatal: '+msg+(err&&err.stack?'\n'+err.stack:''));
-let shown=false;
-if(ctx&&ctx.ui&&typeof ctx.ui.showError==='function'){
-try{ctx.ui.showError(msg,true);shown=true;}catch(_){shown=false;}
+export function showFatal(t){
+const i=c(t);
+d('fatal:'+i,'fatal: '+i+(t&&t.stack?'\n'+t.stack:''));
+let p=false;
+if(e&&e.ui&&typeof e.ui.showError==='function'){
+try{e.ui.showError(i,true);p=true;}catch(_){p=false;}
 }
-if(!shown){
+if(!p){
 try{
-const box=document.getElementById('error-box');
-const text=document.getElementById('error-text');
-if(text)text.textContent=msg;
-if(box)box.hidden=false;
-const btn=document.getElementById('btn-reload');
-if(btn&&!btn.dataset.wired){
-btn.dataset.wired='1';
-btn.addEventListener('click',()=>{try{location.reload();}catch(_){}});
+const b=document.getElementById('error-box');
+const f=document.getElementById('error-text');
+if(f)f.textContent=i;
+if(b)b.hidden=false;
+const e=document.getElementById('btn-reload');
+if(e&&!e.dataset.wired){
+e.dataset.wired='1';
+e.addEventListener('click',()=>{try{location.reload();}catch(_){}});
 }
 }catch(_){}
 }
-if(!fatalShown&&ctx&&ctx.events){
-fatalShown=true;
-try{ctx.events.emit('error',{message:msg,fatal:true});}catch(_){}
+if(!r&&e&&e.events){
+r=true;
+try{e.events.emit('error',{message:i,fatal:true});}catch(_){}
 }
-fatalShown=true;
+r=true;
 }
 
-function installErrorHooks(){
+function f(){
 if(typeof window==='undefined')return;
-window.onerror=function onError(message,source,lineno,colno,error){
-showFatal(error||message);
+window.onerror=function c(e,n,a,i,t){
+showFatal(t||e);
 return false;
 };
-window.onunhandledrejection=function onRejection(e){
+window.onunhandledrejection=function c(e){
 showFatal(e&&e.reason!==undefined?e.reason:e);
 };
 }
@@ -136,48 +138,48 @@ showFatal(e&&e.reason!==undefined?e.reason:e);
 
 
 
-export function parseParams(search){
-const cfg={debug:false,level:null,seed:null,quality:null,nomusic:false,endless:false,reset:false,isArtifact:false,type:null};
-let params=null;
-try{params=new URLSearchParams(search||'');}catch(_){return cfg;}
-const flag=(key)=>{
-const v=params.get(key);
-return v!==null&&v!=='0'&&v.toLowerCase()!=='false'&&v.toLowerCase()!=='no';
+export function parseParams(t){
+const e={debug:false,level:null,seed:null,quality:null,nomusic:false,endless:false,reset:false,isArtifact:false,type:null};
+let p=null;
+try{p=new URLSearchParams(t||'');}catch(_){return e;}
+const s=(e)=>{
+const i=p.get(e);
+return i!==null&&i!=='0'&&i.toLowerCase()!=='false'&&i.toLowerCase()!=='no';
 };
-cfg.debug=flag('debug');
-cfg.nomusic=flag('nomusic');
-cfg.endless=flag('endless');
-cfg.reset=flag('reset');
-const level=parseInt(params.get('level')||'',10);
-cfg.level=Number.isFinite(level)&&level>=1&&level<=MAX_LEVEL_PARAM?level:null;
-const seed=parseInt(params.get('seed')||'',10);
-cfg.seed=Number.isFinite(seed)?(seed>>>0):null;
-const q=(params.get('quality')||'').toLowerCase();
-if(q==='low'||q==='med'||q==='high')cfg.quality=q;
-else if(q==='medium'||q==='mid')cfg.quality='med';
-const type=params.get('type');
-if(type)cfg.type=type;
-return cfg;
+e.debug=s('debug');
+e.nomusic=s('nomusic');
+e.endless=s('endless');
+e.reset=s('reset');
+const n=parseInt(p.get('level')||'',10);
+e.level=Number.isFinite(n)&&n>=1&&n<=l?n:null;
+const r=parseInt(p.get('seed')||'',10);
+e.seed=Number.isFinite(r)?(r>>>0):null;
+const f=(p.get('quality')||'').toLowerCase();
+if(f==='low'||f==='med'||f==='high')e.quality=f;
+else if(f==='medium'||f==='mid')e.quality='med';
+const i=p.get('type');
+if(i)e.type=i;
+return e;
 }
 
 
 
 
 
-function progress(t){
-if(ctx&&ctx.ui&&typeof ctx.ui.setBootProgress==='function'){
-try{ctx.ui.setBootProgress(t);}catch(_){}
+function E(t){
+if(e&&e.ui&&typeof e.ui.setBootProgress==='function'){
+try{e.ui.setBootProgress(t);}catch(_){}
 }
 }
 
 
-function caption(step){
-if(ctx&&ctx.ui&&typeof ctx.ui.setBootCaption==='function'){
-try{ctx.ui.setBootCaption(step);}catch(_){}
+function o(t){
+if(e&&e.ui&&typeof e.ui.setBootCaption==='function'){
+try{e.ui.setBootCaption(t);}catch(_){}
 }
 }
 
-function nowMs(){
+function T(){
 try{if(typeof performance!=='undefined'&&typeof performance.now==='function')return performance.now();}catch(_){}
 return Date.now();
 }
@@ -187,37 +189,37 @@ return Date.now();
 
 
 
-function dropResetParam(){
+function m(){
 try{
 if(typeof location==='undefined'||typeof history==='undefined'||typeof history.replaceState!=='function')return;
-const url=new URL(location.href);
-if(!url.searchParams.has('reset'))return;
-url.searchParams.delete('reset');
-history.replaceState(history.state,'',url.pathname+url.search+url.hash);
+const s=new URL(location.href);
+if(!s.searchParams.has('reset'))return;
+s.searchParams.delete('reset');
+history.replaceState(history.state,'',s.pathname+s.search+s.hash);
 }catch(_){}
 }
 
 
-function capped(p,ms,onTimeout){
-let timer=0;
+function g(p,i,t){
+let e=0;
 return Promise.race([
-Promise.resolve(p).catch((err)=>{warnOnce('boot.capped','boot step failed: '+errorMessage(err));}),
-new Promise((resolve)=>{timer=setTimeout(()=>{if(onTimeout)onTimeout();resolve();},ms);}),
-]).finally(()=>{if(timer)clearTimeout(timer);});
+Promise.resolve(p).catch((e)=>{d('boot.capped','boot step failed: '+c(e));}),
+new Promise((a)=>{e=setTimeout(()=>{if(t)t();a();},i);}),
+]).finally(()=>{if(e)clearTimeout(e);});
 }
 
 
 
 
 
-function yieldFrame(){
-return new Promise((resolve)=>{
-let done=false;
-const finish=()=>{if(!done){done=true;resolve();}};
+function a(){
+return new Promise((a)=>{
+let p=false;
+const e=()=>{if(!p){p=true;a();}};
 try{
-if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>{setTimeout(finish,0);});
+if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>{setTimeout(e,0);});
 }catch(_){}
-setTimeout(finish,YIELD_FALLBACK_MS);
+setTimeout(e,w);
 });
 }
 
@@ -229,242 +231,242 @@ setTimeout(finish,YIELD_FALLBACK_MS);
 
 
 
-async function warmRender(render){
-const span=PROGRESS.warmTo-PROGRESS.warmFrom;
-let f=PROGRESS.warmFrom;
-let reported=-1;
-progress(f);
-if(!render)return;
-const onProgress=(t)=>{
-const u=Number.isFinite(t)?Math.min(1,Math.max(0,t)):0;
-const v=PROGRESS.warmFrom+span*u;
-if(v>reported)reported=v;
-if(v>f){f=v;progress(f);}
+async function h(e){
+const l=x.warmTo-x.warmFrom;
+let r=x.warmFrom;
+let n=-1;
+E(r);
+if(!e)return;
+const s=(e)=>{
+const f=Number.isFinite(e)?Math.min(1,Math.max(0,e)):0;
+const i=x.warmFrom+l*f;
+if(i>n)n=i;
+if(i>r){r=i;E(r);}
 };
 let p=null;
 try{
-if(typeof render.warmup==='function'){
-p=render.warmup(onProgress);
-}else if(render.renderer&&typeof render.renderer.compileAsync==='function'&&render.scene&&render.camera){
-p=Promise.resolve(render.renderer.compileAsync(render.scene,render.camera)).then(async()=>{
-onProgress(0.6);
-await yieldFrame();
-if(typeof render.draw==='function')render.draw();
-onProgress(1);
+if(typeof e.warmup==='function'){
+p=e.warmup(s);
+}else if(e.renderer&&typeof e.renderer.compileAsync==='function'&&e.scene&&e.camera){
+p=Promise.resolve(e.renderer.compileAsync(e.scene,e.camera)).then(async()=>{
+s(0.6);
+await a();
+if(typeof e.draw==='function')e.draw();
+s(1);
 });
 }
-}catch(err){
-warnOnce('boot.warmup','render warm-up failed: '+errorMessage(err));
+}catch(e){
+d('boot.warmup','render warm-up failed: '+c(e));
 p=null;
 }
 if(p&&typeof p.then==='function'){
-let tick=0;
+let e=0;
 try{
-tick=setInterval(()=>{
-const ceil=reported<0?PROGRESS.warmTo:Math.min(PROGRESS.warmTo,reported+span*WARMUP_CREEP_AHEAD);
-if(ceil>f){f+=(ceil-f)*WARMUP_CREEP;progress(f);}
-},WARMUP_TICK_MS);
-await capped(p,WARMUP_TIMEOUT_MS,()=>{
-warnOnce('boot.warmupTimeout','render warm-up still running after '+WARMUP_TIMEOUT_MS+' ms; continuing boot');
+e=setInterval(()=>{
+const i=n<0?x.warmTo:Math.min(x.warmTo,n+l*v);
+if(i>r){r+=(i-r)*b;E(r);}
+},y);
+await g(p,i,()=>{
+d('boot.warmupTimeout','render warm-up still running after '+i+' ms; continuing boot');
 });
 }finally{
-if(tick)clearInterval(tick);
+if(e)clearInterval(e);
 }
 }
-progress(PROGRESS.warmTo);
-}
-
-
-
-
-
-async function prewarmUi(ui,all){
-const span=PROGRESS.prewarmTo-PROGRESS.warmTo;
-await capped(ui.prewarm(all,(t)=>progress(PROGRESS.warmTo+span*t)),PREWARM_TIMEOUT_MS,null);
+E(x.warmTo);
 }
 
 
-function newWorld(){
 
 
 
-const w={
+async function A(p,e){
+const l=x.prewarmTo-x.warmTo;
+await g(p.prewarm(e,(e)=>E(x.warmTo+l*e)),s,null);
+}
+
+
+function N(){
+
+
+
+const e={
 roadSpeed:0.5,roadSpeedBase:0.5,distance:0.5,
 squadX:0.5,squadHalfWidth:0.5,squadDepth:0.5,squadCount:0,invulnerable:false,
 bossActive:false,bossZ:0.5,bossX:0.5,despawnZ:0.5,
 };
-w.roadSpeed=WORLD.idleRoadSpeed;w.roadSpeedBase=WORLD.idleRoadSpeed;w.distance=0;
-w.squadX=0;w.squadHalfWidth=0;w.squadDepth=0;w.bossZ=0;w.bossX=0;w.despawnZ=WORLD.despawnZ;
-return w;
+e.roadSpeed=p.idleRoadSpeed;e.roadSpeedBase=p.idleRoadSpeed;e.distance=0;
+e.squadX=0;e.squadHalfWidth=0;e.squadDepth=0;e.bossZ=0;e.bossX=0;e.despawnZ=p.despawnZ;
+return e;
 }
 
 export async function boot(){
 
-const app=document.getElementById('app');
-const canvas=document.getElementById('gl-canvas');
-if(!app||!canvas)throw new Error(STRINGS.errors.loadError+': #app / #gl-canvas missing');
+const b=document.getElementById('app');
+const f=document.getElementById('gl-canvas');
+if(!b||!f)throw new Error(z.errors.loadError+': #app / #gl-canvas missing');
 
 
 
-ctx={
+e={
 version:VERSION,
 config:parseParams(typeof location!=='undefined'?location.search:''),
-app,canvas,
+app:b,canvas:f,
 rng:null,rngFx:null,rngShot:null,world:null,run:null,quality:null,events:null,save:null,profile:null,
 ui:null,render:null,models:null,audio:null,engine:null,
 time:null,state:null,input:null,debug:null,
 fx:null,squad:null,zombies:null,crowd:null,boss:null,gates:null,pickups:null,weapons:null,troops:null,hold:null,
-chase:null,escort:null,
+chase:null,escort:null,scenes:null,
 level:null,
 };
-ctx.config.isArtifact=app.dataset.shell==='artifact';
-ctx.rng=new Rng(RNG_BOOT_SEED);
-ctx.rngFx=ctx.rng.fork(RNG_FX_FORK);
-ctx.world=newWorld();
-ctx.run=null;
-ctx.quality=null;
-if(typeof window!=='undefined')window.__game=ctx;
+e.config.isArtifact=b.dataset.shell==='artifact';
+e.rng=new Rng(q);
+e.rngFx=e.rng.fork(j);
+e.world=N();
+e.run=null;
+e.quality=null;
+if(typeof window!=='undefined')window.__game=e;
 
 
-ctx.events=new EventBus();
-ctx.events.on('error',(p)=>{if(p&&p.fatal&&!fatalShown)showFatal(p.message);});
+e.events=new EventBus();
+e.events.on('error',(e)=>{if(e&&e.fatal&&!r)showFatal(e.message);});
 
 
-ctx.save=new SaveStore(ctx);
-ctx.save.load();
-if(ctx.config.reset){
-ctx.save.reset();
-dropResetParam();
+e.save=new SaveStore(e);
+e.save.load();
+if(e.config.reset){
+e.save.reset();
+m();
 }
-ctx.profile=ctx.save.profile();
-if(storage.volatile)warnOnce('save.volatile',STRINGS.volatileSave);
+e.profile=e.save.profile();
+if(storage.volatile)d('save.volatile',z.volatileSave);
 
 
-ctx.ui=new UI(ctx);
-ctx.ui.init();
-progress(PROGRESS.uiReady);
-caption(STEP.textures);
-await yieldFrame();
+e.ui=new UI(e);
+e.ui.init();
+E(x.uiReady);
+o(n.textures);
+await a();
 
 
-ctx.render=new RenderSystem(ctx);
-const ui=ctx.ui;
-const realSetBootProgress=typeof ui.setBootProgress==='function'?ui.setBootProgress:null;
-if(realSetBootProgress){
-ui.setBootProgress=function scaledBootProgress(t){
-const f=Number.isFinite(t)?Math.min(1,Math.max(0,t)):0;
-realSetBootProgress.call(ui,PROGRESS.renderFrom+(PROGRESS.renderTo-PROGRESS.renderFrom)*f);
+e.render=new RenderSystem(e);
+const s=e.ui;
+const i=typeof s.setBootProgress==='function'?s.setBootProgress:null;
+if(i){
+s.setBootProgress=function c(e){
+const f=Number.isFinite(e)?Math.min(1,Math.max(0,e)):0;
+i.call(s,x.renderFrom+(x.renderTo-x.renderFrom)*f);
 };
 }
 try{
-await ctx.render.init();
+await e.render.init();
 }finally{
-if(realSetBootProgress)ui.setBootProgress=realSetBootProgress;
+if(i)s.setBootProgress=i;
 }
-progress(PROGRESS.renderTo);
-caption(STEP.models);
-await yieldFrame();
+E(x.renderTo);
+o(n.models);
+await a();
 
 
-ctx.models=new ModelLibrary(ctx);
-ctx.models.init();
-progress(PROGRESS.models);
-caption(STEP.audio);
-await yieldFrame();
-
-
-
-
-ctx.audio=new AudioSystem(ctx);
-ctx.audio.init();
-progress(PROGRESS.audio);
-caption(STEP.systems);
-await yieldFrame();
-
-
-ctx.engine=new Engine(ctx);
-ctx.engine.init();
-progress(PROGRESS.engine);
-await yieldFrame();
+e.models=new ModelLibrary(e);
+e.models.init();
+E(x.models);
+o(n.audio);
+await a();
 
 
 
 
-let weightSum=0;
-for(let i=0;i<SYSTEMS.length;i++)weightSum+=SYSTEMS[i][2];
-let weightDone=0;
-let sliceStart=nowMs();
-for(let i=0;i<SYSTEMS.length;i++){
-if(i>0&&(nowMs()-sliceStart>=SYSTEMS_SLICE_MS||SYSTEMS[i][2]>=SYSTEMS_ALONE_MS)){
-await yieldFrame();
-sliceStart=nowMs();
+e.audio=new AudioSystem(e);
+e.audio.init();
+E(x.audio);
+o(n.systems);
+await a();
+
+
+e.engine=new Engine(e);
+e.engine.init();
+E(x.engine);
+await a();
+
+
+
+
+let v=0;
+for(let i=0;i<u.length;i++)v+=u[i][2];
+let g=0;
+let p=T();
+for(let i=0;i<u.length;i++){
+if(i>0&&(T()-p>=k||u[i][2]>=t)){
+await a();
+p=T();
 }
-const name=SYSTEMS[i][0];
-const Ctor=SYSTEMS[i][1];
-const sys=new Ctor(ctx).init();
-ctx[name]=sys;
+const n=u[i][0];
+const f=u[i][1];
+const s=new f(e).init();
+e[n]=s;
 
 
 
-const steps=sys&&sys.initSteps>0?sys.initSteps:0;
-for(let k=0;k<steps&&sys.initSteps>0;k++){
-await yieldFrame();
-sliceStart=nowMs();
-sys.initStep();
-progress(PROGRESS.engine+(PROGRESS.systemsTo-PROGRESS.engine)*((weightDone+SYSTEMS[i][2]*(k+1)/steps)/weightSum));
+const l=s&&s.initSteps>0?s.initSteps:0;
+for(let e=0;e<l&&s.initSteps>0;e++){
+await a();
+p=T();
+s.initStep();
+E(x.engine+(x.systemsTo-x.engine)*((g+u[i][2]*(e+1)/l)/v));
 }
-weightDone+=SYSTEMS[i][2];
-progress(PROGRESS.engine+(PROGRESS.systemsTo-PROGRESS.engine)*(weightDone/weightSum));
+g+=u[i][2];
+E(x.engine+(x.systemsTo-x.engine)*(g/v));
 }
-caption(STEP.shaders);
-await yieldFrame();
+o(n.shaders);
+await a();
 
 
 
 
 
 
-const all=ctx.config.endless||ctx.config.level!==null||ctx.quality.software;
-const behind=all||ctx.save.fresh;
-if(behind&&!all)ctx.ui.prewarm();
-await warmRender(ctx.render);
-caption(STEP.ui);
-await yieldFrame();
-if(behind)await prewarmUi(ctx.ui,all);
+const w=e.config.endless||e.config.level!==null||e.quality.software;
+const l=w||e.save.fresh;
+if(l&&!w)e.ui.prewarm();
+await h(e.render);
+o(n.ui);
+await a();
+if(l)await A(e.ui,w);
 
 
 
-if(typeof window!=='undefined')window.__game=ctx;
-if(ctx.config.endless)ctx.level.startEndless(ctx.config.seed===null?undefined:ctx.config.seed);
-else if(ctx.config.level!==null){
+if(typeof window!=='undefined')window.__game=e;
+if(e.config.endless)e.level.startEndless(e.config.seed===null?undefined:e.config.seed);
+else if(e.config.level!==null){
 
-const seed=ctx.config.seed===null?undefined:ctx.config.seed;
-await ctx.level.prepareFor(ctx.config.level,seed);
-ctx.level.start(ctx.config.level,seed);
-}else ctx.level.quitToTitle();
-progress(PROGRESS.done);
-await yieldFrame();
-
-
-ctx.ui.hideBoot();
+const w=e.config.seed===null?undefined:e.config.seed;
+await e.level.prepareFor(e.config.level,w);
+e.level.start(e.config.level,w);
+}else e.level.quitToTitle();
+E(x.done);
+await a();
 
 
-ctx.engine.start();
+e.ui.hideBoot();
+
+
+e.engine.start();
 
 
 
 
-if(typeof ctx.engine.armBackGuard==='function'){
-try{ctx.engine.armBackGuard();}catch(err){warnOnce('boot.backGuard','back guard failed: '+errorMessage(err));}
+if(typeof e.engine.armBackGuard==='function'){
+try{e.engine.armBackGuard();}catch(e){d('boot.backGuard','back guard failed: '+c(e));}
 }
-return ctx;
+return e;
 }
 
 
 
 
 
-installErrorHooks();
-boot().catch((err)=>{
-showFatal(err);
+f();
+boot().catch((e)=>{
+showFatal(e);
 });

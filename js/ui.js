@@ -156,6 +156,7 @@ const SKULL_PERIOD_MS = 1000 / UIJ.skullPulseHz;        // 1 Hz run-up skull pul
 const BLINK_LAST = JUICE.powerup.pillBlinkLast;         // pills blink in their last 2 s …
 const BLINK_HZ = JUICE.powerup.pillBlinkHz;             // … at 2 Hz
 const LETTERBOX_PCT = RENDER.letterboxPct;              // 8 % bars
+const FILM_OUT_MS = 450, KF_FILM = [{ opacity: 0 }, { opacity: 1 }], T_FILM = { duration: 900, easing: 'ease-out' };   // 1.9.0: css #ui.film-out
 const MAX_PILLS = 3;                                    // ARCH §10.1 "≤ 3 power-up pills" (weapon + chip + booster)
 const FIRE_POS = MAX_PILLS + 2;                         // round 6: _puPos slot of the FIRE button's icon (icon-flight target of every weapon pickup)
 const MAX_TICKS = PICKUPS.perLevel.cap * 3;             // ≥ specials per level (PICKUPS.perLevel.cap) — crates + item lanes, with headroom
@@ -184,7 +185,6 @@ const LABEL_ADV = RENDER.atlas.advance.digit;          // em advance per digit
 const HINT_LABEL_MARGIN = 12;                           // DATA-MISSING: JUICE.ui.hintLabelMarginPx — clearance kept between the hint and the count label
 const SHIFT_STEP_PX = 4;                                // hint sideways shift quantisation (string table, zero per-frame allocation)
 const SHIFT_STEPS = 512;                                // ± 512 × 4 px
-const LEVEL_WINDOW = 30;                                // UI-24: tiles shown past LEVELS.count (a window ending at the highest unlocked level)
 // UI-29 fallback until main calls setBootCaption: main's PROGRESS boundaries of the real boot steps
 // (page < renderFrom, textures < renderTo, models < models, audio < audio, engine + systems < warmFrom, shader warm-up <
 // warmTo, UI prewarm ≥ warmTo); follows main.js's PROGRESS weights (main calls setBootCaption itself today)
@@ -288,8 +288,15 @@ const KF_DB_NEW_RM = [
 ];
 const T_DB_NEW = { duration: DB_NEW_S * 1000, fill: 'both' };
 const DB_GLOW_ALPHA = 0.32;                                           // DATA-MISSING: JUICE.ui.bannerGlowAlpha — accent glow under the banner rule
-const TILE_BAND_LEVELS = DISTRICT_RULES && DISTRICT_RULES.levelsPerDistrict > 0 ? DISTRICT_RULES.levelsPerDistrict : 5;   // DISTRICT_RULES.levelsPerDistrict
-const TILE_TINT_ALPHA = 0.16;                                        // DATA-MISSING: JUICE.ui.levelTileTintAlpha — district tint at the foot of a level tile
+// 1.9.0: LEVELS is the road as a list of places, six on a page (30 levels: a journey through the first six), each a row of its five levels
+const PLACE_LEVELS = DISTRICT_RULES.levelsPerDistrict;
+const PAGE_PLACES = 6;
+const PAGE_LEVELS = PAGE_PLACES * PLACE_LEVELS;
+const SWIPE_SLOP_PX = 8;                                             // structural: a finger on the map this far sideways drags the page …
+const SWIPE_TURN_PX = 48;                                            // … and turns it when it lets go this far out, or half as far in a flick (px per ms)
+const SWIPE_FLICK = 0.25;
+const WHEEL_TURN_PX = 30;                                            // structural: a wheel gesture this long turns one page, and the next one
+const WHEEL_QUIET_S = 0.2;                                           // starts after this long without a wheel event (ui clock: one slow frame is no pause)
 
 // round 5: consistent-build service worker (sw.js v4, ARCH §15.4): the waiting worker is announced by the title's
 // "Update ready" pill; a tap posts SKIP_WAITING and the page reloads on controllerchange (index shell only).
@@ -363,6 +370,7 @@ const T_SHAKE = { duration: UIJ.purchaseFlashMs, easing: 'ease-out' };
 const T_FLASH = { duration: UIJ.purchaseFlashMs, easing: 'ease-out' };
 const T_LETTERBOX = { duration: UIJ.bossBarInMs, easing: 'ease-out', fill: 'backwards' };
 const T_HAND = { duration: HAND_SWAY_MS, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' };
+const T_PAGE = { duration: 180, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' };
 const T_RAGE = { duration: SKULL_PERIOD_MS * 0.6, iterations: Infinity, easing: 'ease-in-out' };
 // round 6: FIRE refused (a weapon is running) — a small head-shake; FIRE accepted — the J19 punch
 const KF_FIRE_DENY = [{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(0)' }];
@@ -686,6 +694,8 @@ export class UI {
     this._prewarmAnims = [];         // … the samples' animations (cancelled by _prewarmRestore)
     this._bootHold = false;          // the boot screen stays up until a prewarm behind it finished
     this._bootHideReq = false;       // hideBoot() ran while the prewarm was still holding
+    this._film = 0;                  // 1.9.0: a film plays over a win (1), on the title (2)
+    this._filmLines = null; this._filmTimer = 0; this._filmHeld = false;
     // round 6: HUD FIRE button (stored weapons). Model read from weapons each frame (storedCount / storedId / weapon /
     // weaponTimeLeft — a handful of getters); the DOM is written only when a shown value changes
     this._fireShown = false;         // #btn-fire displayed (a weapon stored or running)
@@ -916,9 +926,12 @@ export class UI {
     this._confirmUntil = 0;
     this._confirmArmedAt = 0;        // UI-20: performance.now() seconds of the arming tap
 
-    // level grid (UI-19 / UI-24: built once, updated in place)
-    this._lvTiles = null;            // [{ btn, num, on, off, stars, skull, n }] for 1..LEVELS.count, then the window pool
-    this._lvEndless = null;          // { btn, num, stars }
+    // LEVELS (UI-19 / UI-24: built once, updated in place; 1.9.0: a page of the map)
+    this._lvRows = null;             // [{ root, name, tiles: [{ btn, num, on, off, stars, skull, tt, hm, n, key }] }]: a page's places
+    this._lvPage = 0; this._lvPages = 1;
+    this._lvSwipe = { id: -1, on: false, x: 0, y: 0, t: 0, dx: 0 };   // the finger on the map
+    this._lvWheel = { t: 0, sum: 0 };
+    this._lvAnim = null;
     this._hardMode = false;          // 1.6.0 (P3): HARD toggle, sheet level / mods
     this._hardL = 0;
     this._hardMods = 0;
@@ -954,6 +967,7 @@ export class UI {
     this._fadeCss = [];              // r7 final fix: their live computed styles (_listFade reads the padding), fetched once each
     this._bnRoom = -1;               // r7 fix round 3: px the boss name may run past its bar before the HUD coin pill (--bn-room)
     this._onListScroll = (e) => { if (e && e.currentTarget) this._listFade(e.currentTarget); };
+    this._onSwipe = (e) => this._swipe(e);
     this._onMqChange = () => this._mediaChanged();
     this._onErrorTimeout = () => this._hideErrorToast();
     this._onResize = (entries) => this._observed(entries);
@@ -1185,10 +1199,11 @@ export class UI {
       letterbox: g('letterbox'), letterboxBottom: g('letterbox-bottom'),
       hint: g('hint'), hintHand: g('hint-hand'), hintText: g('hint-text'), namecard: g('namecard'), ncLabel: null, ncName: null,
       flash: g('flash'), vignette: g('vignette'),
+      scene: g('scene'), btnScene: g('btn-scene'), sceneText: g('scene-text'), sceneSkip: g('scene-skip'),   // 1.9.0
       bootBar: g('boot-bar'), bootFill: g('boot-fill'), bootText: g('boot-text'),
       btnSettings: g('btn-settings'), titleCoins: g('title-coins'), titleCoinsValue: null, btnPlay: g('btn-play'), titleCaption: g('title-caption'),
       btnShop: g('btn-shop'), btnLevels: g('btn-levels'), btnEndless: g('btn-endless'), btnFullscreen: g('btn-fullscreen'), version: g('version'),
-      levelGrid: g('level-grid'), shopCoins: g('shop-coins'), shopCoinsValue: null, shopList: g('shop-list'),
+      levelGrid: g('level-grid'), levelsPage: g('levels-page'), levelsRange: g('levels-range'), btnLevelsPrev: g('btn-levels-prev'), btnLevelsNext: g('btn-levels-next'), btnLevelsEndless: g('btn-levels-endless'), shopCoins: g('shop-coins'), shopCoinsValue: null, shopList: g('shop-list'),
       setSound: g('set-sound'), setMusic: g('set-music'), setHaptics: g('set-haptics'), setQuality: g('set-quality'),
       setReduced: g('set-reduced'), setHc: g('set-hc'), setLarge: g('set-large'), setSens: g('set-sens'), btnResetSave: g('btn-reset-save'),
       setFullscreen: g('set-fullscreen'), rowFullscreen: g('row-fullscreen'),   // r7 (layout:3): the SETTINGS Fullscreen toggle
@@ -1669,6 +1684,7 @@ export class UI {
     this._listen(el.app, 'wheel', this._onWheelDom, { passive: true });
     // r7 fix round 3: each fading list re-checks its edges when it scrolls (wheel, keys, touch, scrollIntoView)
     for (let i = 0; i < this._fadeLists.length; i++) this._listen(this._fadeLists[i], 'scroll', this._onListScroll, { passive: true });
+    for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) this._listen(el.levelGrid, t, this._onSwipe, { passive: true });
     this._listen(doc, 'fullscreenchange', this._onFsChange, false);
     this._listen(doc, 'webkitfullscreenchange', this._onFsChange, false);
     this._listen(doc, 'fullscreenerror', this._onFsRefused, false);         // r7 (layout:3): the prefixed request returns no promise
@@ -1721,6 +1737,9 @@ export class UI {
       const b = !!(p && p.params && p.params.blur);
       if (b !== this._blur) { this._blur = b; this._htmlDirty = true; }
     });
+    on('scene:start', (p) => this._onScene(p));            // 1.9.0
+    on('scene:line', (p) => this._onSceneLine(p.n));
+    on('scene:end', (p) => this._onSceneEnd(p));
     on('settings:change', (p) => {
       if (p && (p.key === 'largeText' || p.key === 'reducedMotion' || p.key === 'hcGates' || p.key === 'leftHanded')) this._htmlDirty = true;
     });
@@ -1936,7 +1955,7 @@ export class UI {
    *  start only waits for its level (what is left of the menus goes on at the next menu). */
   _prewarmIdle() {
     const q = this._pq, st = this.ctx.state.current;
-    if ((st !== 'title' && st !== 'levels' && st !== 'shop') || (this.runReady && this.ctx.level.starting)) this._prewarmHide(q);
+    if (this._film || (st !== 'title' && st !== 'levels' && st !== 'shop') || (this.runReady && this.ctx.level.starting)) this._prewarmHide(q);
     else if (this.runReady || !this._runWait) this._prewarmFrame(q, PREWARM_IDLE_MS, PREWARM_GAP_FRAMES);
     else if (q.spin) q.spin = false;
     else this._prewarmFrame(q, PREWARM_BUDGET_MS, 0);
@@ -2098,7 +2117,7 @@ export class UI {
     const menu = (id, fn) => { fill(id, fn); steps.push(() => (S[id].hidden ? [S[id]] : null)); };
     for (const id of UPGRADE_IDS) js(() => this._drawCardIcon(id));
     menu('shop', () => this._fillShop());
-    fill('levels', () => this._fillLevels(false));
+    fill('levels', () => this._fillLevels(true));
     menu('settings', () => this._syncSettings());
     menu('pause', () => this._fillPauseControls());   // r7: with its controls line
     for (const t of ZOMBIES.common.types) js(() => this._faceUrl(t));
@@ -2327,7 +2346,7 @@ export class UI {
 
     switch (target) {
       case 'title': this._fillTitle(); break;
-      case 'levels': this._fillLevels(true); break;
+      case 'levels': this._fillLevels(OVERLAY_IDS[prev] !== true); break;   // back from the HARD sheet: the page it was opened on
       case 'shop': this._fillShop(); break;
       case 'settings': this._syncSettings(); break;
       case 'guide': this._fillGuide(true); break;           // r7 (teaching:5): the FIELD GUIDE, refreshed on every open
@@ -4122,6 +4141,7 @@ export class UI {
   }
 
   _updateCoins(dt) {
+    if (this._film === 1) return;                    // 1.9.0: the results count the win up, after the film
     if (this._coinHold) {
       // J19: coins still flying to the icon are held back; never counts down while they are in the air
       const fx = this.ctx.fx;
@@ -4761,52 +4781,51 @@ export class UI {
   }
 
   /**
-   * UI-19 / UI-24: the level grid is built once (tiles 1..LEVELS.count, the ENDLESS tile after
-   * LEVELS.endlessUnlock, and a pool of LEVEL_WINDOW tiles for the looped campaign past LEVELS.count) and
-   * updated in place on every open: classes, labels, stars, the CSS-drawn milestone skull. Past LEVELS.count only
-   * the LEVEL_WINDOW levels ending at the highest unlocked one are shown, so any save opens LEVELS in one frame.
-   * `show` (a real open, not the prewarm) queues the scroll-to-current read for the next update.
+   * 1.9.0: LEVELS is the road in pages. A page is PAGE_PLACES rows, one per place: its name over its five levels, the finale last. The
+   * road goes to LEVELS.map, for a player past it to the end of the place the current level stands in, so every opened level has its
+   * page and what lies ahead stands locked under the names of its places. Built once and updated in place (UI-19 / UI-24): a page
+   * turned renumbers the same tiles. `home` (the screen opens; not a page turned or the way back from the HARD sheet): to the page of
+   * the current level, with the scroll to its tile queued for the next update.
    */
-  _fillLevels(show) {
-    const grid = this._el.levelGrid;
+  _fillLevels(home) {
+    const el = this._el, grid = el.levelGrid;
     if (!grid) return;
-    this._buildLevelGrid(grid);
-    if (!this._lvTiles) return;
-    const d = this._saveData();
-    const hl = this._highestUnlocked();
-    const tiles = this._lvTiles;
-    const base = LEVELS.count;
-    let rings = 0;                                   // r8 (P7): tiles wearing the D21 ring
-    const hb = this._el.btnHardMode, hon = this._hardUnlocked();   // 1.6.0 (P3)
+    this._buildLevelGrid();
+    const d = this._saveData(), recs = d.levels, hl = this._highestUnlocked(), S = STRINGS.levels;
+    const hb = el.btnHardMode, hon = this._hardUnlocked();   // 1.6.0 (P3)
     this._hardMode = this._hardMode && hon;
     hb.hidden = !hon;
     hb.setAttribute('aria-pressed', this._hardMode);
-    let hn = 0, hi = 0;                              // 1.7.1: the HARD view counts the tiles' marks (HARD clears) and the IRON ones
-    if (this._hardMode) for (const n in d.levels) { const mk = this._markOf(+n); if (mk) { hn++; if (mk.iron) hi++; } }
+    let hn = 0, hi = 0, ring = false;                // 1.7.1: the HARD view counts the marks (HARD clears) and the IRON ones; r8 (P7): some tile wears the D21 ring
+    for (const n in recs) {
+      ring = ring || this._retyped(+n, recs[n]);
+      const mk = this._hardMode ? this._markOf(+n) : null;
+      if (mk) { hn++; if (mk.iron) hi++; }
+    }
     hb.lastChild.textContent = this._hardMode ? STRINGS.hard.view(hn, hi) : 'HARD';
     grid.classList.toggle('hard-on', this._hardMode);
-    for (let i = 0; i < base; i++) if (this._setTile(tiles[i], i + 1, hl, d)) rings++;
-    const from = Math.max(base + 1, hl - LEVEL_WINDOW + 1);
-    for (let i = 0; i < LEVEL_WINDOW; i++) {
-      const t = tiles[base + i];
-      const n = from + i;
-      const on = n <= hl;
-      if (on && this._setTile(t, n, hl, d)) rings++;
-      if (t.btn.hidden === on) t.btn.hidden = !on;
+    grid.classList.toggle('marks', hon);
+    this._syncLegend2(ring);
+    const eb = el.btnLevelsEndless, endlessOn = hl > LEVELS.endlessUnlock, best = d.endless.bestScore | 0;
+    eb.disabled = !endlessOn;
+    eb.setAttribute('aria-label', S.endless + (endlessOn ? '' : STRINGS.common.separator + S.locked));
+    eb.lastChild.textContent = endlessOn && best > 0 ? STRINGS.endless.best(fmtCompact(best)) : '';   // r7 (flow-coins:7): the one compact label
+    if (home) { this._lvPage = Math.floor((hl - 1) / PAGE_LEVELS); this._lvScrollPending = true; el.levelsPage.style.transform = ''; }   // (a swipe the last visit cut off)
+    this._fillPage(d, hl);
+  }
+
+  /** The page this._lvPage (kept on the road) with its range and the two arrows. */
+  _fillPage(d, hl) {
+    const el = this._el, S = STRINGS.levels, last = Math.max(LEVELS.map, Math.ceil(hl / PLACE_LEVELS) * PLACE_LEVELS), pages = this._lvPages = Math.ceil(last / PAGE_LEVELS);
+    const p = this._lvPage = clamp(this._lvPage, 0, pages - 1), from = p * PAGE_LEVELS + 1, end = (q) => Math.min((q + 1) * PAGE_LEVELS, last);
+    for (let k = 0; k < PAGE_PLACES; k++) this._setPlace(this._lvRows[k], from + k * PLACE_LEVELS, hl, last, d);
+    el.levelsRange.textContent = S.range(from, end(p));
+    el.levelsRange.setAttribute('aria-label', S.page(from, end(p)));
+    for (const k of [-1, 1]) {                       // the arrows stay where they are and say where they go; aria-disabled keeps the focus on one that has just reached the end
+      const btn = k < 0 ? el.btnLevelsPrev : el.btnLevelsNext, q = p + k, on = q >= 0 && q < pages;
+      btn.setAttribute('aria-disabled', !on);
+      btn.setAttribute('aria-label', on ? S.page(q * PAGE_LEVELS + 1, end(q)) : k < 0 ? S.prev : S.next);
     }
-    this._syncLegend2(rings > 0);
-    const e = this._lvEndless;
-    if (e) {
-      const endlessOn = hl > LEVELS.endlessUnlock;
-      const cls = endlessOn ? 'tile endless' : 'tile endless locked';
-      if (e.btn.className !== cls) e.btn.className = cls;
-      e.btn.disabled = !endlessOn;
-      e.btn.setAttribute('aria-label', STRINGS.levels.endless + (endlessOn ? '' : STRINGS.common.separator + STRINGS.levels.locked));
-      const best = d && d.endless ? d.endless.bestScore | 0 : 0;
-      const txt = endlessOn && best > 0 ? STRINGS.endless.best(fmtCompact(best)) : '';   // r7 (flow-coins:7): the one compact label
-      if (e.stars.textContent !== txt) e.stars.textContent = txt;
-    }
-    if (show) this._lvScrollPending = true;
   }
 
   /** r8 (P7): whether this build's map plays type `key`. */
@@ -4819,90 +4838,97 @@ export class UI {
   _syncLegend2(ring) {
     const lg = this._el.levelsLegend2;
     if (!lg) return;
-    const it = lg.children;                          // horde, night, chase, escort chips, then the ring
+    this._el.levelsLegend.lastChild.hidden = !ring;
+    const it = lg.children;                          // horde, night, chase, escort chips
     let any = false;
     for (let i = 0; i < 4; i++) { const on = this._typeOn(LEGEND2_KEYS[i]); it[i].hidden = !on; any = any || on; }
-    it[4].hidden = !ring;
     lg.hidden = !any;
   }
 
-  _buildLevelGrid(grid) {
-    if (this._lvTiles || !this._doc) return;
-    const doc = this._doc;
-    const tiles = [];
-    grid.textContent = '';
-    const mk = () => {
-      const btn = doc.createElement('button'); btn.type = 'button'; btn.className = 'tile';
-      const num = doc.createElement('span'); num.className = 'tile-num';
-      const stars = doc.createElement('span'); stars.className = 'tile-stars'; stars.setAttribute('aria-hidden', 'true');
-      const on = doc.createElement('span'); on.className = 'on';
-      const off = doc.createElement('span'); off.className = 'off';
-      stars.appendChild(on); stars.appendChild(off);
-      // milestone badge: a CSS-drawn skull (the ☠ glyph is in neither game font: its fallback lookup cost 90 ms)
-      const skull = doc.createElement('span'); skull.className = 'skull'; skull.setAttribute('aria-hidden', 'true'); skull.hidden = true;
-      // round 5: district band — a short accent rule at the tile's top and a faint accent wash at its foot (css .tile-band)
-      const band = doc.createElement('span'); band.className = 'tile-band'; band.setAttribute('aria-hidden', 'true');
-      const tt = doc.createElement('span'); tt.dataset.keep = 'tile-type'; tt.className = 'tile-type'; tt.setAttribute('aria-hidden', 'true'); tt.hidden = true;   // r8 (P7)
-      const hm = doc.createElement('span'); hm.className = 'tile-hard'; hm.setAttribute('aria-hidden', 'true'); hm.hidden = true;
-      btn.appendChild(band); btn.appendChild(num); btn.appendChild(stars); btn.appendChild(skull); btn.appendChild(tt); btn.appendChild(hm);
-      grid.appendChild(btn);
-      return { btn, num, stars, on, off, skull, tt, hm, n: 0, key: '', dname: '' };
+  _buildLevelGrid() {
+    if (this._lvRows || !this._doc) return;
+    const doc = this._doc, page = this._el.levelsPage, mk = (host, tag, cls, hide) => {
+      const n = doc.createElement(tag); n.className = cls;
+      if (hide) n.setAttribute('aria-hidden', 'true');
+      host.appendChild(n);
+      return n;
     };
-    for (let n = 1; n <= LEVELS.count; n++) {
-      tiles.push(mk());
-      if (n === LEVELS.endlessUnlock) {
-        const btn = doc.createElement('button'); btn.type = 'button'; btn.className = 'tile endless locked'; btn.dataset.endless = '1';
-        const num = doc.createElement('span'); num.className = 'tile-num'; num.textContent = STRINGS.levels.endless;
-        const stars = doc.createElement('span'); stars.className = 'tile-stars'; stars.setAttribute('aria-hidden', 'true');
-        btn.appendChild(num); btn.appendChild(stars);
-        grid.appendChild(btn);
-        this._lvEndless = { btn, num, stars };
+    this._lvRows = [];
+    for (let k = 0; k < PAGE_PLACES; k++) {
+      const root = mk(page, 'div', 'place'), tiles = [];
+      root.setAttribute('role', 'group');
+      const name = mk(root, 'span', 'place-name', true);
+      for (let i = 0; i < PLACE_LEVELS; i++) {
+        const btn = mk(root, 'button', 'tile'); btn.type = 'button';
+        const num = mk(btn, 'span', 'tile-num'), stars = mk(btn, 'span', 'tile-stars', true);
+        const on = mk(stars, 'span', 'on'), off = mk(stars, 'span', 'off');
+        if (i === PLACE_LEVELS - 1) mk(btn, 'span', 'skull', true);    // the finale's badge: a CSS-drawn skull (the ☠ glyph is in neither game font: its fallback lookup cost 90 ms)
+        const tt = mk(btn, 'span', 'tile-type', true); tt.dataset.keep = 'tile-type';   // r8 (P7)
+        const hm = mk(btn, 'span', 'tile-hard', true);
+        tt.hidden = hm.hidden = true;
+        tiles.push({ btn, num, on, off, tt, hm, n: 0, key: '' });
       }
+      this._lvRows.push({ root, name, tiles });
     }
-    for (let i = 0; i < LEVEL_WINDOW; i++) { const t = mk(); t.btn.hidden = true; tiles.push(t); }
-    this._lvTiles = tiles;
-    this._observeList(grid);                             // r7 fix round 3: its edge fades follow the tiles shown
+    this._observeList(this._el.levelGrid);               // r7 fix round 3: its edge fades follow the rows shown
+  }
+
+  /** One row of the map: the place whose first level is `n`. Past the end of the road (`last`) its tiles are blank outlines, and the
+   *  first such row says that the road goes on. */
+  _setPlace(r, n, hl, last, d) {
+    const dist = districtForLevel(n), off = n > last, cls = off ? 'place off' : n > hl ? 'place locked' : 'place', a = dist.accent;
+    const text = !off ? dist.name : n === last + 1 ? STRINGS.levels.more : '';
+    if (r.root.className !== cls) r.root.className = cls;
+    if (r.name.textContent !== text) {
+      r.name.textContent = text;
+      r.root.setAttribute('aria-label', text);
+      r.root.style.setProperty('--d-rgb', `${a >> 16}, ${a >> 8 & 255}, ${a & 255}`);
+    }
+    r.root.setAttribute('aria-hidden', off);
+    for (let i = 0; i < PLACE_LEVELS; i++) this._setTile(r.tiles[i], off ? 0 : n + i, hl, d, text);
+  }
+
+  /** (D21) Level n was cleared as another type than the one it plays now. */
+  _retyped(n, rec, key) {
+    return !!rec && (rec.clears | 0) > 0 && (typeof rec.t === 'string' && rec.t ? rec.t : 'standard') !== (key || levelTypeOf(n, null, this._typesOn).key)
+      && LEVEL_TYPES.retypeRewardSkip.indexOf(n) === -1;
   }
 
   /** One tile in place (writes only what changed since its last fill). r8 (P7): its type badge, the night look and (D21) the ring
-   *  on a cleared level that now plays another type (rec.t ≠ its key). Returns whether it wears the ring. */
-  _setTile(t, n, hl, d) {
+   *  on a cleared level that now plays another type (rec.t ≠ its key). 1.9.0: n = 0: a blank outline, past the end of the road. */
+  _setTile(t, n, hl, d, place) {
+    if (!n) {
+      if (t.key === '0') return;
+      t.key = '0'; t.n = 0;
+      t.btn.className = 'tile off'; t.btn.disabled = true;
+      t.btn.removeAttribute('data-level'); t.btn.removeAttribute('aria-current');
+      return;
+    }
     const locked = n > hl;
     const current = n === hl;
     const rec = d && d.levels ? d.levels[n] : null;
     const stars = rec ? clamp(rec.stars | 0, 0, 3) : 0;
     const milestone = isFinale(n);   // r8v2: every 5th level (L35, L40 …), the real level
-    const blank = locked || (current && !rec);           // a never-played current tile shows no stars at all
+    const blank = locked || (current && !rec);           // the next level has no stars yet: its tile says PLAY
     const type = levelTypeOf(n, null, this._typesOn);
     const tkey = type.key;
     const bl = isBlackout(n, type);
-    const retype = !!rec && (rec.clears | 0) > 0 && (typeof rec.t === 'string' && rec.t ? rec.t : 'standard') !== tkey
-      && LEVEL_TYPES.retypeRewardSkip.indexOf(n) === -1;
+    const retype = this._retyped(n, rec, tkey);
     const mk = rec ? this._markOf(n) : null, hx = this._hardMode && !locked && !this.ctx.save.hardOpen(n);
     const key = n + (locked ? 'L' : '') + (current ? 'C' : '') + (blank ? 'b' : stars) + tkey + (bl ? 'B' : '') + (retype ? 'R' : '')
       + (mk ? 'h' + mk.k + (mk.iron ? 'I' : '') : '') + (hx ? 'X' : '');
-    if (t.key === key) return retype;
+    if (t.key === key) return;
     t.key = key;
     if (t.n !== n) {
       t.n = n;
       t.btn.dataset.level = String(n);
       t.num.textContent = STRINGS.levels.tile(n);
-      t.skull.hidden = !milestone;
-      // round 5: the tile wears its district band (districtForLevel: L31+ cycles like the campaign); a band's first
-      // level carries .band-start (a slightly longer rule) so the five-level runs read as groups in the 4-column grid
-      const dist = districtForLevel(n);
-      t.dname = dist.name;
-      t.btn.dataset.district = dist.id;
-      try {
-        t.btn.style.setProperty('--d-accent', hexCss(dist.accent));
-        t.btn.style.setProperty('--d-tint', rgbaCss(dist.accent, TILE_TINT_ALPHA));
-      } catch (_) { /* cosmetic */ }
+      t.num.className = n > 99 ? 'tile-num long' : 'tile-num';
     }
     let cls = 'tile';
     if (locked) cls += ' locked';
     if (current) cls += ' current';
     if (milestone) cls += ' milestone';
-    if ((n - 1) % TILE_BAND_LEVELS === 0) cls += ' band-start';
     if (type.night) cls += ' night';                  // r8 (P7)
     if (retype) cls += ' retype';
     if (hx) cls += ' nohard';
@@ -4914,27 +4940,72 @@ export class UI {
     t.btn.disabled = locked || hx;
     if (current) t.btn.setAttribute('aria-current', 'true'); else t.btn.removeAttribute('aria-current');
     const sep = STRINGS.common.separator;
-    const dsuffix = t.dname ? sep + t.dname : '';     // round 5: the district is part of the tile's name
     // r7 (explain:3): a skull tile is a district finale (every level has a boss) — "Level 5 · District finale · SUNSET …"; r8: + its type and ring
     const tname = tkey !== 'standard' ? typeName(tkey, bl) : '';
     t.btn.setAttribute('aria-label', (locked ? STRINGS.aria.level(n) + sep + STRINGS.levels.locked
       : (milestone ? STRINGS.aria.level(n) + sep + STRINGS.levels.finale : STRINGS.aria.level(n)))
-      + (tname ? sep + tname : '') + (retype ? sep + STRINGS.types.aria.retype : '') + (mk ? sep + 'HARD ' + mk.k + (mk.iron ? ' IRON' : '') : '') + dsuffix);
-    const star = STRINGS.common.star;
-    t.on.textContent = blank ? '' : star.repeat(stars);
-    t.off.textContent = blank ? '' : star.repeat(3 - stars);
-    return retype;
+      + (tname ? sep + tname : '') + (retype ? sep + STRINGS.types.aria.retype : '') + (mk ? sep + 'HARD ' + mk.k + (mk.iron ? ' IRON' : '') : '') + sep + place);     // round 5: the district is part of the tile's name
+    const star = STRINGS.common.star, on = locked ? '' : blank ? STRINGS.title.play : star.repeat(stars), not = blank ? '' : star.repeat(3 - stars);
+    if (t.on.textContent !== on) t.on.textContent = on;
+    if (t.off.textContent !== not) t.off.textContent = not;
   }
 
-  /** Read-first phase (start of update): bring the current tile into view inside the grid (never scrollIntoView:
-   *  it would scroll #app). */
+  /** Read-first phase (start of update): the current tile into view inside the grid, on another page its top (never scrollIntoView: it
+   *  would scroll #app). Waits while a card (HARD UNLOCKED) lies over the screen. */
   _scrollLevels() {
     const grid = this._el.levelGrid;
+    if (OVERLAY_IDS[this._current]) this._lvScrollPending = true;
     if (!grid || this._current !== 'levels') return;
-    try {
-      const cur = grid.querySelector('.current');
-      if (cur && grid.scrollHeight > grid.clientHeight) grid.scrollTop = Math.max(0, cur.offsetTop - grid.offsetTop - grid.clientHeight / 2 + cur.offsetHeight / 2);
-    } catch (_) { /* cosmetic */ }
+    const cur = grid.querySelector('.current'), box = cur && cur.getBoundingClientRect(), top = grid.getBoundingClientRect().top - grid.scrollTop, h = grid.clientHeight;
+    grid.scrollTop = box && box.bottom - top > h ? (box.top + box.bottom - h) / 2 - top : 0;   // from the top on when its row is in view there
+  }
+
+  /** Turns to page `p` (an arrow, a swipe, a key, the wheel); at an end of the road the page only gives a little. */
+  _showPage(p) {
+    const was = this._lvPage, a = this._doc.activeElement;
+    this._lvPage = p;
+    this._fillPage(this._saveData(), this._highestUnlocked());
+    const on = this._lvPage !== was;
+    this._slidePage((p < was ? -1 : 1) * (on ? 40 : -12), on ? 0.2 : 1);
+    if (!on) return false;
+    this._shownStamp = this._perfMs();                 // a press from before now was aimed at the page before (_staleAt)
+    this._lvScrollPending = true;
+    if (a && a.disabled) this._focusFirst(this._screens.levels);   // the focused tile now is a locked one
+    return true;
+  }
+
+  /** The page slides to its place from `x` px beside it. */
+  _slidePage(x, alpha) {
+    this._cancelAnim(this._lvAnim);
+    this._lvAnim = this._animate(this._el.levelsPage, [{ transform: `translateX(${x}px)`, opacity: alpha }, { transform: 'none', opacity: 1 }], T_PAGE);
+  }
+
+  /** A sideways swipe on the map turns the page: a finger or a pen (a mouse has the arrows and the wheel). css touch-action: pan-y hands
+   *  every up or down drag to the browser's own scrolling (a pointercancel ends it here), so what goes on here is sideways. */
+  _swipe(e) {
+    const s = this._lvSwipe, page = this._el.levelsPage, t = e.type;
+    if (t === 'pointerdown') {
+      if (e.pointerType !== 'mouse' && e.isPrimary) { s.id = e.pointerId; s.on = false; s.x = e.clientX; s.y = e.clientY; s.t = e.timeStamp; }
+      return;
+    }
+    if (e.pointerId !== s.id) return;
+    const dx = e.clientX - s.x, ax = Math.abs(dx), p = this._lvPage + (dx < 0 ? 1 : -1);
+    if (t === 'pointermove') {
+      if (!s.on) {
+        if (ax < SWIPE_SLOP_PX) return;
+        if (ax < Math.abs(e.clientY - s.y)) { s.id = -1; return; }
+        s.on = true;
+        this._cancelAnim(this._lvAnim);
+      }
+      s.dx = dx * (p >= 0 && p < this._lvPages ? 0.6 : 0.2);
+      if (!this._reduced) page.style.transform = `translateX(${s.dx}px)`;
+      return;
+    }
+    s.id = -1;
+    if (!s.on) return;
+    page.style.transform = '';
+    if (t === 'pointerup' && ax >= (ax >= SWIPE_FLICK * (e.timeStamp - s.t) ? SWIPE_TURN_PX / 2 : SWIPE_TURN_PX) && p >= 0 && p < this._lvPages) this._showPage(p);
+    else this._slidePage(s.dx, 1);
   }
 
   // ---- 1.6.0 (P3): HARD ----
@@ -5537,6 +5608,7 @@ export class UI {
     // r8 (P7): the action acted on its pointerdown too, and it spends a kit: the click at the end of a press acts never, however long
     // the press was held; only a click with no pointer under it (detail 0: Enter, assistive tech) does
     if (id === 'btn-action') { if (e.detail === 0 && this._realNow() >= this._acClickUntil) this._actionTap(); return; }
+    if (id === 'btn-scene') { this.ctx.scenes.skip(); if (this._pendingSet) this._flushPendingScreen(); return; }   // 1.9.0
     P_BUTTON.id = id || this._buttonKind(btn);
     const events = this.ctx.events;
     if (events) events.emit('ui:button', P_BUTTON);
@@ -5614,6 +5686,8 @@ export class UI {
       case 'btn-update': this._applyUpdate(); return;      // round 5: the title's "Update ready" pill (sw.js v4)
       case 'btn-hard': this._openHard(this._highestUnlocked()); return;
       case 'btn-hard-mode': this._hardMode = !this._hardMode; this._fillLevels(false); return;
+      case 'btn-levels-prev':
+      case 'btn-levels-next': this._showPage(this._lvPage + (id === 'btn-levels-prev' ? -1 : 1)); return;
       case 'btn-hard-go': this._startLevel(this._hardL, btn, this._hardMods & this._hardAll(this._hardL)); return;
       case 'btn-normal': this._startLevel(this._fail.level, btn); return;
       default: break;
@@ -5756,11 +5830,13 @@ export class UI {
     if (!e) return;
     if (this._pointerMode) this._setPointerMode(false);      // keyboard user: show the focus ring again
     const code = e.code || e.key;
+    if ((this._film || this._filmHeld) && this._filmKey(e, code)) return;
     if (code === 'Space' || code === ' ') { this._fireKey(e); return; }   // round 6: Space fires a stored weapon
     if (code === 'KeyF') { this._fullscreenKey(e); return; }
     // r8 (P7): one press is one action: a held Enter's repeats on the focused action button click nothing (a kit each, otherwise)
     if (e.repeat && code === 'Enter' && e.target === this._el.btnAction) { e.preventDefault(); return; }
     if (code === 'PageDown' || code === 'PageUp' || code === 'Home' || code === 'End') { this._pageKey(e, code); return; }
+    if (this._current === 'levels' && (code === 'ArrowLeft' || code === 'ArrowRight')) { this._turnKey(e, this._lvPage + (code === 'ArrowLeft' ? -1 : 1)); return; }
     // r8 (P7): Esc / P on the briefing is its GOT IT (consumed: engine's would resume past it unread)
     if (this._current === 'brief' && (code === 'Escape' || code === 'KeyP')) {
       e.preventDefault(); e.stopPropagation();
@@ -5776,6 +5852,43 @@ export class UI {
     if (events) events.emit('ui:button', P_BUTTON);
     this._back();
     if (this._pendingSet) this._flushPendingScreen();   // r7 (flow-coins:2): the state's screen shows in this key task
+  }
+
+  // 1.9.0: a film (scenes.js) hides the HUD, or on the title everything, behind its bars and lines; css #ui.film / .film-title / .film-out
+  _onScene(p) {
+    const el = this._el, T = STRINGS.scene;
+    clearTimeout(this._filmTimer);
+    this._film = p.title ? 2 : 1; this._filmLines = p.lines;
+    for (const s of el.sceneText.children) { s.textContent = ''; s.className = ''; }
+    el.sceneSkip.textContent = T.skip; el.btnScene.setAttribute('aria-label', T.aria);
+    el.ui.classList.remove('film-out'); el.ui.classList.add('film'); el.ui.classList.toggle('film-title', p.title);
+    el.scene.hidden = false;
+  }
+
+  /** Line n comes; after the last one they all go. */
+  _onSceneLine(n) {
+    const all = this._el.sceneText.children, s = all[n];
+    if (s) { s.textContent = this._filmLines[n]; s.className = 'on'; } else for (const q of all) q.className = '';
+  }
+
+  /** The bars leave, what was hidden fades in; the first FILM_OUT_MS it takes no tap (a second tap on the skip would press PLAY or NEXT). */
+  _onSceneEnd(p) {
+    const el = this._el, title = this._screens.title;
+    this._film = 0;
+    el.ui.classList.remove('film', 'film-title'); el.ui.classList.add('film-out');
+    if (p.title) { this._focusPending = this._screens[this._current] || title; this._animate(title, KF_FILM, T_FILM); }
+    this._filmTimer = setTimeout(() => { el.scene.hidden = true; el.ui.classList.remove('film-out'); }, FILM_OUT_MS);
+  }
+
+  /** Enter and Space end a film and press nothing else: held on, the key stays dead until it is let go. */
+  _filmKey(e, code) {
+    if (code !== 'Enter' && code !== 'NumpadEnter' && code !== 'Space' && code !== ' ') return false;
+    if (!e.repeat) this._filmHeld = false;
+    if (this._film && !this.ctx.state.is('paused')) {
+      if (!e.repeat && this.ctx.scenes.skip()) { this._filmHeld = true; if (this._pendingSet) this._flushPendingScreen(); }
+    } else if (!this._filmHeld) return false;
+    e.preventDefault(); e.stopPropagation();
+    return true;
   }
 
   /** Input modality (UI-14): html.pointer-input scopes out the :focus-visible ring (css) after a pointer press
@@ -5883,6 +5996,7 @@ export class UI {
     if (!e || e.ctrlKey) return;
     const list = this._scrollList();
     if (!list) return;
+    if (this._current === 'levels' && list.scrollHeight - list.clientHeight < 2) { this._wheelPage(e); return; }
     let dy = e.deltaY;
     if (!(dy > 0 || dy < 0)) return;
     if (this._nativeScroll(e.target)) return;
@@ -5895,6 +6009,25 @@ export class UI {
     if (to !== top) list.scrollTop = to;
   }
 
+  /** 1.9.0: a page of LEVELS that fits has nothing to scroll: the wheel (or two fingers on a trackpad) turns it, once per gesture. */
+  _wheelPage(e) {
+    const w = this._lvWheel, v = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    if (this._clock - w.t > WHEEL_QUIET_S) w.sum = 0;
+    w.t = this._clock;
+    if (Math.abs(w.sum) >= WHEEL_TURN_PX) return;
+    w.sum += e.deltaMode ? v * WHEEL_LINE_PX : v;
+    if (Math.abs(w.sum) >= WHEEL_TURN_PX) this._showPage(this._lvPage + (w.sum > 0 ? 1 : -1));
+  }
+
+  /** 1.9.0: a key turns to page `p` of LEVELS, with a button's tap sound; not with a modifier (Alt + left is the browser's Back). */
+  _turnKey(e, p) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    if (e.repeat || !this._showPage(p)) return;
+    P_BUTTON.id = 'page';
+    this.ctx.events.emit('ui:button', P_BUTTON);
+  }
+
   /** PageUp / PageDown / Home / End with the focus outside the current screen's list (SHOP opens with it on BACK)
    *  scroll that list; with the focus inside it the browser scrolls the focused control's own box. Not with a
    *  modifier (Ctrl+PageDown switches tabs), and only when the list overflows. */
@@ -5902,12 +6035,17 @@ export class UI {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const list = this._scrollList();
     if (!list) return;
+    const max = list.scrollHeight - list.clientHeight;
+    const top = list.scrollTop;
+    // 1.9.0: LEVELS, with nothing left to scroll that way: the page before or after this one (Home / End: the first, the last)
+    if (this._current === 'levels' && (code === 'PageDown' || code === 'End' ? top > max - 2 : top < 2)) {
+      this._turnKey(e, code === 'Home' ? 0 : code === 'End' ? 1e3 : this._lvPage + (code === 'PageDown' ? 1 : -1));
+      return;
+    }
     let inside = false;
     try { const a = this._doc ? this._doc.activeElement : null; inside = !!a && list.contains(a); } catch (_) { inside = false; }
     if (inside) return;
-    const max = list.scrollHeight - list.clientHeight;
     if (!(max > 1)) return;
-    const top = list.scrollTop;
     const page = Math.max(WHEEL_LINE_PX, list.clientHeight * PAGE_FRAC);
     const to = code === 'Home' ? 0 : code === 'End' ? max : clamp(top + (code === 'PageDown' ? page : -page), 0, max);
     if (to !== top) list.scrollTop = to;

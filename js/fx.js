@@ -1661,6 +1661,8 @@ export class Fx {
       const st = udt / LABEL_HIDE_S;
       this._introFade = introTarget > this._introFade ? Math.min(1, this._introFade + st) : Math.max(0, this._introFade - st);
     }
+    // 1.9.0: on Low no exposure reaches the goo on the road: it goes dark with the picture (render.shot) through its own brightness
+    if (this._tier === 2 && rr !== null) this.decals.material.uniforms.uCover.value[0] = GOO.cover[1][0] * (1 - rr._dim);
     // 1.8.0: a dead boss's head flies and rolls past behind the count: its plate goes pale in time and comes back softly
     const pale = this._overHead() - this._pale;
     if (pale !== 0) this._pale += clamp(pale, -rdt / PALE[3], rdt / PALE[2]);
@@ -3156,7 +3158,7 @@ export class Fx {
   _onState(p) {
     const to = p ? p.to : null;
     if (this._labelStateOk(to)) { this._labelVisible = true; this._labelHideT = -1; return; }
-    if ((to === 'complete' || to === 'gameover') && this._labelVisible) {
+    if ((to === 'complete' || to === 'gameover') && this._labelVisible && this._introFade > 0) {   // (1.9.0: after a film it is gone already, and would come back)
       if (this._labelHideT < 0) this._labelHideT = 0;   // fade over LABEL_HIDE_S, then hidden (update)
       return;
     }

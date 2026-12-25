@@ -1,4 +1,4 @@
-/* Gate Rush 1.8.1 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.9.0 (c) 2026 mrvk64. All rights reserved. */
 
 
 
@@ -37,243 +37,243 @@
 
 
 import{
-InstancedMesh,InstancedBufferAttribute,Mesh,PlaneGeometry,BoxGeometry,ShaderMaterial,MeshBasicMaterial,
-Color,Vector3,Quaternion,Matrix4,DynamicDrawUsage,AdditiveBlending,NormalBlending,DoubleSide,LinearSRGBColorSpace,
+InstancedMesh,InstancedBufferAttribute,Mesh,PlaneGeometry as I,BoxGeometry,ShaderMaterial as eN,MeshBasicMaterial,
+Color as ta,Vector3 as eR,Quaternion,Matrix4,DynamicDrawUsage,AdditiveBlending as tn,NormalBlending,DoubleSide,LinearSRGBColorSpace,
 CustomBlending,MinEquation,OneFactor,
 UniformsLib,UniformsUtils,
 }from'three';
-import{clamp,vibrate}from'./util.js';
+import{clamp as z,vibrate}from'./util.js';
 import{
-WORLD,SQUAD,FIRE,GATE_RULES,ZOMBIES,BOSSES,WEAPONS,GEAR,TROOPS,PICKUPS,RENDER,PALETTE,JUICE,CHASE,
+WORLD as eh,SQUAD as O,FIRE as tr,GATE_RULES as b,ZOMBIES as em,BOSSES as eI,WEAPONS as D,GEAR as ee,TROOPS,PICKUPS as V,RENDER as H,PALETTE as s,JUICE as e,CHASE as ti,
 }from'./data.js';
 import{
-makeParticleMaterial,makeDecalMaterial,fxColorIndex,FX_COLOR,PACKED_COLOR,PARTICLE_KIND,PARTICLE_ADDITIVE,GOO_EDGE,DECAL_KIND,
+makeParticleMaterial,makeDecalMaterial,fxColorIndex as eS,FX_COLOR as Q,PACKED_COLOR,PARTICLE_KIND as p,PARTICLE_ADDITIVE,GOO_EDGE,DECAL_KIND as o,
 }from'./fxmaterials.js';
 
 
 
 
-const DEG=Math.PI/180;
-const ID_SHIFT=12;
-const SLOT_MASK=(1<<ID_SHIFT)-1;
-const HDR_WHITE=PALETTE.glyph.emissive;
-const HDR_TINT=2.0;
+const eO=Math.PI/180;
+const ts=12;
+const tP=(1<<ts)-1;
+const aW=s.glyph.emissive;
+const aK=2.0;
 
 
-const LABEL_GAIN=JUICE.label.gain>0?JUICE.label.gain:0.82;
-const LABEL_FLASH_PEAK=1.1;
-const LABEL_BADGE_PEAK=1.0;
-const LABEL_TEXT_PEAK=1.05;
-const NUMBER_GAIN=LABEL_GAIN;
-const NUMBER_CRIT_GAIN=1.6;
-const PARTICLES_PER_MESH=JUICE.caps.particlesPerMesh;
-const LENS_ROOM=3;
+const to=e.label.gain>0?e.label.gain:0.82;
+const aX=1.1;
+const aJ=1.0;
+const eC=1.05;
+const ef=to;
+const eL=1.6;
+const ep=e.caps.particlesPerMesh;
+const tc=3;
 
 
-const K_SPARK=PARTICLE_KIND.spark,K_GOO=PARTICLE_KIND.goo,K_MUZZLE=PARTICLE_KIND.muzzle,K_SMOKE=PARTICLE_KIND.smoke;
-const K_GOLD=PARTICLE_KIND.gold,K_CONFETTI=PARTICLE_KIND.confetti,K_DUST=PARTICLE_KIND.dust;
-const K_SPLASH=PARTICLE_KIND.splash,K_COINSPARKLE=PARTICLE_KIND.coinSparkle;
-const K_CHIP=PARTICLE_KIND.chip,K_HELMET=PARTICLE_KIND.helmet,K_LENS=PARTICLE_KIND.lens;
-const KIND_COUNT=14;
+const i=p.spark,eg=p.goo,tG=p.muzzle,K=p.smoke;
+const et=p.gold,P=p.confetti,A=p.dust;
+const aQ=p.splash,eD=p.coinSparkle;
+const h=p.chip,ea=p.helmet,tV=p.lens;
+const tY=14;
 
 
-const D_RING=DECAL_KIND.ring,D_LANE=DECAL_KIND.lane,D_SPLAT=DECAL_KIND.splat,D_XBAND=DECAL_KIND.xband;
-const D_ARC=DECAL_KIND.arc,D_SWIPE=DECAL_KIND.swipe,D_LAST=DECAL_KIND.scorch;
-const D_GOO=DECAL_KIND.goo,D_WAVE=DECAL_KIND.wave,D_CRACK=DECAL_KIND.crack,D_SCORCH=DECAL_KIND.scorch;
+const tl=o.ring,td=o.lane,ev=o.splat,aZ=o.xband;
+const a$=o.arc,a_=o.swipe,ne=o.scorch;
+const f=o.goo,tB=o.wave,tW=o.crack,tK=o.scorch;
 
 
-const C_SPARK=FX_COLOR.spark,C_MUZZLE=FX_COLOR.muzzle,C_GOLD=FX_COLOR.gold,C_BLUE=FX_COLOR.blue,C_ACID=FX_COLOR.acid;
-const C_FLAME=FX_COLOR.flame,C_SMOKE=FX_COLOR.smoke,C_DUST=FX_COLOR.dust,C_WHITE=FX_COLOR.white;
-const C_ROCKET=FX_COLOR.rocket,C_SPLASH=FX_COLOR.splash,C_GOO=FX_COLOR.goo,C_CONFETTI0=FX_COLOR.confetti0;
-const C_CONFETTI_N=FX_COLOR.confettiCount,C_SHIELD=FX_COLOR.shield;
-const C_GATE=[FX_COLOR.plus,FX_COLOR.mult,FX_COLOR.minus,FX_COLOR.div,FX_COLOR.zero,FX_COLOR.item,
-fxColorIndex(GATE_RULES.colors.sprint.tint),fxColorIndex(GATE_RULES.colors.wall.tint)];
-
-
-
-
-
-
-const P_LIFE=new Float32Array([0.35,0.6,FIRE.muzzleFlash.ms/1000,1.2,0.8,0.5,2.6,0.8,0.4,0.55,0.45,1.6,1.7,1.8]);
-const P_SIZE=new Float32Array([0.12,JUICE.goo.size,FIRE.muzzleFlash.size,0.5,0.13,0.1,0.16,0.38,0.3,0.16,0.11,0.26,0.36,0.3]);
-const P_SPEED=new Float32Array([5.0,4.0,0.0,0.8,5.0,3.0,7.0,1.4,1.0,3.6,1.6,4.2,1.3,0.0]);
-const P_UP=new Float32Array([0.55,0.55,0.0,0.8,0.85,0.5,0.95,0.35,0.7,0.75,0.5,0.6,0.5,0.0]);
-const P_GRAVITY=new Float32Array([-9.8,-JUICE.goo.gravity,0,0.6,-7.5,-9.8,-2.2,0.3,1.5,-9.8,-1.0,-17,-14,0]);
-const P_CARRY=new Float32Array([1,1,0,1,1,1,1,1,0,1,1,1,1,0]);
-const P_COLOR=new Int8Array([C_SPARK,C_GOO,C_MUZZLE,C_SMOKE,C_GOLD,C_BLUE,-1,C_DUST,C_FLAME,C_SPLASH,C_GOLD,C_SMOKE,FX_COLOR.helmet,C_GOO]);
-
-
-const SPARK_SPEED=P_SPEED[K_SPARK],SPARK_UP=P_UP[K_SPARK],SPARK_LIFE=P_LIFE[K_SPARK],SPARK_SIZE=P_SIZE[K_SPARK];
-const SPARK_GRAVITY=P_GRAVITY[K_SPARK],BOSS_SPARK_SIZE=P_SIZE[K_SPARK]*JUICE.goo.bossSpark;
-const GATE_HIT_Y=GATE_RULES.panel.bottom+0.15;
-const P_JITTER=0.25;
-const CK=JUICE.crowdKills;
-const GOO=JUICE.goo;
-const BLOB=new Float32Array([2.0,0.5,1.0,0.4,0.7,0.45,1.3,0.35]);
-const C_RUBBLE=PACKED_COLOR+PALETTE.road.curb;
-
-
-
-const B_HITSPARK=0,B_GATESPARK=1,B_MAX=2,B_FLIP=3,B_ROCKET=4,B_SPLAT=5,B_BOSSDEATH=6,B_COINFOUNTAIN=7;
-const BURST_ID=Object.freeze({hitSpark:B_HITSPARK,gateSpark:B_GATESPARK,max:B_MAX,flip:B_FLIP,
-rocket:B_ROCKET,splat:B_SPLAT,bossDeath:B_BOSSDEATH,coinFountain:B_COINFOUNTAIN});
-const BURST_COUNT=new Int16Array([JUICE.bursts.hitSpark,JUICE.bursts.gateSpark,JUICE.bursts.max,
-JUICE.bursts.flip,JUICE.bursts.rocket,JUICE.bursts.splat,JUICE.bursts.bossDeath,JUICE.bursts.coinFountain]);
-const BURST_KIND=new Int8Array([K_SPARK,K_SPARK,K_GOLD,K_SPARK,K_SPARK,K_SPLASH,K_CONFETTI,K_GOLD]);
-const BURST_COLOR=new Int8Array([C_SPARK,C_SPARK,C_GOLD,C_BLUE,C_ROCKET,C_ACID,-1,C_GOLD]);
-const BURST_SPEED=new Float32Array([1.0,0.8,1.1,1.2,2.2,1.0,1.0,1.0]);
-const GATE_SPARK_SPEED=SPARK_SPEED*BURST_SPEED[B_GATESPARK];
-
-
-const SHAKE_HZ=24;
-const ICON_RISE_S=0.25;
-const ICON_FLY_S=0.35;
-const ICON_PX=44;
-const COIN_PX=20;
-const COIN_ARC_PX=110;
-const COIN_BIG_AMOUNT=10;
-const COIN_BOSS_SPRITES=8;
-const COIN_STAGGER_S=0.05;
-const COIN_PUNCH_S=0.18;
-const BADGE_SCALE=0.6;
-const BADGE_IN_S=0.15;
-const BADGE_HOLD_EXTRA_S=0.35;
-const BADGE_GAP_EM=0.18;
-const LABEL_TICK_VOLUME=0.55;
-const LABEL_TICK_VALUE_SPAN=60;
-const LABEL_START_BOUNCE=1.15;
-const SPLAT_SECONDS=0.5;
-const DECAL_FADE_IN_S=0.12;
-const DECAL_FADE_OUT_S=0.12;
-const DECAL_RESERVE=1;
-const DECAL_SPLAT_HEADROOM=3;
-const SHIELD_RING_SIZE=BOSSES.radius*3;
-const BEAM_SECONDS=0.08;
-const BEAM_THICKNESS=0.06;
-const BEAM_POOL=28,BM=11;
-const SNIPER=PALETTE.tracer.sniper,BOLT=JUICE.bolt;
-const BEAM_TARGET_Y=1.0;
-const NUMBER_RISE=1.0;
-
-
-const NUMBER_FLUSH_S=JUICE.damageNumber.mergeSeconds>0?JUICE.damageNumber.mergeSeconds:0.12;
-const NUMBER_FLUSH_JITTER=0.35;
-const NUMBER_ACC_SLOTS=8;
-const NUMBER_CRIT_SCALE=1.45;
-
-
-
-
-const NUMBER_BOSS_SCALE=JUICE.damageNumber.bossScale;
-const NUMBER_SIDE=JUICE.damageNumber.bossSide;
-const NUMBER_TRACK_RISE=JUICE.damageNumber.bossRise;
-const NUMBER_ROWS=Math.max(1,JUICE.damageNumber.bossSlots|0);
-const NUMBER_TRACK_SLOTS=Math.max(1,Math.min(JUICE.caps.bossNumbers|0,2*NUMBER_ROWS));
+const c=Q.spark,nt=Q.muzzle,m=Q.gold,tu=Q.blue,ey=Q.acid;
+const na=Q.flame,eU=Q.smoke,w=Q.dust,tX=Q.white;
+const eb=Q.rocket,nn=Q.splash,ew=Q.goo,nr=Q.confetti0;
+const ni=Q.confettiCount,tJ=Q.shield;
+const eH=[Q.plus,Q.mult,Q.minus,Q.div,Q.zero,Q.item,
+eS(b.colors.sprint.tint),eS(b.colors.wall.tint)];
 
 
 
 
 
-const NUMBER_BOSS_ROWS=Math.max(1,Math.min(NUMBER_ROWS,JUICE.damageNumber.bossRows>0?JUICE.damageNumber.bossRows|0:NUMBER_ROWS));
-const NUMBER_BOSS_SLOTS=Math.max(1,Math.min(NUMBER_TRACK_SLOTS,2*NUMBER_BOSS_ROWS));
-const NUMBER_BOSS_WIN=Math.max(NUMBER_FLUSH_S,(JUICE.floater.life>0?JUICE.floater.life:0.7)/NUMBER_BOSS_SLOTS);
-const NUMBER_ROW_EM=1.3;
 
-const BOSS_ANCHOR_SNAP=BOSSES.radius*2;
-
-
-
-
-const NUMBER_MAX=9999;
-const SHARD_SPIN=14;
-const SHARD_SPEED_MIN=3;
-const SHARD_SPEED_MAX=6;
-const SHARD_GRAVITY=WORLD.gravity;
-const SHARD_GLOW=1.0;
-const SHARD_OPACITY=0.8;
-const SHARD_SIZE=0.55;
-const SHARD_POS_FWD=0.35;
-const SHARD_POS_VY=[2,4];
-const SHARD_POS_OUT=[2,4];
-const SHARD_BOX=[0.5,0.4,0.05];
-const SHATTER_AWAY=0,SHATTER_TOWARD=1,SHATTER_NEUTRAL=2;
-const GOO_Y_FRACTION=0.55;
-const LOSS_FLOATER_Y=1.9;
-const LOSS_GAP_EM=0.25;
-const LOSS_SIZE_EM=0.62;
-const LOSS_DRIFT=0.45;
-const ROCKET_FLASH_SIZE=4.5;
-const ROCKET_FLASH_LIFE=0.3;
-const SCORCH_SIZE=2.5;
-const SCORCH_SECONDS=1.5;
-const FOUNTAIN_VY_MIN=6;
-const FOUNTAIN_VY_MAX=9.5;
-const CONFETTI_Y=2.0;
-const BLOOM_PULSE_UP=RENDER.bloom.deathRise;
-const FOV_KICK_ATTACK=0.15;
-const REDUCED_DIM_ALPHA=0.35;
-const HAPTIC_GAP_MS=60;
-const HIT_SPARK_BURSTS_PER_FRAME=24;
+const g=new Float32Array([0.35,0.6,tr.muzzleFlash.ms/1000,1.2,0.8,0.5,2.6,0.8,0.4,0.55,0.45,1.6,1.7,1.8]);
+const R=new Float32Array([0.12,e.goo.size,tr.muzzleFlash.size,0.5,0.13,0.1,0.16,0.38,0.3,0.16,0.11,0.26,0.36,0.3]);
+const E=new Float32Array([5.0,4.0,0.0,0.8,5.0,3.0,7.0,1.4,1.0,3.6,1.6,4.2,1.3,0.0]);
+const j=new Float32Array([0.55,0.55,0.0,0.8,0.85,0.5,0.95,0.35,0.7,0.75,0.5,0.6,0.5,0.0]);
+const G=new Float32Array([-9.8,-e.goo.gravity,0,0.6,-7.5,-9.8,-2.2,0.3,1.5,-9.8,-1.0,-17,-14,0]);
+const th=new Float32Array([1,1,0,1,1,1,1,1,0,1,1,1,1,0]);
+const tm=new Int8Array([c,ew,nt,eU,m,tu,-1,w,na,nn,m,eU,Q.helmet,ew]);
 
 
-const MAX_TEXT=5;
-
-const FLOATER_SIZE=JUICE.floater.size;
-const LOSS_SCALE=JUICE.floater.lossScale>0?JUICE.floater.lossScale:1;
-const LOSS_SCALE_BIG=JUICE.floater.lossScaleBig>0?JUICE.floater.lossScaleBig:LOSS_SCALE;
-const LOSS_BIG_FROM=JUICE.floater.lossBigFrom>0?JUICE.floater.lossBigFrom|0:3;
-
-
-const PLATE_ALPHA=JUICE.label.plateAlpha;
-const PLATE_PAD=JUICE.label.platePad;
-const PLATE_INK_EM=0.74;
-const PLATE_RADIUS=0.5;
-const PLATE_INFLATE=1.12;
-const PLATE_CEIL=0.16;
-
-const PLATE_HALO_EM=0.6;
-const PLATE_HALO_CEIL=RENDER.bloom.threshold*0.9;
-
-
-const PLATE_HALO_FRAC=PLATE_HALO_EM/(PLATE_INK_EM+2*PLATE_PAD+2*PLATE_HALO_EM);
-const PLATE_CEIL_OFF=64;
+const tf=E[i],tp=j[i],tg=g[i],tQ=R[i];
+const tv=G[i],ns=R[i]*e.goo.bossSpark;
+const no=b.panel.bottom+0.15;
+const ty=0.25;
+const CK=e.crowdKills;
+const _=e.goo;
+const nc=new Float32Array([2.0,0.5,1.0,0.4,0.7,0.45,1.3,0.35]);
+const nl=PACKED_COLOR+s.road.curb;
 
 
 
-const ORDER_NUMBERS=40,ORDER_PLATE_CLAMP=41,ORDER_PLATE=42,ORDER_FLOATERS=43,ORDER_LABEL=44;
-const PRIME_FRAMES=270;
-const PRIME_WAVE=45;
-const PRIME_TAIL=120;
-const LABEL_HIDE_S=0.25;
-const PALE=JUICE.label.pale;
+const nd=0,tZ=1,tb=2,t$=3,tw=4,t_=5,ek=6,eM=7;
+const nu=Object.freeze({hitSpark:nd,gateSpark:tZ,max:tb,flip:t$,
+rocket:tw,splat:t_,bossDeath:ek,coinFountain:eM});
+const eF=new Int16Array([e.bursts.hitSpark,e.bursts.gateSpark,e.bursts.max,
+e.bursts.flip,e.bursts.rocket,e.bursts.splat,e.bursts.bossDeath,e.bursts.coinFountain]);
+const nh=new Int8Array([i,i,et,i,i,aQ,P,et]);
+const ae=new Int8Array([c,c,m,tu,eb,ey,-1,m]);
+const tk=new Float32Array([1.0,0.8,1.1,1.2,2.2,1.0,1.0,1.0]);
+const nm=tf*tk[tZ];
+
+
+const nf=24;
+const at=0.25;
+const np=0.35;
+const en=44;
+const eP=20;
+const ng=110;
+const nv=10;
+const ny=8;
+const nb=0.05;
+const aa=0.18;
+const nw=0.6;
+const an=0.15;
+const ar=0.35;
+const nk=0.18;
+const nx=0.55;
+const nj=60;
+const nq=1.15;
+const nz=0.5;
+const ai=0.12;
+const ao=0.12;
+const nE=1;
+const ac=3;
+const nT=eI.radius*3;
+const nA=0.08;
+const nN=0.06;
+const U=28,BM=11;
+const nR=s.tracer.sniper,ex=e.bolt;
+const al=1.0;
+const nI=1.0;
+
+
+const ad=e.damageNumber.mergeSeconds>0?e.damageNumber.mergeSeconds:0.12;
+const au=0.35;
+const k=8;
+const eG=1.45;
 
 
 
 
-const F64=-0;
+const tx=e.damageNumber.bossScale;
+const nS=e.damageNumber.bossSide;
+const nO=e.damageNumber.bossRise;
+const eV=Math.max(1,e.damageNumber.bossSlots|0);
+const ah=Math.max(1,Math.min(e.caps.bossNumbers|0,2*eV));
 
 
-const SPRITE_Q=256;
-const SPRITE_Q_MAX=4*SPRITE_Q;
-const SPRITE_QV=[''];
-SPRITE_QV.length=0;
-for(let i=0;i<=SPRITE_Q_MAX;i++)SPRITE_QV.push(i/SPRITE_Q);
-const LABEL_DIGITS=JUICE.caps.labelQuads;
-const LABEL_BADGE=JUICE.caps.badgeQuads;
 
 
-const GLYPH_CHARS=RENDER.atlas.rows[0].concat(RENDER.atlas.rows[1]);
-const GLYPH_COUNT=GLYPH_CHARS.length;
-const G_PLUS=10,G_MINUS=11,G_TIMES=12,G_DIV=13;
+
+const am=Math.max(1,Math.min(eV,e.damageNumber.bossRows>0?e.damageNumber.bossRows|0:eV));
+const tj=Math.max(1,Math.min(ah,2*am));
+const nC=Math.max(ad,(e.floater.life>0?e.floater.life:0.7)/tj);
+const nL=1.3;
+
+const tq=eI.radius*2;
 
 
-function glyphOfCode(code){
-if(code>=48&&code<=57)return code-48;
-switch(code){
-case 43:return G_PLUS;
-case 45:case 0x2212:return G_MINUS;
-case 120:case 88:case 0xD7:case 42:return G_TIMES;
-case 47:case 0xF7:return G_DIV;
+
+
+const eY=9999;
+const nD=14;
+const af=3;
+const nU=6;
+const nH=eh.gravity;
+const nM=1.0;
+const nF=0.8;
+const ap=0.55;
+const nP=0.35;
+const tz=[2,4];
+const tE=[2,4];
+const ej=[0.5,0.4,0.05];
+const eB=0,eW=1,tT=2;
+const ag=0.55;
+const av=1.9;
+const ay=0.25;
+const ab=0.62;
+const aw=0.45;
+const nG=4.5;
+const nV=0.3;
+const ak=2.5;
+const ax=1.5;
+const aj=6;
+const nY=9.5;
+const aq=2.0;
+const eK=H.bloom.deathRise;
+const eX=0.15;
+const nB=0.35;
+const nW=60;
+const tA=24;
+
+
+const d=5;
+
+const tN=e.floater.size;
+const tR=e.floater.lossScale>0?e.floater.lossScale:1;
+const az=e.floater.lossScaleBig>0?e.floater.lossScaleBig:tR;
+const nK=e.floater.lossBigFrom>0?e.floater.lossBigFrom|0:3;
+
+
+const aE=e.label.plateAlpha;
+const tI=e.label.platePad;
+const eq=0.74;
+const aT=0.5;
+const er=1.12;
+const tS=0.16;
+
+const tO=0.6;
+const tC=H.bloom.threshold*0.9;
+
+
+const nX=tO/(eq+2*tI+2*tO);
+const nJ=64;
+
+
+
+const nQ=40,nZ=41,aA=42,n$=43,aN=44;
+const aR=270;
+const eJ=45;
+const n_=120;
+const eQ=0.25;
+const eZ=e.label.pale;
+
+
+
+
+const a=-0;
+
+
+const u=256;
+const tL=4*u;
+const e$=[''];
+e$.length=0;
+for(let i=0;i<=tL;i++)e$.push(i/u);
+const Y=e.caps.labelQuads;
+const B=e.caps.badgeQuads;
+
+
+const aI=H.atlas.rows[0].concat(H.atlas.rows[1]);
+const e_=aI.length;
+const ez=10,ei=11,aS=12,re=13;
+
+
+function tD(t){
+if(t>=48&&t<=57)return t-48;
+switch(t){
+case 43:return ez;
+case 45:case 0x2212:return ei;
+case 120:case 88:case 0xD7:case 42:return aS;
+case 47:case 0xF7:return re;
 case 77:return 14;case 65:return 15;
 case 46:return 17;case 0x2605:return 18;case 0x26A1:return 19;
 default:return-1;
@@ -285,29 +285,29 @@ default:return-1;
 
 
 
-function writeNumberGlyphs(out,o,value,sign,max){
-let v=Math.round(Math.abs(value));
-const over=v>NUMBER_MAX?1:0;
-if(over===1)v=NUMBER_MAX;
-let digits=1;
-for(let t=v;t>=10;t=Math.floor(t/10))digits++;
-const useOver=over===1&&digits+1<=max;
-const useSign=sign>=0&&digits+1+(useOver?1:0)<=max;
+function es(P,o,c,i,t){
+let e=Math.round(Math.abs(c));
+const a=e>eY?1:0;
+if(a===1)e=eY;
+let k=1;
+for(let i=e;i>=10;i=Math.floor(i/10))k++;
+const r=a===1&&k+1<=t;
+const u=i>=0&&k+1+(r?1:0)<=t;
 let n=0;
-if(useSign)out[o+n++]=sign;
-for(let d=digits-1;d>=0;d--){
-out[o+n+d]=v%10;
-v=Math.floor(v/10);
+if(u)P[o+n++]=i;
+for(let i=k-1;i>=0;i--){
+P[o+n+i]=e%10;
+e=Math.floor(e/10);
 }
-n+=digits;
-if(useOver)out[o+n++]=G_PLUS;
+n+=k;
+if(r)P[o+n++]=ez;
 return n;
 }
 
 
 
 
-const FB_GLYPH_VERT=`
+const rt=`
 attribute vec4 iGlyph; attribute float iPopTime; attribute vec3 iColor;
 varying vec2 vUv; varying vec3 vColor;
 void main() {
@@ -323,7 +323,7 @@ mv.xy += position.xy * vec2(length(im[0].xyz), length(im[1].xyz));
 gl_Position = projectionMatrix * mv;
 }
 `;
-const FB_GLYPH_FRAG=`
+const ra=`
 uniform sampler2D uAtlas; uniform float uHasAtlas;
 varying vec2 vUv; varying vec3 vColor;
 void main() {
@@ -344,7 +344,7 @@ gl_FragColor = vec4(t.rgb / max(t.a, 0.0001) * vColor, a);
 
 
 
-const PLATE_VERT=`
+const aO=`
 varying vec2 vUv; varying vec2 vSize;
 void main() {
 vUv = uv;
@@ -359,7 +359,7 @@ mv.xy += position.xy * vSize;
 gl_Position = projectionMatrix * mv;
 }
 `;
-const PLATE_FRAG=`
+const aC=`
 uniform float uRadius;
 #ifdef PLATE_CLAMP
 uniform float uCeil; uniform float uCeilHalo; uniform float uHaloFrac;
@@ -396,96 +396,50 @@ gl_FragColor = vec4(uColor, uAlpha * cov);
 
 
 
-const _color=new Color();
-const _v=new Vector3();
+const n=new ta();
+const l=new eR();
 const _q=new Quaternion();
-const _m4=new Matrix4();
-const _axis=new Vector3();
-const _pos=new Vector3();
-const _scale=new Vector3();
-const UV_OUT={u0:-0,v0:-0,u1:1,v1:1,advance:0.62};
-const SCREEN_OUT={x:F64,y:F64};
-const TARGET_OUT={x:F64,y:F64};
-const ICON_OUT={x:F64};
-const ICON_LABEL_GAP_PX=6;
-const ICON_TROOP_Y=0.9;
-const PRIME_TROOP_ITEM=PICKUPS.items.find((id)=>id.indexOf('troop.')===0)||null;
-const TICK_OPTS={volume:LABEL_TICK_VOLUME,pitch:1,value:0};
-const LIN=new Float32Array(3);
-const TRS=new Float64Array(6);
-const ROW=new Float32Array(7);
+const aL=new Matrix4();
+const aD=new eR();
+const L=new eR();
+const aU=new eR();
+const x={u0:-0,v0:-0,u1:1,v1:1,advance:0.62};
+const F={x:a,y:a};
+const J={x:a,y:a};
+const tU={x:a};
+const rn=6;
+const rr=0.9;
+const aH=V.items.find((e)=>e.indexOf('troop.')===0)||null;
+const aM={volume:nx,pitch:1,value:0};
+const q=new Float32Array(3);
+const S=new Float64Array(6);
+const X=new Float32Array(7);
 const RS=new Uint32Array(1);
 
 
-function lrnd(){
-let s=RS[0];
-s^=s<<13;s^=s>>>17;s^=s<<5;
-RS[0]=s;
-return(s>>>0)/4294967296;
+function r(){
+let e=RS[0];
+e^=e<<13;e^=e>>>17;e^=e<<5;
+RS[0]=e;
+return(e>>>0)/4294967296;
 }
-const CAM=new Float32Array(12);
-const SCR=new Float64Array(3);
-const SFX={volume:1,pitch:1,delayMs:0,pos:{x:-0,z:-0}};
-const DECAL_SLOTS=JUICE.caps.decals;
+const t=new Float32Array(12);
+const T=new Float64Array(3);
+const eo={volume:1,pitch:1,delayMs:0,pos:{x:-0,z:-0}};
+const N=e.caps.decals;
 
 
-function hexToLinear(hex,gain){
-_color.setHex(hex);
-LIN[0]=_color.r*gain;LIN[1]=_color.g*gain;LIN[2]=_color.b*gain;
-}
-
-
-function hexToPeak(hex,peak){
-_color.setHex(hex);
-const m=Math.max(_color.r,_color.g,_color.b);
-const k=m>1e-4?peak/m:0;
-LIN[0]=_color.r*k;LIN[1]=_color.g*k;LIN[2]=_color.b*k;
+function eE(e,k){
+n.setHex(e);
+q[0]=n.r*k;q[1]=n.g*k;q[2]=n.b*k;
 }
 
 
-
-
-
-
-function writeTRS(arr,o){
-arr[o]=TRS[3];arr[o+1]=0;arr[o+2]=0;arr[o+3]=0;
-arr[o+4]=0;arr[o+5]=TRS[4];arr[o+6]=0;arr[o+7]=0;
-arr[o+8]=0;arr[o+9]=0;arr[o+10]=TRS[5];arr[o+11]=0;
-arr[o+12]=TRS[0];arr[o+13]=TRS[1];arr[o+14]=TRS[2];arr[o+15]=1;
-}
-
-
-
-const BACK_S=1.70158;
-function eOutQuad(t){const u=1-t;return 1-u*u;}
-function eOutCubic(t){const u=1-t;return 1-u*u*u;}
-function eInOutCubic(t){if(t<0.5)return 4*t*t*t;const v=2-2*t;return 1-v*v*v*0.5;}
-function eOutBack(t,s){const u=t-1;return 1+u*u*((s+1)*u+s);}
-
-
-const LOSS_GROWN=0.18;
-function lossGrow(u){return u<LOSS_GROWN?eOutQuad(u/LOSS_GROWN):1;}
-function lossRise(u){return u>0.6?eInOutCubic((u-0.6)/0.4):0;}
-
-
-
-
-
-function hash30(i){
-let h=Math.imul(i|0,0x27D4EB2D)^0x165667B1;
-h=Math.imul(h^(h>>>15),0x2C1B3C6D);
-h=Math.imul(h^(h>>>12),0x297A2D39);
-h^=h>>>15;
-return h>>>2;
-}
-const SHAKE_OFF=new Float64Array([0,37.1,71.7]);
-const SHAKE_N=new Float64Array(3);
-const INV_2P30=1/1073741824;
-
-
-function writeHidden(arr,o){
-for(let k=0;k<16;k++)arr[o+k]=0;
-arr[o+15]=1;
+function eT(e,t){
+n.setHex(e);
+const a=Math.max(n.r,n.g,n.b);
+const k=a>1e-4?t/a:0;
+q[0]=n.r*k;q[1]=n.g*k;q[2]=n.b*k;
 }
 
 
@@ -493,18 +447,45 @@ arr[o+15]=1;
 
 
 
-function keepUpdateRanges(){}
+function eA(P,o){
+P[o]=S[3];P[o+1]=0;P[o+2]=0;P[o+3]=0;
+P[o+4]=0;P[o+5]=S[4];P[o+6]=0;P[o+7]=0;
+P[o+8]=0;P[o+9]=0;P[o+10]=S[5];P[o+11]=0;
+P[o+12]=S[0];P[o+13]=S[1];P[o+14]=S[2];P[o+15]=1;
+}
 
 
-function rangeUploaded(){this._grPending=false;}
+
+const aF=1.70158;
+function ec(t){const u=1-t;return 1-u*u;}
+function W(t){const u=1-t;return 1-u*u*u;}
+function el(e){if(e<0.5)return 4*e*e*e;const u=2-2*e;return 1-u*u*u*0.5;}
+function tH(a,t){const u=a-1;return 1+u*u*((t+1)*u+t);}
 
 
-function tagRange(attr){
-attr._grRange={start:0,count:0};
-attr._grPending=false;
-attr.clearUpdateRanges=keepUpdateRanges;
-attr.onUploadCallback=rangeUploaded;
-return attr;
+const te=0.18;
+function aP(u){return u<te?ec(u/te):1;}
+function tM(u){return u>0.6?el((u-0.6)/0.4):0;}
+
+
+
+
+
+function aG(t){
+let e=Math.imul(t|0,0x27D4EB2D)^0x165667B1;
+e=Math.imul(e^(e>>>15),0x2C1B3C6D);
+e=Math.imul(e^(e>>>12),0x297A2D39);
+e^=e>>>15;
+return e>>>2;
+}
+const ri=new Float64Array([0,37.1,71.7]);
+const tt=new Float64Array(3);
+const aV=1/1073741824;
+
+
+function aY(P,o){
+for(let i=0;i<16;i++)P[o+i]=0;
+P[o+15]=1;
 }
 
 
@@ -512,49 +493,68 @@ return attr;
 
 
 
-function markItems(attr,lo,hi){
-const s=attr.itemSize;
-const start=lo*s,end=(hi+1)*s;
-const r=attr._grRange;
-const ranges=attr.updateRanges;
-if(ranges.length!==1||ranges[0]!==r){ranges.length=0;ranges.push(r);attr._grPending=false;}
-if(!attr._grPending){
-r.start=start;r.count=end-start;
-attr._grPending=true;
+function rs(){}
+
+
+function ro(){this._grPending=false;}
+
+
+function aB(e){
+e._grRange={start:0,count:0};
+e._grPending=false;
+e.clearUpdateRanges=rs;
+e.onUploadCallback=ro;
+return e;
+}
+
+
+
+
+
+
+function v(e,i,n){
+const a=e.itemSize;
+const c=i*a,u=(n+1)*a;
+const t=e._grRange;
+const L=e.updateRanges;
+if(L.length!==1||L[0]!==t){L.length=0;L.push(t);e._grPending=false;}
+if(!e._grPending){
+t.start=c;t.count=u-c;
+e._grPending=true;
 }else{
-const e0=r.start+r.count;
-if(start<r.start)r.start=start;
-r.count=(end>e0?end:e0)-r.start;
+const e=t.start+t.count;
+if(c<t.start)t.start=c;
+t.count=(u>e?u:e)-t.start;
 }
-attr.needsUpdate=true;
-}
-
-
-function setDrawCount(mesh,n){
-mesh.count=n;
-mesh.visible=n>0;
+e.needsUpdate=true;
 }
 
 
-function dynAttr(count,itemSize){
-return tagRange(new InstancedBufferAttribute(new Float32Array(count*itemSize),itemSize).setUsage(DynamicDrawUsage));
+function Z(e,a){
+e.count=a;
+e.visible=a>0;
 }
 
 
-function makeInstanced(geo,mat,capacity,renderOrder){
-const mesh=new InstancedMesh(geo,mat,capacity);
-tagRange(mesh.instanceMatrix.setUsage(DynamicDrawUsage));
-setDrawCount(mesh,0);
-mesh.frustumCulled=false;
-mesh.renderOrder=renderOrder;
-mesh.matrixAutoUpdate=false;
-mesh.castShadow=false;
-mesh.receiveShadow=false;
-return mesh;
+function $(F,t){
+return aB(new InstancedBufferAttribute(new Float32Array(F*t),t).setUsage(DynamicDrawUsage));
 }
 
 
-function reducedMotionQuery(){
+function y(n,a,i,t){
+const e=new InstancedMesh(n,a,i);
+aB(e.instanceMatrix.setUsage(DynamicDrawUsage));
+Z(e,0);
+e.frustumCulled=false;
+e.renderOrder=t;
+e.matrixAutoUpdate=false;
+e.castShadow=false;
+e.receiveShadow=false;
+return e;
+}
+
+
+function rc(){
 try{
 if(typeof window!=='undefined'&&typeof window.matchMedia==='function')return window.matchMedia('(prefers-reduced-motion: reduce)');
 }catch(_){}
@@ -562,9 +562,9 @@ return null;
 }
 
 
-function dropped(ctx,key){
-const d=ctx.debug&&ctx.debug.dropped;
-if(d)d[key]=(d[key]|0)+1;
+function ed(e,t){
+const a=e.debug&&e.debug.dropped;
+if(a)a[t]=(a[t]|0)+1;
 }
 
 
@@ -573,21 +573,21 @@ if(d)d[key]=(d[key]|0)+1;
 
 
 class DomSprite{
-constructor(el,manageDisplay){
-this._manage=manageDisplay!==false;
-this.el=el;
+constructor(e,t){
+this._manage=t!==false;
+this.el=e;
 this.shown=false;
 this._typed=false;
 
 this._qx=-1e6|0;this._qy=-1e6|0;this._qs=-1;this._qa=-1;
 try{
-const g=typeof globalThis!=='undefined'?globalThis:null;
-if(g&&typeof g.CSSTranslate==='function'&&typeof g.CSSScale==='function'&&typeof g.CSSTransformValue==='function'
-&&g.CSS&&typeof g.CSS.px==='function'&&typeof g.CSS.number==='function'&&el.attributeStyleMap){
-this._tx=g.CSS.px(0);this._ty=g.CSS.px(0);this._s=g.CSS.number(1);this._o=g.CSS.number(1);
-this._tv=new g.CSSTransformValue([new g.CSSTranslate(this._tx,this._ty),new g.CSSScale(this._s,this._s)]);
-el.attributeStyleMap.set('transform',this._tv);
-el.attributeStyleMap.set('opacity',this._o);
+const r=typeof globalThis!=='undefined'?globalThis:null;
+if(r&&typeof r.CSSTranslate==='function'&&typeof r.CSSScale==='function'&&typeof r.CSSTransformValue==='function'
+&&r.CSS&&typeof r.CSS.px==='function'&&typeof r.CSS.number==='function'&&e.attributeStyleMap){
+this._tx=r.CSS.px(0);this._ty=r.CSS.px(0);this._s=r.CSS.number(1);this._o=r.CSS.number(1);
+this._tv=new r.CSSTransformValue([new r.CSSTranslate(this._tx,this._ty),new r.CSSScale(this._s,this._s)]);
+e.attributeStyleMap.set('transform',this._tv);
+e.attributeStyleMap.set('opacity',this._o);
 this._typed=true;
 }
 }catch(_){this._typed=false;}
@@ -602,26 +602,26 @@ hide(){this.shown=false;if(this._manage)this.el.style.display='none';}
 
 
 
-move(x,y,s,a){
-const xi=Math.round(x)|0,yi=Math.round(y)|0;
-let si=Math.round(s*SPRITE_Q)|0,ai=Math.round(a*SPRITE_Q)|0;
-if(si<0)si=0;else if(si>SPRITE_Q_MAX)si=SPRITE_Q_MAX;
-if(ai<0)ai=0;else if(ai>SPRITE_Q)ai=SPRITE_Q;
-if(xi===this._qx&&yi===this._qy&&si===this._qs&&ai===this._qa)return;
-const opacityChanged=ai!==this._qa;
-this._qx=xi;this._qy=yi;this._qs=si;this._qa=ai;
+move(k,n,s,w){
+const a=Math.round(k)|0,y=Math.round(n)|0;
+let t=Math.round(s*u)|0,e=Math.round(w*u)|0;
+if(t<0)t=0;else if(t>tL)t=tL;
+if(e<0)e=0;else if(e>u)e=u;
+if(a===this._qx&&y===this._qy&&t===this._qs&&e===this._qa)return;
+const r=e!==this._qa;
+this._qx=a;this._qy=y;this._qs=t;this._qa=e;
 if(this._typed){
 try{
-this._tx.value=xi;this._ty.value=yi;this._s.value=SPRITE_QV[si];
-const m=this.el.attributeStyleMap;
-m.set('transform',this._tv);
-if(opacityChanged){this._o.value=SPRITE_QV[ai];m.set('opacity',this._o);}
+this._tx.value=a;this._ty.value=y;this._s.value=e$[t];
+const L=this.el.attributeStyleMap;
+L.set('transform',this._tv);
+if(r){this._o.value=e$[e];L.set('opacity',this._o);}
 return;
 }catch(_){this._typed=false;}
 }
 
-this.el.style.transform='translate3d('+xi+'px,'+yi+'px,0) scale('+(si/SPRITE_Q).toFixed(3)+')';
-if(opacityChanged)this.el.style.opacity=(ai/SPRITE_Q).toFixed(3);
+this.el.style.transform='translate3d('+a+'px,'+y+'px,0) scale('+(t/u).toFixed(3)+')';
+if(r)this.el.style.opacity=(e/u).toFixed(3);
 }
 }
 
@@ -634,33 +634,33 @@ if(opacityChanged)this.el.style.opacity=(ai/SPRITE_Q).toFixed(3);
 
 
 class CountLabel{
-constructor(fx){
-this._fx=fx;
+constructor(e){
+this._fx=e;
 
 this.target=0;
-this.shown=F64;
-this.from=F64;
-this.tweenT=F64;
-this.tweenDur=F64;
-this.now=F64;
-this.punchT=F64;this.punchT=1;
-this.punchAmp=F64;
-this.flashT=F64;
-this.flashDur=F64;
+this.shown=a;
+this.from=a;
+this.tweenT=a;
+this.tweenDur=a;
+this.now=a;
+this.punchT=a;this.punchT=1;
+this.punchAmp=a;
+this.flashT=a;
+this.flashDur=a;
 this.flashRGB=new Float32Array(3);
 this.badgeN=0;
-this.badgeGlyph=new Uint8Array(LABEL_BADGE);
-this.badgeT=F64;
-this.badgeHideAt=F64;this.badgeHideAt=-1;
-this.tickAcc=F64;
+this.badgeGlyph=new Uint8Array(B);
+this.badgeT=a;
+this.badgeHideAt=a;this.badgeHideAt=-1;
+this.tickAcc=a;
 this.lastTickInt=-1;
-this.x=F64;this.y=F64;this.z=F64;
+this.x=a;this.y=a;this.z=a;
 this.hasPos=false;
 this.mPerPx=0.01;
 this.height=0.5;
 this.width=0.5;
 this.plateH=0.5;
-this.digits=new Uint8Array(LABEL_DIGITS);
+this.digits=new Uint8Array(Y);
 this.nDigits=1;
 this.shownInt=-1;
 this.glyphDirty=true;
@@ -668,82 +668,82 @@ this.glyphDirty=true;
 
 
 setCount(n){
-const v=clamp(Math.round(n)||0,0,SQUAD.countCap);
-this.target=v;this.shown=v;this.from=v;
+const a=z(Math.round(n)||0,0,O.countCap);
+this.target=a;this.shown=a;this.from=a;
 this.tweenDur=0;this.tweenT=0;
 this.flashDur=0;
 if(this.badgeN>0){this.badgeN=0;this.glyphDirty=true;}
 this.badgeHideAt=-1;
-this._punch(LABEL_START_BOUNCE);
+this._punch(nq);
 this._fx._labelPending=-1;
 }
 
 
 tweenTo(n){
-const v=clamp(Math.round(n)||0,0,SQUAD.countCap);
-if(v<this.shown-1e-6){this.snapTo(v);return;}
-this.target=v;
-const d=v-this.shown;
-if(d<=1e-6)return;
-const J=JUICE.label;
+const a=z(Math.round(n)||0,0,O.countCap);
+if(a<this.shown-1e-6){this.snapTo(a);return;}
+this.target=a;
+const u=a-this.shown;
+if(u<=1e-6)return;
+const L=e.label;
 this.from=this.shown;
 this.tweenT=0;
-this.tweenDur=Math.max(1/60,Math.min(J.tweenMax,J.tweenPer*d));
+this.tweenDur=Math.max(1/60,Math.min(L.tweenMax,L.tweenPer*u));
 this.tickAcc=0;
-this._punch(J.punchUp);
-this._flash(PALETTE.flash.gain,J.flashUp);
+this._punch(L.punchUp);
+this._flash(s.flash.gain,L.flashUp);
 if(this.badgeHideAt>=0){
-const end=this.now+this.tweenDur+BADGE_HOLD_EXTRA_S;
-if(end>this.badgeHideAt)this.badgeHideAt=end;
+const a=this.now+this.tweenDur+ar;
+if(a>this.badgeHideAt)this.badgeHideAt=a;
 }
 }
 
 
 snapTo(n){
-const v=clamp(Math.round(n)||0,0,SQUAD.countCap);
-if(v===this.target&&this.tweenDur===0&&v===Math.round(this.shown))return;
-this.target=v;
-if(this.tweenDur>0&&v>this.shown){
+const a=z(Math.round(n)||0,0,O.countCap);
+if(a===this.target&&this.tweenDur===0&&a===Math.round(this.shown))return;
+this.target=a;
+if(this.tweenDur>0&&a>this.shown){
 this.from=this.shown;this.tweenT=0;
-this.tweenDur=Math.max(1/60,Math.min(JUICE.label.tweenMax,JUICE.label.tweenPer*(v-this.shown)));
+this.tweenDur=Math.max(1/60,Math.min(e.label.tweenMax,e.label.tweenPer*(a-this.shown)));
 }else{
-this.shown=v;this.from=v;this.tweenDur=0;
+this.shown=a;this.from=a;this.tweenDur=0;
 }
-this._punch(JUICE.label.punchDown);
-this._flash(PALETTE.flash.loss,JUICE.label.flashDown);
+this._punch(e.label.punchDown);
+this._flash(s.flash.loss,e.label.flashDown);
 }
 
 
-showMult(text,seconds){
-const s=typeof text==='string'?text:String(text);
+showMult(a,t){
+const r=typeof a==='string'?a:String(a);
 let n=0;
-for(let i=0;i<s.length&&n<LABEL_BADGE;i++){
-const g=glyphOfCode(s.charCodeAt(i));
-if(g>=0)this.badgeGlyph[n++]=g;
+for(let i=0;i<r.length&&n<B;i++){
+const t=tD(r.charCodeAt(i));
+if(t>=0)this.badgeGlyph[n++]=t;
 }
-this._badge(n,seconds);
-}
-
-
-_showMultValue(value,seconds){
-this.badgeGlyph[0]=G_TIMES;
-const n=1+writeNumberGlyphs(this.badgeGlyph,1,value,-1,LABEL_BADGE-1);
-this._badge(n,seconds);
+this._badge(n,t);
 }
 
-_badge(n,seconds){
+
+_showMultValue(e,t){
+this.badgeGlyph[0]=aS;
+const n=1+es(this.badgeGlyph,1,e,-1,B-1);
+this._badge(n,t);
+}
+
+_badge(n,t){
 this.badgeN=n;
 this.badgeT=0;
-this.badgeHideAt=n>0?this.now+Math.max(0,seconds)+BADGE_HOLD_EXTRA_S:-1;
+this.badgeHideAt=n>0?this.now+Math.max(0,t)+ar:-1;
 this.glyphDirty=true;
 }
 
-_punch(scale){this.punchAmp=scale-1;this.punchT=0;}
+_punch(_){this.punchAmp=_-1;this.punchT=0;}
 
-_flash(hex,seconds){
-hexToPeak(hex,LABEL_FLASH_PEAK);
-this.flashRGB[0]=LIN[0];this.flashRGB[1]=LIN[1];this.flashRGB[2]=LIN[2];
-this.flashDur=seconds;this.flashT=0;
+_flash(e,a){
+eT(e,aX);
+this.flashRGB[0]=q[0];this.flashRGB[1]=q[1];this.flashRGB[2]=q[2];
+this.flashDur=a;this.flashT=0;
 }
 
 
@@ -755,38 +755,38 @@ this.shownInt=-1;this.glyphDirty=true;
 }
 
 
-_advance(rdt){
-this.now+=rdt;
+_advance(t){
+this.now+=t;
 if(this.tweenDur>0){
-this.tweenT+=rdt;
+this.tweenT+=t;
 const u=this.tweenT>=this.tweenDur?1:this.tweenT/this.tweenDur;
-this.shown=this.from+(this.target-this.from)*eOutCubic(u);
+this.shown=this.from+(this.target-this.from)*W(u);
 
-this.tickAcc+=rdt;
-const tickS=JUICE.label.tickMs/1000;
-if(this.tickAcc>=tickS){
-this.tickAcc-=tickS*Math.floor(this.tickAcc/tickS);
-const ti=Math.round(this.shown);
-if(ti!==this.lastTickInt){
-this.lastTickInt=ti;
+this.tickAcc+=t;
+const n=e.label.tickMs/1000;
+if(this.tickAcc>=n){
+this.tickAcc-=n*Math.floor(this.tickAcc/n);
+const a=Math.round(this.shown);
+if(a!==this.lastTickInt){
+this.lastTickInt=a;
 this._fx._labelTick(u);
 }
 }
 if(u>=1){this.shown=this.target;this.tweenDur=0;}
 }
-if(this.punchT<1)this.punchT+=rdt/JUICE.label.spring;
+if(this.punchT<1)this.punchT+=t/e.label.spring;
 if(this.flashDur>0){
-this.flashT+=rdt;
+this.flashT+=t;
 if(this.flashT>=this.flashDur)this.flashDur=0;
 }
 if(this.badgeHideAt>=0){
-this.badgeT+=rdt;
+this.badgeT+=t;
 if(this.now>=this.badgeHideAt&&this.tweenDur===0){this.badgeHideAt=-1;this.badgeN=0;this.glyphDirty=true;}
 }
-const si=Math.round(this.shown);
-if(si!==this.shownInt){
-this.shownInt=si;
-this.nDigits=writeNumberGlyphs(this.digits,0,si,-1,LABEL_DIGITS);
+const a=Math.round(this.shown);
+if(a!==this.shownInt){
+this.shownInt=a;
+this.nDigits=es(this.digits,0,a,-1,Y);
 this.glyphDirty=true;
 }
 }
@@ -812,19 +812,19 @@ this._fx._writeLabel(this);
 
 
 
-const LABEL2_SLOTS=2;
-const LABEL2_QUADS=5;
+const C=2;
+const M=5;
 
 class Label2{
 constructor(){
-this.on=new Uint8Array(LABEL2_SLOTS);
-this.n=new Uint8Array(LABEL2_SLOTS);
-this.glyph=new Uint8Array(LABEL2_SLOTS*LABEL2_QUADS);
-this.pos=new Float32Array(LABEL2_SLOTS*3);
-this.px=new Float32Array(LABEL2_SLOTS);
-this.pin=new Float32Array(LABEL2_SLOTS);
-this.rgb=new Float32Array(LABEL2_SLOTS*3);
-this.pinnedNow=new Uint8Array(LABEL2_SLOTS);
+this.on=new Uint8Array(C);
+this.n=new Uint8Array(C);
+this.glyph=new Uint8Array(C*M);
+this.pos=new Float32Array(C*3);
+this.px=new Float32Array(C);
+this.pin=new Float32Array(C);
+this.rgb=new Float32Array(C*3);
+this.pinnedNow=new Uint8Array(C);
 this.any=false;
 }
 
@@ -833,39 +833,39 @@ this.any=false;
 
 
 
-set(slot,value,suffix,colorHex,px,x,y,z,pinFrac){
-if(!(slot>=0&&slot<LABEL2_SLOTS)||!(x===x&&y===y&&z===z))return;
-const o=slot*LABEL2_QUADS;
-let n=value>=0?writeNumberGlyphs(this.glyph,o,value,-1,LABEL2_QUADS-1):0;
-const g=suffix?glyphOfCode(suffix.charCodeAt(0)):-1;
-if(g>=0)this.glyph[o+n++]=g;
-this.n[slot]=n;
-this.pos[slot*3]=x;this.pos[slot*3+1]=y;this.pos[slot*3+2]=z;
-this.px[slot]=px>0?px:SQUAD.label.px;
-this.pin[slot]=pinFrac>0&&pinFrac<1?pinFrac:0;
-hexToLinear(colorHex,LABEL_GAIN);
-this.rgb[slot*3]=LIN[0];this.rgb[slot*3+1]=LIN[1];this.rgb[slot*3+2]=LIN[2];
-this.on[slot]=n>0?1:0;
+set(i,e,r,s,a,x,y,z,t){
+if(!(i>=0&&i<C)||!(x===x&&y===y&&z===z))return;
+const o=i*M;
+let n=e>=0?es(this.glyph,o,e,-1,M-1):0;
+const u=r?tD(r.charCodeAt(0)):-1;
+if(u>=0)this.glyph[o+n++]=u;
+this.n[i]=n;
+this.pos[i*3]=x;this.pos[i*3+1]=y;this.pos[i*3+2]=z;
+this.px[i]=a>0?a:O.label.px;
+this.pin[i]=t>0&&t<1?t:0;
+eE(s,to);
+this.rgb[i*3]=q[0];this.rgb[i*3+1]=q[1];this.rgb[i*3+2]=q[2];
+this.on[i]=n>0?1:0;
 this.any=true;
 }
 
-hide(slot){if(slot>=0&&slot<LABEL2_SLOTS){this.on[slot]=0;this.pinnedNow[slot]=0;}}
+hide(i){if(i>=0&&i<C){this.on[i]=0;this.pinnedNow[i]=0;}}
 
 hideAll(){this.on.fill(0);this.pinnedNow.fill(0);}
 
 
-pinned(slot){return slot>=0&&slot<LABEL2_SLOTS&&this.pinnedNow[slot]===1;}
+pinned(i){return i>=0&&i<C&&this.pinnedNow[i]===1;}
 }
 
 
 
 
-const GATE_KEYS=['plus','mult','minus','div','zero','item','sprint','wall'];
+const rl=['plus','mult','minus','div','zero','item','sprint','wall'];
 
 
 
 
-const RIBBON_VERT=`
+const rd=`
 uniform float uLen;
 varying vec2 vP;
 #include <fog_pars_vertex>
@@ -875,7 +875,7 @@ vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
 gl_Position = projectionMatrix * mvPosition;
 #include <fog_vertex>
 }`;
-const RIBBON_FRAG=`
+const ru=`
 uniform vec3 uColor;
 uniform float uAlpha;
 uniform float uTime;
@@ -884,79 +884,79 @@ varying vec2 vP;
 #include <fog_pars_fragment>
 void main() {
 float edge = smoothstep(0.5, 0.36, abs(vP.x));
-float c = fract((vP.y + uTime * ${CHASE.ribbon.crawl.toFixed(2)}) / uChev - abs(vP.x) * 1.4);
+float c = fract((vP.y + uTime * ${ti.ribbon.crawl.toFixed(2)}) / uChev - abs(vP.x) * 1.4);
 float chev = smoothstep(0.0, 0.08, c) * smoothstep(0.36, 0.2, c);
 gl_FragColor = vec4(uColor * uAlpha * edge * (0.45 + 0.55 * chev), 1.0);
 #include <fog_fragment>
 }`;
-const PANEL_CENTER_Y=GATE_RULES.panel.bottom+GATE_RULES.panel.h*0.5;
-const SH_STRIDE=18;
+const eu=b.panel.bottom+b.panel.h*0.5;
+const tF=18;
 
 export class Fx{
-constructor(ctx){
-this.ctx=ctx;
+constructor(e){
+this.ctx=e;
 
 this.label=new CountLabel(this);
 this.label2=new Label2();
 this._inited=false;
 this._priming=false;
-this._primeMs=F64;
+this._primeMs=a;
 this._cam=null;
 this._rsize=null;
 this._offs=null;
-this._labelPending=F64;this._labelPending=-1;
-this._labelHideT=F64;this._labelHideT=-1;
-this._introFade=F64;this._introFade=1;
-this._pale=F64;
+this._labelPending=a;this._labelPending=-1;
+this._labelHideT=a;this._labelHideT=-1;
+this._introFade=a;this._introFade=1;
+this._pale=a;
 this._renderRef=null;
 this._lastCount=0;
 
-this._ckN=0;this._ckCoins=F64;this._ckX=F64;this._ckZ=F64;this._ckT=F64;this._ckCoinT=F64;
-this._ckCx=F64;this._ckCz=F64;
+this._ckN=0;this._ckCoins=a;this._ckX=a;this._ckZ=a;this._ckT=a;this._ckCoinT=a;
+this._ckCx=a;this._ckCz=a;
 
 
-this._delay=F64;this._gooLeft=0;this._puffLeft=0;this._helmLeft=0;this._puddleAt=F64;this._dropAt=F64;
-this._deadWait=F64;this._deadWait=-1;this._deadX=F64;this._deadZ=F64;this._deadCoins=false;this._twins=false;
+this._delay=a;this._gooLeft=0;this._puffLeft=0;this._helmLeft=0;this._puddleAt=a;this._dropAt=a;
+this._deadWait=a;this._deadWait=-1;this._deadX=a;this._deadZ=a;this._deadCoins=false;this._twins=false;
 }
 
 
 
 
 init(){
-const ctx=this.ctx;
-const render=ctx.render||null;
-this._scene=render&&render.scene?render.scene:null;
-const sharedTime=render&&render.uniforms&&render.uniforms.uTime?render.uniforms.uTime:null;
-this._uTime=sharedTime||{value:0};
-this._ownTime=sharedTime===null;
+const p=this.ctx;
+const t=p.render||null;
+this._scene=t&&t.scene?t.scene:null;
+const m=t&&t.uniforms&&t.uniforms.uTime?t.uniforms.uTime:null;
+this._uTime=m||{value:0};
+this._ownTime=m===null;
 this._ownGeos=[];
 this._ownMats=[];
 this._meshes=[];
 
 
 
-this._real=F64;
-this._shakeT=F64;
-this._trauma=F64;
-this._fovAmp=F64;this._fovT=F64;this._fovDur=F64;
-this._desatT=F64;this._desatT=-1;
-this._bloomT=F64;this._bloomT=-1;
-this._hitBudget=HIT_SPARK_BURSTS_PER_FRAME;
-this._lastHaptic=F64;this._lastHaptic=-1e9;
+this._real=a;
+this._shakeT=a;
+this._trauma=a;
+this._fovAmp=a;this._fovT=a;this._fovDur=a;
+this._desatT=a;this._desatT=-1;
+this._bloomT=a;this._bloomT=-1;
+this._hitBudget=tA;
+this._lastHaptic=a;this._lastHaptic=-1e9;
 this._boosterOn=false;
 this._labelVisible=false;
-this._lossF=-1;this._lossTime=F64;this._lossTime=-1e9;this._lossK=0;
-this._biteVigAt=F64;this._biteVigAt=-1e9;
-this._biteSumAt=F64;this._biteSumAt=-1e9;this._biteSum=0;
-this._lastHitDmg=F64;this._lastHitStamp=-1;this._lastHitAcc=-1;this._hitStamp=0;
+this._lossF=-1;this._lossTime=a;this._lossTime=-1e9;this._lossK=0;
+this._biteVigAt=a;this._biteVigAt=-1e9;
+this._biteSumAt=a;this._biteSumAt=-1e9;this._biteSum=0;
+this._lastHitDmg=a;this._lastHitStamp=-1;this._lastHitAcc=-1;this._hitStamp=0;
 this._shieldDecal=-1;
-this._pCap=PARTICLES_PER_MESH;
+this._pCap=ep;
 this._tier=0;
 this._fallbackSeed=0x9E3779B9>>>0;
 
-this._buildParticles(render);
-this._buildGlyphs(render);
-this._buildDecals(render);
+this._buildParticles(t);
+this._buildGlyphs(t);
+this._buildDecals(t);
 this._buildRibbon();
 this._buildShards();
 this._buildBeams();
@@ -965,22 +965,22 @@ if(this._scene)for(let i=0;i<this._meshes.length;i++)this._scene.add(this._meshe
 
 
 this._weaponColor=new Map();
-const wk=Object.keys(WEAPONS);
-for(let i=0;i<wk.length;i++)this._weaponColor.set(WEAPONS[wk[i]].id,WEAPONS[wk[i]].color);
-const gk=Object.keys(GEAR);
-for(let i=0;i<gk.length;i++)this._weaponColor.set(GEAR[gk[i]].id,GEAR[gk[i]].color);
-const gapMs=Math.max(0,Math.round(JUICE.ui.starStagger*1000)-JUICE.haptics.star);
-this._starPatterns=[null,[JUICE.haptics.star],[JUICE.haptics.star,gapMs,JUICE.haptics.star],
-[JUICE.haptics.star,gapMs,JUICE.haptics.star,gapMs,JUICE.haptics.star]];
+const r=Object.keys(D);
+for(let i=0;i<r.length;i++)this._weaponColor.set(D[r[i]].id,D[r[i]].color);
+const o=Object.keys(ee);
+for(let i=0;i<o.length;i++)this._weaponColor.set(ee[o[i]].id,ee[o[i]].color);
+const n=Math.max(0,Math.round(e.ui.starStagger*1000)-e.haptics.star);
+this._starPatterns=[null,[e.haptics.star],[e.haptics.star,n,e.haptics.star],
+[e.haptics.star,n,e.haptics.star,n,e.haptics.star]];
 
-hexToLinear(PALETTE.glyph.fill,LABEL_GAIN);
-this._white=new Float32Array([LIN[0],LIN[1],LIN[2]]);
-hexToPeak(PALETTE.gate.mult.tint,LABEL_BADGE_PEAK);
-this._badgeRGB=new Float32Array([LIN[0],LIN[1],LIN[2]]);
+eE(s.glyph.fill,to);
+this._white=new Float32Array([q[0],q[1],q[2]]);
+eT(s.gate.mult.tint,aJ);
+this._badgeRGB=new Float32Array([q[0],q[1],q[2]]);
 
 this._readSettings();
-this._applyQuality(ctx.quality&&ctx.quality.params?ctx.quality.params:null);
-this._labelVisible=this._labelStateOk(ctx.state&&ctx.state.current);
+this._applyQuality(p.quality&&p.quality.params?p.quality.params:null);
+this._labelVisible=this._labelStateOk(p.state&&p.state.current);
 this._subscribe();
 this._inited=true;
 this.reset();
@@ -999,187 +999,187 @@ return this;
 
 prime(){
 const L=this.label;
-const wasVisible=this._labelVisible,t0=performance.now();
+const c=this._labelVisible,t=performance.now();
 this._priming=true;
 try{
 
 
-const sh={x:F64,y:F64,roll:F64};
-let lane=-1;
-for(let f=0;f<PRIME_FRAMES;f++){
-if(f%PRIME_WAVE===0&&f<PRIME_FRAMES-PRIME_TAIL)lane=this._primeWave(f);
-if(lane>=0&&f%PRIME_WAVE===PRIME_WAVE>>1){this.removeDecal(lane);lane=-1;}
+const F={x:a,y:a,roll:a};
+let t=-1;
+for(let i=0;i<aR;i++){
+if(i%eJ===0&&i<aR-n_)t=this._primeWave(i);
+if(t>=0&&i%eJ===eJ>>1){this.removeDecal(t);t=-1;}
 this.update(1/60,1/60);
-this._labelVisible=(f&7)!==7;
-L.setWorldPos(0.5+f*0.001,2.6,0.8);
-this.getShake(sh);
+this._labelVisible=(i&7)!==7;
+L.setWorldPos(0.5+i*0.001,2.6,0.8);
+this.getShake(F);
 this.getFovKick();
-if((f&15)===0)void this.particleCount;
+if((i&15)===0)void this.particleCount;
 }
-}catch(err){this._primeError=err;}
+}catch(_){this._primeError=_;}
 this._priming=false;
-this._labelVisible=wasVisible;
+this._labelVisible=c;
 this.reset();
-this._primeMs+=performance.now()-t0;
+this._primeMs+=performance.now()-t;
 }
 
 
-_primeWave(f){
+_primeWave(a){
 const L=this.label;
-for(let m=0;m<2;m++){const pm=this._pm[m];if(f===PRIME_WAVE)pm.next=pm.cap-1;}
-for(let k=0;k<KIND_COUNT;k++)this._emitRaw(k,2,0.5,1.5,-6.5,0,0.5,0,1.5,0.5,0.25,0.15,-9.8,0.5,k===K_CONFETTI?-1:C_SPARK);
-for(let b=0;b<BURST_COUNT.length;b++)this._burstColored(b,0.5,1.5,-6.5,BURST_COLOR[b],0.05);
-this._shatter(0.5,-6.5,GATE_RULES.panel.w,GATE_RULES.panel.h,PALETTE.flash.gain,SHATTER_TOWARD);
-this._shatter(0.5,-6.5,GATE_RULES.panel.w,GATE_RULES.panel.h,PALETTE.flash.loss,SHATTER_AWAY);
-this._shatter(0.5,-6.5,GATE_RULES.panel.w,GATE_RULES.panel.h,PALETTE.flash.loss,SHATTER_NEUTRAL);
-this._allocDecal(D_SCORCH,0.5,-6.5,SCORCH_SIZE,SCORCH_SECONDS,C_ROCKET,false,true);
+for(let m=0;m<2;m++){const e=this._pm[m];if(a===eJ)e.next=e.cap-1;}
+for(let i=0;i<tY;i++)this._emitRaw(i,2,0.5,1.5,-6.5,0,0.5,0,1.5,0.5,0.25,0.15,-9.8,0.5,i===P?-1:c);
+for(let i=0;i<eF.length;i++)this._burstColored(i,0.5,1.5,-6.5,ae[i],0.05);
+this._shatter(0.5,-6.5,b.panel.w,b.panel.h,s.flash.gain,eW);
+this._shatter(0.5,-6.5,b.panel.w,b.panel.h,s.flash.loss,eB);
+this._shatter(0.5,-6.5,b.panel.w,b.panel.h,s.flash.loss,tT);
+this._allocDecal(tK,0.5,-6.5,ak,ax,eb,false,true);
 this._spawnBeam(0.5,1.5,2.5,0.5,1.0,-8.5);
-this.bolt(0.5,1.5,2.5,0.5,1.0,-8.5,PALETTE.boss.core);
-const ring=this._allocDecal(D_RING,0.5,-6.5,2,0.6,C_SPARK,false,false);
-this._allocDecal(D_LANE,0.5,-6.5,2,0.6,C_SPARK,false,true);
-this._allocDecal(D_SPLAT,0.5,-6.5,2,0.6,C_ACID,false,true);
-this._allocDecal(D_XBAND,0.5,-6.5,2,0.6,C_SPARK,false,false);
+this.bolt(0.5,1.5,2.5,0.5,1.0,-8.5,s.boss.core);
+const i=this._allocDecal(tl,0.5,-6.5,2,0.6,c,false,false);
+this._allocDecal(td,0.5,-6.5,2,0.6,c,false,true);
+this._allocDecal(ev,0.5,-6.5,2,0.6,ey,false,true);
+this._allocDecal(aZ,0.5,-6.5,2,0.6,c,false,false);
 
-this._allocDecal(D_RING,0.5,-6.5,2,0.6,C_SPARK,false,false,1);
-this._allocDecal(D_ARC,0.5,-6.5,2,0.6,C_ACID,false,false,1);
-this._allocDecal(D_SWIPE,0.5,-6.5,2,0.6,FX_COLOR.brute,false,false,1);
+this._allocDecal(tl,0.5,-6.5,2,0.6,c,false,false,1);
+this._allocDecal(a$,0.5,-6.5,2,0.6,ey,false,false,1);
+this._allocDecal(a_,0.5,-6.5,2,0.6,Q.brute,false,false,1);
 
 this._emitGoo(9,0.5,1.5,-6.5,0,1,0,2.5,0.5,0.2,1,0);
 this._land(0.5,-6.5,2);
 this._burstGoo(0.5,2.5,-6.5,0.4,2);
-const lane=this._allocDecal(D_LANE,0.5,-6.5,2,Infinity,C_SPARK,true,false);
-this.moveDecal(ring,0.7,-6.4);this.decalProgress(ring,0.5+f*1e-3);
-this._floaterNum(12,G_PLUS,0.5,1.5,-6.5,PALETTE.flash.gain,1.2,0.7,0.6,LABEL_TEXT_PEAK);
-this.floater('-3',0.5,1.5,-6.5,PALETTE.glyph.fill);
-const lf=this._floaterNum(1,G_MINUS,0.5,LOSS_FLOATER_Y,-6.5,PALETTE.flash.loss,JUICE.floater.rise,JUICE.floater.life,JUICE.floater.size,LABEL_TEXT_PEAK);
-if(lf>=0)this._besideLabel(lf,(f&1)===0?this._lossSide():1);
-this._numberSpawn(37.5,0.5,2.5,-6.5,PALETTE.glyph.fill,NUMBER_BOSS_SCALE,NUMBER_GAIN,-2);
-this._numberSpawn(12.5,0.5,2.5,-6.5,PALETTE.glyph.fill,1,NUMBER_GAIN,0);
-this._numberSpawn(88.5,0.5,2.5,-6.5,PALETTE.gate.max,NUMBER_CRIT_SCALE,NUMBER_CRIT_GAIN,-1);
-this._numberSpawn(12345.5,0.5,2.5,-6.5,PALETTE.gate.max,NUMBER_CRIT_SCALE,NUMBER_CRIT_GAIN,-1);
+const n=this._allocDecal(td,0.5,-6.5,2,Infinity,c,true,false);
+this.moveDecal(i,0.7,-6.4);this.decalProgress(i,0.5+a*1e-3);
+this._floaterNum(12,ez,0.5,1.5,-6.5,s.flash.gain,1.2,0.7,0.6,eC);
+this.floater('-3',0.5,1.5,-6.5,s.glyph.fill);
+const t=this._floaterNum(1,ei,0.5,av,-6.5,s.flash.loss,e.floater.rise,e.floater.life,e.floater.size,eC);
+if(t>=0)this._besideLabel(t,(a&1)===0?this._lossSide():1);
+this._numberSpawn(37.5,0.5,2.5,-6.5,s.glyph.fill,tx,ef,-2);
+this._numberSpawn(12.5,0.5,2.5,-6.5,s.glyph.fill,1,ef,0);
+this._numberSpawn(88.5,0.5,2.5,-6.5,s.gate.max,eG,eL,-1);
+this._numberSpawn(12345.5,0.5,2.5,-6.5,s.gate.max,eG,eL,-1);
 this._accDamage(0,true,3.5,0.5,2.5,-6.5);
 this._accDamage(1,false,2.5,0.5,2.5,-6.5);
 this._accDamage(1,false,9998.5,0.5,2.5,-6.5);
 this._labelVisible=true;
-L.setCount(5);L.tweenTo(23+(f&7));L._showMultValue(3,0.05);L.snapTo(21);
+L.setCount(5);L.tweenTo(23+(a&7));L._showMultValue(3,0.05);L.snapTo(21);
 this.addTrauma(0.5);
 this.fovKick(1,0.2);
 if(this._coinSprites.length>0)this._launchCoins(0.5,1,-6.5,2,0);
-if(this._iconSprites.length>0&&PICKUPS.items.length>0)this.iconFlight(PICKUPS.items[0],0.5,0.8,-6.5);
-if(this._iconSprites.length>1&&PRIME_TROOP_ITEM)this.iconFlight(PRIME_TROOP_ITEM,0.5,0.8,-6.5);
-return lane;
+if(this._iconSprites.length>0&&V.items.length>0)this.iconFlight(V.items[0],0.5,0.8,-6.5);
+if(this._iconSprites.length>1&&aH)this.iconFlight(aH,0.5,0.8,-6.5);
+return n;
 }
 
 
-_buildParticles(render){
-const mats=render&&render.materials?render.materials:null;
+_buildParticles(p){
+const r=p&&p.materials?p.materials:null;
 this._pm=[null,null];
 for(let m=0;m<2;m++){
-const variant=m===0?'add':'norm';
-let mat=null;
-if(mats&&typeof mats.particle==='function'){try{mat=mats.particle(variant);}catch(_){mat=null;}}
-if(!mat){mat=makeParticleMaterial(this.ctx,variant);this._ownMats.push(mat);}
-this._linkTime(mat);
-mat.forceSinglePass=true;
-const N=PARTICLES_PER_MESH;
-const geo=new PlaneGeometry(1,1);
-this._ownGeos.push(geo);
-const p0=dynAttr(N,3),v0=dynAttr(N,3),life=dynAttr(N,4),kind=dynAttr(N,4);
-const deathMs=new Int32Array(N);
-geo.setAttribute('p0',p0);geo.setAttribute('v0',v0);geo.setAttribute('pLife',life);geo.setAttribute('pKind',kind);
-const mesh=makeInstanced(geo,mat,N,m===0?31:30);
-mesh.name=m===0?'fx.particlesAdd':'fx.particlesNorm';
-this._meshes.push(mesh);
-this._pm[m]={mesh,aP0:p0,aV0:v0,aLife:life,aKind:kind,p0:p0.array,v0:v0.array,life:life.array,kind:kind.array,cap:m===0?N:N-LENS_ROOM,next:0,high:0,liveUntil:F64,deathMs};
+const t=m===0?'add':'norm';
+let e=null;
+if(r&&typeof r.particle==='function'){try{e=r.particle(t);}catch(_){e=null;}}
+if(!e){e=makeParticleMaterial(this.ctx,t);this._ownMats.push(e);}
+this._linkTime(e);
+e.forceSinglePass=true;
+const F=ep;
+const n=new I(1,1);
+this._ownGeos.push(n);
+const o=$(F,3),p=$(F,3),i=$(F,4),s=$(F,4);
+const L=new Int32Array(F);
+n.setAttribute('p0',o);n.setAttribute('v0',p);n.setAttribute('pLife',i);n.setAttribute('pKind',s);
+const c=y(n,e,F,m===0?31:30);
+c.name=m===0?'fx.particlesAdd':'fx.particlesNorm';
+this._meshes.push(c);
+this._pm[m]={mesh:c,aP0:o,aV0:p,aLife:i,aKind:s,p0:o.array,v0:p.array,life:i.array,kind:s.array,cap:m===0?F:F-tc,next:0,high:0,liveUntil:a,deathMs:L};
 }
 this.particlesAdd=this._pm[0].mesh;
 this.particlesNorm=this._pm[1].mesh;
 }
 
 
-_linkTime(mat){
-if(mat&&mat.uniforms&&mat.uniforms.uTime&&mat.uniforms.uTime!==this._uTime)mat.uniforms.uTime=this._uTime;
+_linkTime(e){
+if(e&&e.uniforms&&e.uniforms.uTime&&e.uniforms.uTime!==this._uTime)e.uniforms.uTime=this._uTime;
 }
 
 
-_buildGlyphs(render){
+_buildGlyphs(p){
 
-this._gUV=new Float32Array(GLYPH_COUNT*4);
-this._gAdv=new Float32Array(GLYPH_COUNT);
-this._gAsp=new Float32Array(GLYPH_COUNT);
-const tex=render&&render.textures?render.textures:null;
-const atlasW=RENDER.textures.digitAtlas[0],atlasH=RENDER.textures.digitAtlas[1];
-const cellW=RENDER.atlas.cell[0],cellH=RENDER.atlas.cell[1],inset=RENDER.atlas.insetPx;
-for(let g=0;g<GLYPH_COUNT;g++){
-const ch=GLYPH_CHARS[g];
-let ok=false;
-if(tex&&typeof tex.glyphUV==='function'){
-try{tex.glyphUV(ch,UV_OUT);ok=Number.isFinite(UV_OUT.u0)&&UV_OUT.u1>UV_OUT.u0;}catch(_){ok=false;}
+this._gUV=new Float32Array(e_*4);
+this._gAdv=new Float32Array(e_);
+this._gAsp=new Float32Array(e_);
+const r=p&&p.textures?p.textures:null;
+const h=H.textures.digitAtlas[0],s=H.textures.digitAtlas[1];
+const L=H.atlas.cell[0],u=H.atlas.cell[1],l=H.atlas.insetPx;
+for(let i=0;i<e_;i++){
+const t=aI[i];
+let a=false;
+if(r&&typeof r.glyphUV==='function'){
+try{r.glyphUV(t,x);a=Number.isFinite(x.u0)&&x.u1>x.u0;}catch(_){a=false;}
 }
-if(!ok){
-const row=g<10?0:1,col=g<10?g:g-10;
-UV_OUT.u0=(col*cellW+inset)/atlasW;
-UV_OUT.u1=((col+1)*cellW-inset)/atlasW;
-UV_OUT.v1=1-(row*cellH+inset)/atlasH;
-UV_OUT.v0=1-((row+1)*cellH-inset)/atlasH;
-const adv=RENDER.atlas.advance;
-UV_OUT.advance=g<10?adv.digit:(adv[ch]!==undefined?adv[ch]:adv.digit);
+if(!a){
+const a=i<10?0:1,n=i<10?i:i-10;
+x.u0=(n*L+l)/h;
+x.u1=((n+1)*L-l)/h;
+x.v1=1-(a*u+l)/s;
+x.v0=1-((a+1)*u-l)/s;
+const e=H.atlas.advance;
+x.advance=i<10?e.digit:(e[t]!==undefined?e[t]:e.digit);
 }
-this._gUV[g*4]=UV_OUT.u0;this._gUV[g*4+1]=UV_OUT.v0;this._gUV[g*4+2]=UV_OUT.u1;this._gUV[g*4+3]=UV_OUT.v1;
-this._gAdv[g]=UV_OUT.advance>0?UV_OUT.advance:RENDER.atlas.advance.digit;
-const du=Math.abs(UV_OUT.u1-UV_OUT.u0)*atlasW,dv=Math.abs(UV_OUT.v1-UV_OUT.v0)*atlasH;
-this._gAsp[g]=dv>0?du/dv:(cellW-2*inset)/(cellH-2*inset);
+this._gUV[i*4]=x.u0;this._gUV[i*4+1]=x.v0;this._gUV[i*4+2]=x.u1;this._gUV[i*4+3]=x.v1;
+this._gAdv[i]=x.advance>0?x.advance:H.atlas.advance.digit;
+const n=Math.abs(x.u1-x.u0)*h,e=Math.abs(x.v1-x.v0)*s;
+this._gAsp[i]=e>0?n/e:(L-2*l)/(u-2*l);
 }
 
 
-const mats=render&&render.materials?render.materials:null;
-let mat=null;
-if(mats&&typeof mats.glyph==='function'){
+const c=p&&p.materials?p.materials:null;
+let t=null;
+if(c&&typeof c.glyph==='function'){
 try{
-const base=mats.glyph(true);
-if(base&&base.uniforms&&base.uniforms.uBillboard){
-mat=base.clone();
-if(base.uniforms.uTime)mat.uniforms.uTime=base.uniforms.uTime;
-if(base.uniforms.uAtlas)mat.uniforms.uAtlas=base.uniforms.uAtlas;
-mat.uniforms.uBillboard.value=1;
+const e=c.glyph(true);
+if(e&&e.uniforms&&e.uniforms.uBillboard){
+t=e.clone();
+if(e.uniforms.uTime)t.uniforms.uTime=e.uniforms.uTime;
+if(e.uniforms.uAtlas)t.uniforms.uAtlas=e.uniforms.uAtlas;
+t.uniforms.uBillboard.value=1;
 }
-}catch(_){mat=null;}
+}catch(_){t=null;}
 }
-if(!mat){
-const atlas=tex&&tex.digitAtlas?tex.digitAtlas:null;
-mat=new ShaderMaterial({
-name:'gr.fx.glyph.fallback',vertexShader:FB_GLYPH_VERT,fragmentShader:FB_GLYPH_FRAG,
-uniforms:{uAtlas:{value:atlas},uHasAtlas:{value:atlas?1:0}},
+if(!t){
+const a=r&&r.digitAtlas?r.digitAtlas:null;
+t=new eN({
+name:'gr.fx.glyph.fallback',vertexShader:rt,fragmentShader:ra,
+uniforms:{uAtlas:{value:a},uHasAtlas:{value:a?1:0}},
 transparent:true,side:DoubleSide,
 });
 }
-mat.depthTest=false;
-mat.forceSinglePass=true;
-mat.depthWrite=false;
-mat.transparent=true;
-this._ownMats.push(mat);
-this._glyphMat=mat;
+t.depthTest=false;
+t.forceSinglePass=true;
+t.depthWrite=false;
+t.transparent=true;
+this._ownMats.push(t);
+this._glyphMat=t;
 
-const mk=(capacity,order,name)=>{
-const geo=new PlaneGeometry(1,1);
-this._ownGeos.push(geo);
-const iGlyph=dynAttr(capacity,4),iColor=dynAttr(capacity,3);
-const iPop=new InstancedBufferAttribute(new Float32Array(capacity),1);
-geo.setAttribute('iGlyph',iGlyph);geo.setAttribute('iColor',iColor);geo.setAttribute('iPopTime',iPop);
-const mesh=makeInstanced(geo,mat,capacity,order);
-mesh.name=name;
-this._meshes.push(mesh);
-return{mesh,aGlyph:iGlyph,aColor:iColor,glyph:iGlyph.array,color:iColor.array,mat4:mesh.instanceMatrix.array};
+const z=(F,m,a)=>{
+const n=new I(1,1);
+this._ownGeos.push(n);
+const o=$(F,4),s=$(F,3);
+const e=new InstancedBufferAttribute(new Float32Array(F),1);
+n.setAttribute('iGlyph',o);n.setAttribute('iColor',s);n.setAttribute('iPopTime',e);
+const c=y(n,t,F,m);
+c.name=a;
+this._meshes.push(c);
+return{mesh:c,aGlyph:o,aColor:s,glyph:o.array,color:s.array,mat4:c.instanceMatrix.array};
 };
 
-this._fl=mk(Math.max(JUICE.caps.floaterQuads,JUICE.caps.floaters*MAX_TEXT),ORDER_FLOATERS,'fx.floaters');
-this._nb=mk(Math.max(JUICE.caps.numberQuads,JUICE.caps.damageNumbers*MAX_TEXT),ORDER_NUMBERS,'fx.numbers');
-this._lb=mk(LABEL_DIGITS+LABEL_BADGE,ORDER_LABEL,'fx.label');
+this._fl=z(Math.max(e.caps.floaterQuads,e.caps.floaters*d),n$,'fx.floaters');
+this._nb=z(Math.max(e.caps.numberQuads,e.caps.damageNumbers*d),nQ,'fx.numbers');
+this._lb=z(Y+B,aN,'fx.label');
 this.floaters=this._fl.mesh;this.numbers=this._nb.mesh;this.labelMesh=this._lb.mesh;
 this._buildPlate();
 
-this._l2=mk(LABEL2_SLOTS*LABEL2_QUADS,ORDER_LABEL,'fx.label2');
-this._l2Plate=makeInstanced(this.labelPlate.geometry,this.labelPlate.material,LABEL2_SLOTS,ORDER_PLATE);
+this._l2=z(C*M,aN,'fx.label2');
+this._l2Plate=y(this.labelPlate.geometry,this.labelPlate.material,C,aA);
 this._l2Plate.name='fx.label2Plate';
 this._meshes.push(this._l2Plate);
 
@@ -1189,50 +1189,50 @@ this._meshes.push(this._l2Plate);
 
 
 
-const ol=render&&typeof render.overlayLayer==='number'?render.overlayLayer:-1;
-if(ol>=0){
-this.labelClamp.layers.enable(ol);
-this.labelPlate.layers.set(ol);
-this.labelMesh.layers.set(ol);
-this.floaters.layers.enable(ol);
-this._l2.mesh.layers.set(ol);
-this._l2Plate.layers.set(ol);
+const i=p&&typeof p.overlayLayer==='number'?p.overlayLayer:-1;
+if(i>=0){
+this.labelClamp.layers.enable(i);
+this.labelPlate.layers.set(i);
+this.labelMesh.layers.set(i);
+this.floaters.layers.enable(i);
+this._l2.mesh.layers.set(i);
+this._l2Plate.layers.set(i);
 }
 
 
-const F=JUICE.caps.floaters;
-this._fAlive=new Uint8Array(F);this._fN=new Uint8Array(F);this._fGlyph=new Uint8Array(F*MAX_TEXT);
-this._fX=new Float32Array(F);this._fY=new Float32Array(F);this._fZ=new Float32Array(F);
-this._fRise=new Float32Array(F);this._fLife=new Float32Array(F);this._fSize=new Float32Array(F);this._fAge=new Float32Array(F);
-this._fRGB=new Float32Array(F*3);
-this._fFollow=new Uint8Array(F);
-this._fSide=new Int8Array(F);
-this._fNext=new Int8Array(F);
+const n=e.caps.floaters;
+this._fAlive=new Uint8Array(n);this._fN=new Uint8Array(n);this._fGlyph=new Uint8Array(n*d);
+this._fX=new Float32Array(n);this._fY=new Float32Array(n);this._fZ=new Float32Array(n);
+this._fRise=new Float32Array(n);this._fLife=new Float32Array(n);this._fSize=new Float32Array(n);this._fAge=new Float32Array(n);
+this._fRGB=new Float32Array(n*3);
+this._fFollow=new Uint8Array(n);
+this._fSide=new Int8Array(n);
+this._fNext=new Int8Array(n);
 this._fTop=0;
 
-const D=JUICE.caps.damageNumbers;
-this._nAlive=new Uint8Array(D);this._nN=new Uint8Array(D);this._nGlyph=new Uint8Array(D*MAX_TEXT);
-this._nX=new Float32Array(D);this._nY=new Float32Array(D);this._nZ=new Float32Array(D);
-this._nScale=new Float32Array(D);this._nAge=new Float32Array(D);this._nRGB=new Float32Array(D*3);
-this._nOut=new Float32Array(D);
-this._nHalf=new Float32Array(D);
-this._nRise=new Float32Array(D);
-this._nBoss=new Uint8Array(D);
-this._nTargetId=new Int32Array(D);
-this._nBorn=new Float64Array(D);
+const F=e.caps.damageNumbers;
+this._nAlive=new Uint8Array(F);this._nN=new Uint8Array(F);this._nGlyph=new Uint8Array(F*d);
+this._nX=new Float32Array(F);this._nY=new Float32Array(F);this._nZ=new Float32Array(F);
+this._nScale=new Float32Array(F);this._nAge=new Float32Array(F);this._nRGB=new Float32Array(F*3);
+this._nOut=new Float32Array(F);
+this._nHalf=new Float32Array(F);
+this._nRise=new Float32Array(F);
+this._nBoss=new Uint8Array(F);
+this._nTargetId=new Int32Array(F);
+this._nBorn=new Float64Array(F);
 this._nSeq=0;
-this._nSlot=new Uint8Array(D);
-this._nFollow=new Uint8Array(D);
-this._nAX=new Float32Array(D);this._nAZ=new Float32Array(D);
-this._bossLX=F64;this._bossLZ=F64;
+this._nSlot=new Uint8Array(F);
+this._nFollow=new Uint8Array(F);
+this._nAX=new Float32Array(F);this._nAZ=new Float32Array(F);
+this._bossLX=a;this._bossLZ=a;
 this._nTop=0;
 
-this._naId=new Int32Array(NUMBER_ACC_SLOTS).fill(-1);
-this._naSum=new Float32Array(NUMBER_ACC_SLOTS);
-this._naX=new Float32Array(NUMBER_ACC_SLOTS);this._naY=new Float32Array(NUMBER_ACC_SLOTS);this._naZ=new Float32Array(NUMBER_ACC_SLOTS);
-this._naT0=new Float64Array(NUMBER_ACC_SLOTS);
-this._naBoss=new Uint8Array(NUMBER_ACC_SLOTS);
-this._naWin=new Float32Array(NUMBER_ACC_SLOTS);
+this._naId=new Int32Array(k).fill(-1);
+this._naSum=new Float32Array(k);
+this._naX=new Float32Array(k);this._naY=new Float32Array(k);this._naZ=new Float32Array(k);
+this._naT0=new Float64Array(k);
+this._naBoss=new Uint8Array(k);
+this._naWin=new Float32Array(k);
 }
 
 
@@ -1243,131 +1243,131 @@ this._naWin=new Float32Array(NUMBER_ACC_SLOTS);
 
 
 _buildPlate(){
-const geo=new PlaneGeometry(1,1);
-this._ownGeos.push(geo);
-hexToLinear(PALETTE.glyph.outline,1);
-const mat=new ShaderMaterial({
-name:'gr.fx.labelPlate',vertexShader:PLATE_VERT,fragmentShader:PLATE_FRAG,
+const n=new I(1,1);
+this._ownGeos.push(n);
+eE(s.glyph.outline,1);
+const t=new eN({
+name:'gr.fx.labelPlate',vertexShader:aO,fragmentShader:aC,
 uniforms:{
-uColor:{value:new Color().setRGB(LIN[0],LIN[1],LIN[2],LinearSRGBColorSpace)},uAlpha:{value:PLATE_ALPHA},
-uInflate:{value:PLATE_INFLATE},uRadius:{value:PLATE_RADIUS},
+uColor:{value:new ta().setRGB(q[0],q[1],q[2],LinearSRGBColorSpace)},uAlpha:{value:aE},
+uInflate:{value:er},uRadius:{value:aT},
 },
 transparent:true,depthTest:false,depthWrite:false,blending:NormalBlending,
 });
-const clampMat=new ShaderMaterial({
-name:'gr.fx.labelClamp',vertexShader:PLATE_VERT,fragmentShader:PLATE_FRAG,defines:{PLATE_CLAMP:1},
-uniforms:{uCeil:{value:PLATE_CEIL},uCeilHalo:{value:PLATE_HALO_CEIL},uHaloFrac:{value:PLATE_HALO_FRAC},uRadius:{value:PLATE_RADIUS}},
+const e=new eN({
+name:'gr.fx.labelClamp',vertexShader:aO,fragmentShader:aC,defines:{PLATE_CLAMP:1},
+uniforms:{uCeil:{value:tS},uCeilHalo:{value:tC},uHaloFrac:{value:nX},uRadius:{value:aT}},
 transparent:true,depthTest:false,depthWrite:false,
 blending:CustomBlending,blendEquation:MinEquation,blendEquationAlpha:MinEquation,blendSrc:OneFactor,blendDst:OneFactor,
 });
-mat.forceSinglePass=true;clampMat.forceSinglePass=true;
-this._ownMats.push(mat,clampMat);
-const mesh=makeInstanced(geo,mat,1,ORDER_PLATE);
-mesh.name='fx.labelPlate';
-const clampMesh=makeInstanced(geo,clampMat,1,ORDER_PLATE_CLAMP);
-clampMesh.name='fx.labelClamp';
-this._meshes.push(clampMesh,mesh);
-this.labelPlate=mesh;
-this.labelClamp=clampMesh;
-this._plateAlpha=mat.uniforms.uAlpha;
-this._plateCeil=clampMat.uniforms.uCeil;
-this._plateCeilHalo=clampMat.uniforms.uCeilHalo;
-this._plateFade=F64;this._plateFade=1;this._platePale=F64;
+t.forceSinglePass=true;e.forceSinglePass=true;
+this._ownMats.push(t,e);
+const c=y(n,t,1,aA);
+c.name='fx.labelPlate';
+const l=y(n,e,1,nZ);
+l.name='fx.labelClamp';
+this._meshes.push(l,c);
+this.labelPlate=c;
+this.labelClamp=l;
+this._plateAlpha=t.uniforms.uAlpha;
+this._plateCeil=e.uniforms.uCeil;
+this._plateCeilHalo=e.uniforms.uCeilHalo;
+this._plateFade=a;this._plateFade=1;this._platePale=a;
 }
 
 
 _plateCount(n){
-setDrawCount(this.labelPlate,n);
-setDrawCount(this.labelClamp,n);
+Z(this.labelPlate,n);
+Z(this.labelClamp,n);
 }
 
 
-_buildDecals(render){
-const mats=render&&render.materials?render.materials:null;
-let mat=null;
-if(mats&&typeof mats.decal==='function'){try{mat=mats.decal();}catch(_){mat=null;}}
-if(!mat){mat=makeDecalMaterial(this.ctx);this._ownMats.push(mat);}
-this._linkTime(mat);
-mat.forceSinglePass=true;
-const N=DECAL_SLOTS,NQ=N+GOO.decals[0];
-const geo=new PlaneGeometry(1,1);
-this._ownGeos.push(geo);
-const iDecal=dynAttr(NQ,4),iDecalB=dynAttr(NQ,4);
-geo.setAttribute('iDecal',iDecal);geo.setAttribute('iDecalB',iDecalB);
-const mesh=makeInstanced(geo,mat,NQ,1);
-mesh.name='fx.decals';
-this._meshes.push(mesh);
-this.decals=mesh;
-this._dAttr=iDecal;this._dAttrB=iDecalB;
+_buildDecals(p){
+const r=p&&p.materials?p.materials:null;
+let e=null;
+if(r&&typeof r.decal==='function'){try{e=r.decal();}catch(_){e=null;}}
+if(!e){e=makeDecalMaterial(this.ctx);this._ownMats.push(e);}
+this._linkTime(e);
+e.forceSinglePass=true;
+const F=N,m=F+_.decals[0];
+const a=new I(1,1);
+this._ownGeos.push(a);
+const h=$(m,4),w=$(m,4);
+a.setAttribute('iDecal',h);a.setAttribute('iDecalB',w);
+const l=y(a,e,m,1);
+l.name='fx.decals';
+this._meshes.push(l);
+this.decals=l;
+this._dAttr=h;this._dAttrB=w;
 
 
 
 
 
 
-const topMat=mat.clone();
-topMat.uniforms=mat.uniforms;
-topMat.depthTest=false;
-topMat.depthWrite=false;
-topMat.forceSinglePass=true;
-topMat.name='gr.fx.decals.top';
-this._ownMats.push(topMat);
-const geoT=new PlaneGeometry(1,1);
-this._ownGeos.push(geoT);
-const iDecalT=dynAttr(N,4),iDecalBT=dynAttr(N,4);
-geoT.setAttribute('iDecal',iDecalT);geoT.setAttribute('iDecalB',iDecalBT);
-const meshT=makeInstanced(geoT,topMat,N,1);
-meshT.name='fx.decalsTop';
-this._meshes.push(meshT);
-this.decalsTop=meshT;
-this._dAttrT=iDecalT;this._dAttrBT=iDecalBT;
-this._dActive=new Uint8Array(N);this._dGen=new Uint32Array(N).fill(1);this._dKind=new Uint8Array(N);
-this._dX=new Float32Array(N);this._dZ=new Float32Array(N);this._dSize=new Float32Array(N);this._dProg=new Float32Array(N);
-this._dSec=new Float32Array(N);this._dAge=new Float32Array(N);this._dSeed=new Float32Array(N);this._dColor=new Uint8Array(N);
-this._dReserved=new Uint8Array(N);this._dRoad=new Uint8Array(N);this._dAuto=new Uint8Array(N);
-this._dTop=new Uint8Array(N);
+const t=e.clone();
+t.uniforms=e.uniforms;
+t.depthTest=false;
+t.depthWrite=false;
+t.forceSinglePass=true;
+t.name='gr.fx.decals.top';
+this._ownMats.push(t);
+const n=new I(1,1);
+this._ownGeos.push(n);
+const o=$(F,4),s=$(F,4);
+n.setAttribute('iDecal',o);n.setAttribute('iDecalB',s);
+const c=y(n,t,F,1);
+c.name='fx.decalsTop';
+this._meshes.push(c);
+this.decalsTop=c;
+this._dAttrT=o;this._dAttrBT=s;
+this._dActive=new Uint8Array(F);this._dGen=new Uint32Array(F).fill(1);this._dKind=new Uint8Array(F);
+this._dX=new Float32Array(F);this._dZ=new Float32Array(F);this._dSize=new Float32Array(F);this._dProg=new Float32Array(F);
+this._dSec=new Float32Array(F);this._dAge=new Float32Array(F);this._dSeed=new Float32Array(F);this._dColor=new Uint8Array(F);
+this._dReserved=new Uint8Array(F);this._dRoad=new Uint8Array(F);this._dAuto=new Uint8Array(F);
+this._dTop=new Uint8Array(F);
 }
 
 
 _buildShards(){
-const N=JUICE.caps.shards;
-const models=this.ctx.models;
-let geo=models&&models.geo&&models.geo.shard?models.geo.shard:null;
-if(!geo){geo=new BoxGeometry(SHARD_BOX[0],SHARD_BOX[1],SHARD_BOX[2]);this._ownGeos.push(geo);}
-const mat=new MeshBasicMaterial({
-color:0xFFFFFF,transparent:true,opacity:1,depthWrite:false,side:DoubleSide,toneMapped:false,blending:AdditiveBlending,
+const F=e.caps.shards;
+const r=this.ctx.models;
+let a=r&&r.geo&&r.geo.shard?r.geo.shard:null;
+if(!a){a=new BoxGeometry(ej[0],ej[1],ej[2]);this._ownGeos.push(a);}
+const t=new MeshBasicMaterial({
+color:0xFFFFFF,transparent:true,opacity:1,depthWrite:false,side:DoubleSide,toneMapped:false,blending:tn,
 });
-mat.name='gr.fx.shards';
+t.name='gr.fx.shards';
 
 
 
-mat.forceSinglePass=true;
-this._ownMats.push(mat);
-const mesh=makeInstanced(geo,mat,N,32);
-mesh.instanceColor=dynAttr(N,3);
-mesh.name='fx.shards';
-this._meshes.push(mesh);
-this._shardMesh=mesh;
-this._sh=new Float32Array(N*SH_STRIDE);
-this._shAlive=new Uint8Array(N);
+t.forceSinglePass=true;
+this._ownMats.push(t);
+const n=y(a,t,F,32);
+n.instanceColor=$(F,3);
+n.name='fx.shards';
+this._meshes.push(n);
+this._shardMesh=n;
+this._sh=new Float32Array(F*tF);
+this._shAlive=new Uint8Array(F);
 this._shNext=0;
 }
 
 
 _buildBeams(){
-const geo=new BoxGeometry(1,1,1);
-this._ownGeos.push(geo);
-const mat=new MeshBasicMaterial({transparent:true,depthWrite:false,blending:AdditiveBlending,toneMapped:false});
-mat.name='gr.fx.beams';
-this._ownMats.push(mat);
-const mesh=makeInstanced(geo,mat,BEAM_POOL,33);
-mesh.instanceColor=dynAttr(BEAM_POOL,3);
-mesh.name='fx.beams';
-this._meshes.push(mesh);
-this.beams=mesh;
-this._bAlive=new Uint8Array(BEAM_POOL);
-this._bP=new Float32Array(BEAM_POOL*BM);
-this._bAge=new Float32Array(BEAM_POOL);
+const a=new BoxGeometry(1,1,1);
+this._ownGeos.push(a);
+const t=new MeshBasicMaterial({transparent:true,depthWrite:false,blending:tn,toneMapped:false});
+t.name='gr.fx.beams';
+this._ownMats.push(t);
+const n=y(a,t,U,33);
+n.instanceColor=$(U,3);
+n.name='fx.beams';
+this._meshes.push(n);
+this.beams=n;
+this._bAlive=new Uint8Array(U);
+this._bP=new Float32Array(U*BM);
+this._bAge=new Float32Array(U);
 }
 
 
@@ -1376,72 +1376,72 @@ this._coinSprites=[];
 this._iconSprites=[];
 this._iconItem=[];
 this._hudCoin=null;
-this._domOffX=F64;this._domOffY=F64;
-const CF=JUICE.caps.coinFlights,IF=JUICE.caps.iconFlights;
-this._cfAlive=new Uint8Array(CF);this._cfT=new Float32Array(CF);this._cfDur=new Float32Array(CF);
-this._cfN=new Uint16Array(CF);
-this._cfAmt=new Float32Array(CF);
-this._coinsInFlight=F64;
-this._cfP=new Float32Array(CF*6);
-this._ifAlive=new Uint8Array(IF);this._ifPhase=new Uint8Array(IF);this._ifT=new Float32Array(IF);
-this._ifP=new Float32Array(IF*7);
-this._ifBorn=new Float64Array(IF);
-this._ifTroop=new Uint8Array(IF);
-this._ifDx=new Float32Array(IF);
-this._ifDxSet=new Uint8Array(IF);
-this._punchT=F64;this._punchT=-1;
-let doc=null;
-try{doc=typeof document!=='undefined'?document:null;}catch(_){doc=null;}
-if(!doc)return;
-let box=null;
-try{box=doc.getElementById('coin-flights');}catch(_){box=null;}
-if(!box)return;
-this._domBox=box;
-const hexCss=(hex)=>'#'+(hex>>>0).toString(16).padStart(6,'0');
-const coinBg='radial-gradient(circle at 35% 30%, #FFF6C8 0%, '+hexCss(PALETTE.props.coin)+' 48%, '+hexCss(PALETTE.props.coinEmissive)+' 100%)';
-for(let i=0;i<CF;i++){
-const el=doc.createElement('div');
-el.className='fx-coin';
-el.setAttribute('aria-hidden','true');
-const s=el.style;
-s.position='absolute';s.left='0';s.top='0';
-s.width=COIN_PX+'px';s.height=COIN_PX+'px';
-s.marginLeft=(-COIN_PX/2)+'px';s.marginTop=(-COIN_PX/2)+'px';
-s.borderRadius='50%';s.background=coinBg;
-s.boxShadow='0 0 8px rgba(255,210,63,0.85), inset 0 -2px 0 rgba(0,0,0,0.28), inset 0 0 0 2px '+hexCss(PALETTE.ui.primaryBorder);
-s.pointerEvents='none';s.willChange='transform, opacity';
-box.appendChild(el);
-this._coinSprites.push(new DomSprite(el,true));
+this._domOffX=a;this._domOffY=a;
+const F=e.caps.coinFlights,n=e.caps.iconFlights;
+this._cfAlive=new Uint8Array(F);this._cfT=new Float32Array(F);this._cfDur=new Float32Array(F);
+this._cfN=new Uint16Array(F);
+this._cfAmt=new Float32Array(F);
+this._coinsInFlight=a;
+this._cfP=new Float32Array(F*6);
+this._ifAlive=new Uint8Array(n);this._ifPhase=new Uint8Array(n);this._ifT=new Float32Array(n);
+this._ifP=new Float32Array(n*7);
+this._ifBorn=new Float64Array(n);
+this._ifTroop=new Uint8Array(n);
+this._ifDx=new Float32Array(n);
+this._ifDxSet=new Uint8Array(n);
+this._punchT=a;this._punchT=-1;
+let p=null;
+try{p=typeof document!=='undefined'?document:null;}catch(_){p=null;}
+if(!p)return;
+let r=null;
+try{r=p.getElementById('coin-flights');}catch(_){r=null;}
+if(!r)return;
+this._domBox=r;
+const v=(a)=>'#'+(a>>>0).toString(16).padStart(6,'0');
+const i='radial-gradient(circle at 35% 30%, #FFF6C8 0%, '+v(s.props.coin)+' 48%, '+v(s.props.coinEmissive)+' 100%)';
+for(let e=0;e<F;e++){
+const t=p.createElement('div');
+t.className='fx-coin';
+t.setAttribute('aria-hidden','true');
+const e=t.style;
+e.position='absolute';e.left='0';e.top='0';
+e.width=eP+'px';e.height=eP+'px';
+e.marginLeft=(-eP/2)+'px';e.marginTop=(-eP/2)+'px';
+e.borderRadius='50%';e.background=i;
+e.boxShadow='0 0 8px rgba(255,210,63,0.85), inset 0 -2px 0 rgba(0,0,0,0.28), inset 0 0 0 2px '+v(s.ui.primaryBorder);
+e.pointerEvents='none';e.willChange='transform, opacity';
+r.appendChild(t);
+this._coinSprites.push(new DomSprite(t,true));
 }
-for(let i=0;i<IF;i++){
-const el=doc.createElement('img');
-el.className='fx-icon';
-el.alt='';
-el.setAttribute('aria-hidden','true');
-el.draggable=false;
-const s=el.style;
-s.position='absolute';s.left='0';s.top='0';
-s.width=ICON_PX+'px';s.height=ICON_PX+'px';
-s.marginLeft=(-ICON_PX/2)+'px';s.marginTop=(-ICON_PX/2)+'px';
-s.pointerEvents='none';s.willChange='transform, opacity';
-s.filter='drop-shadow(0 2px 4px rgba(0,0,0,0.55))';
-box.appendChild(el);
-this._iconSprites.push(new DomSprite(el,true));
+for(let e=0;e<n;e++){
+const t=p.createElement('img');
+t.className='fx-icon';
+t.alt='';
+t.setAttribute('aria-hidden','true');
+t.draggable=false;
+const e=t.style;
+e.position='absolute';e.left='0';e.top='0';
+e.width=en+'px';e.height=en+'px';
+e.marginLeft=(-en/2)+'px';e.marginTop=(-en/2)+'px';
+e.pointerEvents='none';e.willChange='transform, opacity';
+e.filter='drop-shadow(0 2px 4px rgba(0,0,0,0.55))';
+r.appendChild(t);
+this._iconSprites.push(new DomSprite(t,true));
 this._iconItem.push('');
 }
 try{
-const app=this.ctx.app||null;
-const hud=app&&typeof app.querySelector==='function'?app.querySelector('#coins .coin-icon'):doc.querySelector('#coins .coin-icon');
-if(hud)this._hudCoin=new DomSprite(hud,false);
+const c=this.ctx.app||null;
+const r=c&&typeof c.querySelector==='function'?c.querySelector('#coins .coin-icon'):p.querySelector('#coins .coin-icon');
+if(r)this._hudCoin=new DomSprite(r,false);
 }catch(_){this._hudCoin=null;}
 this._measureDom();
 }
 
 
 
-flightIcon(item){
-const tex=this.ctx.render?this.ctx.render.textures:null;
-return tex?tex.iconDataURL(item,ICON_PX*2):'';
+flightIcon(p){
+const r=this.ctx.render?this.ctx.render.textures:null;
+return r?r.iconDataURL(p,en*2):'';
 }
 
 
@@ -1449,41 +1449,41 @@ return tex?tex.iconDataURL(item,ICON_PX*2):'';
 
 
 
-sampleFlights(k){
-const c=this._coinSprites[0],h=this._hudCoin,I=this._iconSprites,on=k>=0;
-if(!c||!h)return;
-if(on){c.show();c.move(60,120,1,1);}else c.hide();
-for(let i=0;i<I.length;i++){
-if(!on){I[i].hide();continue;}
-const id=PICKUPS.items[i];
-if(this._iconItem[i]!==id){this._iconItem[i]=id;I[i].el.src=this.flightIcon(id);}
-I[i].show();I[i].move(60+60*i,180,0.48+0.04*(4*k+i),1);
+sampleFlights(n){
+const L=this._coinSprites[0],p=this._hudCoin,r=this._iconSprites,t=n>=0;
+if(!L||!p)return;
+if(t){L.show();L.move(60,120,1,1);}else L.hide();
+for(let i=0;i<r.length;i++){
+if(!t){r[i].hide();continue;}
+const a=V.items[i];
+if(this._iconItem[i]!==a){this._iconItem[i]=a;r[i].el.src=this.flightIcon(a);}
+r[i].show();r[i].move(60+60*i,180,0.48+0.04*(4*n+i),1);
 }
-h.move(0,0,on?JUICE.coinFlight.punch:1,1);
-h.el.style.width=on?'calc(26 * var(--u) + 2px)':'';
-h.el.style.borderRadius=on?'9px':'';
+p.move(0,0,t?e.coinFlight.punch:1,1);
+p.el.style.width=t?'calc(26 * var(--u) + 2px)':'';
+p.el.style.borderRadius=t?'9px':'';
 }
 
 
 _measureDom(){
-const box=this._domBox,app=this.ctx.app;
-if(!box||!app||typeof box.getBoundingClientRect!=='function'||typeof app.getBoundingClientRect!=='function')return;
+const t=this._domBox,r=this.ctx.app;
+if(!t||!r||typeof t.getBoundingClientRect!=='function'||typeof r.getBoundingClientRect!=='function')return;
 try{
-const a=app.getBoundingClientRect(),b=box.getBoundingClientRect();
-this._domOffX=b.left-a.left;this._domOffY=b.top-a.top;
+const L=r.getBoundingClientRect(),e=t.getBoundingClientRect();
+this._domOffX=e.left-L.left;this._domOffY=e.top-L.top;
 }catch(_){this._domOffX=0;this._domOffY=0;}
 }
 
 
 _readSettings(){
-const s=this.ctx.save&&this.ctx.save.settings?this.ctx.save.settings:null;
-this._haptics=s?s.haptics!==false:true;
-this._rmSetting=s&&(s.reducedMotion===true||s.reducedMotion===false)?s.reducedMotion:null;
+const e=this.ctx.save&&this.ctx.save.settings?this.ctx.save.settings:null;
+this._haptics=e?e.haptics!==false:true;
+this._rmSetting=e&&(e.reducedMotion===true||e.reducedMotion===false)?e.reducedMotion:null;
 if(!this._mq){
-this._mq=reducedMotionQuery();
+this._mq=rc();
 if(this._mq){
-const self=this;
-this._mqFn=function onReducedMotionQuery(){self._updateReduced();};
+const e=this;
+this._mqFn=function r(){e._updateReduced();};
 try{
 if(typeof this._mq.addEventListener==='function')this._mq.addEventListener('change',this._mqFn);
 else if(typeof this._mq.addListener==='function')this._mq.addListener(this._mqFn);
@@ -1494,40 +1494,40 @@ this._updateReduced();
 }
 
 _updateReduced(){
-let mq=false;
-try{mq=!!(this._mq&&this._mq.matches);}catch(_){mq=false;}
-this._reduced=this._rmSetting===null?mq:this._rmSetting;
+let a=false;
+try{a=!!(this._mq&&this._mq.matches);}catch(_){a=false;}
+this._reduced=this._rmSetting===null?a:this._rmSetting;
 if(this._reduced){this._fovDur=0;}
 }
 
-_applyQuality(params){
-const p=params&&typeof params.particles==='number'?params.particles:PARTICLES_PER_MESH*2;
-let cap=Math.floor(p/2);
-if(cap<16)cap=16;
-if(cap>PARTICLES_PER_MESH)cap=PARTICLES_PER_MESH;
-this._pCap=cap;
-this._tier=cap>=512?0:(cap>=256?1:2);
-const u=this.decals.material.uniforms,c=GOO.cover[this._tier<2?0:1];
-if(u&&u.uCover){u.uCover.value[0]=c[0];u.uCover.value[1]=c[1];}
+_applyQuality(t){
+const e=t&&typeof t.particles==='number'?t.particles:ep*2;
+let a=Math.floor(e/2);
+if(a<16)a=16;
+if(a>ep)a=ep;
+this._pCap=a;
+this._tier=a>=512?0:(a>=256?1:2);
+const r=this.decals.material.uniforms,q=_.cover[this._tier<2?0:1];
+if(r&&r.uCover){r.uCover.value[0]=q[0];r.uCover.value[1]=q[1];}
 for(let m=0;m<2;m++){
-const pm=this._pm[m];
-if(!pm)continue;
-pm.cap=m===0?cap:cap-LENS_ROOM;
-if(pm.next>=pm.cap)pm.next=0;
-setDrawCount(pm.mesh,pm.high<cap?pm.high:cap);
+const e=this._pm[m];
+if(!e)continue;
+e.cap=m===0?a:a-tc;
+if(e.next>=e.cap)e.next=0;
+Z(e.mesh,e.high<a?e.high:a);
 }
 }
 
 
 
-_labelStateOk(state){
-return state==='playing'||state==='paused';
+_labelStateOk(e){
+return e==='playing'||e==='paused';
 }
 
 
 _hideLabel(){
 this._labelHideT=-1;
-setDrawCount(this._lb.mesh,0);
+Z(this._lb.mesh,0);
 this._plateCount(0);
 }
 
@@ -1537,10 +1537,10 @@ this._plateCount(0);
 reset(){
 if(!this._inited)return;
 
-for(let m=0;m<2;m++){const pm=this._pm[m];pm.next=0;pm.high=0;pm.liveUntil=0;setDrawCount(pm.mesh,0);}
+for(let m=0;m<2;m++){const e=this._pm[m];e.next=0;e.high=0;e.liveUntil=0;Z(e.mesh,0);}
 
-this._fAlive.fill(0);this._fTop=0;setDrawCount(this._fl.mesh,0);
-this._nAlive.fill(0);this._nTop=0;setDrawCount(this._nb.mesh,0);
+this._fAlive.fill(0);this._fTop=0;Z(this._fl.mesh,0);
+this._nAlive.fill(0);this._nTop=0;Z(this._nb.mesh,0);
 this._naId.fill(-1);
 this._lossF=-1;this._lossK=0;this._lossTime=-1e9;this._biteVigAt=-1e9;this._biteSumAt=-1e9;
 this._lastHitStamp=-1;this._lastHitAcc=-1;
@@ -1548,17 +1548,17 @@ this.label._clear();
 this._labelPending=-1;
 this._lastCount=0;
 this._hideLabel();
-this.label2.hideAll();this.label2.any=false;setDrawCount(this._l2.mesh,0);setDrawCount(this._l2Plate,0);
+this.label2.hideAll();this.label2.any=false;Z(this._l2.mesh,0);Z(this._l2Plate,0);
 this._ckN=0;this._ckCoins=0;this._ckX=0;this._ckZ=0;this._ckT=0;this._ckCoinT=0;
 
-for(let i=0;i<DECAL_SLOTS;i++)if(this._dActive[i])this._freeDecal(i);
-setDrawCount(this.decals,0);
-setDrawCount(this.decalsTop,0);
+for(let i=0;i<N;i++)if(this._dActive[i])this._freeDecal(i);
+Z(this.decals,0);
+Z(this.decalsTop,0);
 this._shieldDecal=-1;
 this._delay=0;this._puddleAt=-1e9;this._dropAt=-1e9;this._deadWait=-1;this._deadCoins=false;this._twins=false;
 
-this._shAlive.fill(0);this._shNext=0;setDrawCount(this._shardMesh,0);
-this._bAlive.fill(0);setDrawCount(this.beams,0);
+this._shAlive.fill(0);this._shNext=0;Z(this._shardMesh,0);
+this._bAlive.fill(0);Z(this.beams,0);
 
 this._cfAlive.fill(0);this._ifAlive.fill(0);
 this._cfAmt.fill(0);this._coinsInFlight=0;
@@ -1575,7 +1575,7 @@ const r=this.ctx.render;
 
 if(r&&typeof r.setBloomStrength==='function')r.setBloomStrength();
 }
-this._hitBudget=HIT_SPARK_BURSTS_PER_FRAME;
+this._hitBudget=tA;
 this._boosterOn=false;
 
 this._reseed();
@@ -1595,16 +1595,16 @@ this._mq=null;this._mqFn=null;
 }
 if(this._meshes){
 for(let i=0;i<this._meshes.length;i++){
-const m=this._meshes[i];
-if(m.parent)m.parent.remove(m);
-if(typeof m.dispose==='function')m.dispose();
+const r=this._meshes[i];
+if(r.parent)r.parent.remove(r);
+if(typeof r.dispose==='function')r.dispose();
 }
 this._meshes.length=0;
 }
 if(this._ownGeos){for(let i=0;i<this._ownGeos.length;i++)this._ownGeos[i].dispose();this._ownGeos.length=0;}
 if(this._ownMats){for(let i=0;i<this._ownMats.length;i++)this._ownMats[i].dispose();this._ownMats.length=0;}
-const sprites=this._coinSprites?this._coinSprites.concat(this._iconSprites):[];
-for(let i=0;i<sprites.length;i++){const el=sprites[i].el;if(el&&el.parentNode)el.parentNode.removeChild(el);}
+const r=this._coinSprites?this._coinSprites.concat(this._iconSprites):[];
+for(let i=0;i<r.length;i++){const t=r[i].el;if(t&&t.parentNode)t.parentNode.removeChild(t);}
 if(this._hudCoin){try{this._hudCoin.move(0,0,1,1);}catch(_){}}
 this._coinSprites=[];this._iconSprites=[];this._hudCoin=null;this._domBox=null;
 this._inited=false;
@@ -1613,89 +1613,91 @@ this._inited=false;
 
 
 
-update(dt,unscaledDt){
+update(w,F){
 if(!this._inited)return;
-const ctx=this.ctx;
-const udt=unscaledDt>0?unscaledDt:0;
-const sdt=dt>0?dt:0;
-const rdt=sdt>0?udt:0;
-this._real+=udt;
-this._hitBudget=HIT_SPARK_BURSTS_PER_FRAME;
-this._gooLeft=GOO.perFrame[this._tier];this._puffLeft=this._gooLeft>>1;this._helmLeft=GOO.helmets[this._tier];
-if(this._deadWait>0){this._deadWait-=rdt;if(this._deadWait<=0)this._celebrate(this._deadX,BOSSES.coreY,this._deadZ,1);}
-if(this._ownTime)this._uTime.value=ctx.time?ctx.time.elapsed:this._uTime.value+sdt;
+const L=this.ctx;
+const k=F>0?F:0;
+const n=w>0?w:0;
+const t=n>0?k:0;
+this._real+=k;
+this._hitBudget=tA;
+this._gooLeft=_.perFrame[this._tier];this._puffLeft=this._gooLeft>>1;this._helmLeft=_.helmets[this._tier];
+if(this._deadWait>0){this._deadWait-=t;if(this._deadWait<=0)this._celebrate(this._deadX,eI.coreY,this._deadZ,1);}
+if(this._ownTime)this._uTime.value=L.time?L.time.elapsed:this._uTime.value+n;
 this._readCamera();
 
-const tm=ctx.time;
-const simNow=tm&&typeof tm.elapsed==='number'?tm.elapsed:this._uTime.value;
+const c=L.time;
+const u=c&&typeof c.elapsed==='number'?c.elapsed:this._uTime.value;
 for(let m=0;m<2;m++){
-const pm=this._pm[m];
-if(pm.high>0&&simNow>=pm.liveUntil){pm.high=0;pm.next=0;setDrawCount(pm.mesh,0);}
+const e=this._pm[m];
+if(e.high>0&&u>=e.liveUntil){e.high=0;e.next=0;Z(e.mesh,0);}
 }
 
 
-if(this._trauma>0&&rdt>0){
-this._trauma-=JUICE.shake.decay*rdt;
+if(this._trauma>0&&t>0){
+this._trauma-=e.shake.decay*t;
 if(this._trauma<0)this._trauma=0;
 }
-this._shakeT+=rdt;
-if(this._fovDur>0){this._fovT+=rdt;if(this._fovT>=this._fovDur){this._fovDur=0;this._fovAmp=0;}}
+this._shakeT+=t;
+if(this._fovDur>0){this._fovT+=t;if(this._fovT>=this._fovDur){this._fovDur=0;this._fovAmp=0;}}
 
 
 if(this._labelPending>=0){
-this._labelPending-=rdt;
+this._labelPending-=t;
 if(this._labelPending<0){this._labelPending=-1;this.label.tweenTo(this._lastCount);}
 }
-this.label._advance(rdt);
+this.label._advance(t);
 if(this._labelHideT>=0){
-this._labelHideT+=udt;
-if(this._labelHideT>=LABEL_HIDE_S){this._labelVisible=false;this._hideLabel();}
+this._labelHideT+=k;
+if(this._labelHideT>=eQ){this._labelVisible=false;this._hideLabel();}
 }
 
 
 
-let rr=this._renderRef;
-if(rr===null){rr=this.ctx.render||null;this._renderRef=rr;}
-const introTarget=rr!==null&&rr.dollying===true?0:1;
-if(this._introFade!==introTarget){
-const st=udt/LABEL_HIDE_S;
-this._introFade=introTarget>this._introFade?Math.min(1,this._introFade+st):Math.max(0,this._introFade-st);
+let a=this._renderRef;
+if(a===null){a=this.ctx.render||null;this._renderRef=a;}
+const d=a!==null&&a.dollying===true?0:1;
+if(this._introFade!==d){
+const a=k/eQ;
+this._introFade=d>this._introFade?Math.min(1,this._introFade+a):Math.max(0,this._introFade-a);
 }
 
-const pale=this._overHead()-this._pale;
-if(pale!==0)this._pale+=clamp(pale,-rdt/PALE[3],rdt/PALE[2]);
-if(!this._labelVisible||!this.label.hasPos){setDrawCount(this._lb.mesh,0);this._plateCount(0);}
+if(this._tier===2&&a!==null)this.decals.material.uniforms.uCover.value[0]=_.cover[1][0]*(1-a._dim);
+
+const i=this._overHead()-this._pale;
+if(i!==0)this._pale+=z(i,-t/eZ[3],t/eZ[2]);
+if(!this._labelVisible||!this.label.hasPos){Z(this._lb.mesh,0);this._plateCount(0);}
 if(this.label2.any)this._writeLabel2();
 
 
-const wb=ctx.world;
-if(wb&&wb.bossActive){
-const jx=wb.bossX-this._bossLX,jz=wb.bossZ-this._bossLZ;
-if(jx*jx+jz*jz>BOSS_ANCHOR_SNAP*BOSS_ANCHOR_SNAP){
-for(let k=0;k<this._nTop;k++)if(this._nFollow[k]===1){this._nAX[k]+=jx;this._nAZ[k]+=jz;}
+const r=L.world;
+if(r&&r.bossActive){
+const a=r.bossX-this._bossLX,n=r.bossZ-this._bossLZ;
+if(a*a+n*n>tq*tq){
+for(let i=0;i<this._nTop;i++)if(this._nFollow[i]===1){this._nAX[i]+=a;this._nAZ[i]+=n;}
 }
-this._bossLX=wb.bossX;this._bossLZ=wb.bossZ;
+this._bossLX=r.bossX;this._bossLZ=r.bossZ;
 }
 this._flushNumbers(false);
-this._updateFloaters(rdt);
-this._updateNumbers(rdt);
-this._updateDecals(sdt);
-this._updateShards(sdt);
-this._updateBeams(udt);
-this._updateFlights(udt,sdt);
-this._updateRamps(udt);
-if(this._ckN>0||this._ckCoins>0)this._flushKills(sdt);
+this._updateFloaters(t);
+this._updateNumbers(t);
+this._updateDecals(n);
+this._updateShards(n);
+this._updateBeams(k);
+this._updateFlights(k,n);
+this._updateRamps(k);
+if(this._ckN>0||this._ckCoins>0)this._flushKills(n);
 }
 
 
 _readCamera(){
-const cam=this._camera();
-if(!cam){CAM[0]=1;CAM[1]=0;CAM[2]=0;CAM[3]=0;CAM[4]=1;CAM[5]=0;CAM[6]=0;CAM[7]=0;CAM[8]=-1;CAM[9]=0;CAM[10]=10;CAM[11]=12;return;}
-const e=cam.matrixWorld.elements;
-CAM[0]=e[0];CAM[1]=e[1];CAM[2]=e[2];
-CAM[3]=e[4];CAM[4]=e[5];CAM[5]=e[6];
-CAM[6]=-e[8];CAM[7]=-e[9];CAM[8]=-e[10];
-CAM[9]=e[12];CAM[10]=e[13];CAM[11]=e[14];
+const e=this._camera();
+if(!e){t[0]=1;t[1]=0;t[2]=0;t[3]=0;t[4]=1;t[5]=0;t[6]=0;t[7]=0;t[8]=-1;t[9]=0;t[10]=10;t[11]=12;return;}
+const q=e.matrixWorld.elements;
+t[0]=q[0];t[1]=q[1];t[2]=q[2];
+t[3]=q[4];t[4]=q[5];t[5]=q[6];
+t[6]=-q[8];t[7]=-q[9];t[8]=-q[10];
+t[9]=q[12];t[10]=q[13];t[11]=q[14];
 }
 
 
@@ -1704,14 +1706,14 @@ CAM[9]=e[12];CAM[10]=e[13];CAM[11]=e[14];
 
 
 _camera(){
-let cam=this._cam;
-if(cam===null){
-const r=this.ctx.render;
-cam=r&&r.camera?r.camera:null;
-this._cam=cam;
-if(this._rsize===null&&r&&r.size)this._rsize=r.size;
+let e=this._cam;
+if(e===null){
+const t=this.ctx.render;
+e=t&&t.camera?t.camera:null;
+this._cam=e;
+if(this._rsize===null&&t&&t.size)this._rsize=t.size;
 }
-return cam;
+return e;
 }
 
 
@@ -1724,8 +1726,8 @@ return this._fallbackSeed/4294967296;
 
 
 _reseed(){
-const v=(this._rnd()*4294967296)>>>0;
-RS[0]=v!==0?v:0x9E3779B9;
+const c=(this._rnd()*4294967296)>>>0;
+RS[0]=c!==0?c:0x9E3779B9;
 }
 
 
@@ -1734,15 +1736,15 @@ get coinsInFlight(){return this._coinsInFlight>0?this._coinsInFlight:0;}
 
 get particleCount(){
 if(!this._inited)return 0;
-const tm=this.ctx.time;
-const now=tm&&typeof tm.elapsed==='number'?tm.elapsed:this._uTime.value;
-const nowMs=(now*1000)|0;
+const c=this.ctx.time;
+const u=c&&typeof c.elapsed==='number'?c.elapsed:this._uTime.value;
+const t=(u*1000)|0;
 let n=0;
 for(let m=0;m<2;m++){
-const pm=this._pm[m];
-const top=pm.mesh.count;
-const DM=pm.deathMs;
-for(let i=0;i<top;i++)if(DM[i]>nowMs)n++;
+const e=this._pm[m];
+const N=e.mesh.count;
+const a=e.deathMs;
+for(let i=0;i<N;i++)if(a[i]>t)n++;
 }
 return n;
 }
@@ -1758,73 +1760,73 @@ return n;
 
 
 
-emit(kind,x,y,z,count,opts){
+emit(e,x,y,z,a,t){
 if(!this._inited)return;
-const k=typeof kind==='number'?kind:PARTICLE_KIND[kind];
-if(k===undefined||k<0||k>=KIND_COUNT)return;
-const n=count|0;
+const k=typeof e==='number'?e:p[e];
+if(k===undefined||k<0||k>=tY)return;
+const n=a|0;
 if(n<=0)return;
-const has=opts!==undefined&&opts!==null;
-const life=has&&typeof opts.life==='number'&&opts.life>0?opts.life:P_LIFE[k];
-const size=has&&typeof opts.size==='number'&&opts.size>0?opts.size:P_SIZE[k];
-const spread=has&&typeof opts.spread==='number'?opts.spread:P_SPEED[k];
-const grav=has&&typeof opts.gravity==='number'?opts.gravity:P_GRAVITY[k];
-const hasVx=has&&typeof opts.vx==='number',hasVy=has&&typeof opts.vy==='number',hasVz=has&&typeof opts.vz==='number';
-const explicit=hasVx||hasVy||hasVz;
-const road=this.ctx.world?this.ctx.world.roadSpeed:0;
-const carry=explicit?0:P_CARRY[k]*road;
-const col=has&&typeof opts.colorIdx==='number'&&opts.colorIdx>=0?opts.colorIdx|0:P_COLOR[k];
-this._emitRaw(k,n,x,y,z,hasVx?opts.vx:0,hasVy?opts.vy:0,hasVz?opts.vz:0,spread,explicit?0:P_UP[k],life,size,grav,carry,col);
+const c=t!==undefined&&t!==null;
+const u=c&&typeof t.life==='number'&&t.life>0?t.life:g[k];
+const l=c&&typeof t.size==='number'&&t.size>0?t.size:R[k];
+const i=c&&typeof t.spread==='number'?t.spread:E[k];
+const s=c&&typeof t.gravity==='number'?t.gravity:G[k];
+const r=c&&typeof t.vx==='number',b=c&&typeof t.vy==='number',h=c&&typeof t.vz==='number';
+const o=r||b||h;
+const f=this.ctx.world?this.ctx.world.roadSpeed:0;
+const m=o?0:th[k]*f;
+const d=c&&typeof t.colorIdx==='number'&&t.colorIdx>=0?t.colorIdx|0:tm[k];
+this._emitRaw(k,n,x,y,z,r?t.vx:0,b?t.vy:0,h?t.vz:0,i,o?0:j[k],u,l,s,m,d);
 }
 
 
-_emitRaw(k,count,x,y,z,bvx,bvy,bvz,spread,up,life,size,grav,carry,colorIdx){
-if(k===K_GOO){this._emitGoo(count,x,y,z,bvx,bvy,bvz+carry,spread,up,size,0,0);return;}
-const pm=this._pm[PARTICLE_ADDITIVE[k]?0:1];
-const cap=pm.cap;
-const n=count>cap?cap:count;
-const tm=this.ctx.time;
-const birth=(tm&&typeof tm.elapsed==='number'?tm.elapsed:this._uTime.value)+this._delay;
-const P=pm.p0,V=pm.v0,L=pm.life,K=pm.kind,DM=pm.deathMs;
-const jitterPos=k===K_MUZZLE?0:size*0.3;
-let i=pm.next>=cap?0:pm.next;
-const lo=i;
-let wrapped=false;
-for(let c=0;c<n;c++){
-const theta=lrnd()*Math.PI*2;
-const u2=lrnd();
-const cy=(2*u2-1)*(1-up)+u2*up;
-const sy=Math.sqrt(Math.max(0,1-cy*cy));
-const sp=spread*(0.35+0.65*lrnd());
-const o3=i*3,o4=i*4;
-P[o3]=x+(lrnd()-0.5)*jitterPos;
-P[o3+1]=y+(lrnd()-0.5)*jitterPos;
-P[o3+2]=z+(lrnd()-0.5)*jitterPos;
-V[o3]=bvx+Math.cos(theta)*sy*sp;
-V[o3+1]=bvy+cy*sp;
-V[o3+2]=bvz+Math.sin(theta)*sy*sp;
-L[o4]=birth;
-const lf=life*(1+(lrnd()*2-1)*P_JITTER);
-L[o4+1]=lf;
-DM[i]=((birth+lf)*1000)|0;
-L[o4+2]=size*(1+(lrnd()*2-1)*P_JITTER);
-L[o4+3]=colorIdx>=0?colorIdx:C_CONFETTI0+Math.floor(lrnd()*C_CONFETTI_N);
-K[o4]=k;K[o4+1]=grav;K[o4+2]=lrnd();K[o4+3]=carry;
-i++;
-if(i>=cap){i=0;wrapped=true;}
+_emitRaw(k,n,x,y,z,m,b,O,M,T,h,A,s,l,w){
+if(k===eg){this._emitGoo(n,x,y,z,m,b,O+l,M,T,A,0,0);return;}
+const e=this._pm[PARTICLE_ADDITIVE[k]?0:1];
+const F=e.cap;
+const N=n>F?F:n;
+const c=this.ctx.time;
+const f=(c&&typeof c.elapsed==='number'?c.elapsed:this._uTime.value)+this._delay;
+const P=e.p0,V=e.v0,L=e.life,K=e.kind,B=e.deathMs;
+const j=k===tG?0:A*0.3;
+let t=e.next>=F?0:e.next;
+const o=t;
+let i=false;
+for(let e=0;e<N;e++){
+const d=r()*Math.PI*2;
+const W=r();
+const c=(2*W-1)*(1-T)+W*T;
+const n=Math.sqrt(Math.max(0,1-c*c));
+const a=M*(0.35+0.65*r());
+const o=t*3,e=t*4;
+P[o]=x+(r()-0.5)*j;
+P[o+1]=y+(r()-0.5)*j;
+P[o+2]=z+(r()-0.5)*j;
+V[o]=m+Math.cos(d)*n*a;
+V[o+1]=b+c*a;
+V[o+2]=O+Math.sin(d)*n*a;
+L[e]=f;
+const q=h*(1+(r()*2-1)*ty);
+L[e+1]=q;
+B[t]=((f+q)*1000)|0;
+L[e+2]=A*(1+(r()*2-1)*ty);
+L[e+3]=w>=0?w:nr+Math.floor(r()*ni);
+K[e]=k;K[e+1]=s;K[e+2]=r();K[e+3]=l;
+t++;
+if(t>=F){t=0;i=true;}
 }
-pm.next=i;
-const hiItem=wrapped?cap-1:i-1;
-const loItem=wrapped?0:lo;
-if(hiItem>=loItem){
-markItems(pm.aP0,loItem,hiItem);markItems(pm.aV0,loItem,hiItem);
-markItems(pm.aLife,loItem,hiItem);markItems(pm.aKind,loItem,hiItem);
+e.next=t;
+const d=i?F-1:t-1;
+const a=i?0:o;
+if(d>=a){
+v(e.aP0,a,d);v(e.aV0,a,d);
+v(e.aLife,a,d);v(e.aKind,a,d);
 }
-const top=wrapped?cap:i;
-if(top>pm.high)pm.high=top;
-const until=birth+life*(1+P_JITTER);
-if(until>pm.liveUntil)pm.liveUntil=until;
-setDrawCount(pm.mesh,pm.high<this._pCap?pm.high:this._pCap);
+const p=i?F:t;
+if(p>e.high)e.high=p;
+const u=f+h*(1+ty);
+if(u>e.liveUntil)e.liveUntil=u;
+Z(e.mesh,e.high<this._pCap?e.high:this._pCap);
 }
 
 
@@ -1834,89 +1836,89 @@ setDrawCount(pm.mesh,pm.high<this._pCap?pm.high:this._pCap);
 
 
 
-_emitGoo(n,x,y,z,bvx,bvy,bvz,spread,up,size,puddles,wide,gush=0){
-const pm=this._pm[1],cap=pm.cap;
-if(n>cap>>1)n=cap>>1;
+_emitGoo(n,H,G,X,m,b,O,M,T,A,U,w,j=0){
+const e=this._pm[1],F=e.cap;
+if(n>F>>1)n=F>>1;
 if(!(n>0))return;
-const tm=this.ctx.time;
-const now=tm&&typeof tm.elapsed==='number'?tm.elapsed:this._uTime.value;
-const road=this.ctx.world?this.ctx.world.roadSpeed:0;
-const P=pm.p0,V=pm.v0,L=pm.life,K=pm.kind,DM=pm.deathMs;
-const lo=pm.next+2*n>cap?0:pm.next;
-const even=wide>0.5,turn=lrnd()*0.8-(lrnd()<0.5?0.4:3.54);
-let until=now;
-for(let c=0;c<n;c++){
-const b=BLOB[(n<3?c+6:c)&7],wait=gush*c/n,birth=now+wait;
-const theta=even?turn+c*2.583:lrnd()*Math.PI*2,u2=lrnd();
-const cy=(2*u2-1)*(1-up)+u2*up,sy=Math.sqrt(Math.max(0,1-cy*cy));
-const sp=spread*(0.35+0.65*lrnd())*(b>1?0.75:1);
-const s=size*b*(0.85+0.3*lrnd()),seed=lrnd();
-const dx=Math.cos(theta)*sy,dz=Math.sin(theta)*sy,off=wide*Math.sqrt(even?(c+0.5)/n:lrnd());
-const px=x+dx*off,py=Math.max(0.2,y+cy*off),pz=z+dz*off;
-const vx=bvx+dx*sp,vy=bvy+cy*sp,vz=bvz+dz*sp;
-const tl=(vy+Math.sqrt(vy*vy+2*GOO.gravity*py))/GOO.gravity;
-const life=tl+GOO.restS*(0.5+0.5*lrnd());
-if(birth+life>until)until=birth+life;
-for(let i=lo+c,e=0;e<2;e++,i+=n){
-const o3=i*3,o4=i*4;
-P[o3]=px;P[o3+1]=py;P[o3+2]=pz;
-V[o3]=vx;V[o3+1]=vy;V[o3+2]=vz;
-L[o4]=birth;L[o4+1]=life;L[o4+2]=s;L[o4+3]=e===0?FX_COLOR.gooDark:C_GOO;
-DM[i]=((birth+life)*1000)|0;
-K[o4]=e===0?K_GOO+GOO_EDGE:K_GOO;K[o4+1]=-GOO.gravity;K[o4+2]=seed;K[o4+3]=road;
+const c=this.ctx.time;
+const i=c&&typeof c.elapsed==='number'?c.elapsed:this._uTime.value;
+const N=this.ctx.world?this.ctx.world.roadSpeed:0;
+const P=e.p0,V=e.v0,L=e.life,K=e.kind,B=e.deathMs;
+const a=e.next+2*n>F?0:e.next;
+const o=w>0.5,C=r()*0.8-(r()<0.5?0.4:3.54);
+let u=i;
+for(let e=0;e<n;e++){
+const t=nc[(n<3?e+6:e)&7],Y=j*e/n,f=i+Y;
+const d=o?C+e*2.583:r()*Math.PI*2,W=r();
+const c=(2*W-1)*(1-T)+W*T,I=Math.sqrt(Math.max(0,1-c*c));
+const p=M*(0.35+0.65*r())*(t>1?0.75:1);
+const k=A*t*(0.85+0.3*r()),l=r();
+const v=Math.cos(d)*I,E=Math.sin(d)*I,h=w*Math.sqrt(o?(e+0.5)/n:r());
+const x=H+v*h,y=Math.max(0.2,G+c*h),R=X+E*h;
+const g=m+v*p,s=b+c*p,z=O+E*p;
+const F=(s+Math.sqrt(s*s+2*_.gravity*y))/_.gravity;
+const q=F+_.restS*(0.5+0.5*r());
+if(f+q>u)u=f+q;
+for(let t=a+e,m=0;m<2;m++,t+=n){
+const o=t*3,e=t*4;
+P[o]=x;P[o+1]=y;P[o+2]=R;
+V[o]=g;V[o+1]=s;V[o+2]=z;
+L[e]=f;L[e+1]=q;L[e+2]=k;L[e+3]=m===0?Q.gooDark:ew;
+B[t]=((f+q)*1000)|0;
+K[e]=m===0?eg+GOO_EDGE:eg;K[e+1]=-_.gravity;K[e+2]=l;K[e+3]=N;
 }
-if(puddles>0&&b>1){puddles--;this._puddle(px+vx*tl,pz+vz*tl,s*1.6,GOO.puddleS,wait+tl);}
+if(U>0&&t>1){U--;this._puddle(x+g*F,R+z*F,k*1.6,_.puddleS,Y+F);}
 }
-const top=lo+2*n;
-pm.next=top>=cap?0:top;
-markItems(pm.aP0,lo,top-1);markItems(pm.aV0,lo,top-1);markItems(pm.aLife,lo,top-1);markItems(pm.aKind,lo,top-1);
-if(top>pm.high)pm.high=top;
-if(until>pm.liveUntil)pm.liveUntil=until;
-setDrawCount(pm.mesh,pm.high<this._pCap?pm.high:this._pCap);
-}
-
-
-_puddle(x,z,r,seconds,delay){
-const id=this._allocDecal(D_GOO,x,z,r*2.7,seconds,FX_COLOR.gooSplat,false,true);
-if(id>=0)this._dAge[id&SLOT_MASK]=-delay;
+const t=a+2*n;
+e.next=t>=F?0:t;
+v(e.aP0,a,t-1);v(e.aV0,a,t-1);v(e.aLife,a,t-1);v(e.aKind,a,t-1);
+if(t>e.high)e.high=t;
+if(u>e.liveUntil)e.liveUntil=u;
+Z(e.mesh,e.high<this._pCap?e.high:this._pCap);
 }
 
 
-burst(preset,x,y,z){
+_puddle(x,z,n,s,a){
+const t=this._allocDecal(f,x,z,n*2.7,s,Q.gooSplat,false,true);
+if(t>=0)this._dAge[t&tP]=-a;
+}
+
+
+burst(e,x,y,z){
 if(!this._inited)return;
-const b=typeof preset==='number'?preset:BURST_ID[preset];
-if(b===undefined||b<0||b>=BURST_COUNT.length)return;
-this._burstColored(b,x,y,z,BURST_COLOR[b],1);
+const k=typeof e==='number'?e:nu[e];
+if(k===undefined||k<0||k>=eF.length)return;
+this._burstColored(k,x,y,z,ae[k],1);
 }
 
 
-_burstColored(b,x,y,z,colorIdx,countMult){
-const n=Math.max(1,Math.round(BURST_COUNT[b]*countMult));
-const k=BURST_KIND[b];
-const road=this.ctx.world?this.ctx.world.roadSpeed:0;
-const col=colorIdx;
-if(b===B_COINFOUNTAIN){
-const d=this._delay,wide=d>0?3:0;
+_burstColored(c,x,y,z,a,t){
+const n=Math.max(1,Math.round(eF[c]*t));
+const k=nh[c];
+const e=this.ctx.world?this.ctx.world.roadSpeed:0;
+const d=a;
+if(c===eM){
+const t=this._delay,w=t>0?3:0;
 for(let i=0;i<n;i++){
-this._delay=d*(1+2*i/n);
-const vy=FOUNTAIN_VY_MIN+(FOUNTAIN_VY_MAX-FOUNTAIN_VY_MIN)*lrnd();
-this._emitRaw(K_GOLD,1,x+wide*(lrnd()-0.5),y+wide*(lrnd()-0.5),z,0,vy,0,P_SPEED[K_GOLD]*0.6,0,1.6,P_SIZE[K_GOLD]*1.4,P_GRAVITY[K_GOLD],road*0.5,C_GOLD);
+this._delay=t*(1+2*i/n);
+const d=aj+(nY-aj)*r();
+this._emitRaw(et,1,x+w*(r()-0.5),y+w*(r()-0.5),z,0,d,0,E[et]*0.6,0,1.6,R[et]*1.4,G[et],e*0.5,m);
 }
-this._delay=d;
+this._delay=t;
 return;
 }
-if(b===B_BOSSDEATH){
-this._emitRaw(K_CONFETTI,n,x,y,z,0,4.5,0,P_SPEED[K_CONFETTI],0.9,P_LIFE[K_CONFETTI],P_SIZE[K_CONFETTI],P_GRAVITY[K_CONFETTI],road*0.3,-1);
+if(c===ek){
+this._emitRaw(P,n,x,y,z,0,4.5,0,E[P],0.9,g[P],R[P],G[P],e*0.3,-1);
 return;
 }
-if(b===B_ROCKET){
-this._emitRaw(K_SPARK,n,x,y,z,0,0,0,P_SPEED[K_SPARK]*BURST_SPEED[b],0.45,P_LIFE[K_SPARK]*1.4,P_SIZE[K_SPARK]*1.3,P_GRAVITY[K_SPARK],road,col);
-this._emitRaw(K_MUZZLE,2,x,y,z,0,0,0,0,0,ROCKET_FLASH_LIFE,ROCKET_FLASH_SIZE,0,road,C_ROCKET);
-this._emitRaw(K_SMOKE,Math.max(2,n>>2),x,y,z,0,1.2,0,1.6,0.6,P_LIFE[K_SMOKE],P_SIZE[K_SMOKE]*1.6,P_GRAVITY[K_SMOKE],road,C_SMOKE);
-this._emitRaw(K_DUST,Math.max(2,n>>2),x,0.1,z,0,0,0,3.0,0.1,P_LIFE[K_DUST],P_SIZE[K_DUST]*1.4,P_GRAVITY[K_DUST],road,C_DUST);
+if(c===tw){
+this._emitRaw(i,n,x,y,z,0,0,0,E[i]*tk[c],0.45,g[i]*1.4,R[i]*1.3,G[i],e,d);
+this._emitRaw(tG,2,x,y,z,0,0,0,0,0,nV,nG,0,e,eb);
+this._emitRaw(K,Math.max(2,n>>2),x,y,z,0,1.2,0,1.6,0.6,g[K],R[K]*1.6,G[K],e,eU);
+this._emitRaw(A,Math.max(2,n>>2),x,0.1,z,0,0,0,3.0,0.1,g[A],R[A]*1.4,G[A],e,w);
 return;
 }
-this._emitRaw(k,n,x,y,z,0,0,0,P_SPEED[k]*BURST_SPEED[b],P_UP[k],P_LIFE[k],P_SIZE[k],P_GRAVITY[k],P_CARRY[k]*road,col>=0?col:P_COLOR[k]);
+this._emitRaw(k,n,x,y,z,0,0,0,E[k]*tk[c],j[k],g[k],R[k],G[k],th[k]*e,d>=0?d:tm[k]);
 }
 
 
@@ -1924,55 +1926,55 @@ this._emitRaw(k,n,x,y,z,0,0,0,P_SPEED[k]*BURST_SPEED[b],P_UP[k],P_LIFE[k],P_SIZE
 
 
 
-floater(text,x,y,z,colorHex,opts){
+floater(a,x,y,z,m,t){
 if(!this._inited)return;
-const s=typeof text==='string'?text:String(text);
+const r=typeof a==='string'?a:String(a);
 const i=this._allocFloater();
 if(i<0)return;
 let n=0;
-for(let c=0;c<s.length&&n<MAX_TEXT;c++){
-const g=glyphOfCode(s.charCodeAt(c));
-if(g>=0)this._fGlyph[i*MAX_TEXT+n++]=g;
+for(let e=0;e<r.length&&n<d;e++){
+const t=tD(r.charCodeAt(e));
+if(t>=0)this._fGlyph[i*d+n++]=t;
 }
-const has=opts!==undefined&&opts!==null;
-this._initFloater(i,n,x,y,z,colorHex,
-has&&typeof opts.rise==='number'?opts.rise:JUICE.floater.rise,
-has&&typeof opts.life==='number'?opts.life:JUICE.floater.life,
-has&&typeof opts.size==='number'?opts.size:JUICE.floater.size);
+const c=t!==undefined&&t!==null;
+this._initFloater(i,n,x,y,z,m,
+c&&typeof t.rise==='number'?t.rise:e.floater.rise,
+c&&typeof t.life==='number'?t.life:e.floater.life,
+c&&typeof t.size==='number'?t.size:e.floater.size);
 }
 
 
-_floaterNum(value,sign,x,y,z,colorHex,rise,life,size,peak){
+_floaterNum(t,c,x,y,z,a,e,m,p,w){
 const i=this._allocFloater();
 if(i<0)return-1;
-const n=writeNumberGlyphs(this._fGlyph,i*MAX_TEXT,value,sign,MAX_TEXT);
-this._initFloater(i,n,x,y,z,colorHex,rise,life,size,peak);
+const n=es(this._fGlyph,i*d,t,c,d);
+this._initFloater(i,n,x,y,z,a,e,m,p,w);
 return i;
 }
 
 _allocFloater(){
-const F=this._fAlive.length;
-for(let i=0;i<F;i++)if(!this._fAlive[i])return i;
-dropped(this.ctx,'fx.floaters');
+const N=this._fAlive.length;
+for(let i=0;i<N;i++)if(!this._fAlive[i])return i;
+ed(this.ctx,'fx.floaters');
 return-1;
 }
 
-_initFloater(i,n,x,y,z,colorHex,rise,life,size,peak){
+_initFloater(i,n,x,y,z,m,p,e,a,t){
 this._fAlive[i]=n>0?1:0;
 this._fN[i]=n;
 this._fX[i]=x;this._fY[i]=y;this._fZ[i]=z;
-this._fRise[i]=rise;this._fLife[i]=life>0.05?life:0.05;this._fSize[i]=size;this._fAge[i]=0;
+this._fRise[i]=p;this._fLife[i]=e>0.05?e:0.05;this._fSize[i]=a;this._fAge[i]=0;
 this._fFollow[i]=0;this._fNext[i]=-1;
-if(peak>0)hexToPeak(colorHex,peak);
-else hexToLinear(colorHex,colorHex===PALETTE.glyph.fill?HDR_WHITE:HDR_TINT);
-this._fRGB[i*3]=LIN[0];this._fRGB[i*3+1]=LIN[1];this._fRGB[i*3+2]=LIN[2];
+if(t>0)eT(m,t);
+else eE(m,m===s.glyph.fill?aW:aK);
+this._fRGB[i*3]=q[0];this._fRGB[i*3+1]=q[1];this._fRGB[i*3+2]=q[2];
 if(i+1>this._fTop)this._fTop=i+1;
 }
 
 
-damageNumber(value,x,y,z,colorHex){
+damageNumber(a,x,y,z,t){
 if(!this._inited)return;
-this._numberSpawn(value,x,y,z,colorHex===undefined?PALETTE.glyph.fill:colorHex,1,NUMBER_GAIN,-1);
+this._numberSpawn(a,x,y,z,t===undefined?s.glyph.fill:t,1,ef,-1);
 }
 
 
@@ -1982,176 +1984,176 @@ this._numberSpawn(value,x,y,z,colorHex===undefined?PALETTE.glyph.fill:colorHex,1
 
 
 
-_numberSpawn(value,x,y,z,colorHex,scale,gain,target){
-const v=Math.round(value);
-if(!(v>=1))return;
-const D=this._nAlive.length;
-let slot=0;
-if(target!==-1){
+_numberSpawn(k,x,c,z,m,p,w,a){
+const n=Math.round(k);
+if(!(n>=1))return;
+const N=this._nAlive.length;
+let u=0;
+if(a!==-1){
 
-let newest=-1,newestBorn=-1;
-for(let k=0;k<D;k++){
-if(this._nAlive[k]&&this._nBoss[k]===1&&this._nTargetId[k]===target&&this._nBorn[k]>newestBorn){newestBorn=this._nBorn[k];newest=k;}
+let e=-1,t=-1;
+for(let i=0;i<N;i++){
+if(this._nAlive[i]&&this._nBoss[i]===1&&this._nTargetId[i]===a&&this._nBorn[i]>t){t=this._nBorn[i];e=i;}
 }
-if(newest>=0)slot=(this._nSlot[newest]+1)%(target===-2?NUMBER_BOSS_SLOTS:NUMBER_TRACK_SLOTS);
-for(let k=0;k<D;k++){
-if(this._nAlive[k]&&this._nBoss[k]===1&&this._nTargetId[k]===target&&this._nSlot[k]===slot)this._nAlive[k]=0;
+if(e>=0)u=(this._nSlot[e]+1)%(a===-2?tj:ah);
+for(let i=0;i<N;i++){
+if(this._nAlive[i]&&this._nBoss[i]===1&&this._nTargetId[i]===a&&this._nSlot[i]===u)this._nAlive[i]=0;
 }
 }
 let i=-1;
-for(let k=0;k<D;k++)if(!this._nAlive[k]){i=k;break;}
-if(i<0){dropped(this.ctx,'fx.numbers');return;}
-const n=writeNumberGlyphs(this._nGlyph,i*MAX_TEXT,v,-1,MAX_TEXT);
-this._nN[i]=n;
+for(let e=0;e<N;e++)if(!this._nAlive[e]){i=e;break;}
+if(i<0){ed(this.ctx,'fx.numbers');return;}
+const s=es(this._nGlyph,i*d,n,-1,d);
+this._nN[i]=s;
 this._nAlive[i]=1;
-if(target!==-1){
-let ax=x,az=z;
+if(a!==-1){
+let y=x,f=z;
 
 
 this._nFollow[i]=0;
-if(target===-2){
+if(a===-2){
 
-const w=this.ctx.world;
-const active=!!(w&&w.bossActive);
-const bx=active?w.bossX:this._bossLX,bz=active?w.bossZ:this._bossLZ;
-if(Math.abs(bx-x)<=BOSS_ANCHOR_SNAP){
-ax=bx;az=bz;
+const e=this.ctx.world;
+const r=!!(e&&e.bossActive);
+const t=r?e.bossX:this._bossLX,n=r?e.bossZ:this._bossLZ;
+if(Math.abs(t-x)<=tq){
+y=t;f=n;
 this._nFollow[i]=1;
-this._bossLX=ax;this._bossLZ=az;
+this._bossLX=y;this._bossLZ=f;
 }
 }else{
-const zs=this.ctx.zombies;
-if(zs&&typeof zs.position==='function'){
-_pos.set(x,0,z);
-zs.position(target,_pos);
-ax=_pos.x;az=_pos.z;
+const r=this.ctx.zombies;
+if(r&&typeof r.position==='function'){
+L.set(x,0,z);
+r.position(a,L);
+y=L.x;f=L.z;
 this._nFollow[i]=2;
 }
 }
-this._nAX[i]=ax;this._nAZ[i]=az;
-const h=JUICE.floater.size*scale;
-let wid=0;
-for(let k=0;k<n;k++)wid+=this._gAdv[this._nGlyph[i*MAX_TEXT+k]]*h;
-const boss=target===-2,one=boss&&this._twins;
-const side=one?(x<0?-1:1):((slot&1)===0?-1:1);
-const off=side*((boss?JUICE.damageNumber.shoulder:NUMBER_SIDE)+wid*0.5);
-this._nOut[i]=boss?side*JUICE.damageNumber.drift:0;
-this._nHalf[i]=wid*0.5;
+this._nAX[i]=y;this._nAZ[i]=f;
+const F=e.floater.size*p;
+let n=0;
+for(let k=0;k<s;k++)n+=this._gAdv[this._nGlyph[i*d+k]]*F;
+const r=a===-2,o=r&&this._twins;
+const g=o?(x<0?-1:1):((u&1)===0?-1:1);
+const m=g*((r?e.damageNumber.shoulder:nS)+n*0.5);
+this._nOut[i]=r?g*e.damageNumber.drift:0;
+this._nHalf[i]=n*0.5;
 
-const rows=one?NUMBER_BOSS_SLOTS:(boss?NUMBER_BOSS_ROWS:NUMBER_ROWS);
-const lift=((one?slot:slot>>1)-(rows-1)*0.5)*JUICE.floater.size*(boss?NUMBER_BOSS_SCALE:1)*NUMBER_ROW_EM;
-this._nX[i]=ax+CAM[0]*off+CAM[3]*lift;
-this._nY[i]=y+CAM[1]*off+CAM[4]*lift;
-this._nZ[i]=az+CAM[2]*off+CAM[5]*lift;
-this._nRise[i]=NUMBER_TRACK_RISE;
-this._nSlot[i]=slot;
+const k=o?tj:(r?am:eV);
+const h=((o?u:u>>1)-(k-1)*0.5)*e.floater.size*(r?tx:1)*nL;
+this._nX[i]=y+t[0]*m+t[3]*h;
+this._nY[i]=c+t[1]*m+t[4]*h;
+this._nZ[i]=f+t[2]*m+t[5]*h;
+this._nRise[i]=nO;
+this._nSlot[i]=u;
 }else{
 this._nFollow[i]=0;
-this._nX[i]=x+(this._rnd()-0.5)*1.0;this._nY[i]=y+this._rnd()*0.3;this._nZ[i]=z;
-this._nRise[i]=NUMBER_RISE;
+this._nX[i]=x+(this._rnd()-0.5)*1.0;this._nY[i]=c+this._rnd()*0.3;this._nZ[i]=z;
+this._nRise[i]=nI;
 this._nOut[i]=0;
 }
-this._nBoss[i]=target!==-1?1:0;
-this._nTargetId[i]=target;
+this._nBoss[i]=a!==-1?1:0;
+this._nTargetId[i]=a;
 this._nBorn[i]=++this._nSeq;
-this._nScale[i]=scale;this._nAge[i]=0;
-hexToPeak(colorHex,gain>0?gain:NUMBER_GAIN);
-this._nRGB[i*3]=LIN[0];this._nRGB[i*3+1]=LIN[1];this._nRGB[i*3+2]=LIN[2];
+this._nScale[i]=p;this._nAge[i]=0;
+eT(m,w>0?w:ef);
+this._nRGB[i*3]=q[0];this._nRGB[i*3+1]=q[1];this._nRGB[i*3+2]=q[2];
 if(i+1>this._nTop)this._nTop=i+1;
 }
 
 
-_accDamage(id,boss,amount,x,y,z){
-let slot=-1,oldest=0,oldestT=Infinity;
-for(let s=0;s<NUMBER_ACC_SLOTS;s++){
-const sid=this._naId[s];
-if(sid===id&&this._naBoss[s]===(boss?1:0)){slot=s;break;}
-if(sid<0&&slot===-1)slot=-2-s;
-if(sid>=0&&this._naT0[s]<oldestT){oldestT=this._naT0[s];oldest=s;}
+_accDamage(a,s,p,x,y,t){
+let e=-1,n=0,r=Infinity;
+for(let i=0;i<k;i++){
+const t=this._naId[i];
+if(t===a&&this._naBoss[i]===(s?1:0)){e=i;break;}
+if(t<0&&e===-1)e=-2-i;
+if(t>=0&&this._naT0[i]<r){r=this._naT0[i];n=i;}
 }
-if(slot>=0){
+if(e>=0){
 
 
-if(!(this._naSum[slot]+amount>NUMBER_MAX)||this._naSum[slot]<0.5){
-this._naSum[slot]+=amount;this._naX[slot]=x;this._naY[slot]=y;this._naZ[slot]=z;
-return slot;
+if(!(this._naSum[e]+p>eY)||this._naSum[e]<0.5){
+this._naSum[e]+=p;this._naX[e]=x;this._naY[e]=y;this._naZ[e]=t;
+return e;
 }
-this._flushSlot(slot);
-}else if(slot<=-2)slot=-2-slot;
-else{this._flushSlot(oldest);slot=oldest;}
-this._naId[slot]=id;this._naBoss[slot]=boss?1:0;
-this._naSum[slot]=amount;this._naX[slot]=x;this._naY[slot]=y;this._naZ[slot]=z;this._naT0[slot]=this._real;
+this._flushSlot(e);
+}else if(e<=-2)e=-2-e;
+else{this._flushSlot(n);e=n;}
+this._naId[e]=a;this._naBoss[e]=s?1:0;
+this._naSum[e]=p;this._naX[e]=x;this._naY[e]=y;this._naZ[e]=t;this._naT0[e]=this._real;
 
 
-this._naWin[slot]=boss?NUMBER_BOSS_WIN*(1+this._rnd()*NUMBER_FLUSH_JITTER)
-:NUMBER_FLUSH_S*(1+(this._rnd()*2-1)*NUMBER_FLUSH_JITTER);
-return slot;
-}
-
-_flushSlot(s){
-if(this._naId[s]<0)return;
-const boss=this._naBoss[s]===1;
-const color=this._boosterOn?GEAR.booster.numberColor:PALETTE.glyph.fill;
-this._numberSpawn(this._naSum[s],this._naX[s],this._naY[s],this._naZ[s],color,boss?NUMBER_BOSS_SCALE:1,NUMBER_GAIN,
-boss?-2:this._naId[s]);
-this._naId[s]=-1;this._naSum[s]=0;
+this._naWin[e]=s?nC*(1+this._rnd()*au)
+:ad*(1+(this._rnd()*2-1)*au);
+return e;
 }
 
-
-_flushNumbers(all){
-for(let s=0;s<NUMBER_ACC_SLOTS;s++){
-if(this._naId[s]>=0&&(all||this._real-this._naT0[s]>=this._naWin[s]))this._flushSlot(s);
-}
+_flushSlot(e){
+if(this._naId[e]<0)return;
+const t=this._naBoss[e]===1;
+const c=this._boosterOn?ee.booster.numberColor:s.glyph.fill;
+this._numberSpawn(this._naSum[e],this._naX[e],this._naY[e],this._naZ[e],c,t?tx:1,ef,
+t?-2:this._naId[e]);
+this._naId[e]=-1;this._naSum[e]=0;
 }
 
 
-_writeRow(buf,quad0,glyphs,g0,n,max){
-const ax=ROW[0],ay=ROW[1],az=ROW[2],h=ROW[3],r=ROW[4],g=ROW[5],b=ROW[6];
-let total=0;
-for(let k=0;k<n;k++)total+=this._gAdv[glyphs[g0+k]]*h;
-let cx=-total*0.5;
-const M=buf.mat4,G=buf.glyph,C=buf.color;
-for(let k=0;k<max;k++){
-const q=quad0+k;
-if(k>=n){writeHidden(M,q*16);continue;}
-const gi=glyphs[g0+k];
-const adv=this._gAdv[gi]*h;
-const off=cx+adv*0.5;
-cx+=adv;
-TRS[0]=ax+CAM[0]*off;TRS[1]=ay+CAM[1]*off;TRS[2]=az+CAM[2]*off;TRS[3]=h*this._gAsp[gi];TRS[4]=h;TRS[5]=1;
-writeTRS(M,q*16);
-G[q*4]=this._gUV[gi*4];G[q*4+1]=this._gUV[gi*4+1];G[q*4+2]=this._gUV[gi*4+2];G[q*4+3]=this._gUV[gi*4+3];
-C[q*3]=r;C[q*3+1]=g;C[q*3+2]=b;
+_flushNumbers(t){
+for(let i=0;i<k;i++){
+if(this._naId[i]>=0&&(t||this._real-this._naT0[i]>=this._naWin[i]))this._flushSlot(i);
 }
 }
 
 
-_screenAt(x,y,z){
-const dx=x-CAM[9],dy=y-CAM[10],dz=z-CAM[11],cam=this._camera(),size=this._rsize;
-const depth=dx*CAM[6]+dy*CAM[7]+dz*CAM[8];
-SCR[0]=dx*CAM[0]+dy*CAM[1]+dz*CAM[2];
-SCR[1]=(depth>0.1?depth:0.1)*Math.tan((cam&&cam.fov?cam.fov:55)*DEG*0.5)*(size&&size.h>0?size.w/size.h:JUICE.ui.refBox[0]/JUICE.ui.refBox[1]);
-SCR[2]=dx*CAM[3]+dy*CAM[4]+dz*CAM[5];
+_writeRow(e,x,P,o,s,a){
+const y=X[0],f=X[1],c=X[2],h=X[3],p=X[4],g=X[5],z=X[6];
+let n=0;
+for(let k=0;k<s;k++)n+=this._gAdv[P[o+k]]*h;
+let r=-n*0.5;
+const F=e.mat4,L=e.glyph,C=e.color;
+for(let k=0;k<a;k++){
+const n=x+k;
+if(k>=s){aY(F,n*16);continue;}
+const i=P[o+k];
+const u=this._gAdv[i]*h;
+const e=r+u*0.5;
+r+=u;
+S[0]=y+t[0]*e;S[1]=f+t[1]*e;S[2]=c+t[2]*e;S[3]=h*this._gAsp[i];S[4]=h;S[5]=1;
+eA(F,n*16);
+L[n*4]=this._gUV[i*4];L[n*4+1]=this._gUV[i*4+1];L[n*4+2]=this._gUV[i*4+2];L[n*4+3]=this._gUV[i*4+3];
+C[n*3]=p;C[n*3+1]=g;C[n*3+2]=z;
+}
+}
+
+
+_screenAt(y,z,n){
+const m=y-t[9],v=z-t[10],w=n-t[11],s=this._camera(),a=this._rsize;
+const k=m*t[6]+v*t[7]+w*t[8];
+T[0]=m*t[0]+v*t[1]+w*t[2];
+T[1]=(k>0.1?k:0.1)*Math.tan((s&&s.fov?s.fov:55)*eO*0.5)*(a&&a.h>0?a.w/a.h:e.ui.refBox[0]/e.ui.refBox[1]);
+T[2]=m*t[3]+v*t[4]+w*t[5];
 }
 
 
 
 _overHead(){
-const L=this.label,units=this.ctx.boss?this.ctx.boss._units:null;
-let k=0;
-if(!units||!L.hasPos)return 0;
-for(let i=0;i<units.length;i++){
-const rig=units[i].rig,S=rig?rig.sculpt:null;
-if(!S||!S.loose||!rig.group.visible)continue;
+const L=this.label,r=this.ctx.boss?this.ctx.boss._units:null;
+let n=0;
+if(!r||!L.hasPos)return 0;
+for(let i=0;i<r.length;i++){
+const t=r[i].rig,p=t?t.sculpt:null;
+if(!p||!p.loose||!t.group.visible)continue;
 this._screenAt(L.x,L.y,L.z);
-const px=1/L.mPerPx,lx=SCR[0]*px,ly=SCR[2]*px,half=SCR[1]*px;
-S.skullAt(_v);
-this._screenAt(_v.x,_v.y,_v.z);
-const ph=half/SCR[1];
-const gap=Math.max(Math.abs(SCR[0]*ph-lx)-L.width*px/2-S.skullR.x*ph,Math.abs(SCR[2]*ph-ly)-L.plateH*px/2-S.skullR.y*ph);
-k=Math.max(k,0.5-gap/(2*PALE[1]));
+const e=1/L.mPerPx,s=T[0]*e,o=T[2]*e,k=T[1]*e;
+p.skullAt(l);
+this._screenAt(l.x,l.y,l.z);
+const a=k/T[1];
+const v=Math.max(Math.abs(T[0]*a-s)-L.width*e/2-p.skullR.x*a,Math.abs(T[2]*a-o)-L.plateH*e/2-p.skullR.y*a);
+n=Math.max(n,0.5-v/(2*eZ[1]));
 }
-return Math.min(k,1);
+return Math.min(n,1);
 }
 
 
@@ -2161,20 +2163,20 @@ _lossSide(){
 const L=this.label;
 if(!L.hasPos)return-1;
 this._screenAt(L.x,L.y,L.z);
-const rel=SCR[0],halfW=SCR[1];
-if(rel<-0.35*halfW)return 1;
+const v=T[0],p=T[1];
+if(v<-0.35*p)return 1;
 
-const hb=SQUAD.label.px*L.mPerPx;
-let lw=0;
-for(let k=0;k<L.nDigits;k++)lw+=this._gAdv[L.digits[k]]*hb;
-const fw=(this._gAdv[G_MINUS]+2*this._gAdv[0])*hb*LOSS_SIZE_EM*LOSS_SCALE_BIG;
-return lw*0.5+LOSS_GAP_EM*hb+fw+LOSS_DRIFT>(rel+halfW)*0.97?1:-1;
+const h=O.label.px*L.mPerPx;
+let n=0;
+for(let k=0;k<L.nDigits;k++)n+=this._gAdv[L.digits[k]]*h;
+const c=(this._gAdv[ei]+2*this._gAdv[0])*h*ab*az;
+return n*0.5+ay*h+c+aw>(v+p)*0.97?1:-1;
 }
 
 
-_besideLabel(i,side){
-for(let k=0;k<this._fTop;k++)if(this._fAlive[k]&&this._fFollow[k]===1&&this._fSide[k]===side&&this._fNext[k]<0)this._fNext[k]=i;
-this._fFollow[i]=1;this._fSide[i]=side;
+_besideLabel(e,a){
+for(let i=0;i<this._fTop;i++)if(this._fAlive[i]&&this._fFollow[i]===1&&this._fSide[i]===a&&this._fNext[i]<0)this._fNext[i]=e;
+this._fFollow[e]=1;this._fSide[e]=a;
 }
 
 
@@ -2184,256 +2186,256 @@ this._fFollow[i]=1;this._fSide[i]=side;
 
 
 
-_followLoss(i,s){
+_followLoss(i,e){
 const L=this.label;
 if(!L.hasPos||!this._labelVisible)return false;
-const hb=SQUAD.label.px*L.mPerPx,em=hb*LOSS_SIZE_EM/FLOATER_SIZE;
-let lw=0;
-for(let k=0;k<L.nDigits;k++)lw+=this._gAdv[L.digits[k]]*hb;
-const line=em*this._fSize[i],u=this._fAge[i]/this._fLife[i],grow=lossGrow(u),leave=lossRise(u);
-let foot=this._fRise[i]*leave-line*0.5,pile=0,fh=line;
-for(let k=this._fNext[i];k>=0;k=this._fNext[k]){
-const uk=this._fAge[k]/this._fLife[k],h=em*this._fSize[k];
-pile+=h*lossGrow(uk);
-foot=Math.max(foot,this._fRise[k]*lossRise(uk)-h*0.5+pile);
+const h=O.label.px*L.mPerPx,w=h*ab/tN;
+let n=0;
+for(let k=0;k<L.nDigits;k++)n+=this._gAdv[L.digits[k]]*h;
+const c=w*this._fSize[i],r=this._fAge[i]/this._fLife[i],a=aP(r),l=tM(r);
+let y=this._fRise[i]*l-c*0.5,C=0,p=c;
+for(let e=this._fNext[i];e>=0;e=this._fNext[e]){
+const r=this._fAge[e]/this._fLife[e],c=w*this._fSize[e];
+C+=c*aP(r);
+y=Math.max(y,this._fRise[e]*tM(r)-c*0.5+C);
 }
-const swell=u/LOSS_GROWN-1;
-s=grow<1?grow:(swell<1?1+0.5*swell*(1-swell):s);
-const g0=i*MAX_TEXT,n=this._fN[i],from=lw*0.5+LOSS_GAP_EM*hb;
-let fw=0;
-for(let k=0;k<n;k++)fw+=this._gAdv[this._fGlyph[g0+k]]*fh;
+const x=r/te-1;
+e=a<1?a:(x<1?1+0.5*x*(1-x):e);
+const N=i*d,s=this._fN[i],F=n*0.5+ay*h;
+let u=0;
+for(let k=0;k<s;k++)u+=this._gAdv[this._fGlyph[N+k]]*p;
 
 this._screenAt(L.x,L.y,L.z);
-const room=SCR[1]*0.97-this._fSide[i]*SCR[0]-from,k=clamp(room/fw,0.5,1);
-fh*=k;fw*=k;
-const off=this._fSide[i]*(from+fw*0.5+clamp(room-fw,0,LOSS_DRIFT)*leave),lift=foot+line*grow*0.5;
-ROW[0]=L.x+CAM[0]*off+CAM[3]*lift;ROW[1]=L.y+CAM[1]*off+CAM[4]*lift;ROW[2]=L.z+CAM[2]*off+CAM[5]*lift;
-ROW[3]=fh*s;
+const v=T[1]*0.97-this._fSide[i]*T[0]-F,f=z(v/u,0.5,1);
+p*=f;u*=f;
+const m=this._fSide[i]*(F+u*0.5+z(v-u,0,aw)*l),o=y+c*a*0.5;
+X[0]=L.x+t[0]*m+t[3]*o;X[1]=L.y+t[1]*m+t[4]*o;X[2]=L.z+t[2]*m+t[5]*o;
+X[3]=p*e;
 return true;
 }
 
-_updateFloaters(rdt){
-const top=this._fTop;
-let newTop=0;
-for(let i=0;i<top;i++){
-if(!this._fAlive[i]||(this._fAge[i]+=rdt)<this._fLife[i])continue;
+_updateFloaters(t){
+const N=this._fTop;
+let r=0;
+for(let i=0;i<N;i++){
+if(!this._fAlive[i]||(this._fAge[i]+=t)<this._fLife[i])continue;
 this._fAlive[i]=0;
 if(this._lossF===i)this._lossF=-1;
 }
-for(let i=0;i<top;i++){
-if(!this._fAlive[i]){this._writeRow(this._fl,i*MAX_TEXT,this._fGlyph,0,0,MAX_TEXT);continue;}
-newTop=i+1;
+for(let i=0;i<N;i++){
+if(!this._fAlive[i]){this._writeRow(this._fl,i*d,this._fGlyph,0,0,d);continue;}
+r=i+1;
 const u=this._fAge[i]/this._fLife[i];
 
-let s=u<0.18?eOutBack(u/0.18,BACK_S):1;
-if(u>0.75)s*=1-eInOutCubic((u-0.75)/0.25)*0.6;
-const fade=u>0.65?1-(u-0.65)/0.35:1;
-const o=i*3;
-if(this._fFollow[i]===0||!this._followLoss(i,s)){
-ROW[0]=this._fX[i];ROW[1]=this._fY[i]+this._fRise[i]*eOutCubic(u);ROW[2]=this._fZ[i];ROW[3]=this._fSize[i]*s;
+let e=u<0.18?tH(u/0.18,aF):1;
+if(u>0.75)e*=1-el((u-0.75)/0.25)*0.6;
+const a=u>0.65?1-(u-0.65)/0.35:1;
+const c=i*3;
+if(this._fFollow[i]===0||!this._followLoss(i,e)){
+X[0]=this._fX[i];X[1]=this._fY[i]+this._fRise[i]*W(u);X[2]=this._fZ[i];X[3]=this._fSize[i]*e;
 }
-ROW[4]=this._fRGB[o]*fade;ROW[5]=this._fRGB[o+1]*fade;ROW[6]=this._fRGB[o+2]*fade;
-this._writeRow(this._fl,i*MAX_TEXT,this._fGlyph,i*MAX_TEXT,this._fN[i],MAX_TEXT);
+X[4]=this._fRGB[c]*a;X[5]=this._fRGB[c+1]*a;X[6]=this._fRGB[c+2]*a;
+this._writeRow(this._fl,i*d,this._fGlyph,i*d,this._fN[i],d);
 }
-this._fTop=newTop;
-this._commitGlyphs(this._fl,newTop*MAX_TEXT,top*MAX_TEXT);
+this._fTop=r;
+this._commitGlyphs(this._fl,r*d,N*d);
 }
 
-_updateNumbers(rdt){
-const top=this._nTop;
-const zsRef=this.ctx.zombies;
-const zs=zsRef&&typeof zsRef.position==='function'?zsRef:null;
-const life=JUICE.floater.life;
-let newTop=0;
-for(let i=0;i<top;i++){
-if(!this._nAlive[i]){this._writeRow(this._nb,i*MAX_TEXT,this._nGlyph,0,0,MAX_TEXT);continue;}
-const age=this._nAge[i]+rdt;
-this._nAge[i]=age;
-const u=age/life;
-if(u>=1){this._nAlive[i]=0;this._writeRow(this._nb,i*MAX_TEXT,this._nGlyph,0,0,MAX_TEXT);continue;}
-newTop=i+1;
-let s=u<0.15?0.4+0.6*eOutBack(u/0.15,2.4):1;
-if(u>0.7)s*=1-eInOutCubic((u-0.7)/0.3)*0.7;
-const fade=u>0.6?1-(u-0.6)/0.4:1;
-const rise=this._nRise[i]*eOutCubic(u),out=this._nOut[i]*eOutCubic(u);
-const o=i*3;
-let bx=0,bz=0;
-const follow=this._nFollow[i];
-if(follow===1){bx=this._bossLX-this._nAX[i];bz=this._bossLZ-this._nAZ[i];}
-else if(follow===2&&zs!==null){
-_pos.set(this._nAX[i],0,this._nAZ[i]);
-zs.position(this._nTargetId[i],_pos);
-bx=_pos.x-this._nAX[i];bz=_pos.z-this._nAZ[i];
+_updateNumbers(h){
+const N=this._nTop;
+const c=this.ctx.zombies;
+const l=c&&typeof c.position==='function'?c:null;
+const F=e.floater.life;
+let r=0;
+for(let i=0;i<N;i++){
+if(!this._nAlive[i]){this._writeRow(this._nb,i*d,this._nGlyph,0,0,d);continue;}
+const f=this._nAge[i]+h;
+this._nAge[i]=f;
+const u=f/F;
+if(u>=1){this._nAlive[i]=0;this._writeRow(this._nb,i*d,this._nGlyph,0,0,d);continue;}
+r=i+1;
+let p=u<0.15?0.4+0.6*tH(u/0.15,2.4):1;
+if(u>0.7)p*=1-el((u-0.7)/0.3)*0.7;
+const a=u>0.6?1-(u-0.6)/0.4:1;
+const m=this._nRise[i]*W(u),o=this._nOut[i]*W(u);
+const c=i*3;
+let y=0,n=0;
+const k=this._nFollow[i];
+if(k===1){y=this._bossLX-this._nAX[i];n=this._bossLZ-this._nAZ[i];}
+else if(k===2&&l!==null){
+L.set(this._nAX[i],0,this._nAZ[i]);
+l.position(this._nTargetId[i],L);
+y=L.x-this._nAX[i];n=L.z-this._nAZ[i];
 }
-ROW[0]=this._nX[i]+bx+CAM[3]*rise+CAM[0]*out;ROW[1]=this._nY[i]+CAM[4]*rise+CAM[1]*out;
-ROW[2]=this._nZ[i]+bz+CAM[5]*rise+CAM[2]*out;
+X[0]=this._nX[i]+y+t[3]*m+t[0]*o;X[1]=this._nY[i]+t[4]*m+t[1]*o;
+X[2]=this._nZ[i]+n+t[5]*m+t[2]*o;
 if(this._nBoss[i]===1&&this._nTargetId[i]===-2){
 
-this._screenAt(ROW[0],ROW[1],ROW[2]);
-const room=SCR[1]*0.95-this._nHalf[i],over=clamp(SCR[0],-room,room)-SCR[0];
-ROW[0]+=CAM[0]*over;ROW[1]+=CAM[1]*over;ROW[2]+=CAM[2]*over;
+this._screenAt(X[0],X[1],X[2]);
+const v=T[1]*0.95-this._nHalf[i],e=z(T[0],-v,v)-T[0];
+X[0]+=t[0]*e;X[1]+=t[1]*e;X[2]+=t[2]*e;
 }
-ROW[3]=JUICE.floater.size*this._nScale[i]*s;
-ROW[4]=this._nRGB[o]*fade;ROW[5]=this._nRGB[o+1]*fade;ROW[6]=this._nRGB[o+2]*fade;
-this._writeRow(this._nb,i*MAX_TEXT,this._nGlyph,i*MAX_TEXT,this._nN[i],MAX_TEXT);
+X[3]=e.floater.size*this._nScale[i]*p;
+X[4]=this._nRGB[c]*a;X[5]=this._nRGB[c+1]*a;X[6]=this._nRGB[c+2]*a;
+this._writeRow(this._nb,i*d,this._nGlyph,i*d,this._nN[i],d);
 }
-this._nTop=newTop;
-this._commitGlyphs(this._nb,newTop*MAX_TEXT,top*MAX_TEXT);
+this._nTop=r;
+this._commitGlyphs(this._nb,r*d,N*d);
 }
 
 
-_commitGlyphs(buf,count,prevCount){
-setDrawCount(buf.mesh,count);
-const n=count>prevCount?count:prevCount;
+_commitGlyphs(e,w,a){
+Z(e.mesh,w);
+const n=w>a?w:a;
 if(n<=0)return;
-markItems(buf.mesh.instanceMatrix,0,n-1);
-markItems(buf.aGlyph,0,n-1);
-markItems(buf.aColor,0,n-1);
+v(e.mesh.instanceMatrix,0,n-1);
+v(e.aGlyph,0,n-1);
+v(e.aColor,0,n-1);
 }
 
 
 _writeLabel(L){
-const buf=this._lb;
-if(!this._inited||!buf)return;
-if(!this._labelVisible){setDrawCount(buf.mesh,0);this._plateCount(0);return;}
-const cam=this._camera();
-const size=this._rsize;
+const P=this._lb;
+if(!this._inited||!P)return;
+if(!this._labelVisible){Z(P.mesh,0);this._plateCount(0);return;}
+const s=this._camera();
+const r=this._rsize;
 this._readCamera();
 
-const dx=L.x-CAM[9],dy=L.y-CAM[10],dz=L.z-CAM[11];
-let depth=dx*CAM[6]+dy*CAM[7]+dz*CAM[8];
-if(depth<WORLD.camera.near)depth=WORLD.camera.near;
-const fov=cam&&cam.fov?cam.fov:55;
-const viewH=size!==null&&size.h>0?size.h:JUICE.ui.refBox[1];
-const mPerPx=2*depth*Math.tan(fov*DEG*0.5)/viewH;
-L.mPerPx=mPerPx;
-const pu=L.punchT;
-const punch=pu>=1?1:1+L.punchAmp*Math.exp(-5*pu)*Math.cos(3*Math.PI*pu);
-const h=SQUAD.label.px*mPerPx*punch;
+const m=L.x-t[9],z=L.y-t[10],w=L.z-t[11];
+let y=m*t[6]+z*t[7]+w*t[8];
+if(y<eh.camera.near)y=eh.camera.near;
+const x=s&&s.fov?s.fov:55;
+const d=r!==null&&r.h>0?r.h:e.ui.refBox[1];
+const f=2*y*Math.tan(x*eO*0.5)/d;
+L.mPerPx=f;
+const u=L.punchT;
+const k=u>=1?1:1+L.punchAmp*Math.exp(-5*u)*Math.cos(3*Math.PI*u);
+const h=O.label.px*f*k;
 L.height=h;
 
 
-const vis0=this._labelHideT>=0?1-this._labelHideT/LABEL_HIDE_S:1;
-const vis=vis0<this._introFade?vis0:this._introFade;
-const fade=vis>0?vis:0;
+const o=this._labelHideT>=0?1-this._labelHideT/eQ:1;
+const F=o<this._introFade?o:this._introFade;
+const a=F>0?F:0;
 
-const W=this._white;
-let cr=W[0],cg=W[1],cb=W[2];
+const q=this._white;
+let A=q[0],l=q[1],j=q[2];
 if(L.flashDur>0){
-const k=1-eOutQuad(L.flashT/L.flashDur);
-cr+=(L.flashRGB[0]-cr)*k;cg+=(L.flashRGB[1]-cg)*k;cb+=(L.flashRGB[2]-cb)*k;
+const e=1-ec(L.flashT/L.flashDur);
+A+=(L.flashRGB[0]-A)*e;l+=(L.flashRGB[1]-l)*e;j+=(L.flashRGB[2]-j)*e;
 }
-ROW[0]=L.x;ROW[1]=L.y;ROW[2]=L.z;ROW[3]=h;ROW[4]=cr*fade;ROW[5]=cg*fade;ROW[6]=cb*fade;
-this._writeRow(buf,0,L.digits,0,L.nDigits,LABEL_DIGITS);
-let total=0;
-for(let k=0;k<L.nDigits;k++)total+=this._gAdv[L.digits[k]]*h;
+X[0]=L.x;X[1]=L.y;X[2]=L.z;X[3]=h;X[4]=A*a;X[5]=l*a;X[6]=j*a;
+this._writeRow(P,0,L.digits,0,L.nDigits,Y);
+let n=0;
+for(let k=0;k<L.nDigits;k++)n+=this._gAdv[L.digits[k]]*h;
 
-const pad=PLATE_PAD*h;
-L.width=total+2*pad;
-L.plateH=h*PLATE_INK_EM+2*pad;
-const PM=this.labelPlate.instanceMatrix.array;
-TRS[0]=L.x;TRS[1]=L.y;TRS[2]=L.z;TRS[3]=(total+2*pad)*PLATE_INFLATE;TRS[4]=(h*PLATE_INK_EM+2*pad)*PLATE_INFLATE;TRS[5]=1;
-writeTRS(PM,0);
-const halo=PLATE_HALO_EM*h;
-TRS[3]=total+2*pad+2*halo;TRS[4]=h*PLATE_INK_EM+2*pad+2*halo;
-writeTRS(this.labelClamp.instanceMatrix.array,0);
-const pale=this._pale;
-if(fade!==this._plateFade||pale!==this._platePale){
-this._plateFade=fade;this._platePale=pale;
-this._plateAlpha.value=PLATE_ALPHA*fade*(1-PALE[0]*pale);
-const lift=fade<1?(1-fade)*PLATE_CEIL_OFF:0;
-this._plateCeil.value=PLATE_CEIL+(PLATE_HALO_CEIL-PLATE_CEIL)*pale+lift;
-this._plateCeilHalo.value=PLATE_HALO_CEIL+lift;
+const p=tI*h;
+L.width=n+2*p;
+L.plateH=h*eq+2*p;
+const N=this.labelPlate.instanceMatrix.array;
+S[0]=L.x;S[1]=L.y;S[2]=L.z;S[3]=(n+2*p)*er;S[4]=(h*eq+2*p)*er;S[5]=1;
+eA(N,0);
+const i=tO*h;
+S[3]=n+2*p+2*i;S[4]=h*eq+2*p+2*i;
+eA(this.labelClamp.instanceMatrix.array,0);
+const c=this._pale;
+if(a!==this._plateFade||c!==this._platePale){
+this._plateFade=a;this._platePale=c;
+this._plateAlpha.value=aE*a*(1-eZ[0]*c);
+const n=a<1?(1-a)*nJ:0;
+this._plateCeil.value=tS+(tC-tS)*c+n;
+this._plateCeilHalo.value=tC+n;
 }
 this._plateCount(1);
-markItems(this.labelPlate.instanceMatrix,0,0);
-markItems(this.labelClamp.instanceMatrix,0,0);
+v(this.labelPlate.instanceMatrix,0,0);
+v(this.labelClamp.instanceMatrix,0,0);
 
 if(L.badgeN>0&&L.badgeHideAt>=0){
-let bs=L.badgeT<BADGE_IN_S?2-eOutCubic(L.badgeT/BADGE_IN_S):1;
-const left=L.badgeHideAt-L.now;
-if(left<0.1&&L.tweenDur===0)bs*=left>0?left/0.1:0;
-const bh=h*BADGE_SCALE*bs;
-let bw=0;
-for(let k=0;k<L.badgeN;k++)bw+=this._gAdv[L.badgeGlyph[k]]*bh;
-const off=total*0.5+BADGE_GAP_EM*h+bw*0.5;
-const lift=h*0.18;
-const BC=this._badgeRGB;
-ROW[0]=L.x+CAM[0]*off+CAM[3]*lift;ROW[1]=L.y+CAM[1]*off+CAM[4]*lift;ROW[2]=L.z+CAM[2]*off+CAM[5]*lift;
-ROW[3]=bh;ROW[4]=BC[0]*fade;ROW[5]=BC[1]*fade;ROW[6]=BC[2]*fade;
-this._writeRow(buf,LABEL_DIGITS,L.badgeGlyph,0,L.badgeN,LABEL_BADGE);
+let e=L.badgeT<an?2-W(L.badgeT/an):1;
+const i=L.badgeHideAt-L.now;
+if(i<0.1&&L.tweenDur===0)e*=i>0?i/0.1:0;
+const p=h*nw*e;
+let u=0;
+for(let k=0;k<L.badgeN;k++)u+=this._gAdv[L.badgeGlyph[k]]*p;
+const m=n*0.5+nk*h+u*0.5;
+const o=h*0.18;
+const q=this._badgeRGB;
+X[0]=L.x+t[0]*m+t[3]*o;X[1]=L.y+t[1]*m+t[4]*o;X[2]=L.z+t[2]*m+t[5]*o;
+X[3]=p;X[4]=q[0]*a;X[5]=q[1]*a;X[6]=q[2]*a;
+this._writeRow(P,Y,L.badgeGlyph,0,L.badgeN,B);
 }else{
-this._writeRow(buf,LABEL_DIGITS,L.badgeGlyph,0,0,LABEL_BADGE);
+this._writeRow(P,Y,L.badgeGlyph,0,0,B);
 }
 L.glyphDirty=false;
-this._commitGlyphs(buf,LABEL_DIGITS+LABEL_BADGE,LABEL_DIGITS+LABEL_BADGE);
+this._commitGlyphs(P,Y+B,Y+B);
 }
 
 
 _writeLabel2(){
-const L2=this.label2,buf=this._l2;
-const cam=this._camera();
-const size=this._rsize;
-const tanH=Math.tan((cam&&cam.fov?cam.fov:55)*DEG*0.5);
-const viewH=size!==null&&size.h>0?size.h:JUICE.ui.refBox[1];
-const tanW=tanH*(size!==null&&size.w>0&&size.h>0?size.w/size.h:JUICE.ui.refBox[0]/JUICE.ui.refBox[1]);
-const vis0=this._labelHideT>=0?1-this._labelHideT/LABEL_HIDE_S:1;
-const fade=this._labelVisible?(vis0<this._introFade?vis0:this._introFade):0;
-const PM=this._l2Plate.instanceMatrix.array;
-let drawn=0,live=0;
-for(let s=0;s<LABEL2_SLOTS;s++){
-const o=s*LABEL2_QUADS;
-live+=L2.on[s];
-let x=L2.pos[s*3],y=L2.pos[s*3+1],z=L2.pos[s*3+2];
-const rx=x-CAM[9],ry=y-CAM[10],rz=z-CAM[11];
-const depth=rx*CAM[6]+ry*CAM[7]+rz*CAM[8];
-if(L2.on[s]===0||fade<=0||depth<=WORLD.camera.near){
-L2.pinnedNow[s]=0;
-this._writeRow(buf,o,L2.glyph,o,0,LABEL2_QUADS);
-writeHidden(PM,s*16);
+const L=this.label2,P=this._l2;
+const s=this._camera();
+const a=this._rsize;
+const F=Math.tan((s&&s.fov?s.fov:55)*eO*0.5);
+const d=a!==null&&a.h>0?a.h:e.ui.refBox[1];
+const x=F*(a!==null&&a.w>0&&a.h>0?a.w/a.h:e.ui.refBox[0]/e.ui.refBox[1]);
+const o=this._labelHideT>=0?1-this._labelHideT/eQ:1;
+const f=this._labelVisible?(o<this._introFade?o:this._introFade):0;
+const N=this._l2Plate.instanceMatrix.array;
+let n=0,r=0;
+for(let i=0;i<C;i++){
+const o=i*M;
+r+=L.on[i];
+let y=L.pos[i*3],z=L.pos[i*3+1],l=L.pos[i*3+2];
+const m=y-t[9],v=z-t[10],w=l-t[11];
+const k=m*t[6]+v*t[7]+w*t[8];
+if(L.on[i]===0||f<=0||k<=eh.camera.near){
+L.pinnedNow[i]=0;
+this._writeRow(P,o,L.glyph,o,0,M);
+aY(N,i*16);
 continue;
 }
 
-const vy=rx*CAM[3]+ry*CAM[4]+rz*CAM[5];
-const pinY=(1-2*L2.pin[s])*depth*tanH;
-const pin=L2.pin[s]>0&&vy<pinY?1:0;
-L2.pinnedNow[s]=pin;
-if(pin===1){const dy=pinY-vy;x+=CAM[3]*dy;y+=CAM[4]*dy;z+=CAM[5]*dy;}
-const h=L2.px[s]*2*depth*tanH/viewH;
-ROW[0]=x;ROW[1]=y;ROW[2]=z;ROW[3]=h;
-ROW[4]=L2.rgb[s*3]*fade;ROW[5]=L2.rgb[s*3+1]*fade;ROW[6]=L2.rgb[s*3+2]*fade;
-const n=L2.n[s];
-this._writeRow(buf,o,L2.glyph,o,n,LABEL2_QUADS);
-let total=0;
-for(let k=0;k<n;k++)total+=this._gAdv[L2.glyph[o+k]]*h;
-const pad=PLATE_PAD*h;
-if(L2.pin[s]>0){
-const vx=(x-CAM[9])*CAM[0]+(y-CAM[10])*CAM[1]+(z-CAM[11])*CAM[2];
-const lim=Math.max(0,depth*tanW-(total*0.5+pad)*PLATE_INFLATE);
-const dx=vx>lim?lim-vx:(vx<-lim?-lim-vx:0);
-if(dx!==0){
-x+=CAM[0]*dx;y+=CAM[1]*dx;z+=CAM[2]*dx;
-ROW[0]=x;ROW[1]=y;ROW[2]=z;
-this._writeRow(buf,o,L2.glyph,o,n,LABEL2_QUADS);
+const c=m*t[3]+v*t[4]+w*t[5];
+const a=(1-2*L.pin[i])*k*F;
+const e=L.pin[i]>0&&c<a?1:0;
+L.pinnedNow[i]=e;
+if(e===1){const e=a-c;y+=t[3]*e;z+=t[4]*e;l+=t[5]*e;}
+const h=L.px[i]*2*k*F/d;
+X[0]=y;X[1]=z;X[2]=l;X[3]=h;
+X[4]=L.rgb[i*3]*f;X[5]=L.rgb[i*3+1]*f;X[6]=L.rgb[i*3+2]*f;
+const s=L.n[i];
+this._writeRow(P,o,L.glyph,o,s,M);
+let u=0;
+for(let k=0;k<s;k++)u+=this._gAdv[L.glyph[o+k]]*h;
+const p=tI*h;
+if(L.pin[i]>0){
+const a=(y-t[9])*t[0]+(z-t[10])*t[1]+(l-t[11])*t[2];
+const n=Math.max(0,k*x-(u*0.5+p)*er);
+const e=a>n?n-a:(a<-n?-n-a:0);
+if(e!==0){
+y+=t[0]*e;z+=t[1]*e;l+=t[2]*e;
+X[0]=y;X[1]=z;X[2]=l;
+this._writeRow(P,o,L.glyph,o,s,M);
 }
 }
-TRS[0]=x;TRS[1]=y;TRS[2]=z;TRS[3]=(total+2*pad)*PLATE_INFLATE;TRS[4]=(h*PLATE_INK_EM+2*pad)*PLATE_INFLATE;TRS[5]=1;
-writeTRS(PM,s*16);
-drawn++;
+S[0]=y;S[1]=z;S[2]=l;S[3]=(u+2*p)*er;S[4]=(h*eq+2*p)*er;S[5]=1;
+eA(N,i*16);
+n++;
 }
-L2.any=live>0;
-this._commitGlyphs(buf,drawn>0?LABEL2_SLOTS*LABEL2_QUADS:0,LABEL2_SLOTS*LABEL2_QUADS);
-setDrawCount(this._l2Plate,drawn>0?LABEL2_SLOTS:0);
-if(drawn>0)markItems(this._l2Plate.instanceMatrix,0,LABEL2_SLOTS-1);
+L.any=r>0;
+this._commitGlyphs(P,n>0?C*M:0,C*M);
+Z(this._l2Plate,n>0?C:0);
+if(n>0)v(this._l2Plate.instanceMatrix,0,C-1);
 }
 
 
-_labelTick(u){
+_labelTick(n){
 if(this._priming)return;
-const audio=this.ctx.audio;
-if(!audio||typeof audio.play!=='function')return;
-TICK_OPTS.value=Math.round(u*LABEL_TICK_VALUE_SPAN);
-try{audio.play('tick',TICK_OPTS);}catch(_){}
+const r=this.ctx.audio;
+if(!r||typeof r.play!=='function')return;
+aM.value=Math.round(n*nj);
+try{r.play('tick',aM);}catch(_){}
 }
 
 
@@ -2448,144 +2450,144 @@ try{audio.play('tick',TICK_OPTS);}catch(_){}
 
 
 
-decal(kind,x,z,size,seconds,colorHex,onTop){
+decal(e,y,z,n,a,s,t){
 if(!this._inited)return-1;
-const k=typeof kind==='number'?kind:DECAL_KIND[kind];
-if(k===undefined||k<0||k>D_LAST)return-1;
-const reserved=k===D_LANE&&seconds===Infinity;
-return this._allocDecal(k,x,z,size,seconds,fxColorIndex(colorHex),reserved,k>=D_GOO,onTop===true?1:0);
+const k=typeof e==='number'?e:o[e];
+if(k===undefined||k<0||k>ne)return-1;
+const r=k===td&&a===Infinity;
+return this._allocDecal(k,y,z,n,a,eS(s),r,k>=f,t===true?1:0);
 }
 
-_allocDecal(k,x,z,size,seconds,colorIdx,reserved,roadAttached,top=0){
-let free=0,slot=-1;
-for(let i=0;i<DECAL_SLOTS;i++)if(!this._dActive[i]){free++;if(slot<0)slot=i;}
-if(k===D_SPLAT&&!reserved){
-if(free<DECAL_SPLAT_HEADROOM){dropped(this.ctx,'fx.decals');return-1;}
-}else if(k>=D_GOO){
-let live=0;
-for(let i=0;i<DECAL_SLOTS;i++)if(this._dActive[i]&&this._dKind[i]>=D_GOO)live++;
-if(live>=GOO.decals[this._tier]||free<DECAL_SPLAT_HEADROOM){
-slot=this._oldestSplat();
-if(slot<0)return-1;
-this._freeDecal(slot);
+_allocDecal(k,y,z,i,n,a,r,s,c=0){
+let t=0,e=-1;
+for(let i=0;i<N;i++)if(!this._dActive[i]){t++;if(e<0)e=i;}
+if(k===ev&&!r){
+if(t<ac){ed(this.ctx,'fx.decals');return-1;}
+}else if(k>=f){
+let n=0;
+for(let i=0;i<N;i++)if(this._dActive[i]&&this._dKind[i]>=f)n++;
+if(n>=_.decals[this._tier]||t<ac){
+e=this._oldestSplat();
+if(e<0)return-1;
+this._freeDecal(e);
 }
-}else if(!reserved&&free<=DECAL_RESERVE){
-const ev=this._oldestSplat();
-if(ev<0){dropped(this.ctx,'fx.decals');return-1;}
-this._freeDecal(ev);
-slot=ev;
-}else if(slot<0){
-const ev=this._oldestSplat();
-if(ev<0){dropped(this.ctx,'fx.decals');return-1;}
-this._freeDecal(ev);
-slot=ev;
+}else if(!r&&t<=nE){
+const t=this._oldestSplat();
+if(t<0){ed(this.ctx,'fx.decals');return-1;}
+this._freeDecal(t);
+e=t;
+}else if(e<0){
+const t=this._oldestSplat();
+if(t<0){ed(this.ctx,'fx.decals');return-1;}
+this._freeDecal(t);
+e=t;
 }
-this._dActive[slot]=1;
-this._dKind[slot]=k;
-this._dX[slot]=x;this._dZ[slot]=z;
-this._dSize[slot]=size>0?size:1;
-this._dProg[slot]=0;
-this._dSec[slot]=seconds>0?seconds:0.0001;
-this._dAge[slot]=0;
-this._dSeed[slot]=this._rnd();
-this._dColor[slot]=colorIdx;
-this._dReserved[slot]=reserved?1:0;
-this._dRoad[slot]=roadAttached?1:0;
-this._dAuto[slot]=k===D_SPLAT||k>=D_GOO?1:0;
-this._dTop[slot]=top===1?1:0;
-return((this._dGen[slot]&0x7FFFF)<<ID_SHIFT)|slot;
+this._dActive[e]=1;
+this._dKind[e]=k;
+this._dX[e]=y;this._dZ[e]=z;
+this._dSize[e]=i>0?i:1;
+this._dProg[e]=0;
+this._dSec[e]=n>0?n:0.0001;
+this._dAge[e]=0;
+this._dSeed[e]=this._rnd();
+this._dColor[e]=a;
+this._dReserved[e]=r?1:0;
+this._dRoad[e]=s?1:0;
+this._dAuto[e]=k===ev||k>=f?1:0;
+this._dTop[e]=c===1?1:0;
+return((this._dGen[e]&0x7FFFF)<<ts)|e;
 }
 
 _oldestSplat(){
-let best=-1,bestAge=-100;
-for(let i=0;i<DECAL_SLOTS;i++){
-const k=this._dKind[i];
-if(this._dActive[i]&&(k===D_SPLAT||(k>=D_GOO&&k!==D_WAVE))&&this._dAge[i]>bestAge){bestAge=this._dAge[i];best=i;}
+let e=-1,t=-100;
+for(let i=0;i<N;i++){
+const a=this._dKind[i];
+if(this._dActive[i]&&(a===ev||(a>=f&&a!==tB))&&this._dAge[i]>t){t=this._dAge[i];e=i;}
 }
-return best;
-}
-
-_freeDecal(i){
-this._dActive[i]=0;
-this._dGen[i]=(this._dGen[i]+1)&0x7FFFF;
-if(this._dGen[i]===0)this._dGen[i]=1;
+return e;
 }
 
-
-_decalSlot(id){
-if(typeof id!=='number'||!(id>=0))return-1;
-const slot=id&SLOT_MASK;
-if(slot>=DECAL_SLOTS||!this._dActive[slot])return-1;
-return((this._dGen[slot]&0x7FFFF)===(id>>>ID_SHIFT))?slot:-1;
+_freeDecal(e){
+this._dActive[e]=0;
+this._dGen[e]=(this._dGen[e]+1)&0x7FFFF;
+if(this._dGen[e]===0)this._dGen[e]=1;
 }
 
-moveDecal(id,x,z){
-const s=this._decalSlot(id);
-if(s<0)return;
-this._dX[s]=x;this._dZ[s]=z;
+
+_decalSlot(t){
+if(typeof t!=='number'||!(t>=0))return-1;
+const e=t&tP;
+if(e>=N||!this._dActive[e])return-1;
+return((this._dGen[e]&0x7FFFF)===(t>>>ts))?e:-1;
 }
 
-decalProgress(id,t01){
-const s=this._decalSlot(id);
-if(s<0)return;
-this._dProg[s]=t01<0?0:(t01>1?1:t01);
+moveDecal(e,a,t){
+const i=this._decalSlot(e);
+if(i<0)return;
+this._dX[i]=a;this._dZ[i]=t;
 }
 
-removeDecal(id){
-const s=this._decalSlot(id);
-if(s<0)return;
-this._freeDecal(s);
-if(id===this._shieldDecal)this._shieldDecal=-1;
+decalProgress(t,e){
+const i=this._decalSlot(t);
+if(i<0)return;
+this._dProg[i]=e<0?0:(e>1?1:e);
 }
 
-_updateDecals(dt){
-const world=this.ctx.world;
-const road=world?world.roadSpeed:0;
+removeDecal(e){
+const i=this._decalSlot(e);
+if(i<0)return;
+this._freeDecal(i);
+if(e===this._shieldDecal)this._shieldDecal=-1;
+}
+
+_updateDecals(h){
+const e=this.ctx.world;
+const d=e?e.roadSpeed:0;
 
 if(this._shieldDecal>=0){
-const s=this._decalSlot(this._shieldDecal);
-if(s<0)this._shieldDecal=-1;
-else if(world&&world.bossActive){this._dX[s]=world.bossX;this._dZ[s]=world.bossZ;}
+const i=this._decalSlot(this._shieldDecal);
+if(i<0)this._shieldDecal=-1;
+else if(e&&e.bossActive){this._dX[i]=e.bossX;this._dZ[i]=e.bossZ;}
 }
-const M0=this.decals.instanceMatrix.array,A0=this._dAttr.array,B0=this._dAttrB.array;
-const M1=this.decalsTop.instanceMatrix.array,A1=this._dAttrT.array,B1=this._dAttrBT.array;
-let n=0,nt=0;
+const L=this.decals.instanceMatrix.array,p=this._dAttr.array,b=this._dAttrB.array;
+const x=this.decalsTop.instanceMatrix.array,q=this._dAttrT.array,w=this._dAttrBT.array;
+let t=0,n=0;
 
-for(let c=0;c<DECAL_SLOTS*4;c++){
-const pass=c/DECAL_SLOTS|0,i=c-pass*DECAL_SLOTS,k=this._dKind[i];
-if(!this._dActive[i]||pass!==(k<D_GOO?3:(k>=D_CRACK?0:(pass===2?2:1))))continue;
-const age=pass===2?this._dAge[i]:this._dAge[i]+dt;
-this._dAge[i]=age;
-if(age<0)continue;
-const sec=this._dSec[i];
-const finite=sec!==Infinity;
-if(finite&&age>=sec){this._freeDecal(i);continue;}
-if(this._dRoad[i]&&pass!==2)this._dZ[i]+=road*dt;
-if(this._dAuto[i]&&finite)this._dProg[i]=age/sec;
-let fade=age<DECAL_FADE_IN_S?age/DECAL_FADE_IN_S:1;
-if(finite&&sec-age<DECAL_FADE_OUT_S)fade*=(sec-age)/DECAL_FADE_OUT_S;
+for(let m=0;m<N*4;m++){
+const c=m/N|0,i=m-c*N,s=this._dKind[i];
+if(!this._dActive[i]||c!==(s<f?3:(s>=tW?0:(c===2?2:1))))continue;
+const u=c===2?this._dAge[i]:this._dAge[i]+h;
+this._dAge[i]=u;
+if(u<0)continue;
+const a=this._dSec[i];
+const r=a!==Infinity;
+if(r&&u>=a){this._freeDecal(i);continue;}
+if(this._dRoad[i]&&c!==2)this._dZ[i]+=d*h;
+if(this._dAuto[i]&&r)this._dProg[i]=u/a;
+let y=u<ai?u/ai:1;
+if(r&&a-u<ao)y*=(a-u)/ao;
 
-const top=this._dTop[i];
-const j=top===1?nt:n;
-const M=top===1?M1:M0,A=top===1?A1:A0,B=top===1?B1:B0;
-TRS[0]=this._dX[i];TRS[1]=0;TRS[2]=this._dZ[i];TRS[3]=1;TRS[4]=1;TRS[5]=1;
-writeTRS(M,j*16);
-const o=j*4;
-A[o]=k;A[o+1]=this._dProg[i];A[o+2]=this._dSize[i];A[o+3]=pass===1?FX_COLOR.gooDark:this._dColor[i];
-B[o]=fade;B[o+1]=age;B[o+2]=this._dSeed[i];B[o+3]=pass===1?1:0;
-if(top===1)nt++;else n++;
+const e=this._dTop[i];
+const k=e===1?n:t;
+const F=e===1?x:L,V=e===1?q:p,P=e===1?w:b;
+S[0]=this._dX[i];S[1]=0;S[2]=this._dZ[i];S[3]=1;S[4]=1;S[5]=1;
+eA(F,k*16);
+const o=k*4;
+V[o]=s;V[o+1]=this._dProg[i];V[o+2]=this._dSize[i];V[o+3]=c===1?Q.gooDark:this._dColor[i];
+P[o]=y;P[o+1]=u;P[o+2]=this._dSeed[i];P[o+3]=c===1?1:0;
+if(e===1)n++;else t++;
 }
-setDrawCount(this.decals,n);
+Z(this.decals,t);
+if(t>0){
+v(this.decals.instanceMatrix,0,t-1);
+v(this._dAttr,0,t-1);
+v(this._dAttrB,0,t-1);
+}
+Z(this.decalsTop,n);
 if(n>0){
-markItems(this.decals.instanceMatrix,0,n-1);
-markItems(this._dAttr,0,n-1);
-markItems(this._dAttrB,0,n-1);
-}
-setDrawCount(this.decalsTop,nt);
-if(nt>0){
-markItems(this.decalsTop.instanceMatrix,0,nt-1);
-markItems(this._dAttrT,0,nt-1);
-markItems(this._dAttrBT,0,nt-1);
+v(this.decalsTop.instanceMatrix,0,n-1);
+v(this._dAttrT,0,n-1);
+v(this._dAttrBT,0,n-1);
 }
 }
 
@@ -2598,8 +2600,8 @@ markItems(this._dAttrBT,0,nt-1);
 
 
 
-shatter(x,z,width,height,colorHex,towardCamera){
-this._shatter(x,z,width,height,colorHex,towardCamera?SHATTER_TOWARD:SHATTER_AWAY);
+shatter(x,z,n,s,a,t){
+this._shatter(x,z,n,s,a,t?eW:eB);
 }
 
 
@@ -2608,153 +2610,153 @@ this._shatter(x,z,width,height,colorHex,towardCamera?SHATTER_TOWARD:SHATTER_AWAY
 
 
 
-_shatter(x,z,width,height,colorHex,mode){
+_shatter(x,z,t,o,s,a){
 if(!this._inited)return;
-const n=mode===SHATTER_NEUTRAL?JUICE.shatter.shards>>1:JUICE.shatter.shards;
-const w=width>0?width:GATE_RULES.panel.w,h=height>0?height:GATE_RULES.panel.h;
-const cols=Math.max(1,Math.round(Math.sqrt(n*w/h)));
-const rows=Math.max(1,Math.ceil(n/cols));
-const cw=w/cols,ch=h/rows;
-const y0=GATE_RULES.panel.bottom;
-const road=this.ctx.world?this.ctx.world.roadSpeed:0;
-hexToLinear(colorHex,SHARD_GLOW*SHARD_OPACITY);
-const r=LIN[0],g=LIN[1],b=LIN[2];
-const S=this._sh;
+const n=a===tT?e.shatter.shards>>1:e.shatter.shards;
+const k=t>0?t:b.panel.w,i=o>0?o:b.panel.h;
+const F=Math.max(1,Math.round(Math.sqrt(n*k/i)));
+const v=Math.max(1,Math.ceil(n/F));
+const u=k/F,j=i/v;
+const p=b.panel.bottom;
+const L=this.ctx.world?this.ctx.world.roadSpeed:0;
+eE(s,nM*nF);
+const g=q[0],f=q[1],l=q[2];
+const P=this._sh;
 const N=this._shAlive.length;
 for(let i=0;i<n;i++){
-let slot=-1;
-for(let t=0;t<N;t++){
-const c=(this._shNext+t)%N;
-if(!this._shAlive[c]){slot=c;break;}
+let t=-1;
+for(let e=0;e<N;e++){
+const i=(this._shNext+e)%N;
+if(!this._shAlive[i]){t=i;break;}
 }
-if(slot<0){dropped(this.ctx,'fx.shards');return;}
-this._shNext=(slot+1)%N;
-const col=i%cols,row=Math.floor(i/cols);
-const px=x-w*0.5+(col+0.5)*cw+(lrnd()-0.5)*cw*0.3;
-const py=y0+(row+0.5)*ch+(lrnd()-0.5)*ch*0.3;
-const out=(px-x)/(w*0.5);
-const sp=SHARD_SPEED_MIN+(SHARD_SPEED_MAX-SHARD_SPEED_MIN)*lrnd();
-const o=slot*SH_STRIDE;
-S[o]=px;S[o+1]=py;S[o+2]=z+(lrnd()-0.5)*0.1;
-if(mode===SHATTER_TOWARD){
-S[o+3]=out*(SHARD_POS_OUT[0]+(SHARD_POS_OUT[1]-SHARD_POS_OUT[0])*lrnd());
-S[o+4]=SHARD_POS_VY[0]+(SHARD_POS_VY[1]-SHARD_POS_VY[0])*lrnd();
-S[o+5]=SHARD_POS_FWD*sp+road;
-}else if(mode===SHATTER_AWAY){
-S[o+3]=out*(1+2*lrnd());
-S[o+4]=0.5+3*lrnd()+(py-y0)*0.4;
-S[o+5]=road-sp;
+if(t<0){ed(this.ctx,'fx.shards');return;}
+this._shNext=(t+1)%N;
+const d=i%F,E=Math.floor(i/F);
+const m=x-k*0.5+(d+0.5)*u+(r()-0.5)*u*0.3;
+const y=p+(E+0.5)*j+(r()-0.5)*j*0.3;
+const h=(m-x)/(k*0.5);
+const n=af+(nU-af)*r();
+const o=t*tF;
+P[o]=m;P[o+1]=y;P[o+2]=z+(r()-0.5)*0.1;
+if(a===eW){
+P[o+3]=h*(tE[0]+(tE[1]-tE[0])*r());
+P[o+4]=tz[0]+(tz[1]-tz[0])*r();
+P[o+5]=nP*n+L;
+}else if(a===eB){
+P[o+3]=h*(1+2*r());
+P[o+4]=0.5+3*r()+(y-p)*0.4;
+P[o+5]=L-n;
 }else{
-S[o+3]=out*(0.3+0.7*lrnd());
-S[o+4]=0.3+1.2*lrnd();
-S[o+5]=road-0.5*lrnd();
+P[o+3]=h*(0.3+0.7*r());
+P[o+4]=0.3+1.2*r();
+P[o+5]=L-0.5*r();
 }
 
-let ax=lrnd()*2-1,ay=lrnd()*2-1,az=lrnd()*2-1;
-const al=Math.sqrt(ax*ax+ay*ay+az*az)||1;
-ax/=al;ay/=al;az/=al;
-S[o+6]=ax;S[o+7]=ay;S[o+8]=az;
-S[o+9]=lrnd()*Math.PI*2;
-S[o+10]=(lrnd()*2-1)*SHARD_SPIN;
-S[o+11]=0;
-S[o+12]=JUICE.shatter.seconds*(0.8+0.4*lrnd());
-S[o+13]=cw/SHARD_BOX[0]*SHARD_SIZE*(0.6+0.45*lrnd());
-S[o+14]=ch/SHARD_BOX[1]*SHARD_SIZE*(0.6+0.45*lrnd());
-S[o+15]=r;S[o+16]=g;S[o+17]=b;
-this._shAlive[slot]=1;
+let s=r()*2-1,w=r()*2-1,c=r()*2-1;
+const v=Math.sqrt(s*s+w*w+c*c)||1;
+s/=v;w/=v;c/=v;
+P[o+6]=s;P[o+7]=w;P[o+8]=c;
+P[o+9]=r()*Math.PI*2;
+P[o+10]=(r()*2-1)*nD;
+P[o+11]=0;
+P[o+12]=e.shatter.seconds*(0.8+0.4*r());
+P[o+13]=u/ej[0]*ap*(0.6+0.45*r());
+P[o+14]=j/ej[1]*ap*(0.6+0.45*r());
+P[o+15]=g;P[o+16]=f;P[o+17]=l;
+this._shAlive[t]=1;
 }
 }
 
-_updateShards(dt){
-const mesh=this._shardMesh;
+_updateShards(h){
+const r=this._shardMesh;
 const N=this._shAlive.length;
-const S=this._sh;
-const M=mesh.instanceMatrix.array,C=mesh.instanceColor.array;
+const P=this._sh;
+const F=r.instanceMatrix.array,C=r.instanceColor.array;
 let n=0;
 for(let i=0;i<N;i++){
 if(!this._shAlive[i])continue;
-const o=i*SH_STRIDE;
-const age=S[o+11]+dt;
-S[o+11]=age;
-const u=age/S[o+12];
+const o=i*tF;
+const t=P[o+11]+h;
+P[o+11]=t;
+const u=t/P[o+12];
 if(u>=1){this._shAlive[i]=0;continue;}
-S[o+4]+=SHARD_GRAVITY*dt;
-S[o]+=S[o+3]*dt;S[o+1]+=S[o+4]*dt;S[o+2]+=S[o+5]*dt;
-if(S[o+1]<0.03){S[o+1]=0.03;S[o+4]=-S[o+4]*0.3;}
-S[o+9]+=S[o+10]*dt;
-const k=u<0.6?1:1-(u-0.6)/0.4*0.5;
-const f=(1-u)*(1-u);
-_axis.set(S[o+6],S[o+7],S[o+8]);
-_q.setFromAxisAngle(_axis,S[o+9]);
-_pos.set(S[o],S[o+1],S[o+2]);
-_scale.set(S[o+13]*k,S[o+14]*k,k);
-_m4.compose(_pos,_q,_scale);
-_m4.toArray(M,n*16);
-C[n*3]=S[o+15]*f;C[n*3+1]=S[o+16]*f;C[n*3+2]=S[o+17]*f;
+P[o+4]+=nH*h;
+P[o]+=P[o+3]*h;P[o+1]+=P[o+4]*h;P[o+2]+=P[o+5]*h;
+if(P[o+1]<0.03){P[o+1]=0.03;P[o+4]=-P[o+4]*0.3;}
+P[o+9]+=P[o+10]*h;
+const e=u<0.6?1:1-(u-0.6)/0.4*0.5;
+const a=(1-u)*(1-u);
+aD.set(P[o+6],P[o+7],P[o+8]);
+_q.setFromAxisAngle(aD,P[o+9]);
+L.set(P[o],P[o+1],P[o+2]);
+aU.set(P[o+13]*e,P[o+14]*e,e);
+aL.compose(L,_q,aU);
+aL.toArray(F,n*16);
+C[n*3]=P[o+15]*a;C[n*3+1]=P[o+16]*a;C[n*3+2]=P[o+17]*a;
 n++;
 }
-setDrawCount(mesh,n);
-if(n>0){markItems(mesh.instanceMatrix,0,n-1);markItems(mesh.instanceColor,0,n-1);}
+Z(r,n);
+if(n>0){v(r.instanceMatrix,0,n-1);v(r.instanceColor,0,n-1);}
 }
 
 
 
 
-_spawnBeam(x0,y0,z0,x1,y1,z1,color=SNIPER,seconds=BEAM_SECONDS,thick=BEAM_THICKNESS){
-let slot=-1,oldest=0,oldestAge=-1;
-for(let i=0;i<BEAM_POOL;i++){
-if(!this._bAlive[i]){slot=i;break;}
-if(this._bAge[i]>oldestAge){oldestAge=this._bAge[i];oldest=i;}
+_spawnBeam(m,y,z,x,p,w,S=nR,f=nA,a=nN){
+let e=-1,n=0,t=-1;
+for(let i=0;i<U;i++){
+if(!this._bAlive[i]){e=i;break;}
+if(this._bAge[i]>t){t=this._bAge[i];n=i;}
 }
-if(slot<0)slot=oldest;
-const o=slot*BM,P=this._bP;
-P[o]=x0;P[o+1]=y0;P[o+2]=z0;P[o+3]=x1;P[o+4]=y1;P[o+5]=z1;P[o+6]=color[0];P[o+7]=color[1];P[o+8]=color[2];P[o+9]=seconds;P[o+10]=thick;
-this._bAge[slot]=0;
-this._bAlive[slot]=1;
+if(e<0)e=n;
+const o=e*BM,P=this._bP;
+P[o]=m;P[o+1]=y;P[o+2]=z;P[o+3]=x;P[o+4]=p;P[o+5]=w;P[o+6]=S[0];P[o+7]=S[1];P[o+8]=S[2];P[o+9]=f;P[o+10]=a;
+this._bAge[e]=0;
+this._bAlive[e]=1;
 }
 
 
-bolt(x0,y0,z0,x1,y1,z1,colorHex){
+bolt(m,c,j,x,y,z,t){
 if(!this._inited)return;
-const n=BOLT.parts,far=Math.hypot(x1-x0,y1-y0,z1-z0)*BOLT.jag;
-hexToPeak(colorHex,BOLT.peak);
-for(let i=1,x=x0,y=y0,z=z0;i<=n;i++){
-const u=i/n,j=i<n?far:0,xn=x0+(x1-x0)*u+(lrnd()-0.5)*j,yn=y0+(y1-y0)*u+(lrnd()-0.5)*j,zn=z0+(z1-z0)*u+(lrnd()-0.5)*j;
-this._spawnBeam(x,y,z,xn,yn,zn,LIN,BOLT.seconds,BOLT.thick);
-x=xn;y=yn;z=zn;
+const n=ex.parts,E=Math.hypot(x-m,y-c,z-j)*ex.jag;
+eT(t,ex.peak);
+for(let i=1,t=m,e=c,l=j;i<=n;i++){
+const u=i/n,a=i<n?E:0,w=m+(x-m)*u+(r()-0.5)*a,h=c+(y-c)*u+(r()-0.5)*a,o=j+(z-j)*u+(r()-0.5)*a;
+this._spawnBeam(t,e,l,w,h,o,q,ex.seconds,ex.thick);
+t=w;e=h;l=o;
 }
 }
 
-_updateBeams(udt){
-const mesh=this.beams;
-const M=mesh.instanceMatrix.array,C=mesh.instanceColor.array;
+_updateBeams(p){
+const r=this.beams;
+const L=r.instanceMatrix.array,C=r.instanceColor.array;
 let n=0;
-for(let i=0;i<BEAM_POOL;i++){
+for(let i=0;i<U;i++){
 if(!this._bAlive[i])continue;
-const age=this._bAge[i]+udt,o=i*BM,life=this._bP[o+9];
-this._bAge[i]=age;
-if(age>=life){this._bAlive[i]=0;continue;}
-let dx=this._bP[o+3]-this._bP[o],dy=this._bP[o+4]-this._bP[o+1],dz=this._bP[o+5]-this._bP[o+2];
-const len=Math.sqrt(dx*dx+dy*dy+dz*dz);
-if(len<1e-4){this._bAlive[i]=0;continue;}
-dx/=len;dy/=len;dz/=len;
+const u=this._bAge[i]+p,o=i*BM,r=this._bP[o+9];
+this._bAge[i]=u;
+if(u>=r){this._bAlive[i]=0;continue;}
+let s=this._bP[o+3]-this._bP[o],w=this._bP[o+4]-this._bP[o+1],c=this._bP[o+5]-this._bP[o+2];
+const v=Math.sqrt(s*s+w*w+c*c);
+if(v<1e-4){this._bAlive[i]=0;continue;}
+s/=v;w/=v;c/=v;
 
-let xx=dz,xy=0,xz=-dx;
-let xl=Math.sqrt(xx*xx+xz*xz);
-if(xl<1e-4){xx=1;xz=0;xl=1;}
-xx/=xl;xz/=xl;
-const yx=dy*xz-dz*xy,yy=dz*xx-dx*xz,yz=dx*xy-dy*xx;
-const th=this._bP[o+10]*(1-0.6*age/life);
+let a=c,h=0,l=-s;
+let t=Math.sqrt(a*a+l*l);
+if(t<1e-4){a=1;l=0;t=1;}
+a/=t;l/=t;
+const d=w*l-c*h,g=c*a-s*l,y=s*h-w*a;
+const f=this._bP[o+10]*(1-0.6*u/r);
 const e=n*16;
-M[e]=xx*th;M[e+1]=xy*th;M[e+2]=xz*th;M[e+3]=0;
-M[e+4]=yx*th;M[e+5]=yy*th;M[e+6]=yz*th;M[e+7]=0;
-M[e+8]=dx*len;M[e+9]=dy*len;M[e+10]=dz*len;M[e+11]=0;
-M[e+12]=(this._bP[o]+this._bP[o+3])*0.5;M[e+13]=(this._bP[o+1]+this._bP[o+4])*0.5;M[e+14]=(this._bP[o+2]+this._bP[o+5])*0.5;M[e+15]=1;
+L[e]=a*f;L[e+1]=h*f;L[e+2]=l*f;L[e+3]=0;
+L[e+4]=d*f;L[e+5]=g*f;L[e+6]=y*f;L[e+7]=0;
+L[e+8]=s*v;L[e+9]=w*v;L[e+10]=c*v;L[e+11]=0;
+L[e+12]=(this._bP[o]+this._bP[o+3])*0.5;L[e+13]=(this._bP[o+1]+this._bP[o+4])*0.5;L[e+14]=(this._bP[o+2]+this._bP[o+5])*0.5;L[e+15]=1;
 C[n*3]=this._bP[o+6];C[n*3+1]=this._bP[o+7];C[n*3+2]=this._bP[o+8];
 n++;
 }
-setDrawCount(mesh,n);
-if(n>0){markItems(mesh.instanceMatrix,0,n-1);markItems(mesh.instanceColor,0,n-1);}
+Z(r,n);
+if(n>0){v(r.instanceMatrix,0,n-1);v(r.instanceColor,0,n-1);}
 }
 
 
@@ -2762,82 +2764,82 @@ if(n>0){markItems(mesh.instanceMatrix,0,n-1);markItems(mesh.instanceColor,0,n-1)
 
 
 
-coinFlight(x,y,z,amount){
+coinFlight(x,y,z,t){
 if(!this._inited||this._coinSprites.length===0)return;
-this._launchCoins(x,y,z,amount>=COIN_BIG_AMOUNT?3:1,amount);
+this._launchCoins(x,y,z,t>=nv?3:1,t);
 }
 
 
-_launchCoins(x,y,z,sprites,amount=0){
+_launchCoins(x,y,z,n,t=0){
 const r=this.ctx.render;
 if(!r||typeof r.worldToScreen!=='function')return;
-_v.set(x,y,z);
-try{r.worldToScreen(_v,SCREEN_OUT);}catch(_){return;}
-if(!Number.isFinite(SCREEN_OUT.x)||!Number.isFinite(SCREEN_OUT.y))return;
-this._coinTarget(TARGET_OUT);
+l.set(x,y,z);
+try{r.worldToScreen(l,F);}catch(_){return;}
+if(!Number.isFinite(F.x)||!Number.isFinite(F.y))return;
+this._coinTarget(J);
 const N=this._cfAlive.length;
-const share=amount>0&&sprites>0?amount/sprites:0;
-for(let k=0;k<sprites;k++){
-let slot=-1;
-for(let i=0;i<N;i++)if(!this._cfAlive[i]){slot=i;break;}
-if(slot<0){this._mergeCoin(share);continue;}
-const sx=SCREEN_OUT.x-this._domOffX+(this._rnd()-0.5)*20;
-const sy=SCREEN_OUT.y-this._domOffY+(this._rnd()-0.5)*20;
-const tx=TARGET_OUT.x-this._domOffX,ty=TARGET_OUT.y-this._domOffY;
-const o=slot*6;
-this._cfP[o]=sx;this._cfP[o+1]=sy;
-this._cfP[o+2]=(sx+tx)*0.5+(this._rnd()-0.5)*80;
-this._cfP[o+3]=(sy<ty?sy:ty)-COIN_ARC_PX*(0.7+0.6*this._rnd());
-this._cfP[o+4]=tx;this._cfP[o+5]=ty;
-this._cfT[slot]=-k*COIN_STAGGER_S;
-this._cfDur[slot]=JUICE.coinFlight.seconds;
-this._cfAlive[slot]=1;
-this._cfN[slot]=1;
-this._cfAmt[slot]=share;
-this._coinsInFlight+=share;
+const a=t>0&&n>0?t/n:0;
+for(let i=0;i<n;i++){
+let t=-1;
+for(let i=0;i<N;i++)if(!this._cfAlive[i]){t=i;break;}
+if(t<0){this._mergeCoin(a);continue;}
+const x=F.x-this._domOffX+(this._rnd()-0.5)*20;
+const n=F.y-this._domOffY+(this._rnd()-0.5)*20;
+const p=J.x-this._domOffX,z=J.y-this._domOffY;
+const o=t*6;
+this._cfP[o]=x;this._cfP[o+1]=n;
+this._cfP[o+2]=(x+p)*0.5+(this._rnd()-0.5)*80;
+this._cfP[o+3]=(n<z?n:z)-ng*(0.7+0.6*this._rnd());
+this._cfP[o+4]=p;this._cfP[o+5]=z;
+this._cfT[t]=-i*nb;
+this._cfDur[t]=e.coinFlight.seconds;
+this._cfAlive[t]=1;
+this._cfN[t]=1;
+this._cfAmt[t]=a;
+this._coinsInFlight+=a;
 }
 }
 
 
-_mergeCoin(share=0){
+_mergeCoin(a=0){
 const N=this._cfAlive.length;
-let best=-1,bestT=Infinity;
-for(let i=0;i<N;i++)if(this._cfAlive[i]&&this._cfT[i]<bestT){bestT=this._cfT[i];best=i;}
-if(best<0)return;
-if(this._cfN[best]<65535)this._cfN[best]++;
-this._cfAmt[best]+=share;
-this._coinsInFlight+=share;
+let e=-1,r=Infinity;
+for(let i=0;i<N;i++)if(this._cfAlive[i]&&this._cfT[i]<r){r=this._cfT[i];e=i;}
+if(e<0)return;
+if(this._cfN[e]<65535)this._cfN[e]++;
+this._cfAmt[e]+=a;
+this._coinsInFlight+=a;
 }
 
-_coinTarget(out){
-const ui=this.ctx.ui;
-out.x=NaN;out.y=NaN;
-if(ui&&typeof ui.coinIconScreenPos==='function'){try{ui.coinIconScreenPos(out);}catch(_){out.x=NaN;}}
-if(!Number.isFinite(out.x)||!Number.isFinite(out.y)){
-const size=this.ctx.render&&this.ctx.render.size;
-out.x=(size&&size.w>0?size.w:JUICE.ui.refBox[0])-56;out.y=34;
+_coinTarget(t){
+const r=this.ctx.ui;
+t.x=NaN;t.y=NaN;
+if(r&&typeof r.coinIconScreenPos==='function'){try{r.coinIconScreenPos(t);}catch(_){t.x=NaN;}}
+if(!Number.isFinite(t.x)||!Number.isFinite(t.y)){
+const a=this.ctx.render&&this.ctx.render.size;
+t.x=(a&&a.w>0?a.w:e.ui.refBox[0])-56;t.y=34;
 }
 }
 
 
-iconFlight(item,x,y,z){
+iconFlight(a,x,y,z){
 if(!this._inited||this._iconSprites.length===0)return;
-const url=this.flightIcon(item);
-if(!url)return;
+const t=this.flightIcon(a);
+if(!t)return;
 const N=this._ifAlive.length;
-let slot=-1,oldest=0,oldestBorn=Infinity;
+let e=-1,n=0,r=Infinity;
 for(let i=0;i<N;i++){
-if(!this._ifAlive[i]){slot=i;break;}
-if(this._ifBorn[i]<oldestBorn){oldestBorn=this._ifBorn[i];oldest=i;}
+if(!this._ifAlive[i]){e=i;break;}
+if(this._ifBorn[i]<r){r=this._ifBorn[i];n=i;}
 }
-if(slot<0)slot=oldest;
-const sp=this._iconSprites[slot];
-if(this._iconItem[slot]!==item){this._iconItem[slot]=item;sp.el.src=url;}
-const o=slot*7;
+if(e<0)e=n;
+const c=this._iconSprites[e];
+if(this._iconItem[e]!==a){this._iconItem[e]=a;c.el.src=t;}
+const o=e*7;
 this._ifP[o]=x;this._ifP[o+1]=y;this._ifP[o+2]=z;
-this._ifAlive[slot]=1;this._ifPhase[slot]=0;this._ifT[slot]=0;this._ifBorn[slot]=this._real;
-this._ifTroop[slot]=typeof item==='string'&&item.indexOf('troop.')===0?1:0;
-this._ifDx[slot]=0;this._ifDxSet[slot]=0;
+this._ifAlive[e]=1;this._ifPhase[e]=0;this._ifT[e]=0;this._ifBorn[e]=this._real;
+this._ifTroop[e]=typeof a==='string'&&a.indexOf('troop.')===0?1:0;
+this._ifDx[e]=0;this._ifDxSet[e]=0;
 }
 
 
@@ -2848,174 +2850,174 @@ this._ifDx[slot]=0;this._ifDxSet[slot]=0;
 
 
 
-_clearOfLabel(sx,sy,half){
-ICON_OUT.x=0;
+_clearOfLabel(t,y,w){
+tU.x=0;
 const L=this.label;
 const r=this.ctx.render;
 if(!this._labelVisible||!L.hasPos||!(L.width>0)||!(L.mPerPx>0)||!r||typeof r.worldToScreen!=='function')return;
-_v.set(L.x,L.y,L.z);
-try{r.worldToScreen(_v,SCREEN_OUT);}catch(_){return;}
-const lx=SCREEN_OUT.x-this._domOffX,ly=SCREEN_OUT.y-this._domOffY;
-const hw=L.width*0.5/L.mPerPx,hh=L.plateH*0.5/L.mPerPx;
-const top=sy-PICKUPS.iconRise/L.mPerPx;
-if(Math.abs(sx-lx)>=hw+half||top-half>ly+hh||sy+half<ly-hh)return;
-const size=this._rsize;
-const midX=size!==null&&size.w>0?size.w*0.5:lx;
-const side=sx>lx+2?1:(sx<lx-2?-1:(lx<midX?1:-1));
-ICON_OUT.x=lx+side*(hw+half+ICON_LABEL_GAP_PX)-sx;
+l.set(L.x,L.y,L.z);
+try{r.worldToScreen(l,F);}catch(_){return;}
+const n=F.x-this._domOffX,z=F.y-this._domOffY;
+const i=L.width*0.5/L.mPerPx,p=L.plateH*0.5/L.mPerPx;
+const m=y-V.iconRise/L.mPerPx;
+if(Math.abs(t-n)>=i+w||m-w>z+p||y+w<z-p)return;
+const a=this._rsize;
+const d=a!==null&&a.w>0?a.w*0.5:n;
+const u=t>n+2?1:(t<n-2?-1:(n<d?1:-1));
+tU.x=n+u*(i+w+rn)-t;
 }
 
-_updateFlights(udt,sdt){
+_updateFlights(k,h){
 
 const N=this._cfAlive.length;
 for(let i=0;i<N;i++){
 if(!this._cfAlive[i])continue;
-const sp=this._coinSprites[i];
-const t=this._cfT[i]+udt;
+const e=this._coinSprites[i];
+const t=this._cfT[i]+k;
 this._cfT[i]=t;
 if(t<0)continue;
 const u=t/this._cfDur[i];
 if(u>=1){
 this._cfAlive[i]=0;
-sp.hide();
+e.hide();
 this._punchT=0;
 this._coinsInFlight-=this._cfAmt[i];
 if(this._coinsInFlight<1e-3)this._coinsInFlight=0;
 this._cfAmt[i]=0;
 continue;
 }
-sp.show();
-const e=eInOutCubic(u),ie=1-e;
+e.show();
+const a=el(u),s=1-a;
 const o=i*6;
-const x=ie*ie*this._cfP[o]+2*ie*e*this._cfP[o+2]+e*e*this._cfP[o+4];
-const y=ie*ie*this._cfP[o+1]+2*ie*e*this._cfP[o+3]+e*e*this._cfP[o+5];
-const big=this._cfN[i]>1?1+0.12*Math.min(4,this._cfN[i]-1):1;
-const s=big*(u<0.2?0.6+2*u:1)*(u>0.8?1-(u-0.8)*1.25:1);
-sp.move(x,y,s,1);
+const x=s*s*this._cfP[o]+2*s*a*this._cfP[o+2]+a*a*this._cfP[o+4];
+const c=s*s*this._cfP[o+1]+2*s*a*this._cfP[o+3]+a*a*this._cfP[o+5];
+const L=this._cfN[i]>1?1+0.12*Math.min(4,this._cfN[i]-1):1;
+const m=L*(u<0.2?0.6+2*u:1)*(u>0.8?1-(u-0.8)*1.25:1);
+e.move(x,c,m,1);
 }
 
 if(this._punchT>=0&&this._hudCoin){
-this._punchT+=udt;
-if(this._punchT>=COIN_PUNCH_S){this._punchT=-1;this._hudCoin.move(0,0,1,1);}
-else this._hudCoin.move(0,0,1+(JUICE.coinFlight.punch-1)*(1-eOutQuad(this._punchT/COIN_PUNCH_S)),1);
+this._punchT+=k;
+if(this._punchT>=aa){this._punchT=-1;this._hudCoin.move(0,0,1,1);}
+else this._hudCoin.move(0,0,1+(e.coinFlight.punch-1)*(1-ec(this._punchT/aa)),1);
 }else if(this._punchT>=0)this._punchT=-1;
 
 const r=this.ctx.render;
-const road=this.ctx.world?this.ctx.world.roadSpeed:0;
-const M=this._ifAlive.length;
-for(let i=0;i<M;i++){
+const L=this.ctx.world?this.ctx.world.roadSpeed:0;
+const n=this._ifAlive.length;
+for(let i=0;i<n;i++){
 if(!this._ifAlive[i])continue;
-const sp=this._iconSprites[i];
+const e=this._iconSprites[i];
 const o=i*7;
-const t=this._ifT[i]+udt;
+const t=this._ifT[i]+k;
 this._ifT[i]=t;
 if(this._ifPhase[i]===0){
 
-this._ifP[o+2]+=road*sdt;
-const u=t>=ICON_RISE_S?1:t/ICON_RISE_S;
-_v.set(this._ifP[o],this._ifP[o+1]+PICKUPS.iconRise*eOutCubic(u),this._ifP[o+2]);
-let ok=false;
-if(r&&typeof r.worldToScreen==='function'){try{r.worldToScreen(_v,SCREEN_OUT);ok=Number.isFinite(SCREEN_OUT.x)&&Number.isFinite(SCREEN_OUT.y);}catch(_){ok=false;}}
-if(!ok){this._ifAlive[i]=0;sp.hide();continue;}
-const sy=SCREEN_OUT.y-this._domOffY;
-const sc=0.5+0.5*eOutBack(u,BACK_S);
-const rx=SCREEN_OUT.x-this._domOffX;
+this._ifP[o+2]+=L*h;
+const u=t>=at?1:t/at;
+l.set(this._ifP[o],this._ifP[o+1]+V.iconRise*W(u),this._ifP[o+2]);
+let a=false;
+if(r&&typeof r.worldToScreen==='function'){try{r.worldToScreen(l,F);a=Number.isFinite(F.x)&&Number.isFinite(F.y);}catch(_){a=false;}}
+if(!a){this._ifAlive[i]=0;e.hide();continue;}
+const c=F.y-this._domOffY;
+const m=0.5+0.5*tH(u,aF);
+const n=F.x-this._domOffX;
 
-if(this._ifDxSet[i]===0){this._ifDxSet[i]=1;this._clearOfLabel(rx,sy,ICON_PX*0.5);this._ifDx[i]=ICON_OUT.x;}
-const sx=rx+this._ifDx[i]*eOutCubic(u<0.3?u/0.3:1);
-sp.show();
-sp.move(sx,sy,sc,u<0.3?u/0.3:1);
+if(this._ifDxSet[i]===0){this._ifDxSet[i]=1;this._clearOfLabel(n,c,en*0.5);this._ifDx[i]=tU.x;}
+const x=n+this._ifDx[i]*W(u<0.3?u/0.3:1);
+e.show();
+e.move(x,c,m,u<0.3?u/0.3:1);
 if(u>=1){
 this._ifPhase[i]=1;this._ifT[i]=0;
-this._ifP[o+3]=sx;this._ifP[o+4]=sy;
+this._ifP[o+3]=x;this._ifP[o+4]=c;
 
-if(this._ifTroop[i]===1)this._squadTarget(sx,sy,TARGET_OUT);
-else this._iconTarget(this._iconItem[i],TARGET_OUT);
-this._ifP[o+5]=TARGET_OUT.x-this._domOffX;this._ifP[o+6]=TARGET_OUT.y-this._domOffY;
+if(this._ifTroop[i]===1)this._squadTarget(x,c,J);
+else this._iconTarget(this._iconItem[i],J);
+this._ifP[o+5]=J.x-this._domOffX;this._ifP[o+6]=J.y-this._domOffY;
 }
 }else{
-const u=t/ICON_FLY_S;
-if(u>=1){this._ifAlive[i]=0;sp.hide();continue;}
-const e=eInOutCubic(u);
-const troop=this._ifTroop[i]===1;
-const x=this._ifP[o+3]+(this._ifP[o+5]-this._ifP[o+3])*e;
-const y=this._ifP[o+4]+(this._ifP[o+6]-this._ifP[o+4])*e-Math.sin(Math.PI*u)*(troop?12:30);
-if(troop)sp.move(x,y,1-0.65*e,u>0.6?(1-u)/0.4:1);
-else sp.move(x,y,1-0.45*e,u>0.85?(1-u)/0.15:1);
+const u=t/np;
+if(u>=1){this._ifAlive[i]=0;e.hide();continue;}
+const a=el(u);
+const r=this._ifTroop[i]===1;
+const x=this._ifP[o+3]+(this._ifP[o+5]-this._ifP[o+3])*a;
+const c=this._ifP[o+4]+(this._ifP[o+6]-this._ifP[o+4])*a-Math.sin(Math.PI*u)*(r?12:30);
+if(r)e.move(x,c,1-0.65*a,u>0.6?(1-u)/0.4:1);
+else e.move(x,c,1-0.45*a,u>0.85?(1-u)/0.15:1);
 }
 }
 }
 
 
-_squadTarget(sx,sy,out){
-out.x=sx+this._domOffX;out.y=sy+this._domOffY;
-const r=this.ctx.render,w=this.ctx.world,sq=this.ctx.squad;
-if(!r||typeof r.worldToScreen!=='function'||!w)return;
-_v.set(w.squadX,ICON_TROOP_Y,sq&&typeof sq.centerZ==='number'?sq.centerZ:0);
-try{r.worldToScreen(_v,SCREEN_OUT);}catch(_){return;}
-if(Number.isFinite(SCREEN_OUT.x)&&Number.isFinite(SCREEN_OUT.y)){out.x=SCREEN_OUT.x;out.y=SCREEN_OUT.y;}
+_squadTarget(x,c,e){
+e.x=x+this._domOffX;e.y=c+this._domOffY;
+const r=this.ctx.render,p=this.ctx.world,t=this.ctx.squad;
+if(!r||typeof r.worldToScreen!=='function'||!p)return;
+l.set(p.squadX,rr,t&&typeof t.centerZ==='number'?t.centerZ:0);
+try{r.worldToScreen(l,F);}catch(_){return;}
+if(Number.isFinite(F.x)&&Number.isFinite(F.y)){e.x=F.x;e.y=F.y;}
 }
 
-_iconTarget(item,out){
-const ui=this.ctx.ui;
-out.x=NaN;out.y=NaN;
-if(ui&&typeof ui.powerupIconScreenPos==='function'){try{ui.powerupIconScreenPos(item,out);}catch(_){out.x=NaN;}}
-if(!Number.isFinite(out.x)||!Number.isFinite(out.y)){
-const size=this.ctx.render&&this.ctx.render.size;
-out.x=(size&&size.w>0?size.w:JUICE.ui.refBox[0])*0.5;out.y=70;
+_iconTarget(a,t){
+const r=this.ctx.ui;
+t.x=NaN;t.y=NaN;
+if(r&&typeof r.powerupIconScreenPos==='function'){try{r.powerupIconScreenPos(a,t);}catch(_){t.x=NaN;}}
+if(!Number.isFinite(t.x)||!Number.isFinite(t.y)){
+const a=this.ctx.render&&this.ctx.render.size;
+t.x=(a&&a.w>0?a.w:e.ui.refBox[0])*0.5;t.y=70;
 }
-}
-
-
-
-
-
-
-addTrauma(t){
-if(!(t>0))return;
-this._trauma=Math.min(1,this._trauma+t);
 }
 
 
-getShake(out){
-if(this._reduced||!(this._trauma>0)){out.x=0;out.y=0;out.roll=0;return out;}
-const s=this._trauma*this._trauma;
-const n0=this._shakeT*SHAKE_HZ;
-for(let k=0;k<3;k++){
-const t=n0+SHAKE_OFF[k];
-const fi=Math.floor(t);
-const f=t-fi;
-const i=fi|0;
-const a=hash30(i)*INV_2P30*2-1;
-const b=hash30(i+1)*INV_2P30*2-1;
-SHAKE_N[k]=a+(b-a)*(f*f*(3-2*f));
-}
-let x=JUICE.shake.x*s*SHAKE_N[0];
-let y=JUICE.shake.y*s*SHAKE_N[1];
-const len=Math.sqrt(x*x+y*y);
-const cap=JUICE.shake.clamp;
-if(len>cap){x*=cap/len;y*=cap/len;}
-out.x=x;out.y=y;
-out.roll=JUICE.shake.rollDeg*DEG*s*SHAKE_N[2];
-return out;
+
+
+
+
+addTrauma(n){
+if(!(n>0))return;
+this._trauma=Math.min(1,this._trauma+n);
 }
 
 
-slowmo(scale,seconds){
-const eng=this.ctx.engine;
-if(!eng||typeof eng.setTimeScale!=='function')return;
-const s=clamp(Number.isFinite(scale)?scale:1,WORLD.timeScaleMin,1);
+getShake(t){
+if(this._reduced||!(this._trauma>0)){t.x=0;t.y=0;t.roll=0;return t;}
+const u=this._trauma*this._trauma;
+const r=this._shakeT*nf;
+for(let i=0;i<3;i++){
+const e=r+ri[i];
+const a=Math.floor(e);
+const u=e-a;
+const n=a|0;
+const x=aG(n)*aV*2-1;
+const t=aG(n+1)*aV*2-1;
+tt[i]=x+(t-x)*(u*u*(3-2*u));
+}
+let a=e.shake.x*u*tt[0];
+let c=e.shake.y*u*tt[1];
+const n=Math.sqrt(a*a+c*c);
+const F=e.shake.clamp;
+if(n>F){a*=F/n;c*=F/n;}
+t.x=a;t.y=c;
+t.roll=e.shake.rollDeg*eO*u*tt[2];
+return t;
+}
+
+
+slowmo(i,n){
+const r=this.ctx.engine;
+if(!r||typeof r.setTimeScale!=='function')return;
+const a=z(Number.isFinite(i)?i:1,eh.timeScaleMin,1);
 const t=this.ctx.time;
-if(t&&t.slowmoLeft>0&&t.scale<s)return;
-eng.setTimeScale(s,seconds);
+if(t&&t.slowmoLeft>0&&t.scale<a)return;
+r.setTimeScale(a,n);
 }
 
 
-flash(colorHex,seconds,alpha){
-const ui=this.ctx.ui;
-if(!ui||typeof ui.flash!=='function')return;
-if(this._reduced)ui.flash(PALETTE.ui.pauseDim,JUICE.flashes.reducedDimMs/1000,REDUCED_DIM_ALPHA);
-else ui.flash(colorHex,seconds,alpha===undefined?1:alpha);
+flash(n,z,t){
+const r=this.ctx.ui;
+if(!r||typeof r.flash!=='function')return;
+if(this._reduced)r.flash(s.ui.pauseDim,e.flashes.reducedDimMs/1000,nB);
+else r.flash(n,z,t===undefined?1:t);
 }
 
 
@@ -3023,74 +3025,74 @@ else ui.flash(colorHex,seconds,alpha===undefined?1:alpha);
 
 
 
-vignette(colorHex,seconds,alpha){
-const ui=this.ctx.ui;
-if(ui&&typeof ui.vignette==='function')ui.vignette(colorHex,seconds,alpha);
+vignette(t,a,n){
+const r=this.ctx.ui;
+if(r&&typeof r.vignette==='function')r.vignette(t,a,n);
 }
 
 
-fovKick(deg,seconds){
-if(this._reduced||!(seconds>0))return;
-const cur=this.getFovKick();
-this._fovAmp=deg>cur?deg:cur;
+fovKick(a,t){
+if(this._reduced||!(t>0))return;
+const n=this.getFovKick();
+this._fovAmp=a>n?a:n;
 this._fovT=0;
-this._fovDur=seconds;
+this._fovDur=t;
 }
 
 getFovKick(){
 if(this._fovDur<=0||this._reduced)return 0;
 const u=this._fovT/this._fovDur;
 if(u>=1)return 0;
-const env=u<FOV_KICK_ATTACK?u/FOV_KICK_ATTACK:1-eOutQuad((u-FOV_KICK_ATTACK)/(1-FOV_KICK_ATTACK));
-return this._fovAmp*env;
+const e=u<eX?u/eX:1-ec((u-eX)/(1-eX));
+return this._fovAmp*e;
 }
 
 
-setDesaturate(t01){
+setDesaturate(e){
 const r=this.ctx.render;
-if(r&&typeof r.setDesaturate==='function')r.setDesaturate(t01<0?0:(t01>1?1:t01));
+if(r&&typeof r.setDesaturate==='function')r.setDesaturate(e<0?0:(e>1?1:e));
 }
 
 
-_updateRamps(udt){
+_updateRamps(t){
 if(this._desatT>=0){
-this._desatT+=udt;
-const u=this._desatT/JUICE.gameOverDesat;
+this._desatT+=t;
+const u=this._desatT/e.gameOverDesat;
 if(u>=1){this.setDesaturate(1);this._desatT=-1;}
-else this.setDesaturate(eOutQuad(u));
+else this.setDesaturate(ec(u));
 }
 if(this._bloomT>=0){
 const r=this.ctx.render;
-this._bloomT+=udt;
-const B=RENDER.bloom;
+this._bloomT+=t;
+const e=H.bloom;
 
 
-const base=r&&Number.isFinite(r.bloomBase)?r.bloomBase:B.strength;
-const share=(r&&r.district&&Number.isFinite(r.district.bloom.pulse)?r.district.bloom.pulse:1)*B.boss;
-const peak=base+(B.deathPeak-B.strength)*share;
-const u=this._bloomT/B.deathTime;
+const n=r&&Number.isFinite(r.bloomBase)?r.bloomBase:e.strength;
+const a=(r&&r.district&&Number.isFinite(r.district.bloom.pulse)?r.district.bloom.pulse:1)*e.boss;
+const x=n+(e.deathPeak-e.strength)*a;
+const u=this._bloomT/e.deathTime;
 if(u>=1){
 this._bloomT=-1;
 if(r&&typeof r.setBloomStrength==='function')r.setBloomStrength();
 }else{
-const v=u<BLOOM_PULSE_UP
-?base+(peak-base)*eOutQuad(u/BLOOM_PULSE_UP)
-:peak+(base-peak)*eInOutCubic((u-BLOOM_PULSE_UP)/(1-BLOOM_PULSE_UP));
-if(r&&typeof r.setBloomStrength==='function')r.setBloomStrength(v);
+const e=u<eK
+?n+(x-n)*ec(u/eK)
+:x+(n-x)*el((u-eK)/(1-eK));
+if(r&&typeof r.setBloomStrength==='function')r.setBloomStrength(e);
 }
 }
 }
 
 
-haptic(pattern){
-if(!this._haptics||pattern===undefined||pattern===null)return;
-if(typeof pattern==='number'){
+haptic(e){
+if(!this._haptics||e===undefined||e===null)return;
+if(typeof e==='number'){
 const t=this.ctx.time;
-const now=t&&typeof t.now==='number'?t.now:this._real*1000;
-if(now-this._lastHaptic<HAPTIC_GAP_MS)return;
-this._lastHaptic=now;
+const a=t&&typeof t.now==='number'?t.now:this._real*1000;
+if(a-this._lastHaptic<nW)return;
+this._lastHaptic=a;
 }
-vibrate(pattern);
+vibrate(e);
 }
 
 
@@ -3098,65 +3100,65 @@ vibrate(pattern);
 
 
 _subscribe(){
-const ev=this.ctx.events;
+const r=this.ctx.events;
 this._offs=[];
-if(!ev||typeof ev.on!=='function')return;
-const self=this;
-const on=(name,fn)=>{self._offs.push(ev.on(name,fn));};
+if(!r||typeof r.on!=='function')return;
+const e=this;
+const v=(a,t)=>{e._offs.push(r.on(a,t));};
 
-on('state:change',function(p){self._onState(p);});
-on('resize',function(){self._measureDom();});
-on('quality:change',function(p){self._applyQuality(p&&p.params?p.params:null);});
-on('settings:change',function(p){self._onSettings(p);});
-on('level:start',function(){self._onLevelStart();});
-on('level:complete',function(p){self._onLevelComplete(p);});
-on('level:failed',function(){self._onRunLost();});
-on('endless:end',function(){self._onRunLost();});
+v('state:change',function(p){e._onState(p);});
+v('resize',function(){e._measureDom();});
+v('quality:change',function(p){e._applyQuality(p&&p.params?p.params:null);});
+v('settings:change',function(p){e._onSettings(p);});
+v('level:start',function(){e._onLevelStart();});
+v('level:complete',function(p){e._onLevelComplete(p);});
+v('level:failed',function(){e._onRunLost();});
+v('endless:end',function(){e._onRunLost();});
 
-on('squad:count',function(p){self._onSquadCount(p);});
-on('squad:spawn',function(p){self._onSquadSpawn(p);});
-on('squad:loss',function(p){self._onSquadLoss(p);});
-on('armor:change',function(p){self._onArmor(p);});
+v('squad:count',function(p){e._onSquadCount(p);});
+v('squad:spawn',function(p){e._onSquadSpawn(p);});
+v('squad:loss',function(p){e._onSquadLoss(p);});
+v('armor:change',function(p){e._onArmor(p);});
 
-on('gate:hit',function(p){self._onGateHit(p);});
-on('gate:max',function(p){self._onGateMax(p);});
-on('gate:flip',function(p){self._onGateFlip(p);});
-on('gate:step',function(p){self._onGateStep(p);});
-on('gate:pass',function(p){self._onGatePass(p);});
+v('gate:hit',function(p){e._onGateHit(p);});
+v('gate:max',function(p){e._onGateMax(p);});
+v('gate:flip',function(p){e._onGateFlip(p);});
+v('gate:step',function(p){e._onGateStep(p);});
+v('gate:pass',function(p){e._onGatePass(p);});
 
-on('weapon:start',function(p){self._onPowerup(p);});
-on('gear:start',function(p){self._onPowerup(p);});
-on('gear:end',function(p){if(p&&p.id===GEAR.booster.id)self._boosterOn=false;});
-on('weapon:fire',function(p){self._onWeaponFire(p);});
-on('explosion',function(p){self._onExplosion(p);});
-on('troop:fire',function(p){self._onTroopFire(p);});
+v('weapon:start',function(p){e._onPowerup(p);});
+v('gear:start',function(p){e._onPowerup(p);});
+v('gear:end',function(p){if(p&&p.id===ee.booster.id)e._boosterOn=false;});
+v('weapon:fire',function(p){e._onWeaponFire(p);});
+v('explosion',function(p){e._onExplosion(p);});
+v('troop:fire',function(p){e._onTroopFire(p);});
 
-on('zombie:hit',function(p){self._onZombieHit(p);});
-on('zombie:die',function(p){self._onZombieDie(p);});
-on('zombie:bite',function(p){self._onZombieBite(p);});
-on('zombie:stagger',function(p){self._onZombieStagger(p);});
-on('spit:impact',function(p){self._onSpitImpact(p);});
+v('zombie:hit',function(p){e._onZombieHit(p);});
+v('zombie:die',function(p){e._onZombieDie(p);});
+v('zombie:bite',function(p){e._onZombieBite(p);});
+v('zombie:stagger',function(p){e._onZombieStagger(p);});
+v('spit:impact',function(p){e._onSpitImpact(p);});
 
-on('boss:spawn',function(p){self._twins=!!(p&&p.twins);});
-on('boss:phase',function(p){self._onBossPhase(p);});
-on('boss:hit',function(p){self._onBossHit(p);});
-on('boss:shield',function(p){self._onBossShield(p);});
-on('boss:dead',function(p){self._onBossDead(p);});
+v('boss:spawn',function(p){e._twins=!!(p&&p.twins);});
+v('boss:phase',function(p){e._onBossPhase(p);});
+v('boss:hit',function(p){e._onBossHit(p);});
+v('boss:shield',function(p){e._onBossShield(p);});
+v('boss:dead',function(p){e._onBossDead(p);});
 
-on('crate:open',function(p){self._onCrateOpen(p);});
-on('item:pickup',function(p){if(p&&p.item!=='coins')self.iconFlight(p.item,p.x,0.8,p.z);});
-on('coin:pickup',function(p){self._onCoinPickup(p);});
+v('crate:open',function(p){e._onCrateOpen(p);});
+v('item:pickup',function(p){if(p&&p.item!=='coins')e.iconFlight(p.item,p.x,0.8,p.z);});
+v('coin:pickup',function(p){e._onCoinPickup(p);});
 
-on('fx:burst',function(p){self._onFxBurst(p);});
-on('fx:decal',function(p){self._onFxDecal(p);});
-on('crowd:kills',function(p){self._onCrowdKills(p);});
+v('fx:burst',function(p){e._onFxBurst(p);});
+v('fx:decal',function(p){e._onFxDecal(p);});
+v('crowd:kills',function(p){e._onCrowdKills(p);});
 }
 
 
-_onState(p){
-const to=p?p.to:null;
-if(this._labelStateOk(to)){this._labelVisible=true;this._labelHideT=-1;return;}
-if((to==='complete'||to==='gameover')&&this._labelVisible){
+_onState(t){
+const e=t?t.to:null;
+if(this._labelStateOk(e)){this._labelVisible=true;this._labelHideT=-1;return;}
+if((e==='complete'||e==='gameover')&&this._labelVisible&&this._introFade>0){
 if(this._labelHideT<0)this._labelHideT=0;
 return;
 }
@@ -3184,8 +3186,8 @@ if(r&&typeof r.gameOverCamera==='function')r.gameOverCamera(false);
 
 
 _onLevelComplete(p){
-const stars=p&&p.stars>0?Math.min(3,p.stars|0):0;
-this.haptic(stars>0?this._starPatterns[stars]:JUICE.haptics.complete);
+const t=p&&p.stars>0?Math.min(3,p.stars|0):0;
+this.haptic(t>0?this._starPatterns[t]:e.haptics.complete);
 }
 
 
@@ -3193,44 +3195,44 @@ _onRunLost(){
 this._desatT=0;
 const r=this.ctx.render;
 if(r&&typeof r.gameOverCamera==='function')r.gameOverCamera(true);
-this.haptic(JUICE.haptics.gameover);
+this.haptic(e.haptics.gameover);
 }
 
 
 
 _onSquadCount(p){
 if(!p)return;
-const count=p.count,reason=p.reason;
-this._lastCount=count;
+const n=p.count,a=p.reason;
+this._lastCount=n;
 const L=this.label;
-if(reason==='start'){L.setCount(count);return;}
-if(reason==='gate')return;
+if(a==='start'){L.setCount(n);return;}
+if(a==='gate')return;
 if(p.delta>0){
-if(this._labelPending<0)L.tweenTo(count);
-if(reason==='medic')this._labelBurst(p.delta,G_PLUS,PALETTE.flash.gain);
+if(this._labelPending<0)L.tweenTo(n);
+if(a==='medic')this._labelBurst(p.delta,ez,s.flash.gain);
 }else if(p.delta<0){
-if(this._labelPending>=0&&count>L.shown){
-L._punch(JUICE.label.punchDown);
-L._flash(PALETTE.flash.loss,JUICE.label.flashDown);
+if(this._labelPending>=0&&n>L.shown){
+L._punch(e.label.punchDown);
+L._flash(s.flash.loss,e.label.flashDown);
 return;
 }
-L.snapTo(count);
+L.snapTo(n);
 }
 }
 
 
-_labelBurst(value,sign,colorHex){
+_labelBurst(t,a,n){
 const L=this.label;
-if(!L.hasPos||!(value>0))return;
-const h=L.height>0?L.height:0.5;
-this._floaterNum(value,sign,L.x,L.y+h*0.95,L.z,colorHex,JUICE.gateBurst.risePx*L.mPerPx,JUICE.gateBurst.life,h*0.72,LABEL_TEXT_PEAK);
+if(!L.hasPos||!(t>0))return;
+const i=L.height>0?L.height:0.5;
+this._floaterNum(t,a,L.x,L.y+i*0.95,L.z,n,e.gateBurst.risePx*L.mPerPx,e.gateBurst.life,i*0.72,eC);
 }
 
 
-_onSquadSpawn(p){
-if(!p)return;
-this._emitRaw(K_SPARK,JUICE.bursts.flip>>1,p.x,0.7,p.z,0,1.5,0,3.5,0.6,P_LIFE[K_SPARK],P_SIZE[K_SPARK],P_GRAVITY[K_SPARK],0,C_WHITE);
-this._emitRaw(K_DUST,5,p.x,0.1,p.z,0,0,0,2.2,0.15,P_LIFE[K_DUST],P_SIZE[K_DUST],P_GRAVITY[K_DUST],0,C_DUST);
+_onSquadSpawn(t){
+if(!t)return;
+this._emitRaw(i,e.bursts.flip>>1,t.x,0.7,t.z,0,1.5,0,3.5,0.6,g[i],R[i],G[i],0,tX);
+this._emitRaw(A,5,t.x,0.1,t.z,0,0,0,2.2,0.15,g[A],R[A],G[A],0,w);
 }
 
 
@@ -3240,103 +3242,103 @@ this._emitRaw(K_DUST,5,p.x,0.1,p.z,0,0,0,2.2,0.15,P_LIFE[K_DUST],P_SIZE[K_DUST],
 
 
 
-_onSquadLoss(p){
-if(!p)return;
-const x=p.x,z=p.z,road=this.ctx.world?this.ctx.world.roadSpeed:0;
-const puff=this._puffLeft>3?3:1;
-if((this._puffLeft-=puff)>-32)this._emitRaw(K_DUST,puff,x,0.7,z,0,0.6,0,1.3,0.3,0.6,0.4,0.3,road,C_DUST);
-const thrown=p.vy>0,vy=thrown?p.vy:0;
-if(--this._helmLeft>=0)this._emitRaw(K_HELMET,1,x,1.2,z,thrown?p.vx*1.15:0,4.4+vy*0.7,thrown?p.vz*1.15:0,P_SPEED[K_HELMET],P_UP[K_HELMET],P_LIFE[K_HELMET]+vy*0.1,
-P_SIZE[K_HELMET],P_GRAVITY[K_HELMET],road,FX_COLOR.helmet);
-if(thrown)this._sfx('whistle',x,z,1,1);
-if(thrown&&this._tier<2){
-const g=SQUAD.thrown.gravity,t=(vy+Math.sqrt(vy*vy+g))/g;
-this._delay=p.wait+t;
-this._emitRaw(K_DUST,2,x+p.vx*t,0.2,z+p.vz*t,0,0.4,0,1.2,0.2,0.5,0.45,0.3,road,C_DUST);
+_onSquadLoss(t){
+if(!t)return;
+const x=t.x,z=t.z,p=this.ctx.world?this.ctx.world.roadSpeed:0;
+const n=this._puffLeft>3?3:1;
+if((this._puffLeft-=n)>-32)this._emitRaw(A,n,x,0.7,z,0,0.6,0,1.3,0.3,0.6,0.4,0.3,p,w);
+const r=t.vy>0,a=r?t.vy:0;
+if(--this._helmLeft>=0)this._emitRaw(ea,1,x,1.2,z,r?t.vx*1.15:0,4.4+a*0.7,r?t.vz*1.15:0,E[ea],j[ea],g[ea]+a*0.1,
+R[ea],G[ea],p,Q.helmet);
+if(r)this._sfx('whistle',x,z,1,1);
+if(r&&this._tier<2){
+const n=O.thrown.gravity,h=(a+Math.sqrt(a*a+n))/n;
+this._delay=t.wait+h;
+this._emitRaw(A,2,x+t.vx*h,0.2,z+t.vz*h,0,0.4,0,1.2,0.2,0.5,0.45,0.3,p,w);
 this._delay=0;
 }
 const i=this._lossF;
-if(i>=0&&this._fAlive[i]&&(this._real-this._lossTime)*1000<=JUICE.floater.mergeMs&&lossRise(this._fAge[i]/this._fLife[i])===0
-&&this._lossK<NUMBER_MAX){
+if(i>=0&&this._fAlive[i]&&(this._real-this._lossTime)*1000<=e.floater.mergeMs&&tM(this._fAge[i]/this._fLife[i])===0
+&&this._lossK<eY){
 this._lossK++;
-this._fN[i]=writeNumberGlyphs(this._fGlyph,i*MAX_TEXT,this._lossK,G_MINUS,MAX_TEXT);
-this._fAge[i]=Math.min(this._fAge[i],this._fLife[i]*LOSS_GROWN);
-this._fSize[i]=FLOATER_SIZE*(this._lossK>=LOSS_BIG_FROM?LOSS_SCALE_BIG:LOSS_SCALE);
+this._fN[i]=es(this._fGlyph,i*d,this._lossK,ei,d);
+this._fAge[i]=Math.min(this._fAge[i],this._fLife[i]*te);
+this._fSize[i]=tN*(this._lossK>=nK?az:tR);
 }else{
 this._lossK=1;
 
-this._lossF=this._floaterNum(1,G_MINUS,x,LOSS_FLOATER_Y,z,PALETTE.flash.loss,JUICE.floater.rise,JUICE.floater.life,FLOATER_SIZE*LOSS_SCALE,LABEL_TEXT_PEAK);
+this._lossF=this._floaterNum(1,ei,x,av,z,s.flash.loss,e.floater.rise,e.floater.life,tN*tR,eC);
 if(this._lossF>=0)this._besideLabel(this._lossF,this._lossSide());
 this._lossTime=this._real;
 }
-if(this._real-this._biteSumAt>JUICE.flashes.biteVignetteSum){this._biteSumAt=this._real;this._biteSum=0;}
+if(this._real-this._biteSumAt>e.flashes.biteVignetteSum){this._biteSumAt=this._real;this._biteSum=0;}
 this._biteSum++;
-const cause=p.cause;
-if((cause==='bite'||cause==='spit')&&this._real-this._biteVigAt>=JUICE.flashes.biteVignetteGap){
+const c=t.cause;
+if((c==='bite'||c==='spit')&&this._real-this._biteVigAt>=e.flashes.biteVignetteGap){
 this._biteVigAt=this._real;
-const a=JUICE.flashes.biteVignetteAlpha+JUICE.flashes.biteVignetteAlphaPer*(this._biteSum-1);
-this.vignette(PALETTE.flash.red,JUICE.flashes.biteVignette,a<1?a:1);
+const n=e.flashes.biteVignetteAlpha+e.flashes.biteVignetteAlphaPer*(this._biteSum-1);
+this.vignette(s.flash.red,e.flashes.biteVignette,n<1?n:1);
 }
-this.haptic(JUICE.haptics.loss);
+this.haptic(e.haptics.loss);
 }
 
 
 _onArmor(p){
 if(!p||!(p.delta<0))return;
-const w=this.ctx.world,sq=this.ctx.squad;
-const x=w?w.squadX:0;
-const z=sq&&typeof sq.centerZ==='number'?sq.centerZ:(w?w.squadDepth*0.5:0);
-this._emitRaw(K_SPARK,Math.min(12,-p.delta*3),x,1.2,z,0,1.0,0,4.0,0.5,P_LIFE[K_SPARK],P_SIZE[K_SPARK],P_GRAVITY[K_SPARK],0,C_BLUE);
+const r=this.ctx.world,t=this.ctx.squad;
+const d=r?r.squadX:0;
+const e=t&&typeof t.centerZ==='number'?t.centerZ:(r?r.squadDepth*0.5:0);
+this._emitRaw(i,Math.min(12,-p.delta*3),d,1.2,e,0,1.0,0,4.0,0.5,g[i],R[i],G[i],0,tu);
 }
 
 
 
-_gateType(op,value,gate){
-if(op==='max')return 4;
-if(op==='item')return 5;
-if(op==='sprint')return 6;
-if(op==='wall')return 7;
-if(op==='+')return 0;
-if(op==='x')return value>1?1:4;
-if(op==='-')return gate&&gate.flipped?0:2;
-if(op==='/')return gate&&gate.flipped?1:(value>1?3:4);
+_gateType(e,n,r){
+if(e==='max')return 4;
+if(e==='item')return 5;
+if(e==='sprint')return 6;
+if(e==='wall')return 7;
+if(e==='+')return 0;
+if(e==='x')return n>1?1:4;
+if(e==='-')return r&&r.flipped?0:2;
+if(e==='/')return r&&r.flipped?1:(n>1?3:4);
 return 0;
 }
 
 
 _onGateHit(p){
 if(!p)return;
-const g=p.gate;
-const t=g?this._gateType(g.op,g.value,g):0;
-const y=p.y>GATE_RULES.panel.bottom?p.y:GATE_HIT_Y;
-const n=this._hitBudget>0?JUICE.bursts.gateSpark:1;
+const t=p.gate;
+const k=t?this._gateType(t.op,t.value,t):0;
+const r=p.y>b.panel.bottom?p.y:no;
+const n=this._hitBudget>0?e.bursts.gateSpark:1;
 this._hitBudget--;
-this._emitRaw(K_SPARK,n,p.x,y,p.z,0,0.5,2.0,GATE_SPARK_SPEED,SPARK_UP,SPARK_LIFE,SPARK_SIZE,SPARK_GRAVITY,0,C_GATE[t]);
+this._emitRaw(i,n,p.x,r,p.z,0,0.5,2.0,nm,tp,tg,tQ,tv,0,eH[k]);
 }
 
 
 _onGateMax(p){
-const g=p&&p.gate;
-if(!g)return;
-this._burstColored(B_MAX,g.x,PANEL_CENTER_Y,g.z,C_GOLD,1);
-this.haptic(JUICE.haptics.max);
+const t=p&&p.gate;
+if(!t)return;
+this._burstColored(tb,t.x,eu,t.z,m,1);
+this.haptic(e.haptics.max);
 }
 
 
 
 _onGateFlip(p){
-const g=p&&p.gate;
-if(!g)return;
-this._burstColored(B_FLIP,g.x,PANEL_CENTER_Y,g.z,C_GATE[this._gateType(g.op,g.value,g)],1);
-this.haptic(JUICE.haptics.flip);
+const t=p&&p.gate;
+if(!t)return;
+this._burstColored(t$,t.x,eu,t.z,eH[this._gateType(t.op,t.value,t)],1);
+this.haptic(e.haptics.flip);
 }
 
 
 _onGateStep(p){
-const g=p&&p.gate;
-if(!g)return;
-this._emitRaw(K_SPARK,6,g.x,PANEL_CENTER_Y,g.z,0,0,1.0,3.0,0.3,P_LIFE[K_SPARK],P_SIZE[K_SPARK],P_GRAVITY[K_SPARK]*0.5,0,C_GATE[1]);
-this.haptic(JUICE.haptics.step);
+const t=p&&p.gate;
+if(!t)return;
+this._emitRaw(i,6,t.x,eu,t.z,0,0,1.0,3.0,0.3,g[i],R[i],G[i]*0.5,0,eH[1]);
+this.haptic(e.haptics.step);
 }
 
 
@@ -3345,55 +3347,55 @@ this.haptic(JUICE.haptics.step);
 
 
 
-_passKind(op,value,g,before,after){
-const flipped=!!(g&&g.flipped);
-if(op==='item'||op==='sprint'||op==='wall')return 1;
-if(op==='+')return value>0?1:0;
-if(op==='-')return value===0?0:(flipped?1:-1);
-if(op==='x')return value>1?1:(value>0&&value<1?-1:0);
-if(op==='/')return flipped?(value>1?1:0):(value>1?-1:0);
-return after>before?1:(after<before?-1:0);
+_passKind(e,n,s,a,t){
+const r=!!(s&&s.flipped);
+if(e==='item'||e==='sprint'||e==='wall')return 1;
+if(e==='+')return n>0?1:0;
+if(e==='-')return n===0?0:(r?1:-1);
+if(e==='x')return n>1?1:(n>0&&n<1?-1:0);
+if(e==='/')return r?(n>1?1:0):(n>1?-1:0);
+return t>a?1:(t<a?-1:0);
 }
 
 
-_onGatePass(p){
-if(!p)return;
-const g=p.gate,op=p.op,before=p.before,after=p.after;
+_onGatePass(t){
+if(!t)return;
+const r=t.gate,c=t.op,F=t.before,n=t.after;
 const L=this.label;
-const kind=this._passKind(op,p.value,g,before,after);
+const a=this._passKind(c,t.value,r,F,n);
 
-if((op==='x'||(op==='/'&&g&&g.flipped))&&kind>0){
-L._showMultValue(p.value,JUICE.label.multShow);
-this._labelPending=JUICE.label.multShow;
-}else if(op==='+'){
-L.tweenTo(after);
-}else if(op==='-'||op==='/'||op==='x'||op==='max'){
-if(after>before)L.tweenTo(after);else L.snapTo(after);
+if((c==='x'||(c==='/'&&r&&r.flipped))&&a>0){
+L._showMultValue(t.value,e.label.multShow);
+this._labelPending=e.label.multShow;
+}else if(c==='+'){
+L.tweenTo(n);
+}else if(c==='-'||c==='/'||c==='x'||c==='max'){
+if(n>F)L.tweenTo(n);else L.snapTo(n);
 }
 
-const triple=g&&g.layout==='triple';
-const w=triple?GATE_RULES.panel.wTriple:GATE_RULES.panel.w;
-const t=kind===0?4:this._gateType(op,p.value,g);
-const tint=GATE_RULES.colors[GATE_KEYS[t]].tint;
-if(kind>0){
-this._shatter(p.x,p.z,w,GATE_RULES.panel.h,tint,SHATTER_TOWARD);
-this.addTrauma(JUICE.trauma.gatePass);
-this.haptic(JUICE.haptics.passUp);
-if(after>before){
-this._labelBurst(after-before,G_PLUS,PALETTE.flash.gain);
-this._emitRaw(K_SPARK,10,p.x,PANEL_CENTER_Y,p.z,0,0,3.0,4.0,0.4,P_LIFE[K_SPARK],P_SIZE[K_SPARK],P_GRAVITY[K_SPARK],0,C_GATE[t]);
+const o=r&&r.layout==='triple';
+const m=o?b.panel.wTriple:b.panel.w;
+const k=a===0?4:this._gateType(c,t.value,r);
+const p=b.colors[rl[k]].tint;
+if(a>0){
+this._shatter(t.x,t.z,m,b.panel.h,p,eW);
+this.addTrauma(e.trauma.gatePass);
+this.haptic(e.haptics.passUp);
+if(n>F){
+this._labelBurst(n-F,ez,s.flash.gain);
+this._emitRaw(i,10,t.x,eu,t.z,0,0,3.0,4.0,0.4,g[i],R[i],G[i],0,eH[k]);
 }
-}else if(kind<0){
-this._shatter(p.x,p.z,w,GATE_RULES.panel.h,tint,SHATTER_AWAY);
-this.vignette(PALETTE.flash.red,JUICE.flashes.negVignette);
-this.haptic(JUICE.haptics.passDown);
-this._labelBurst(before-after,G_MINUS,PALETTE.flash.loss);
+}else if(a<0){
+this._shatter(t.x,t.z,m,b.panel.h,p,eB);
+this.vignette(s.flash.red,e.flashes.negVignette);
+this.haptic(e.haptics.passDown);
+this._labelBurst(F-n,ei,s.flash.loss);
 }else{
 
-this._shatter(p.x,p.z,w,GATE_RULES.panel.h,tint,SHATTER_NEUTRAL);
-const road=this.ctx.world?this.ctx.world.roadSpeed:0;
-this._emitRaw(K_SMOKE,4,p.x,PANEL_CENTER_Y,p.z,0,0.4,0,1.0,0.5,P_LIFE[K_SMOKE]*0.6,P_SIZE[K_SMOKE],P_GRAVITY[K_SMOKE],road,C_SMOKE);
-this._emitRaw(K_DUST,6,p.x,PANEL_CENTER_Y,p.z,0,0,0,1.6,0.4,P_LIFE[K_DUST]*0.5,P_SIZE[K_DUST],P_GRAVITY[K_DUST],road,C_DUST);
+this._shatter(t.x,t.z,m,b.panel.h,p,tT);
+const e=this.ctx.world?this.ctx.world.roadSpeed:0;
+this._emitRaw(K,4,t.x,eu,t.z,0,0.4,0,1.0,0.5,g[K]*0.6,R[K],G[K],e,eU);
+this._emitRaw(A,6,t.x,eu,t.z,0,0,0,1.6,0.4,g[A]*0.5,R[A],G[A],e,w);
 }
 }
 
@@ -3401,10 +3403,10 @@ this._emitRaw(K_DUST,6,p.x,PANEL_CENTER_Y,p.z,0,0,0,1.6,0.4,P_LIFE[K_DUST]*0.5,P
 
 _onPowerup(p){
 if(!p)return;
-const c=this._weaponColor.get(p.id);
-this.vignette(c!==undefined?c:PALETTE.flash.weaponEdge,JUICE.powerup.edgeGlow);
-this.haptic(JUICE.haptics.powerup);
-if(p.id===GEAR.booster.id)this._boosterOn=true;
+const a=this._weaponColor.get(p.id);
+this.vignette(a!==undefined?a:s.flash.weaponEdge,e.powerup.edgeGlow);
+this.haptic(e.haptics.powerup);
+if(p.id===ee.booster.id)this._boosterOn=true;
 }
 
 
@@ -3413,39 +3415,39 @@ if(p.id===GEAR.booster.id)this._boosterOn=true;
 
 _onWeaponFire(p){
 if(!p)return;
-if(p.id===WEAPONS.rocket.id)this.haptic(JUICE.haptics.rocket);
-else if(p.id===WEAPONS.railgun.id)this.haptic(JUICE.haptics.rail);
+if(p.id===D.rocket.id)this.haptic(e.haptics.rocket);
+else if(p.id===D.railgun.id)this.haptic(e.haptics.rail);
 }
 
 
 _onExplosion(p){
 if(!p)return;
-const scale=p.radius>0?p.radius/WEAPONS.rocket.splash:1;
-const k=scale<0.6?0.6:(scale>2?2:scale);
-this._burstColored(B_ROCKET,p.x,0.6,p.z,C_ROCKET,k);
-this._allocDecal(D_SCORCH,p.x,p.z,SCORCH_SIZE*k,SCORCH_SECONDS,C_ROCKET,false,true);
+const i=p.radius>0?p.radius/D.rocket.splash:1;
+const d=i<0.6?0.6:(i>2?2:i);
+this._burstColored(tw,p.x,0.6,p.z,eb,d);
+this._allocDecal(tK,p.x,p.z,ak*d,ax,eb,false,true);
 if(p.kind==='apc'){
-this.addTrauma(JUICE.trauma.rocket);
-this.fovKick(JUICE.fovKick.rocket,JUICE.fovKick.seconds);
-this.haptic(JUICE.haptics.rocket);
+this.addTrauma(e.trauma.rocket);
+this.fovKick(e.fovKick.rocket,e.fovKick.seconds);
+this.haptic(e.haptics.rocket);
 }
 }
 
 
-_onTroopFire(p){
-if(!p||p.id!==TROOPS.sniper.id)return;
+_onTroopFire(t){
+if(!t||t.id!==TROOPS.sniper.id)return;
 
-const y0=typeof p.y==='number'&&p.y===p.y?p.y:TROOPS.sniper.crateH+FIRE.muzzleOffset[1];
-const y1=typeof p.ty==='number'&&p.ty===p.ty?p.ty:BEAM_TARGET_Y;
-this._spawnBeam(p.x,y0,p.z,p.tx,y1,p.tz);
+const r=typeof t.y==='number'&&t.y===t.y?t.y:TROOPS.sniper.crateH+tr.muzzleOffset[1];
+const k=typeof t.ty==='number'&&t.ty===t.ty?t.ty:al;
+this._spawnBeam(t.x,r,t.z,t.tx,k,t.tz);
 if(this._lastHitStamp===this._hitStamp&&this._lastHitDmg>0){
 
-const s=this._lastHitAcc;
-if(s>=0&&this._naId[s]>=0){
-this._naSum[s]-=this._lastHitDmg;
-if(this._naSum[s]<=0.5){this._naId[s]=-1;this._naSum[s]=0;}
+const e=this._lastHitAcc;
+if(e>=0&&this._naId[e]>=0){
+this._naSum[e]-=this._lastHitDmg;
+if(this._naSum[e]<=0.5){this._naId[e]=-1;this._naSum[e]=0;}
 }
-this._numberSpawn(this._lastHitDmg,p.tx,BEAM_TARGET_Y+1.2,p.tz,PALETTE.gate.max,NUMBER_CRIT_SCALE,NUMBER_CRIT_GAIN,-1);
+this._numberSpawn(this._lastHitDmg,t.tx,al+1.2,t.tz,s.gate.max,eG,eL,-1);
 this._lastHitStamp=-1;
 }
 }
@@ -3454,69 +3456,69 @@ this._lastHitStamp=-1;
 
 _onZombieHit(p){
 if(!p)return;
-const n=this._hitBudget>0?JUICE.bursts.hitSpark:1;
+const n=this._hitBudget>0?e.bursts.hitSpark:1;
 this._hitBudget--;
-this._emitRaw(K_SPARK,n,p.x,p.y,p.z,0,0.4,1.5,SPARK_SPEED,SPARK_UP,SPARK_LIFE,SPARK_SIZE,SPARK_GRAVITY,0,C_SPARK);
+this._emitRaw(i,n,p.x,p.y,p.z,0,0.4,1.5,tf,tp,tg,tQ,tv,0,c);
 this._hitStamp++;
 this._lastHitStamp=this._hitStamp;
 this._lastHitDmg=p.damage>0?p.damage:0;
 this._lastHitAcc=-1;
 if(p.type==='brute'&&p.damage>0){
-this._lastHitAcc=this._accDamage(p.id,false,p.damage,p.x,ZOMBIES.brute.height+0.4,p.z);
+this._lastHitAcc=this._accDamage(p.id,false,p.damage,p.x,em.brute.height+0.4,p.z);
 if(p.killed){this._flushSlot(this._lastHitAcc);this._lastHitAcc=-1;}
 }
 }
 
 
-_splash(x,y,z,blobs,size,puddles){
-const left=this._gooLeft;
-if(left<=0)return;
-const n=Math.min(blobs,1+Math.floor(blobs*left/GOO.perFrame[this._tier]));
-this._gooLeft=left-n;
-if(puddles>0&&this._real-this._puddleAt<GOO.puddleGapS)puddles=0;
-else if(puddles>0)this._puddleAt=this._real;
-const road=this.ctx.world?this.ctx.world.roadSpeed:0;
-this._emitGoo(n,x,y,z,0,1.4,road-0.8,P_SPEED[K_GOO],P_UP[K_GOO],size,puddles,size*0.5);
+_splash(x,y,z,a,e,t){
+const u=this._gooLeft;
+if(u<=0)return;
+const n=Math.min(a,1+Math.floor(a*u/_.perFrame[this._tier]));
+this._gooLeft=u-n;
+if(t>0&&this._real-this._puddleAt<_.puddleGapS)t=0;
+else if(t>0)this._puddleAt=this._real;
+const L=this.ctx.world?this.ctx.world.roadSpeed:0;
+this._emitGoo(n,x,y,z,0,1.4,L-0.8,E[eg],j[eg],e,t,e*0.5);
 }
 
 
-_onZombieDie(p){
-if(!p||p.cause==='cleanup')return;
-const def=ZOMBIES[p.type];
-const h=def?def.height:1.6;
-const y=h*GOO_Y_FRACTION;
-if(p.cause==='bite'){this._splash(p.x,y,p.z,GOO.bite,GOO.size*0.8,0);return;}
-if(p.type==='brute'){this._splash(p.x,y,p.z,GOO.brute,GOO.size*1.5,2);this._sfx('goo_big',p.x,p.z,0.6,1);}
-else this._splash(p.x,y,p.z,GOO.kill,GOO.size*0.8,1);
-const sq=this.ctx.squad;
-if(sq&&typeof sq.intersectsCircle==='function'&&sq.intersectsCircle(p.x,p.z,JUICE.nearMissRadius)){
-this.slowmo(JUICE.slowmo.nearMiss[0],JUICE.slowmo.nearMiss[1]);
-this._emitRaw(K_DUST,6,p.x,0.1,p.z,0,0,0,2.0,0.2,P_LIFE[K_DUST],P_SIZE[K_DUST],P_GRAVITY[K_DUST],this.ctx.world?this.ctx.world.roadSpeed:0,C_DUST);
+_onZombieDie(t){
+if(!t||t.cause==='cleanup')return;
+const L=em[t.type];
+const i=L?L.height:1.6;
+const c=i*ag;
+if(t.cause==='bite'){this._splash(t.x,c,t.z,_.bite,_.size*0.8,0);return;}
+if(t.type==='brute'){this._splash(t.x,c,t.z,_.brute,_.size*1.5,2);this._sfx('goo_big',t.x,t.z,0.6,1);}
+else this._splash(t.x,c,t.z,_.kill,_.size*0.8,1);
+const r=this.ctx.squad;
+if(r&&typeof r.intersectsCircle==='function'&&r.intersectsCircle(t.x,t.z,e.nearMissRadius)){
+this.slowmo(e.slowmo.nearMiss[0],e.slowmo.nearMiss[1]);
+this._emitRaw(A,6,t.x,0.1,t.z,0,0,0,2.0,0.2,g[A],R[A],G[A],this.ctx.world?this.ctx.world.roadSpeed:0,w);
 }
 }
 
 
-_onZombieBite(p){
-if(!p||p.type!=='brute')return;
-this.addTrauma(JUICE.trauma.brute);
-this.haptic(JUICE.haptics.brute);
-if(this._helmLeft<GOO.helmets[this._tier])this._sfx('whistle',p.x,p.z,0.7,1.15);
-this._emitRaw(K_DUST,8,p.x,0.1,p.z+0.6,0,0,0,3.0,0.15,P_LIFE[K_DUST],P_SIZE[K_DUST]*1.3,P_GRAVITY[K_DUST],0,C_DUST);
+_onZombieBite(t){
+if(!t||t.type!=='brute')return;
+this.addTrauma(e.trauma.brute);
+this.haptic(e.haptics.brute);
+if(this._helmLeft<_.helmets[this._tier])this._sfx('whistle',t.x,t.z,0.7,1.15);
+this._emitRaw(A,8,t.x,0.1,t.z+0.6,0,0,0,3.0,0.15,g[A],R[A]*1.3,G[A],0,w);
 }
 
 
 _onZombieStagger(p){
 if(!p)return;
-this._emitRaw(K_SPARK,8,p.x,ZOMBIES.brute.height*0.65,p.z,0,0.5,0.5,4.0,0.4,P_LIFE[K_SPARK],P_SIZE[K_SPARK]*1.2,P_GRAVITY[K_SPARK],0,C_WHITE);
+this._emitRaw(i,8,p.x,em.brute.height*0.65,p.z,0,0.5,0.5,4.0,0.4,g[i],R[i]*1.2,G[i],0,tX);
 }
 
 
 _onSpitImpact(p){
 if(!p)return;
-const r=p.radius>0?p.radius:ZOMBIES.spitter.spit.splash;
-this._allocDecal(D_SPLAT,p.x,p.z,r*2,SPLAT_SECONDS,C_ACID,false,true);
-this._burstColored(B_SPLAT,p.x,0.15,p.z,C_ACID,1);
-if(p.kills>0)this.haptic(JUICE.haptics.spit);
+const i=p.radius>0?p.radius:em.spitter.spit.splash;
+this._allocDecal(ev,p.x,p.z,i*2,nz,ey,false,true);
+this._burstColored(t_,p.x,0.15,p.z,ey,1);
+if(p.kills>0)this.haptic(e.haptics.spit);
 }
 
 
@@ -3524,16 +3526,16 @@ if(p.kills>0)this.haptic(JUICE.haptics.spit);
 
 _onBossPhase(p){
 if(!p||!(p.phase>=2)||p.beatAt>0)return;
-this.flash(PALETTE.flash.white,JUICE.flashes.bossPhase,JUICE.flashes.bossBeat);
-this.addTrauma(JUICE.trauma.bossPhase);
-this.haptic(JUICE.haptics.bossPhase);
+this.flash(s.flash.white,e.flashes.bossPhase,e.flashes.bossBeat);
+this.addTrauma(e.trauma.bossPhase);
+this.haptic(e.haptics.bossPhase);
 }
 
 
 _onBossHit(p){
 if(!p)return;
-if(--this._hitBudget>=0)this._emitRaw(K_SPARK,1,p.x,p.y,p.z,0,0.4,1.5,SPARK_SPEED,SPARK_UP,SPARK_LIFE,BOSS_SPARK_SIZE,SPARK_GRAVITY,0,C_SPARK);
-if(this._real-this._dropAt>=GOO.bossHitS/GOO.lod[this._tier]){
+if(--this._hitBudget>=0)this._emitRaw(i,1,p.x,p.y,p.z,0,0.4,1.5,tf,tp,tg,ns,tv,0,c);
+if(this._real-this._dropAt>=_.bossHitS/_.lod[this._tier]){
 this._dropAt=this._real;
 this._emitGoo(1,p.x,p.y,p.z,0,1.5,2,2.5,0.6,0.17,0,0);
 }
@@ -3542,27 +3544,27 @@ this._lastHitStamp=this._hitStamp;
 this._lastHitDmg=p.damage>0?p.damage:0;
 this._lastHitAcc=-1;
 if(!(p.damage>0))return;
-if(p.crit){this._numberSpawn(p.damage,p.x,JUICE.damageNumber.shoulderY,p.z,PALETTE.gate.max,NUMBER_CRIT_SCALE,NUMBER_CRIT_GAIN,-2);this._lastHitStamp=-1;return;}
-this._lastHitAcc=this._accDamage(0,true,p.damage,p.x,JUICE.damageNumber.shoulderY,p.z);
+if(p.crit){this._numberSpawn(p.damage,p.x,e.damageNumber.shoulderY,p.z,s.gate.max,eG,eL,-2);this._lastHitStamp=-1;return;}
+this._lastHitAcc=this._accDamage(0,true,p.damage,p.x,e.damageNumber.shoulderY,p.z);
 }
 
 
 _onBossShield(p){
 if(!p)return;
 if(p.up){
-let s=this._decalSlot(this._shieldDecal);
-if(s<0){
-this._shieldDecal=this._allocDecal(D_RING,p.x,p.z,SHIELD_RING_SIZE,Infinity,C_SHIELD,true,false);
-s=this._decalSlot(this._shieldDecal);
+let e=this._decalSlot(this._shieldDecal);
+if(e<0){
+this._shieldDecal=this._allocDecal(tl,p.x,p.z,nT,Infinity,tJ,true,false);
+e=this._decalSlot(this._shieldDecal);
 }
-if(s>=0){
-this._dX[s]=p.x;this._dZ[s]=p.z;
-this._dProg[s]=p.needed>0?clamp(p.hits/p.needed,0,1):0;
+if(e>=0){
+this._dX[e]=p.x;this._dZ[e]=p.z;
+this._dProg[e]=p.needed>0?z(p.hits/p.needed,0,1):0;
 }
 }else if(this._shieldDecal>=0){
 this.removeDecal(this._shieldDecal);
 this._shieldDecal=-1;
-this._emitRaw(K_SPARK,JUICE.bursts.flip,p.x,BOSSES.coreY*0.25,p.z,0,1.0,0,6.0,0.3,P_LIFE[K_SPARK],P_SIZE[K_SPARK]*1.3,P_GRAVITY[K_SPARK],0,C_SHIELD);
+this._emitRaw(i,e.bursts.flip,p.x,eI.coreY*0.25,p.z,0,1.0,0,6.0,0.3,g[i],R[i]*1.3,G[i],0,tJ);
 }
 }
 
@@ -3572,191 +3574,191 @@ if(!p)return;
 this._flushNumbers(true);
 if(this._shieldDecal>=0){this.removeDecal(this._shieldDecal);this._shieldDecal=-1;}
 this._deadX=p.x;this._deadZ=p.z;
-this._deadWait=GOO.burstWaitS;
+this._deadWait=_.burstWaitS;
 }
 
 
 
-_celebrate(x,y,z,confetti){
+_celebrate(x,y,z,t){
 this._sfx('fanfare',0,0,1,1,250);
 this._deadWait=0;
-this.flash(PALETTE.flash.white,JUICE.flashes.bossDeath,JUICE.flashes.bossBurst);
-this._burstColored(B_BOSSDEATH,x,y+CONFETTI_Y,z,-1,confetti);
+this.flash(s.flash.white,e.flashes.bossDeath,e.flashes.bossBurst);
+this._burstColored(ek,x,y+aq,z,-1,t);
 this._bloomT=0;
-this.haptic(JUICE.haptics.bossDeath);
-if(this._deadCoins){this._deadCoins=false;this._burstColored(B_COINFOUNTAIN,x,y,z,C_GOLD,1);}
+this.haptic(e.haptics.bossDeath);
+if(this._deadCoins){this._deadCoins=false;this._burstColored(eM,x,y,z,m,1);}
 }
 
 
 
-_onCrateOpen(p){
-if(!p)return;
-const y=PICKUPS.crate.size*0.6;
-this._burstColored(B_MAX,p.x,y,p.z,C_GOLD,1);
-this._emitRaw(K_DUST,6,p.x,0.1,p.z,0,0,0,2.0,0.2,P_LIFE[K_DUST],P_SIZE[K_DUST],P_GRAVITY[K_DUST],this.ctx.world?this.ctx.world.roadSpeed:0,C_DUST);
-this.haptic(JUICE.haptics.crate);
+_onCrateOpen(t){
+if(!t)return;
+const r=V.crate.size*0.6;
+this._burstColored(tb,t.x,r,t.z,m,1);
+this._emitRaw(A,6,t.x,0.1,t.z,0,0,0,2.0,0.2,g[A],R[A],G[A],this.ctx.world?this.ctx.world.roadSpeed:0,w);
+this.haptic(e.haptics.crate);
 }
 
 
-_onCoinPickup(p){
-if(!p||p.source==='bonus'||!(p.amount>0))return;
-const y=typeof p.y==='number'?p.y:1;
-if(p.source==='boss'){
-if(this._deadWait>0)this._deadCoins=true;else this._burstColored(B_COINFOUNTAIN,p.x,y,p.z,C_GOLD,1);
-if(this._coinSprites.length>0)this._launchCoins(p.x,y,p.z,COIN_BOSS_SPRITES,p.amount);
+_onCoinPickup(t){
+if(!t||t.source==='bonus'||!(t.amount>0))return;
+const r=typeof t.y==='number'?t.y:1;
+if(t.source==='boss'){
+if(this._deadWait>0)this._deadCoins=true;else this._burstColored(eM,t.x,r,t.z,m,1);
+if(this._coinSprites.length>0)this._launchCoins(t.x,r,t.z,ny,t.amount);
 return;
 }
-if(p.source==='pile')this._emitRaw(K_COINSPARKLE,3,p.x,y,p.z,0,0.6,0,1.2,0.5,P_LIFE[K_COINSPARKLE],P_SIZE[K_COINSPARKLE],P_GRAVITY[K_COINSPARKLE],0,C_GOLD);
-this.coinFlight(p.x,y,p.z,p.amount);
+if(t.source==='pile')this._emitRaw(eD,3,t.x,r,t.z,0,0.6,0,1.2,0.5,g[eD],R[eD],G[eD],0,m);
+this.coinFlight(t.x,r,t.z,t.amount);
 }
 
 
-_sfx(name,x,z,volume,pitch,delayMs=0){
-const audio=this.ctx.audio;
-if(!audio||typeof audio.play!=='function')return;
-SFX.volume=volume;SFX.pitch=pitch;SFX.delayMs=delayMs;SFX.pos.x=x;SFX.pos.z=z;
-audio.play(name,SFX);
+_sfx(x,y,z,i,n,t=0){
+const r=this.ctx.audio;
+if(!r||typeof r.play!=='function')return;
+eo.volume=i;eo.pitch=n;eo.delayMs=t;eo.pos.x=y;eo.pos.z=z;
+r.play(x,eo);
 }
 
 
-sound(name,x,z,volume=1,pitch=1){this._sfx(name,x,z,volume,pitch);}
+sound(x,y,z,m=1,t=1){this._sfx(x,y,z,m,t);}
 
 
-goo(x,y,z,n,power,dirX=0,dirZ=0){
+goo(x,y,z,n,a,t=0,c=0){
 if(!this._inited||!(n>0))return;
-const aimed=dirX!==0||dirZ!==0;
+const e=t!==0||c!==0;
 if(n>1)this._sfx(n<14?'goo':'goo_big',x,z,n<14?0.4+0.03*n:0.7,1);
-n=Math.max(1,Math.round(n*GOO.lod[this._tier]));
-const few=n<3;
-this._emitGoo(few?n*3:n,x,y,z,dirX*power*0.8,power*(aimed?0.3:0.2),dirZ*power*0.8,power*(aimed?0.55:0.9),0.6,
-GOO.size*(0.8+power*0.05)*(few?0.55:1),n>>3,0.3,aimed?0.25:0);
+n=Math.max(1,Math.round(n*_.lod[this._tier]));
+const i=n<3;
+this._emitGoo(i?n*3:n,x,y,z,t*a*0.8,a*(e?0.3:0.2),c*a*0.8,a*(e?0.55:0.9),0.6,
+_.size*(0.8+a*0.05)*(i?0.55:1),n>>3,0.3,e?0.25:0);
 }
 
 
-splat(x,z,r){
-if(!this._inited||!(r>0))return;
-this._puddle(x,z,r,GOO.puddleS,0);
-this._sfx(r<1.2?'goo':'goo_big',x,z,r<1.2?0.8:0.7,1);
+splat(x,z,n){
+if(!this._inited||!(n>0))return;
+this._puddle(x,z,n,_.puddleS,0);
+this._sfx(n<1.2?'goo':'goo_big',x,z,n<1.2?0.8:0.7,1);
 }
 
 
-shock(x,z,r){
-if(!this._inited||!(r>0))return;
-this._land(x,z,r);
-if(r<1)this._sfx('bonk',x,z,0.6+0.4*r,1);else this._sfx('landing',x,z,Math.min(1,0.55+0.13*r),1);
+shock(x,z,t){
+if(!this._inited||!(t>0))return;
+this._land(x,z,t);
+if(t<1)this._sfx('bonk',x,z,0.6+0.4*t,1);else this._sfx('landing',x,z,Math.min(1,0.55+0.13*t),1);
 }
 
-_land(x,z,r){
-const q=GOO.lod[this._tier],small=r<1,road=this.ctx.world?this.ctx.world.roadSpeed:0;
-const n=Math.round((small?7:18)*q),turn=lrnd();
+_land(x,z,a){
+const q=_.lod[this._tier],e=a<1,p=this.ctx.world?this.ctx.world.roadSpeed:0;
+const n=Math.round((e?7:18)*q),l=r();
 for(let i=0;i<n;i++){
-const a=(i+turn+0.5*lrnd())/n*Math.PI*2,c=Math.cos(a),s=Math.sin(a),v=r*(1.9+0.6*lrnd());
-this._emitRaw(K_DUST,1,x+c*r*0.2,0.2+r*0.06,z+s*r*0.2,c*v,0.4,s*v,0,0,0.9,0.42+r*0.2,0.2,road,C_DUST);
+const d=(i+l+0.5*r())/n*Math.PI*2,c=Math.cos(d),s=Math.sin(d),h=a*(1.9+0.6*r());
+this._emitRaw(A,1,x+c*a*0.2,0.2+a*0.06,z+s*a*0.2,c*h,0.4,s*h,0,0,0.9,0.42+a*0.2,0.2,p,w);
 }
-this._emitRaw(K_CHIP,Math.round((small?3:12)*q),x,0.1,z,0,small?1.6:4,0,r*1.2,0.35,P_LIFE[K_CHIP],small?0.14:0.32,P_GRAVITY[K_CHIP],road,C_RUBBLE);
-if(!small)this._allocDecal(D_CRACK,x,z,r*1.7,GOO.puddleS,FX_COLOR.crack,false,true);
+this._emitRaw(h,Math.round((e?3:12)*q),x,0.1,z,0,e?1.6:4,0,a*1.2,0.35,g[h],e?0.14:0.32,G[h],p,nl);
+if(!e)this._allocDecal(tW,x,z,a*1.7,_.puddleS,Q.crack,false,true);
 }
 
 
-shards(x,y,z,n,colorHex){
+shards(x,y,z,n,a){
 if(!this._inited||!(n>0))return;
 this._sfx('armour',x,z,n<8?0.7:1,1);
-const road=this.ctx.world?this.ctx.world.roadSpeed:0,col=PACKED_COLOR+(colorHex>>>0);
-n=Math.max(1,Math.round(n*GOO.lod[this._tier]));
-this._emitRaw(K_CHIP,(n+2)/3|0,x,y,z,0,2.6,1.5,P_SPEED[K_CHIP],P_UP[K_CHIP],1.9,0.75,P_GRAVITY[K_CHIP],road,col);
-if(n>1)this._emitRaw(K_CHIP,n-((n+2)/3|0),x,y,z,0,3.2,1.5,P_SPEED[K_CHIP]*1.3,P_UP[K_CHIP],1.7,0.38,P_GRAVITY[K_CHIP],road,col);
+const e=this.ctx.world?this.ctx.world.roadSpeed:0,t=PACKED_COLOR+(a>>>0);
+n=Math.max(1,Math.round(n*_.lod[this._tier]));
+this._emitRaw(h,(n+2)/3|0,x,y,z,0,2.6,1.5,E[h],j[h],1.9,0.75,G[h],e,t);
+if(n>1)this._emitRaw(h,n-((n+2)/3|0),x,y,z,0,3.2,1.5,E[h]*1.3,j[h],1.7,0.38,G[h],e,t);
 }
 
 
-bossBurst(x,y,z,k=1,lens=2){
+bossBurst(x,y,z,m=1,t=2){
 if(!this._inited)return;
-const w=this.ctx.world,last=this._deadWait>0||!w||!w.bossActive;
-if(!last&&lens>1)lens=1;
+const r=this.ctx.world,a=this._deadWait>0||!r||!r.bossActive;
+if(!a&&t>1)t=1;
 
 
-const confetti=Math.min(1,(this._pCap-150*GOO.lod[this._tier])/BURST_COUNT[B_BOSSDEATH]);
+const n=Math.min(1,(this._pCap-150*_.lod[this._tier])/eF[ek]);
 this._delay=0.12;
-if(!last){
-this.flash(PALETTE.flash.white,JUICE.flashes.bossDeath,GOO.twinFlash);
-this._burstColored(B_BOSSDEATH,x,y+CONFETTI_Y,z,-1,confetti*0.4);
-this.haptic(JUICE.haptics.bossDeath);
-}else if(this._deadWait!==0)this._celebrate(x,y,z,confetti);
-else lens=0;
+if(!a){
+this.flash(s.flash.white,e.flashes.bossDeath,_.twinFlash);
+this._burstColored(ek,x,y+aq,z,-1,n*0.4);
+this.haptic(e.haptics.bossDeath);
+}else if(this._deadWait!==0)this._celebrate(x,y,z,n);
+else t=0;
 this._delay=0;
-this._burstGoo(x,y,z,k,lens);
+this._burstGoo(x,y,z,m,t);
 this._sfx('goo_big',x,z,1.2,0.7);
 this._sfx('landing',x,z,0.8,1);
 }
 
 
 
-_burstGoo(x,y,z,k,lens){
-const q=GOO.lod[this._tier];
-this._allocDecal(D_WAVE,x,z,11*k,0.9,C_GOO,false,true);
-this._puddle(x,z,2.6*k,GOO.bossPuddleS,0.1);
-this._land(x,z,3.4*k);
-this._emitGoo(Math.round(18*q),x,y*0.6,z,0,3,1,8.5,0.35,0.38*k,5,0.8*k);
-this._emitGoo(Math.round(26*q),x,y,z,0,8.5,2.5,5.5,0.6,0.44*k,2,0.8*k);
-this._emitGoo(Math.round(16*q),x,y*0.75,z,0,2.5,1,5,0.5,0.9*k,0,3.2*k);
-const pm=this._pm[1],next=pm.next,part=lens<2?GOO.twinLens:1;
-if(!this._reduced&&lens>0)for(let i=0;i<2;i++){
-if(lens<2&&(i===0)!==(x<0))continue;
-const h=lrnd();
+_burstGoo(x,y,z,d,t){
+const q=_.lod[this._tier];
+this._allocDecal(tB,x,z,11*d,0.9,ew,false,true);
+this._puddle(x,z,2.6*d,_.bossPuddleS,0.1);
+this._land(x,z,3.4*d);
+this._emitGoo(Math.round(18*q),x,y*0.6,z,0,3,1,8.5,0.35,0.38*d,5,0.8*d);
+this._emitGoo(Math.round(26*q),x,y,z,0,8.5,2.5,5.5,0.6,0.44*d,2,0.8*d);
+this._emitGoo(Math.round(16*q),x,y*0.75,z,0,2.5,1,5,0.5,0.9*d,0,3.2*d);
+const e=this._pm[1],a=e.next,h=t<2?_.twinLens:1;
+if(!this._reduced&&t>0)for(let i=0;i<2;i++){
+if(t<2&&(i===0)!==(x<0))continue;
+const d=r();
 this._delay=0.18+0.16*i;
-pm.cap=this._pCap;pm.next=pm.cap-1-(lens<2?2:i);
-this._emitRaw(K_LENS,1,(i===0?-1:1)*(0.5+0.3*lrnd()),0.45+0.2*h,0,0,(0.18+0.16*h)*part,0,0,0,P_LIFE[K_LENS]*part,i===0?0.25:0.18,0,0,C_GOO);
+e.cap=this._pCap;e.next=e.cap-1-(t<2?2:i);
+this._emitRaw(tV,1,(i===0?-1:1)*(0.5+0.3*r()),0.45+0.2*d,0,0,(0.18+0.16*d)*h,0,0,0,g[tV]*h,i===0?0.25:0.18,0,0,ew);
 }
-pm.cap=this._pCap-LENS_ROOM;pm.next=next;
+e.cap=this._pCap-tc;e.next=a;
 this._delay=0;
 }
 
 
 
-_onFxBurst(p){
-if(!p||!this._inited)return;
-const b=JUICE.kinds.burst[p.kind];
-const k=PARTICLE_KIND[b!==undefined?b.kind:p.kind];
+_onFxBurst(t){
+if(!t||!this._inited)return;
+const a=e.kinds.burst[t.kind];
+const k=p[a!==undefined?a.kind:t.kind];
 if(k===undefined)return;
-const col=typeof p.color==='number'?fxColorIndex(p.color):(b!==undefined&&b.color?FX_COLOR[b.color]:P_COLOR[k]);
-const road=this.ctx.world?this.ctx.world.roadSpeed:0;
-this._emitRaw(k,p.n>0?p.n|0:(b!==undefined?b.n:4),p.x,p.y,p.z,0,0,0,P_SPEED[k]*(b!==undefined?b.speed:1),P_UP[k],P_LIFE[k],P_SIZE[k],P_GRAVITY[k],P_CARRY[k]*road,col);
+const r=typeof t.color==='number'?eS(t.color):(a!==undefined&&a.color?Q[a.color]:tm[k]);
+const L=this.ctx.world?this.ctx.world.roadSpeed:0;
+this._emitRaw(k,t.n>0?t.n|0:(a!==undefined?a.n:4),t.x,t.y,t.z,0,0,0,E[k]*(a!==undefined?a.speed:1),j[k],g[k],R[k],G[k],th[k]*L,r);
 }
 
 
 _buildRibbon(){
 if(!this._scene)return;
-const geo=new PlaneGeometry(1,1);
-geo.rotateX(-Math.PI/2);
-const mat=new ShaderMaterial({
-name:'fx.ribbon',uniforms:UniformsUtils.merge([UniformsLib.fog,{uColor:{value:new Color(1,1,1)},uAlpha:{value:0},uLen:{value:1},uChev:{value:CHASE.ribbon.chevronM}}]),
-vertexShader:RIBBON_VERT,fragmentShader:RIBBON_FRAG,transparent:true,depthWrite:false,blending:AdditiveBlending,fog:true,
+const n=new I(1,1);
+n.rotateX(-Math.PI/2);
+const t=new eN({
+name:'fx.ribbon',uniforms:UniformsUtils.merge([UniformsLib.fog,{uColor:{value:new ta(1,1,1)},uAlpha:{value:0},uLen:{value:1},uChev:{value:ti.ribbon.chevronM}}]),
+vertexShader:rd,fragmentShader:ru,transparent:true,depthWrite:false,blending:tn,fog:true,
 });
-mat.uniforms.uTime=this._uTime;
-const m=this._ribbon=new Mesh(geo,mat);
-m.visible=false;m.frustumCulled=false;m.renderOrder=2;m.name='fx.ribbon';
-this._scene.add(m);
-this._ownGeos.push(geo);this._ownMats.push(mat);
+t.uniforms.uTime=this._uTime;
+const e=this._ribbon=new Mesh(n,t);
+e.visible=false;e.frustumCulled=false;e.renderOrder=2;e.name='fx.ribbon';
+this._scene.add(e);
+this._ownGeos.push(n);this._ownMats.push(t);
 }
 
 
-ribbon(x,z0,z1,hw,colorHex,alpha){
-const m=this._ribbon;
-if(!m)return;
-const len=z1-z0;
-if(!(alpha>0)||!(len>0.05)){m.visible=false;return;}
-m.visible=true;
-m.position.set(x,CHASE.ribbon.y,(z0+z1)*0.5);
-m.scale.set(hw*2,1,len);
-const u=m.material.uniforms;
-u.uColor.value.setHex(colorHex).convertSRGBToLinear();u.uAlpha.value=alpha;u.uLen.value=len;
+ribbon(a,t,p,x,z,n){
+const e=this._ribbon;
+if(!e)return;
+const u=p-t;
+if(!(n>0)||!(u>0.05)){e.visible=false;return;}
+e.visible=true;
+e.position.set(a,ti.ribbon.y,(t+p)*0.5);
+e.scale.set(x*2,1,u);
+const L=e.material.uniforms;
+L.uColor.value.setHex(z).convertSRGBToLinear();L.uAlpha.value=n;L.uLen.value=u;
 }
 
 
-_onFxDecal(p){
-if(!p)return;
-const name=JUICE.kinds.decal[p.kind]||p.kind;
-p.id=DECAL_KIND[name]===undefined?-1
-:this.decal(name,p.x,p.z,p.size,p.seconds>0?p.seconds:1,typeof p.color==='number'?p.color:PALETTE.flash.red,p.top===true);
+_onFxDecal(t){
+if(!t)return;
+const a=e.kinds.decal[t.kind]||t.kind;
+t.id=o[a]===undefined?-1
+:this.decal(a,t.x,t.z,t.size,t.seconds>0?t.seconds:1,typeof t.color==='number'?t.color:s.flash.red,t.top===true);
 }
 
 
@@ -3768,16 +3770,16 @@ if(p.coins>0)this._ckCoins+=p.coins;
 }
 
 
-_flushKills(dt){
-this._ckT+=dt;this._ckCoinT+=dt;
+_flushKills(t){
+this._ckT+=t;this._ckCoinT+=t;
 if(this._ckT<1/CK.flushHz)return;
 this._ckT=0;
-const n=this._ckN;
-if(n>0){
-this._ckCx=this._ckX/n;this._ckCz=this._ckZ/n;
+const a=this._ckN;
+if(a>0){
+this._ckCx=this._ckX/a;this._ckCz=this._ckZ/a;
 
-for(let left=Math.min(CK.cap,n*CK.perKill);left>0;left-=3){
-this._splash(this._ckCx+(lrnd()-0.5)*3,ZOMBIES.walker.height*GOO_Y_FRACTION,this._ckCz+(lrnd()-0.5)*1.6,Math.min(3,left),GOO.size,1);
+for(let e=Math.min(CK.cap,a*CK.perKill);e>0;e-=3){
+this._splash(this._ckCx+(r()-0.5)*3,em.walker.height*ag,this._ckCz+(r()-0.5)*1.6,Math.min(3,e),_.size,1);
 }
 this._ckN=0;this._ckX=0;this._ckZ=0;
 }

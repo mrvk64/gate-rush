@@ -310,6 +310,7 @@ export class NightSystem {
     this._flareEnd = -1; this._flareD0 = 0.5; this._flareX = 0.5; this._sparkT = 0.5;
     this._cap = 30; this._flareS = 8; this._gainNear = 1;   // per level (enable)
     this._lessonEyes = false; this._bedPending = false;
+    this._out = 0; this._left = 0;   // 1.9.0 (dim): the share of the torches that is out, the beams still drawn
     this._groanTick = -1; this._gTick = 0; this._gPick = -1; this._gH = 0.5; this._gX = 0.5; this._gZ = 0.5;
     this._near = 1e9;   // nearest pair (m ahead of the squad)
     this._ann = new Int32Array(ANN).fill(-1); this._annAt = 0; this._idle = 0;
@@ -419,13 +420,11 @@ export class NightSystem {
       this.attach(ctx.render.scene);
       if (this.variant !== v) this.setVariant(v);
       for (let i = 0; i < pools.length; i++) pools[i].mesh.castShadow = false;   // no moon shadows
-      this._flareEnd = -1; this._muzzle = 0; this._ann.fill(-1); this._lessonEyes = false; this._bedPending = true;
+      this._flareEnd = -1; this._muzzle = 0; this._out = 0; this._ann.fill(-1); this._lessonEyes = false; this._bedPending = true;
     } else {
       if (!this.on && this.variant === 0) return;
-      for (let i = 0; i < pools.length; i++) pools[i].mesh.castShadow = true;    // as squad.init made them
+      this._away(pools);
       if (this.variant !== 0) this.setVariant(0);
-      if (this.beams) { this.beams.visible = false; this.beams.count = 0; this.eyes.visible = false; this.eyes.geometry.setDrawRange(0, 0); }
-      this._loop(false);
     }
     const was = this.on;
     this.on = !!on;
@@ -437,6 +436,25 @@ export class NightSystem {
       ctx.events.emit('night:on', P_ON);
       if (this.on) ctx.events.emit('night:click', P_ON);
     }
+  }
+
+  _away(pools) {
+    for (let i = 0; i < pools.length; i++) pools[i].mesh.castShadow = true;      // as squad.init made them
+    if (this.beams) { this.beams.visible = false; this.beams.count = 0; this.eyes.visible = false; this.eyes.geometry.setDrawRange(0, 0); }
+    this._loop(false);
+  }
+
+  /** 1.9.0 (scenes.js): the share k (0–1) of the torches is out: the beams leave one after another, a click each, and the light on the road with them. */
+  dim(k) { this._out = clamp(k, 0, 1); }
+
+  /** 1.9.0 (scenes.js): the torches are out and the day may come, still in the night's programs: with D[0] 0 they draw exactly the day's picture, so a film needs no
+   *  other program. The next level's setNight does the rest, as after any night. */
+  rest() {
+    if (!this.on) return;
+    this._away(this.ctx.squad.pools);
+    this.on = this.blackout = P_ON.on = P_ON.blackout = false;
+    D[0] = 0; this.eyeCount = 0; P_ON.variant = this.variant;
+    this.ctx.events.emit('night:on', P_ON);
   }
 
   /** FLARE at crate x (runtime only); a second one refreshes it. */
@@ -480,7 +498,7 @@ export class NightSystem {
     D[4] = _a.x; D[5] = _a.y; D[6] = _a.z; D[7] = range;
     D[8] = _b.x; D[9] = _b.y; D[10] = _b.z; D[11] = Math.cos(outer * Math.PI / 180);
     D[12] = _v.x; D[13] = _v.y; D[14] = _v.z; D[15] = Math.cos(inner * Math.PI / 180);
-    const bi = Lt.intensity * (0.75 + 0.25 * Math.min(1, Math.sqrt(C / Lt.countRef))) * (bright ? NIGHT.bright.band : 1);
+    const bi = Lt.intensity * (0.75 + 0.25 * Math.min(1, Math.sqrt(C / Lt.countRef))) * (bright ? NIGHT.bright.band : 1) * (1 - this._out);
     _c.set(Lt.color);
     D[16] = _c.r * bi; D[17] = _c.g * bi; D[18] = _c.b * bi; D[19] = Lt.spacing;
     D[20] = t % 1000; D[21] = Lt.tanAlpha; D[23] = NIGHT.gates.decay;
@@ -560,10 +578,11 @@ export class NightSystem {
   _beams(sx, t, pr) {
     const mesh = this.beams, q = this.ctx.quality, sq = this.ctx.squad;
     const shooters = sq ? Math.min(40, Math.max(1, sq.count | 0)) : 1;
-    const nb = Math.min(NIGHT.beams[q && q.software ? 'software' : (q && q.tier) || 'high'] | 0, shooters, BEAM_CAP);
-    mesh.count = nb;
-    mesh.visible = nb > 0;
-    if (!nb) return;
+    const nb = Math.min(NIGHT.beams[q && q.software ? 'software' : (q && q.tier) || 'high'] | 0, shooters, BEAM_CAP), left = Math.ceil(nb * (1 - this._out));
+    if (this._out > 0 && left < this._left) this.ctx.events.emit('night:click', P_ON);
+    this._left = mesh.count = left;
+    mesh.visible = left > 0;
+    if (!left) return;
     const arr = mesh.instanceMatrix.array, ib = this._iBeam.array, Lt = NIGHT.light;
     for (let i = 0; i < nb; i++) {
       let x = sx, y = Lt.y, z = Lt.z + 0.1;
@@ -679,7 +698,11 @@ export class NightSystem {
     if (!lv || !ctx.save || !(to === 'complete' || to === 'title' || to === 'levels')) return;
     const a = to === 'complete' ? last + 1 : Math.max(1, ctx.save.data.highestUnlocked | 0), b = to === 'complete' ? 0 : last;
     if (!lv._typeOf(a).night && !(b > 0 && lv._typeOf(b).night)) return;
-    this._idle = setTimeout(() => { if (ctx.state.is(to)) R.preparePrograms(R.variantForLevel(true), null, true); }, NIGHT.prefetchMs);
+    const go = () => {
+      if (R.filming) this._idle = setTimeout(go, NIGHT.prefetchMs);   // 1.9.0: after the film
+      else if (ctx.state.is(to)) R.preparePrograms(R.variantForLevel(true), null, true);
+    };
+    this._idle = setTimeout(go, NIGHT.prefetchMs);
   }
 
   _emitAt(name, x, z) {

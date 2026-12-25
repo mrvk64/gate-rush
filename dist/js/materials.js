@@ -1,4 +1,4 @@
-/* Gate Rush 1.8.1 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.9.0 (c) 2026 mrvk64. All rights reserved. */
 
 
 
@@ -63,10 +63,10 @@
 
 
 import{
-Color,Vector2,Vector3,Vector4,MeshStandardMaterial,MeshBasicMaterial,ShaderMaterial,MeshDepthMaterial,
-UniformsUtils,UniformsLib,DoubleSide,FrontSide,NormalBlending,LinearSRGBColorSpace,RGBADepthPacking,
+Color,Vector2,Vector3 as s,Vector4 as f,MeshStandardMaterial,MeshBasicMaterial as h,ShaderMaterial as u,MeshDepthMaterial,
+UniformsUtils,UniformsLib,DoubleSide,FrontSide,NormalBlending as r,LinearSRGBColorSpace,RGBADepthPacking,
 }from'three';
-import{GATE_RULES,ZOMBIES,RENDER,PALETTE}from'./data.js';
+import{GATE_RULES as b,ZOMBIES as K,RENDER as A,PALETTE as o}from'./data.js';
 import{warnOnce}from'./util.js';
 import{makeParticleMaterial,makeDecalMaterial}from'./fxmaterials.js';
 import{makeSkyMaterial}from'./environment.js';
@@ -75,162 +75,162 @@ import{makeSkyMaterial}from'./environment.js';
 
 
 
-const GATE_TYPE_KEYS=['plus','mult','minus','div','zero','item','sprint','wall'];
+const t=['plus','mult','minus','div','zero','item','sprint','wall'];
 
 
-const PANEL_CORNER_M=0.14;
-const PANEL_PAD_M=0.12;
-const PANEL_RIM_M=0.05;
-const PANEL_INNER_GLOW_M=0.3;
-const PANEL_HALO_M=0.07;
-const STRIPE_BAND_M=0.24;
-const STRIPE_PERIOD_M=0.34;
-const RING_INSET_M=0.14;
-const RING_HALF_W_M=0.065;
-
-
-
-
-
-const RING_LUM_CAP=RENDER.bloom.threshold-0.05;
-const RING_PULSE=0.3;
-
-
-
-const RING_WHITE_RED=0.15;
-const RING_RED_LUM=0.38;
-const REACH_BLUE_LUM=0.42;
-
-
-const FRAME_COVER_M=Math.max(0,GATE_RULES.panel.bottom+GATE_RULES.panel.h-GATE_RULES.frame.postH);
-const BADGE_PAD_X_M=0.22;
-const BADGE_PAD_Y_M=0.08;
-const BADGE_HALO_M=0.1;
-
-const BADGE_HALF_W=0.5*GATE_RULES.glyph.icon*(RENDER.atlas.advance.M+RENDER.atlas.advance.A+RENDER.atlas.advance.X)+BADGE_PAD_X_M;
-const BADGE_HALF_H=0.5*GATE_RULES.glyph.icon+BADGE_PAD_Y_M;
-
-const GLP=GATE_RULES.glyph,PILL_HALF_W=(BADGE_HALF_W-BADGE_PAD_X_M)*GLP.pill/GLP.icon+BADGE_PAD_X_M,PILL_HALF_H=0.5*GLP.pill+BADGE_PAD_Y_M;
-
-
-const BADGE_LIFT_M=GATE_RULES.glyph.badgeLift;
-
-
-const PANEL_TOP_ROUND_M=0.6;
-const PANEL_SQUARE_M=0.04;
-const PANEL_PEAK_M=0.75;
-const CHEV_DROP_M=0.56;
-const CHEV_HALF_W_M=0.32;
-const CHEV_H_M=0.24;
-const CHEV_STROKE_M=0.09;
-
-
-
-const GATE_FOG_CAP=0.5;
-const GATE_FOG_SAT=0.35;
-const PANEL_FAR_ALPHA=0.85;
-const PANEL_FAR_COMP=1.0;
-const PANEL_FOG_CAP=0.25;
-const PANEL_HIT_MIX=0.6;
-
-
-
-
-const PANEL_LUM_CAP=0.45;
-const PANEL_COMP_CAP=0.5;
-const PLATE_DROP=0.0;
-const PLATE_HALF_W=0.84;
-const PLATE_HALF_H=0.52;
-const PLATE_RADIUS_M=0.25;
-const PLATE_WIDE_W=0.97;
-const PLATE_DARKEN=0.45;
-
-
-
-
-const PLATE_ALPHA=0.6;
-const PLATE_LUM_CAP=0.06;
-
-
-
-
-const ITEM_PLATE_DARKEN=0.85;
-const ITEM_PLATE_ALPHA=0.9;
-const ITEM_PLATE_LUM_CAP=0.02;
-
-
-const CHEVRON_ROWS=GATE_RULES.frame.chevron.rows;
-const CHEVRON_LEN=GATE_RULES.frame.chevron.len;
-const CHEVRON_ANGLE=GATE_RULES.frame.chevron.angle;
-const CHEVRON_CENTRE_DROP=Math.sin(CHEVRON_ANGLE)*CHEVRON_LEN*0.45;
-const FRAME_STRIPE_PERIOD_M=0.32;
-const FRAME_BODY_EMISSIVE=0.4;
-
-
-const GLYPH_FADE_KNEE=0.2;
-
-
-const HP_BORDER_M=0.018;
-const HP_LOW_PULSE=ZOMBIES.common.hpBar.lowPulse;
-const HP_FILL_GAIN=1.25;
-
-
-const DEFAULT_ROUGHNESS=PALETTE.material.cloth.roughness;
-const DEFAULT_METALNESS=PALETTE.material.cloth.metalness;
+const L=0.14;
+const X=0.12;
+const Q=0.05;
+const M=0.3;
+const C=0.07;
+const q=0.24;
+const D=0.34;
+const U=0.14;
+const H=0.065;
 
 
 
 
 
-function lin(hex){return new Color().setHex(hex);}
+const $=A.bloom.threshold-0.05;
+const F=0.3;
 
 
 
-function withFog(own){return Object.assign(UniformsUtils.merge([UniformsLib.fog]),own);}
+const O=0.15;
+const e=0.38;
+const G=0.42;
 
 
-const OPT_KEYS=['emissive','emissiveIntensity','flatShading','transparent','opacity','side','depthWrite',
+const k=Math.max(0,b.panel.bottom+b.panel.h-b.frame.postH);
+const p=0.22;
+const c=0.08;
+const d=0.1;
+
+const S=0.5*b.glyph.icon*(A.atlas.advance.M+A.atlas.advance.A+A.atlas.advance.X)+p;
+const x=0.5*b.glyph.icon+c;
+
+const Z=b.glyph,V=(S-p)*Z.pill/Z.icon+p,j=0.5*Z.pill+c;
+
+
+const W=b.glyph.badgeLift;
+
+
+const Y=0.6;
+const z=0.04;
+const i=0.75;
+const B=0.56;
+const J=0.32;
+const I=0.24;
+const w=0.09;
+
+
+
+const l=0.5;
+const _=0.35;
+const ee=0.85;
+const et=1.0;
+const ea=0.25;
+const en=0.6;
+
+
+
+
+const er=0.45;
+const ei=0.5;
+const es=0.0;
+const eo=0.84;
+const ec=0.52;
+const el=0.25;
+const ed=0.97;
+const eu=0.45;
+
+
+
+
+const eh=0.6;
+const em=0.06;
+
+
+
+
+const ef=0.85;
+const ep=0.9;
+const eg=0.02;
+
+
+const P=b.frame.chevron.rows;
+const ev=b.frame.chevron.len;
+const ey=b.frame.chevron.angle;
+const eb=Math.sin(ey)*ev*0.45;
+const ew=0.32;
+const ek=0.4;
+
+
+const ex=0.2;
+
+
+const ej=0.018;
+const eq=K.common.hpBar.lowPulse;
+const ez=1.25;
+
+
+const eE=o.material.cloth.roughness;
+const eT=o.material.cloth.metalness;
+
+
+
+
+
+function v(e){return new Color().setHex(e);}
+
+
+
+function T(e){return Object.assign(UniformsUtils.merge([UniformsLib.fog]),e);}
+
+
+const n=['emissive','emissiveIntensity','flatShading','transparent','opacity','side','depthWrite',
 'depthTest','fog','blending','toneMapped','alphaTest','map','emissiveMap','polygonOffset','wireframe'];
-function optKey(opts){
-if(!opts)return'';
-let s='';
-for(let i=0;i<OPT_KEYS.length;i++){
-const k=OPT_KEYS[i];
-const v=opts[k];
-if(v===undefined)continue;
-s+='|'+k+'='+(v!==null&&typeof v==='object'?(v.uuid||'obj'):String(v));
+function g(o){
+if(!o)return'';
+let m='';
+for(let i=0;i<n.length;i++){
+const t=n[i];
+const e=o[t];
+if(e===undefined)continue;
+m+='|'+t+'='+(e!==null&&typeof e==='object'?(e.uuid||'obj'):String(e));
 }
-return s;
-}
-
-
-function applyCommonOpts(m,opts){
-if(!opts)return;
-if(opts.transparent!==undefined)m.transparent=!!opts.transparent;
-if(opts.opacity!==undefined)m.opacity=opts.opacity;
-if(opts.side!==undefined)m.side=opts.side;
-if(opts.depthWrite!==undefined)m.depthWrite=!!opts.depthWrite;
-if(opts.depthTest!==undefined)m.depthTest=!!opts.depthTest;
-if(opts.fog!==undefined)m.fog=!!opts.fog;
-if(opts.blending!==undefined)m.blending=opts.blending;
-if(opts.alphaTest!==undefined)m.alphaTest=opts.alphaTest;
-if(opts.wireframe!==undefined)m.wireframe=!!opts.wireframe;
-if(opts.toneMapped!==undefined)m.toneMapped=!!opts.toneMapped;
-if(opts.polygonOffset){m.polygonOffset=true;m.polygonOffsetFactor=-1;m.polygonOffsetUnits=-1;}
+return m;
 }
 
 
-function mediaReducedMotion(){
+function a(m,o){
+if(!o)return;
+if(o.transparent!==undefined)m.transparent=!!o.transparent;
+if(o.opacity!==undefined)m.opacity=o.opacity;
+if(o.side!==undefined)m.side=o.side;
+if(o.depthWrite!==undefined)m.depthWrite=!!o.depthWrite;
+if(o.depthTest!==undefined)m.depthTest=!!o.depthTest;
+if(o.fog!==undefined)m.fog=!!o.fog;
+if(o.blending!==undefined)m.blending=o.blending;
+if(o.alphaTest!==undefined)m.alphaTest=o.alphaTest;
+if(o.wireframe!==undefined)m.wireframe=!!o.wireframe;
+if(o.toneMapped!==undefined)m.toneMapped=!!o.toneMapped;
+if(o.polygonOffset){m.polygonOffset=true;m.polygonOffsetFactor=-1;m.polygonOffsetUnits=-1;}
+}
+
+
+function E(){
 try{
 return typeof window!=='undefined'&&typeof window.matchMedia==='function'&&
 window.matchMedia('(prefers-reduced-motion: reduce)').matches===true;
-}catch(_){return false;}
+}catch(e){return false;}
 }
 
 
 
 
-const SDF_GLSL=`
+const N=`
 
 float grRoundBox(vec2 p, vec2 b, float r) {
 vec2 q = abs(p) - b + r;
@@ -239,10 +239,10 @@ return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
 `;
 
 
-function glf(v){return Number(v).toFixed(4);}
+function m(e){return Number(e).toFixed(4);}
 
 
-const GATE_FOG_PARS=`
+const y=`
 float grGateFog() {
 #ifdef USE_FOG
 #ifdef FOG_EXP2
@@ -256,23 +256,23 @@ return 0.0;
 }
 vec3 grGateFogColor() {
 #ifdef USE_FOG
-return mix(vec3(dot(fogColor, vec3(0.2126, 0.7152, 0.0722))), fogColor, ${glf(GATE_FOG_SAT)});
+return mix(vec3(dot(fogColor, vec3(0.2126, 0.7152, 0.0722))), fogColor, ${m(_)});
 #else
 return vec3(0.0);
 #endif
 }
 `;
 
-const GATE_FOG_APPLY=`
+const R=`
 #ifdef USE_FOG
-gl_FragColor.rgb = mix(gl_FragColor.rgb, grGateFogColor(), min(grGateFog(), ${glf(GATE_FOG_CAP)}));
+gl_FragColor.rgb = mix(gl_FragColor.rgb, grGateFogColor(), min(grGateFog(), ${m(l)}));
 #endif
 `;
 
 
 
 
-const PANEL_VERT=`
+const eA=`
 attribute vec4 iPanel;
 attribute float iScale;
 uniform vec2 uHalf;
@@ -312,7 +312,7 @@ gl_Position = projectionMatrix * mvPosition;
 }
 `;
 
-const PANEL_FRAG=`
+const eN=`
 uniform vec3 uTints[8];
 uniform vec3 uGold;
 uniform vec3 uDark;
@@ -341,8 +341,8 @@ varying vec4 vPanel;
 varying float vHalfW;
 varying float vSeed;
 #include <fog_pars_fragment>
-${GATE_FOG_PARS}
-${SDF_GLSL}
+${y}
+${N}
 
 float grRoundBox2(vec2 p, vec2 b, float rTop, float rBot) {
 float r = p.y > 0.0 ? rTop : rBot;
@@ -428,7 +428,7 @@ col = mix(col, comp, uFogK.z);
 alpha = farA;
 
 
-float plateD = grRoundBox(vP - vec2(0.0, -uPlate.x * 2.0 * uHalf.y), vec2(mix(uPlate.y, ${glf(PLATE_WIDE_W)}, wide) * vHalfW, uPlate.z * uHalf.y), uPlate.w);
+float plateD = grRoundBox(vP - vec2(0.0, -uPlate.x * 2.0 * uHalf.y), vec2(mix(uPlate.y, ${m(ed)}, wide) * vHalfW, uPlate.z * uHalf.y), uPlate.w);
 float plate = (1.0 - smoothstep(0.0, aa, plateD)) * inside;
 
 
@@ -453,8 +453,8 @@ float tw = sin(vP.x * 7.0 + uTime * 1.9 * uMotion) * sin(vP.y * 7.0 - uTime * 1.
 col += tint * 0.45 * pow(max(tw, 0.0), 6.0);
 }
 
-col = mix(col, uDark, mix(uPlateK.x, ${glf(ITEM_PLATE_DARKEN)}, isItem) * plate);
-alpha = mix(alpha, max(alpha, mix(uPlateK.y, ${glf(ITEM_PLATE_ALPHA)}, isItem)), plate);
+col = mix(col, uDark, mix(uPlateK.x, ${m(ef)}, isItem) * plate);
+alpha = mix(alpha, max(alpha, mix(uPlateK.y, ${m(ep)}, isItem)), plate);
 
 
 if (gauge > 0.5) {
@@ -470,15 +470,15 @@ float filled = ring >= 0.999 ? 1.0 : (1.0 - smoothstep(ring - af, ring + af, a01
 float full = step(0.999, ring);
 
 
-vec3 fillCol = mix(tint * 1.8, vec3(1.0), ti == 2 ? ${glf(RING_WHITE_RED)} : 0.5);
-fillCol *= (ti == 2 ? ${glf(RING_RED_LUM)} : ${glf(RING_LUM_CAP)}) / max(dot(fillCol, vec3(0.2126, 0.7152, 0.0722)), 1e-3);
+vec3 fillCol = mix(tint * 1.8, vec3(1.0), ti == 2 ? ${m(O)} : 0.5);
+fillCol *= (ti == 2 ? ${m(e)} : ${m($)}) / max(dot(fillCol, vec3(0.2126, 0.7152, 0.0722)), 1e-3);
 
 
 vec3 reachCol = ti == 2 ? uTints[0] : (ti == 0 ? uGold : vec3(1.0));
-reachCol *= (ti == 2 ? ${glf(REACH_BLUE_LUM)} : ${glf(RING_LUM_CAP)}) / max(dot(reachCol, vec3(0.2126, 0.7152, 0.0722)), 1e-3);
+reachCol *= (ti == 2 ? ${m(G)} : ${m($)}) / max(dot(reachCol, vec3(0.2126, 0.7152, 0.0722)), 1e-3);
 
 fillCol = mix(fillCol, reachCol, max(reach * (1.0 - full), ti == 0 ? maxed : 0.0));
-fillCol *= 1.0 - ${glf(RING_PULSE)} * full * (0.5 + 0.5 * sin(uTime * 6.0 * uMotion));
+fillCol *= 1.0 - ${m(F)} * full * (0.5 + 0.5 * sin(uTime * 6.0 * uMotion));
 col = mix(col, uDark, trackMask * 0.92);
 alpha = max(alpha, 0.82 * trackMask);
 col = mix(col, fillCol, bandMask * filled);
@@ -531,7 +531,7 @@ col += vec3(1.0) * flipF * 0.9 * inside;
 alpha = min(1.0, alpha + 0.35 * hitF * inside);
 
 float plateLum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-col *= mix(1.0, min(1.0, mix(uPlateCap, ${glf(ITEM_PLATE_LUM_CAP)}, isItem) / max(plateLum, 1e-3)), plate * (1.0 - flipF));
+col *= mix(1.0, min(1.0, mix(uPlateCap, ${m(eg)}, isItem) / max(plateLum, 1e-3)), plate * (1.0 - flipF));
 
 alpha *= inside;
 
@@ -576,7 +576,7 @@ gl_FragColor.rgb = mix(gl_FragColor.rgb, grGateFogColor(), min(ff, uFogK.w));
 
 
 
-const GLYPH_VERT=`
+const eR=`
 attribute vec4 iGlyph;
 attribute float iPopTime;
 attribute vec3 iColor;
@@ -612,14 +612,14 @@ gl_Position = projectionMatrix * mvPosition;
 }
 `;
 
-const GLYPH_FRAG=`
+const eI=`
 uniform sampler2D uAtlas;
 uniform float uHasAtlas;
 uniform float uFadeKnee;
 varying vec2 vUv;
 varying vec3 vColor;
 #include <fog_pars_fragment>
-${GATE_FOG_PARS}
+${y}
 void main() {
 vec4 t = uHasAtlas > 0.5 ? texture2D(uAtlas, vUv) : vec4(1.0);
 float peak = max(vColor.r, max(vColor.g, vColor.b));
@@ -629,7 +629,7 @@ vec3 straight = t.rgb / max(t.a, 0.0001);
 gl_FragColor = vec4(straight * vColor, a);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
-${GATE_FOG_APPLY}
+${R}
 #include <premultiplied_alpha_fragment>
 }
 `;
@@ -637,7 +637,7 @@ ${GATE_FOG_APPLY}
 
 
 
-const HPBAR_VERT=`
+const eS=`
 attribute float iHp;
 uniform vec2 uSize;
 varying vec2 vUv;
@@ -661,7 +661,7 @@ gl_Position = projectionMatrix * mvPosition;
 }
 `;
 
-const HPBAR_FRAG=`
+const eO=`
 uniform vec3 uFull;
 uniform vec3 uMid;
 uniform vec3 uLow;
@@ -674,7 +674,7 @@ varying vec2 vUv;
 varying float vHp;
 varying vec2 vSize;
 #include <fog_pars_fragment>
-${SDF_GLSL}
+${N}
 void main() {
 if (vHp < 0.0) discard;
 float hp = clamp(vHp, 0.0, 1.0);
@@ -713,7 +713,7 @@ gl_FragColor = vec4(col, alpha);
 
 
 
-const FRAME_VERT_PARS=`
+const eC=`
 attribute vec4 iFrame;
 uniform vec3 uGrChevRows;
 uniform vec4 uGrChev;
@@ -723,7 +723,7 @@ varying vec3 vGrObj;
 varying float vGrChev;
 `;
 
-const FRAME_VERT_NORMAL=`
+const eL=`
 vGrFrame = iFrame;
 float grTi = floor(iFrame.x + 0.5);
 float grNeg = (abs(grTi - 2.0) < 0.5 || abs(grTi - 3.0) < 0.5) ? 1.0 : 0.0;
@@ -732,7 +732,7 @@ float grFlip = grNeg * grChev;
 if (grFlip > 0.5) objectNormal.xy = -objectNormal.xy;
 `;
 
-const FRAME_VERT_POSITION=`
+const eD=`
 vGrObj = position;
 vGrChev = grChev;
 if (grFlip > 0.5) {
@@ -748,7 +748,7 @@ transformed.y = 2.0 * grCy - position.y;
 
 if (grChev > 0.5 && iFrame.z < -0.5) transformed.x = sign(position.x) * max(abs(position.x), uGrPostX - 0.05);
 `;
-const FRAME_FRAG_PARS=`
+const eU=`
 uniform vec3 uGrCols[8];
 uniform vec3 uGrGold;
 uniform vec3 uGrDark;
@@ -762,7 +762,7 @@ varying vec3 vGrObj;
 varying float vGrChev;
 `;
 
-const FRAME_FRAG_COLOR=`
+const eH=`
 int grI = int(clamp(floor(vGrFrame.x + 0.5), 0.0, 7.0));
 vec3 grCol = uGrCols[grI];
 float grT = vGrFrame.y;
@@ -776,7 +776,7 @@ grCol = mix(grCol, uGrGold, clamp(vGrFrame.z, 0.0, 1.0));
 diffuseColor.rgb = grCol;
 `;
 
-const FRAME_FRAG_EMISSIVE=`
+const eM=`
 float grPulse = 1.0 + 0.15 * vGrChev * sin(uTime * 3.2 * uGrMotion - vGrObj.y * 2.2);
 totalEmissiveRadiance = grCol * uGrEmissive * max(vGrFrame.w, 0.0) * mix(uGrBodyGain, 1.0, vGrChev) * grPulse;
 `;
@@ -790,11 +790,11 @@ export class MaterialLibrary{
 
 
 
-constructor(ctx){
-this.ctx=ctx;
-const render=ctx&&ctx.render?ctx.render:null;
+constructor(o){
+this.ctx=o;
+const t=o&&o.render?o.render:null;
 
-this.uTime=render&&render.uniforms&&render.uniforms.uTime?render.uniforms.uTime:{value:0};
+this.uTime=t&&t.uniforms&&t.uniforms.uTime?t.uniforms.uTime:{value:0};
 
 
 this._standard=new Map();
@@ -818,39 +818,39 @@ this._reducedMotion=false;
 this._uMotion={value:1};
 
 
-const q=ctx?ctx.quality:null;
-if(q&&q.params)this._low=MaterialLibrary._isLow(q.params,q.tier);
-let settings=null;
-try{settings=ctx&&ctx.save?ctx.save.settings:null;}catch(_){settings=null;}
-if(settings){
-this._hc=settings.hcGates===true;
-const rm=settings.reducedMotion;
-this._reducedMotion=rm===null||rm===undefined?mediaReducedMotion():rm===true;
+const p=o?o.quality:null;
+if(p&&p.params)this._low=MaterialLibrary._isLow(p.params,p.tier);
+let m=null;
+try{m=o&&o.save?o.save.settings:null;}catch(_){m=null;}
+if(m){
+this._hc=m.hcGates===true;
+const e=m.reducedMotion;
+this._reducedMotion=e===null||e===undefined?E():e===true;
 }else{
-this._reducedMotion=mediaReducedMotion();
+this._reducedMotion=E();
 }
 this._uMotion.value=this._reducedMotion?0:1;
 
 
 this._offs=[];
-const events=ctx?ctx.events:null;
-if(events&&typeof events.on==='function'){
-this._offs.push(events.on('quality:change',(p)=>{if(p&&p.params)this.applyQuality(p.params,p.tier);}));
-this._offs.push(events.on('settings:change',(p)=>{
-if(!p)return;
-if(p.key==='hcGates')this.setHighContrast(p.value===true);
-else if(p.key==='reducedMotion')this.setReducedMotion(p.value===null||p.value===undefined?mediaReducedMotion():p.value===true);
+const e=o?o.events:null;
+if(e&&typeof e.on==='function'){
+this._offs.push(e.on('quality:change',(p)=>{if(p&&p.params)this.applyQuality(p.params,p.tier);}));
+this._offs.push(e.on('settings:change',(o)=>{
+if(!o)return;
+if(o.key==='hcGates')this.setHighContrast(o.value===true);
+else if(o.key==='reducedMotion')this.setReducedMotion(o.value===null||o.value===undefined?E():o.value===true);
 }));
 }
 }
 
 
-static _isLow(params,tier){return tier==='low'||(!!params&&params.bloom==='off');}
+static _isLow(t,e){return e==='low'||(!!t&&t.bloom==='off');}
 
 
 _textures(){
-const r=this.ctx?this.ctx.render:null;
-return r&&r.textures?r.textures:null;
+const t=this.ctx?this.ctx.render:null;
+return t&&t.textures?t.textures:null;
 }
 
 
@@ -862,27 +862,27 @@ return r&&r.textures?r.textures:null;
 
 
 
-standard(hex,opts){
-const o=opts||null;
-const roughness=o&&o.roughness!==undefined?o.roughness:DEFAULT_ROUGHNESS;
-const metalness=o&&o.metalness!==undefined?o.metalness:DEFAULT_METALNESS;
-const vertexColors=!!(o&&o.vertexColors);
-const color=hex===undefined||hex===null?0xFFFFFF:hex;
-const key=color+'|'+roughness+'|'+metalness+'|'+vertexColors+optKey(o);
-let m=this._standard.get(key);
+standard(c,b){
+const o=b||null;
+const r=o&&o.roughness!==undefined?o.roughness:eE;
+const i=o&&o.metalness!==undefined?o.metalness:eT;
+const e=!!(o&&o.vertexColors);
+const n=c===undefined||c===null?0xFFFFFF:c;
+const t=n+'|'+r+'|'+i+'|'+e+g(o);
+let m=this._standard.get(t);
 if(m)return m;
-m=new MeshStandardMaterial({roughness,metalness,vertexColors});
-m.color.setHex(color);
+m=new MeshStandardMaterial({roughness:r,metalness:i,vertexColors:e});
+m.color.setHex(n);
 if(o){
 if(o.emissive!==undefined&&o.emissive!==null)m.emissive.setHex(o.emissive);
 if(o.emissiveIntensity!==undefined)m.emissiveIntensity=o.emissiveIntensity;
 if(o.flatShading!==undefined)m.flatShading=!!o.flatShading;
 if(o.map)m.map=o.map;
 if(o.emissiveMap)m.emissiveMap=o.emissiveMap;
-applyCommonOpts(m,o);
+a(m,o);
 }
 m.name='gr.standard';
-this._standard.set(key,m);
+this._standard.set(t,m);
 return m;
 }
 
@@ -891,28 +891,28 @@ return m;
 
 
 
-hdrBasic(r,g,b,opts){
-const o=opts||null;
-const vc=!!(o&&o.vertexColors);
-const key=r+'|'+g+'|'+b+'|'+vc+optKey(o);
-let m=this._hdr.get(key);
+hdrBasic(n,r,i,b){
+const o=b||null;
+const e=!!(o&&o.vertexColors);
+const t=n+'|'+r+'|'+i+'|'+e+g(o);
+let m=this._hdr.get(t);
 if(m)return m;
-m=new MeshBasicMaterial({toneMapped:false,vertexColors:vc});
-m.color.setRGB(r,g,b,LinearSRGBColorSpace);
+m=new h({toneMapped:false,vertexColors:e});
+m.color.setRGB(n,r,i,LinearSRGBColorSpace);
 if(o){
 if(o.map)m.map=o.map;
-applyCommonOpts(m,o);
+a(m,o);
 }
 m.toneMapped=false;
 m.name='gr.hdr';
-this._hdr.set(key,m);
+this._hdr.set(t,m);
 return m;
 }
 
 
 tracer(){
 if(this._tracer)return this._tracer;
-const m=new MeshBasicMaterial({color:0xFFFFFF,toneMapped:false});
+const m=new h({color:0xFFFFFF,toneMapped:false});
 m.name='gr.tracer';
 this._tracer=m;
 return m;
@@ -921,13 +921,13 @@ return m;
 
 blobShadow(){
 if(this._blobShadow)return this._blobShadow;
-const tex=this._textures();
-const m=new MeshBasicMaterial({
-transparent:true,opacity:RENDER.blobShadow.opacity,depthWrite:false,
+const o=this._textures();
+const m=new h({
+transparent:true,opacity:A.blobShadow.opacity,depthWrite:false,
 polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,
 });
 m.color.setRGB(0,0,0);
-if(tex&&tex.glow)m.map=tex.glow;
+if(o&&o.glow)m.map=o.glow;
 m.name='gr.blobShadow';
 this._blobShadow=m;
 return m;
@@ -945,12 +945,12 @@ return m;
 
 
 depthFor(o){
-const key=(o&&o.instanced?1:0)|(o&&o.instanceColor?2:0)|(o&&o.map?4:0);
-let m=this._depth[key];
+const i=(o&&o.instanced?1:0)|(o&&o.instanceColor?2:0)|(o&&o.map?4:0);
+let m=this._depth[i];
 if(m)return m;
 m=new MeshDepthMaterial({depthPacking:RGBADepthPacking});
-m.name='gr.depth'+(key&1?'.inst':'')+(key&2?'.color':'')+(key&4?'.map':'');
-this._depth[key]=m;
+m.name='gr.depth'+(i&1?'.inst':'')+(i&2?'.color':'')+(i&4?'.map':'');
+this._depth[i]=m;
 return m;
 }
 
@@ -964,38 +964,38 @@ return m;
 
 gatePanel(){
 if(this._gatePanel)return this._gatePanel;
-const P=GATE_RULES.panel;
-const tints=new Array(GATE_TYPE_KEYS.length);
-for(let i=0;i<GATE_TYPE_KEYS.length;i++)tints[i]=lin(GATE_RULES.colors[GATE_TYPE_KEYS[i]].tint);
-const uniforms=withFog({
-uTints:{value:tints},
-uGold:{value:lin(GATE_RULES.colors.max)},
-uDark:{value:lin(PALETTE.glyph.outline)},
+const P=b.panel;
+const l=new Array(t.length);
+for(let i=0;i<t.length;i++)l[i]=v(b.colors[t[i]].tint);
+const n=T({
+uTints:{value:l},
+uGold:{value:v(b.colors.max)},
+uDark:{value:v(o.glyph.outline)},
 uOpacity:{value:P.opacity},
 uOpacityZero:{value:P.opacityZero},
 uHalf:{value:new Vector2(P.w*0.5,P.h*0.5)},
 
-uPad:{value:new Vector4(PANEL_PAD_M,PANEL_PAD_M,PANEL_PAD_M,BADGE_LIFT_M+BADGE_HALF_H+BADGE_HALO_M)},
-uCorner:{value:new Vector3(PANEL_CORNER_M,PANEL_TOP_ROUND_M,PANEL_SQUARE_M)},
-uPeak:{value:PANEL_PEAK_M},
-uChev:{value:new Vector4(CHEV_DROP_M,CHEV_HALF_W_M,CHEV_H_M,CHEV_STROKE_M)},
-uRim:{value:new Vector3(PANEL_RIM_M,PANEL_INNER_GLOW_M,PANEL_HALO_M)},
-uStripe:{value:new Vector3(STRIPE_BAND_M,STRIPE_PERIOD_M,FRAME_COVER_M)},
-uRing:{value:new Vector3(RING_INSET_M,RING_HALF_W_M,FRAME_COVER_M)},
-uBadge:{value:new Vector3(BADGE_HALF_W,BADGE_HALF_H,BADGE_LIFT_M)},
-uPill:{value:new Vector4(PILL_HALF_W,PILL_HALF_H,GLP.pillLift,GLP.pillLift+PILL_HALF_H+PANEL_PAD_M)},
-uPillC:{value:lin(GATE_RULES.colors.toll)},
-uFogK:{value:new Vector4(PANEL_HIT_MIX,PANEL_FAR_ALPHA,PANEL_FAR_COMP,PANEL_FOG_CAP)},
-uRoadBg:{value:lin(PALETTE.road.asphalt)},
-uPlate:{value:new Vector4(PLATE_DROP,PLATE_HALF_W,PLATE_HALF_H,PLATE_RADIUS_M)},
-uPlateK:{value:new Vector4(PLATE_DARKEN,PLATE_ALPHA,PANEL_LUM_CAP,PANEL_COMP_CAP)},
-uPlateCap:{value:PLATE_LUM_CAP},
+uPad:{value:new f(X,X,X,W+x+d)},
+uCorner:{value:new s(L,Y,z)},
+uPeak:{value:i},
+uChev:{value:new f(B,J,I,w)},
+uRim:{value:new s(Q,M,C)},
+uStripe:{value:new s(q,D,k)},
+uRing:{value:new s(U,H,k)},
+uBadge:{value:new s(S,x,W)},
+uPill:{value:new f(V,j,Z.pillLift,Z.pillLift+j+X)},
+uPillC:{value:v(b.colors.toll)},
+uFogK:{value:new f(en,ee,et,ea)},
+uRoadBg:{value:v(o.road.asphalt)},
+uPlate:{value:new f(es,eo,ec,el)},
+uPlateK:{value:new f(eu,eh,er,ei)},
+uPlateCap:{value:em},
 });
-uniforms.uTime=this.uTime;
-uniforms.uMotion=this._uMotion;
-const m=new ShaderMaterial({
-name:'gr.gatePanel',uniforms,vertexShader:PANEL_VERT,fragmentShader:PANEL_FRAG,
-transparent:true,side:DoubleSide,depthWrite:false,fog:true,blending:NormalBlending,
+n.uTime=this.uTime;
+n.uMotion=this._uMotion;
+const m=new u({
+name:'gr.gatePanel',uniforms:n,vertexShader:eA,fragmentShader:eN,
+transparent:true,side:DoubleSide,depthWrite:false,fog:true,blending:r,
 });
 m.forceSinglePass=true;
 this._gatePanel=m;
@@ -1010,40 +1010,40 @@ return m;
 
 gateFrame(){
 if(this._gateFrame)return this._gateFrame;
-const F=GATE_RULES.frame;
-const cols=new Array(GATE_TYPE_KEYS.length);
-for(let i=0;i<GATE_TYPE_KEYS.length;i++)cols[i]=lin(GATE_RULES.colors[GATE_TYPE_KEYS[i]].frame);
-const u={
-uGrCols:{value:cols},
-uGrGold:{value:lin(GATE_RULES.colors.max)},
-uGrDark:{value:lin(PALETTE.glyph.outline)},
+const Z=b.frame;
+const l=new Array(t.length);
+for(let i=0;i<t.length;i++)l[i]=v(b.colors[t[i]].frame);
+const e={
+uGrCols:{value:l},
+uGrGold:{value:v(b.colors.max)},
+uGrDark:{value:v(o.glyph.outline)},
 uGrEmissive:{value:this._frameEmissive()},
-uGrStripe:{value:FRAME_STRIPE_PERIOD_M},
-uGrBodyGain:{value:FRAME_BODY_EMISSIVE},
-uGrChevRows:{value:new Vector3(CHEVRON_ROWS[0],CHEVRON_ROWS[1],CHEVRON_ROWS[2])},
-uGrChev:{value:new Vector4(CHEVRON_CENTRE_DROP,F.postW*0.5-0.005,CHEVRON_ROWS[0]-0.5,CHEVRON_ROWS[2]+0.3)},
-uGrPostX:{value:F.barW*0.5-F.postW*0.5},
+uGrStripe:{value:ew},
+uGrBodyGain:{value:ek},
+uGrChevRows:{value:new s(P[0],P[1],P[2])},
+uGrChev:{value:new f(eb,Z.postW*0.5-0.005,P[0]-0.5,P[2]+0.3)},
+uGrPostX:{value:Z.barW*0.5-Z.postW*0.5},
 uGrMotion:this._uMotion,
 uTime:this.uTime,
 };
-this._frameUniforms=u;
+this._frameUniforms=e;
 const m=new MeshStandardMaterial({
-color:0xFFFFFF,roughness:PALETTE.material.metal.roughness,metalness:PALETTE.material.metal.metalness,
+color:0xFFFFFF,roughness:o.material.metal.roughness,metalness:o.material.metal.metalness,
 });
 m.name='gr.gateFrame';
-m.onBeforeCompile=(shader)=>{
-const keys=Object.keys(u);
-for(let i=0;i<keys.length;i++)shader.uniforms[keys[i]]=u[keys[i]];
-shader.vertexShader=shader.vertexShader
-.replace('#include <common>','#include <common>\n'+FRAME_VERT_PARS)
-.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n'+FRAME_VERT_NORMAL)
-.replace('#include <begin_vertex>','#include <begin_vertex>\n'+FRAME_VERT_POSITION);
-shader.fragmentShader=shader.fragmentShader
-.replace('#include <common>','#include <common>\n'+FRAME_FRAG_PARS)
-.replace('#include <fog_pars_fragment>','#include <fog_pars_fragment>\n'+GATE_FOG_PARS)
-.replace('#include <color_fragment>','#include <color_fragment>\n'+FRAME_FRAG_COLOR)
-.replace('#include <emissivemap_fragment>',FRAME_FRAG_EMISSIVE)
-.replace('#include <fog_fragment>',GATE_FOG_APPLY);
+m.onBeforeCompile=(m)=>{
+const t=Object.keys(e);
+for(let i=0;i<t.length;i++)m.uniforms[t[i]]=e[t[i]];
+m.vertexShader=m.vertexShader
+.replace('#include <common>','#include <common>\n'+eC)
+.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n'+eL)
+.replace('#include <begin_vertex>','#include <begin_vertex>\n'+eD);
+m.fragmentShader=m.fragmentShader
+.replace('#include <common>','#include <common>\n'+eU)
+.replace('#include <fog_pars_fragment>','#include <fog_pars_fragment>\n'+y)
+.replace('#include <color_fragment>','#include <color_fragment>\n'+eH)
+.replace('#include <emissivemap_fragment>',eM)
+.replace('#include <fog_fragment>',R);
 };
 m.customProgramCacheKey=()=>'gr:gateframe';
 this._gateFrame=m;
@@ -1068,25 +1068,25 @@ return m;
 
 
 
-glyph(billboard=false){
-const i=billboard?1:0;
+glyph(o=false){
+const i=o?1:0;
 if(this._glyphs[i])return this._glyphs[i];
-const tex=this._textures();
-const atlas=tex&&tex.digitAtlas?tex.digitAtlas:null;
-if(!atlas)warnOnce('materials.atlas','MaterialLibrary.glyph(): digit atlas missing — glyphs render as solid quads');
-const uniforms=withFog({
+const t=this._textures();
+const l=t&&t.digitAtlas?t.digitAtlas:null;
+if(!l)warnOnce('materials.atlas','MaterialLibrary.glyph(): digit atlas missing — glyphs render as solid quads');
+const n=T({
 uBillboard:{value:i},
-uPop:{value:GATE_RULES.glyph.pop},
-uPopTime:{value:GATE_RULES.glyph.popTime},
-uHasAtlas:{value:atlas?1:0},
-uFadeKnee:{value:GLYPH_FADE_KNEE},
+uPop:{value:b.glyph.pop},
+uPopTime:{value:b.glyph.popTime},
+uHasAtlas:{value:l?1:0},
+uFadeKnee:{value:ex},
 });
-uniforms.uTime=this.uTime;
-uniforms.uAtlas={value:atlas};
-const m=new ShaderMaterial({
-name:billboard?'gr.glyphBillboard':'gr.glyph',uniforms,vertexShader:GLYPH_VERT,fragmentShader:GLYPH_FRAG,
+n.uTime=this.uTime;
+n.uAtlas={value:l};
+const m=new u({
+name:o?'gr.glyphBillboard':'gr.glyph',uniforms:n,vertexShader:eR,fragmentShader:eI,
 transparent:true,depthWrite:false,side:DoubleSide,fog:true,premultipliedAlpha:true,toneMapped:false,
-blending:NormalBlending,
+blending:r,
 });
 m.forceSinglePass=true;
 this._glyphs[i]=m;
@@ -1100,21 +1100,21 @@ return m;
 
 hpBar(){
 if(this._hpBar)return this._hpBar;
-const bar=ZOMBIES.common.hpBar;
-const uniforms=withFog({
-uSize:{value:new Vector2(bar.w,bar.h)},
-uFull:{value:lin(PALETTE.ui.success)},
-uMid:{value:lin(PALETTE.ui.primary)},
-uLow:{value:lin(PALETTE.ui.danger)},
-uTrack:{value:lin(PALETTE.ui.bossTrack)},
-uBorder:{value:lin(PALETTE.glyph.outline)},
-uBar:{value:new Vector4(HP_BORDER_M,ZOMBIES.brute.staggerEvery,HP_LOW_PULSE,HP_FILL_GAIN)},
+const P=K.common.hpBar;
+const n=T({
+uSize:{value:new Vector2(P.w,P.h)},
+uFull:{value:v(o.ui.success)},
+uMid:{value:v(o.ui.primary)},
+uLow:{value:v(o.ui.danger)},
+uTrack:{value:v(o.ui.bossTrack)},
+uBorder:{value:v(o.glyph.outline)},
+uBar:{value:new f(ej,K.brute.staggerEvery,eq,ez)},
 });
-uniforms.uTime=this.uTime;
-uniforms.uMotion=this._uMotion;
-const m=new ShaderMaterial({
-name:'gr.hpBar',uniforms,vertexShader:HPBAR_VERT,fragmentShader:HPBAR_FRAG,
-transparent:true,depthWrite:false,side:FrontSide,fog:true,blending:NormalBlending,
+n.uTime=this.uTime;
+n.uMotion=this._uMotion;
+const m=new u({
+name:'gr.hpBar',uniforms:n,vertexShader:eS,fragmentShader:eO,
+transparent:true,depthWrite:false,side:FrontSide,fog:true,blending:r,
 });
 this._hpBar=m;
 return m;
@@ -1124,12 +1124,12 @@ return m;
 
 
 
-particle(variant){
-const key=variant===undefined||variant===null?'':String(variant);
-let m=this._particles.get(key);
+particle(e){
+const t=e===undefined||e===null?'':String(e);
+let m=this._particles.get(t);
 if(m)return m;
-m=makeParticleMaterial(this.ctx,variant);
-if(m)this._particles.set(key,m);
+m=makeParticleMaterial(this.ctx,e);
+if(m)this._particles.set(t,m);
 return m;
 }
 
@@ -1149,48 +1149,48 @@ return this._sky;
 
 
 
-applyQuality(params,tier){
-const t=tier!==undefined?tier:(this.ctx&&this.ctx.quality?this.ctx.quality.tier:undefined);
-this._low=MaterialLibrary._isLow(params,t);
+applyQuality(t,o){
+const e=o!==undefined?o:(this.ctx&&this.ctx.quality?this.ctx.quality.tier:undefined);
+this._low=MaterialLibrary._isLow(t,e);
 if(this._frameUniforms)this._frameUniforms.uGrEmissive.value=this._frameEmissive();
 }
 
 
-setHighContrast(on){
-this._hc=!!on;
+setHighContrast(e){
+this._hc=!!e;
 this._applyPanelOpacity();
 }
 
 
-setReducedMotion(on){
-this._reducedMotion=!!on;
+setReducedMotion(e){
+this._reducedMotion=!!e;
 this._uMotion.value=this._reducedMotion?0:1;
 }
 
 _frameEmissive(){
-return RENDER.gateFrameEmissive*(this._low?1+RENDER.lowTierEmissiveBoost:1);
+return A.gateFrameEmissive*(this._low?1+A.lowTierEmissiveBoost:1);
 }
 
 _applyPanelOpacity(){
 if(!this._gatePanel)return;
-const P=GATE_RULES.panel;
-const u=this._gatePanel.uniforms;
-u.uOpacity.value=this._hc?P.opacityHC:P.opacity;
-u.uOpacityZero.value=this._hc?P.opacityZero*(P.opacityHC/P.opacity):P.opacityZero;
+const P=b.panel;
+const m=this._gatePanel.uniforms;
+m.uOpacity.value=this._hc?P.opacityHC:P.opacity;
+m.uOpacityZero.value=this._hc?P.opacityZero*(P.opacityHC/P.opacity):P.opacityZero;
 }
 
 
 
 
 
-_each(fn){
-for(const m of this._standard.values())fn(m);
-for(const m of this._hdr.values())fn(m);
-for(const m of this._particles.values())fn(m);
-const singles=[this._glyphs[0],this._glyphs[1],this._gatePanel,this._gateFrame,this._hpBar,this._tracer,
+_each(e){
+for(const m of this._standard.values())e(m);
+for(const m of this._hdr.values())e(m);
+for(const m of this._particles.values())e(m);
+const t=[this._glyphs[0],this._glyphs[1],this._gatePanel,this._gateFrame,this._hpBar,this._tracer,
 this._blobShadow,this._decal,this._sky];
-for(let i=0;i<singles.length;i++)if(singles[i])fn(singles[i]);
-for(let i=0;i<this._depth.length;i++)if(this._depth[i])fn(this._depth[i]);
+for(let i=0;i<t.length;i++)if(t[i])e(t[i]);
+for(let i=0;i<this._depth.length;i++)if(this._depth[i])e(this._depth[i]);
 }
 
 
@@ -1201,8 +1201,8 @@ this._each((m)=>{m.needsUpdate=true;});
 
 dispose(){
 for(let i=0;i<this._offs.length;i++){
-const off=this._offs[i];
-if(typeof off==='function'){try{off();}catch(_){}}
+const m=this._offs[i];
+if(typeof m==='function'){try{m();}catch(_){}}
 }
 this._offs.length=0;
 this._each((m)=>{try{m.dispose();}catch(_){}});

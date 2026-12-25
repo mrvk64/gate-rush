@@ -68,7 +68,7 @@ const PURE_MODULES = new Set(['data.js', 'levelgen.js', 'holdgen.js', 'chasegen.
 // 1.4.0 / 1.5.0: the pure mode generators (util + data only)
 const GEN_MODULES = new Set(['holdgen.js', 'chasegen.js', 'escortgen.js']);
 // Modules that nobody but main.js may import (event consumers, §1).
-const CONSUMER_ONLY = new Set(['./ui.js', './audio.js', './fx.js', './engine.js', './save.js', './level.js']);
+const CONSUMER_ONLY = new Set(['./ui.js', './audio.js', './fx.js', './engine.js', './save.js', './level.js', './scenes.js']);
 // Round 7 (r7 INT): direct console calls a file may make without a warning (method → count). engine.js: the diagnostics
 // dump of window.__gateRushDiag() (engine.diagText, ARCH §13 / §14 rule 5). console.log stays banned everywhere.
 const CONSOLE_SANCTIONED = { 'engine.js': { info: 1 } };

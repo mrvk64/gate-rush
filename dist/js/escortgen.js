@@ -1,296 +1,296 @@
-/* Gate Rush 1.8.1 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.9.0 (c) 2026 mrvk64. All rights reserved. */
 
 
 
 
 
 import{mulberry32}from'./util.js';
-import{ESCORT,ESCORT_GEN,WORLD,ZOMBIES,LEAK_MODEL,LEVEL_TYPES}from'./data.js';
+import{ESCORT as B,ESCORT_GEN,WORLD as _,ZOMBIES as s,LEAK_MODEL,LEVEL_TYPES}from'./data.js';
 
-const ET=ESCORT.truck,EG=ESCORT_GEN,EC=EG.check;
-const S=-WORLD.spawnZ;
-const ZF=ET.rearZ-ET.length;
-const CONTACT_M=S+ZF;
-const CV=LEAK_MODEL.coverage;
-const LINE_HALF=1.5;
+const M=B.truck,e=ESCORT_GEN,N=e.check;
+const r=-_.spawnZ;
+const a=M.rearZ-M.length;
+const eo=r+a;
+const V=LEAK_MODEL.coverage;
+const l=1.5;
 
 
-function lerpTable(t,L){
-if(L<=t[0][0])return t[0][1];
-for(let i=1;i<t.length;i++)if(L<=t[i][0])return t[i-1][1]+(t[i][1]-t[i-1][1])*(L-t[i-1][0])/(t[i][0]-t[i-1][0]);
-return t[t.length-1][1];
+function t(e,d){
+if(d<=e[0][0])return e[0][1];
+for(let i=1;i<e.length;i++)if(d<=e[i][0])return e[i-1][1]+(e[i][1]-e[i-1][1])*(d-e[i-1][0])/(e[i][0]-e[i-1][0]);
+return e[e.length-1][1];
 }
 
-function stepRow(t,L){let r=t[0];for(let i=1;i<t.length&&t[i][0]<=L;i++)r=t[i];return r;}
+function o(e,d){let t=e[0];for(let i=1;i<e.length&&e[i][0]<=d;i++)t=e[i];return t;}
 
 
-export function escortParams(L){
-const sv=stepRow(ESCORT.survivors,L),g=stepRow(EG.gauntlet,L);
-const debut=L===LEVEL_TYPES.escort.debut;
+export function escortParams(d){
+const r=o(B.survivors,d),g=o(e.gauntlet,d);
+const a=d===LEVEL_TYPES.escort.debut;
 return{
-grab:lerpTable(ESCORT.grab,L),share:lerpTable(EG.climberShare,L),split:lerpTable(EG.splitShare,L),
-changes:Math.round(lerpTable(EG.laneChanges,L)),plateHp:stepRow(ESCORT.plates.hp,L)[1],
-start:sv[1],board:sv[2],T:sv[1]+sv[2],plates:debut?ESCORT.plates.debutStart:ESCORT.plates.start,
-gLen:g[1],gBursts:g[2],brutes:L>=ESCORT.brute.from,zig:L>=EG.zigFrom,debut,
+grab:t(B.grab,d),share:t(e.climberShare,d),split:t(e.splitShare,d),
+changes:Math.round(t(e.laneChanges,d)),plateHp:o(B.plates.hp,d)[1],
+start:r[1],board:r[2],T:r[1]+r[2],plates:a?B.plates.debutStart:B.plates.start,
+gLen:g[1],gBursts:g[2],brutes:d>=B.brute.from,zig:d>=e.zigFrom,debut:a,
 };
 }
 
 
-function halfWidth(n){return Math.min(CV.halfWidthCap,Math.sqrt(Math.max(1,n)*CV.slotArea/(Math.PI*CV.aspect)));}
+function X(i){return Math.min(V.halfWidthCap,Math.sqrt(Math.max(1,i)*V.slotArea/(Math.PI*V.aspect)));}
 
 
-function eAt(samples,d){
-const n=samples.length;
-if(d<=samples[0].at)return samples[0].e;
-for(let i=1;i<n;i++){
-const b=samples[i];
-if(d<=b.at){const a=samples[i-1],span=b.at-a.at;return span>0?a.e+(b.e-a.e)*(d-a.at)/span:b.e;}
+function I(e,d){
+const a=e.length;
+if(d<=e[0].at)return e[0].e;
+for(let i=1;i<a;i++){
+const t=e[i];
+if(d<=t.at){const b=e[i-1],n=t.at-b.at;return n>0?b.e+(t.e-b.e)*(d-b.at)/n:t.e;}
 }
-return samples[n-1].e;
-}
-
-
-function climberHp(E,units){
-const w=EG.climberHpE*Math.max(1,E)/ZOMBIES.walker.baseHp;
-const out={};
-for(const t in units)out[t]=Math.max(1,Math.round(w*ZOMBIES[t].baseHp));
-return out;
+return e[a-1].e;
 }
 
 
-export function escortRunPart(script){
-const ev=script.events.find((e)=>e.type==='escort');
-const r=ev.spec.run;
-const events=script.events.filter((e)=>e!==ev&&e.truck!==true&&e.type!=='runup');
-if(r.runup)events.push(r.runup);
-if(r.boss)events.push(r.boss);
-events.sort((a,b)=>a.at-b.at);
-const out=Object.assign({},script,{length:r.length,events,expected:script.expected.filter((p)=>p.at<=r.length)});
-for(const k of['base','eTarget','finale','starMetric'])delete out[k];
-return out;
+function ec(i,d){
+const a=e.climberHpE*Math.max(1,i)/s.walker.baseHp;
+const t={};
+for(const e in d)t[e]=Math.max(1,Math.round(a*s[e].baseHp));
+return t;
+}
+
+
+export function escortRunPart(u){
+const x=u.events.find((p)=>p.type==='escort');
+const e=x.spec.run;
+const o=u.events.filter((p)=>p!==x&&p.truck!==true&&p.type!=='runup');
+if(e.runup)o.push(e.runup);
+if(e.boss)o.push(e.boss);
+o.sort((a,b)=>a.at-b.at);
+const t=Object.assign({},u,{length:e.length,events:o,expected:u.expected.filter((p)=>p.at<=e.length)});
+for(const e of['base','eTarget','finale','starMetric'])delete t[e];
+return t;
 }
 
 
 
 
 
-export function escortBuild(run,L,seed,aux){
-const P=escortParams(L);
-const v=run.roadSpeed;
-const R=mulberry32(((seed>>>0)*2654435761+L*40503+0xE5C0)>>>0);
-const vw=v+ZOMBIES.walker.speed;
-const contactOf=(at)=>at+CONTACT_M*v/vw;
-const gates=[],waves=[],keep=[];
-let runup=null,bossAt=run.length,boss=null;
-for(const ev of run.events){
-if(ev.type==='boss'){bossAt=ev.at;boss=ev;continue;}
-if(ev.type==='runup'){runup=ev;continue;}
-if(ev.type==='gates')gates.push(ev);
-else if(ev.type==='wave')waves.push(ev);
-keep.push(ev);
+export function escortBuild(u,K,el,T){
+const V=escortParams(K);
+const q=u.roadSpeed;
+const Y=mulberry32(((el>>>0)*2654435761+K*40503+0xE5C0)>>>0);
+const vw=q+s.walker.speed;
+const t=(a)=>a+eo*q/vw;
+const Z=[],U=[],j=[];
+let G=null,Q=u.length,J=null;
+for(const e of u.events){
+if(e.type==='boss'){Q=e.at;J=e;continue;}
+if(e.type==='runup'){G=e;continue;}
+if(e.type==='gates')Z.push(e);
+else if(e.type==='wave')U.push(e);
+j.push(e);
 }
-const picks=aux&&aux.picks?aux.picks:[];
-const pickSide=gates.map((g)=>{
-const p=picks.find((q)=>q.at===g.at);
-if(!p||g.layout==='single')return 0;
-const cx=WORLD.laneCenters[g.layout]||WORLD.laneCenters.pair;
-const x=cx[Math.max(0,Math.min(cx.length-1,p.lane))];
-return x<-0.5?-1:(x>0.5?1:0);
+const ed=T&&T.picks?T.picks:[];
+const C=Z.map((g)=>{
+const a=ed.find((p)=>p.at===g.at);
+if(!a||g.layout==='single')return 0;
+const e=_.laneCenters[g.layout]||_.laneCenters.pair;
+const t=e[Math.max(0,Math.min(e.length-1,a.lane))];
+return t<-0.5?-1:(t>0.5?1:0);
 });
-const passD=gates.map((g)=>g.at+S+ET.rearZ);
-const armedD=gates.map((g)=>g.at+S-36);
+const H=Z.map((g)=>g.at+r+M.rearZ);
+const y=Z.map((g)=>g.at+r-36);
 
 
 
-const lastWaveAt=waves.length?waves[waves.length-1].at:0;
-const lastGateAt=gates.length?gates[gates.length-1].at:0;
-const gs=Math.max(lastWaveAt+20,lastGateAt+30,runup?Math.min(runup.at,bossAt-60):bossAt-60);
-const span=Math.max(20,P.gLen-EG.tailS*v);
-const sz=Math.round(contactOf(gs+span)+EG.tailS*v);
-const K=Math.max(1,P.gBursts);
-const gTotal=Math.min(EG.gauntletCap,Math.round((15+L)*EG.gauntletMult));
-const ruUnits=runup&&runup.units?runup.units:{walker:1,runner:1};
-let ruSum=0;
-for(const t in ruUnits)ruSum+=ruUnits[t]|0;
-const gUnits={};
-let gLeft=gTotal;
-const ruKeys=Object.keys(ruUnits).filter((t)=>(ruUnits[t]|0)>0);
-for(let i=0;i<ruKeys.length;i++){
-const t=ruKeys[i];
-const n=i===ruKeys.length-1?gLeft:Math.round(gTotal*(ruUnits[t]|0)/Math.max(1,ruSum));
-gUnits[t]=Math.max(0,n);gLeft-=gUnits[t];
+const E=U.length?U[U.length-1].at:0;
+const eu=Z.length?Z[Z.length-1].at:0;
+const D=Math.max(E+20,eu+30,G?Math.min(G.at,Q-60):Q-60);
+const L=Math.max(20,V.gLen-e.tailS*q);
+const b=Math.round(t(D+L)+e.tailS*q);
+const g=Math.max(1,V.gBursts);
+const F=Math.min(e.gauntletCap,Math.round((15+K)*e.gauntletMult));
+const d=G&&G.units?G.units:{walker:1,runner:1};
+let i=0;
+for(const e in d)i+=d[e]|0;
+const A={};
+let ee=F;
+const W=Object.keys(d).filter((p)=>(d[p]|0)>0);
+for(let k=0;k<W.length;k++){
+const e=W[k];
+const a=k===W.length-1?ee:Math.round(F*(d[e]|0)/Math.max(1,i));
+A[e]=Math.max(0,a);ee-=A[e];
 }
-const gauntletRunup={at:gs,type:'runup',units:gUnits,bursts:K,burstGap:+(span/Math.max(1,K-1)/v).toFixed(2),pattern:'horde'};
+const eh={at:D,type:'runup',units:A,bursts:g,burstGap:+(L/Math.max(1,g-1)/q).toFixed(2),pattern:'horde'};
 
 
-const groups=[];
-let bruteN=0;
-for(const w of waves){
-let pop=0;
-for(const t in w.units)pop+=w.units[t]|0;
-const brute=P.brutes&&(w.units.brute|0)>0&&bruteN++%EG.bruteEvery===EG.bruteEvery-1;
-groups.push({at:w.at,pop,share:P.share,gauntlet:false,brute});
+const R=[];
+let em=0;
+for(const t of U){
+let i=0;
+for(const e in t.units)i+=t.units[e]|0;
+const n=V.brutes&&(t.units.brute|0)>0&&em++%e.bruteEvery===e.bruteEvery-1;
+R.push({at:t.at,pop:i,share:V.share,gauntlet:false,brute:n});
 }
-for(let k=0;k<K;k++)groups.push({at:Math.round(gs+span*(K>1?k/(K-1):0)),pop:gTotal/K,share:EG.gauntletShare,gauntlet:true,brute:false});
-for(const gr of groups)gr.contact=contactOf(gr.at);
-const countOf=(gr)=>Math.max(EG.climberMin,Math.round(gr.pop*gr.share));
+for(let k=0;k<g;k++)R.push({at:Math.round(D+L*(g>1?k/(g-1):0)),pop:F/g,share:e.gauntletShare,gauntlet:true,brute:false});
+for(const a of R)a.contact=t(a.at);
+const f=(t)=>Math.max(e.climberMin,Math.round(t.pop*t.share));
 
 
 
-const RT=EG.route;
-const changeM=ET.changeS*v;
-const gaps=[];
-for(let k=0;k<gates.length;k++){
-const nextArmed=k+1<gates.length?armedD[k+1]:groups.length?contactOf(gs)-4:sz-60;
-let st=passD[k]+RT.gapM;
-for(const gr of groups)if(gr.contact>passD[k]-4&&gr.contact<nextArmed)st=Math.max(st,gr.contact+RT.waveM);
-if(k+1>=gates.length)st=Math.max(st,contactOf(lastWaveAt)+RT.waveM);
-const end=st+changeM;
-let clear=end<=nextArmed-RT.armedM;
-for(const gr of groups)if(gr.contact>st-3&&gr.contact<end+3)clear=false;
-if(clear)gaps.push({k,at:Math.round(st),end,room:nextArmed-RT.armedM-end});
+const w=e.route;
+const et=M.changeS*q;
+const x=[];
+for(let k=0;k<Z.length;k++){
+const a=k+1<Z.length?y[k+1]:R.length?t(D)-4:b-60;
+let e=H[k]+w.gapM;
+for(const t of R)if(t.contact>H[k]-4&&t.contact<a)e=Math.max(e,t.contact+w.waveM);
+if(k+1>=Z.length)e=Math.max(e,t(E)+w.waveM);
+const n=e+et;
+let i=n<=a-w.armedM;
+for(const t of R)if(t.contact>e-3&&t.contact<n+3)i=false;
+if(i)x.push({k,at:Math.round(e),end:n,room:a-w.armedM-n});
 }
-const nFlip=Math.min(P.changes,gaps.length);
-const firstPick=pickSide.findIndex((p)=>p!==0);
-const side0=firstPick>=0?pickSide[firstPick]:(R()<0.5?-1:1);
-const sidesOf=(flips)=>{
-const at=(d)=>{let s=side0;for(const f of flips)if(gaps[f].at<d)s=-s;return s;};
-return at;
+const ef=Math.min(V.changes,x.length);
+const ea=C.findIndex((p)=>p!==0);
+const z=ea>=0?C[ea]:(Y()<0.5?-1:1);
+const en=(R)=>{
+const t=(a)=>{let e=z;for(const t of R)if(x[t].at<a)e=-e;return e;};
+return t;
 };
-const evalRoute=(flips)=>{
-const at=sidesOf(flips);
-let mL=0,mR=0,splits=0,nonNeutral=0,opener=0,seen=0;
-for(let k=0;k<gates.length;k++){
-const p=pickSide[k];
-if(p===0)continue;
-const s=at(passD[k]-1);
-if(seen<RT.aligned){if(s!==p)opener++;seen++;continue;}
-nonNeutral++;
-if(s!==p)splits++;
+const ep=(g)=>{
+const o=en(g);
+let e=0,t=0,l=0,M=0,c=0,i=0;
+for(let k=0;k<Z.length;k++){
+const x=C[k];
+if(x===0)continue;
+const e=o(H[k]-1);
+if(i<w.aligned){if(e!==x)c++;i++;continue;}
+M++;
+if(e!==x)l++;
 }
-for(const gr of groups){if(at(gr.contact)<0)mL+=countOf(gr);else mR+=countOf(gr);}
-const M=mL+mR;
-const minSide=M>0?Math.min(mL,mR)/M:0;
-const split=nonNeutral>0?splits/nonNeutral:0;
-return{cost:(opener>0?10:0)+2*Math.abs(mL-mR)/Math.max(1,M)+Math.abs(split-P.split)+(minSide<EC.uncoveredMin?5:0),minSide,split,splits};
+for(const a of R){if(o(a.contact)<0)e+=f(a);else t+=f(a);}
+const n=e+t;
+const a=n>0?Math.min(e,t)/n:0;
+const x=M>0?l/M:0;
+return{cost:(c>0?10:0)+2*Math.abs(e-t)/Math.max(1,n)+Math.abs(x-V.split)+(a<N.uncoveredMin?5:0),minSide:a,split:x,splits:l};
 };
-let best=null;
-for(let c=0;c<RT.candidates;c++){
-const pool=gaps.map((_,i)=>i);
-const flips=[];
-for(let i=0;i<nFlip;i++)flips.push(pool.splice(Math.floor(R()*pool.length),1)[0]);
-flips.sort((a,b)=>a-b);
-const e=evalRoute(flips);
-if(best===null||e.cost<best.e.cost)best={flips,e};
+let c=null;
+for(let k=0;k<w.candidates;k++){
+const e=x.map((a,b)=>b);
+const o=[];
+for(let k=0;k<ef;k++)o.push(e.splice(Math.floor(Y()*e.length),1)[0]);
+o.sort((a,b)=>a-b);
+const t=ep(o);
+if(c===null||t.cost<c.e.cost)c={flips:o,e:t};
 }
-const flips=best?best.flips:[];
-const sideAt=sidesOf(flips);
-const changes=[];
-let s=side0;
-for(const f of flips){s=-s;changes.push({at:gaps[f].at,to:s,s:ET.changeS});}
+const P=c?c.flips:[];
+const k=en(P);
+const v=[];
+let S=z;
+for(const t of P){S=-S;v.push({at:x[t].at,to:S,s:M.changeS});}
 
-if(P.zig){
-const zigM=ET.zigS*v,pause=0.4*v;
-const free=gaps.filter((g,i)=>flips.indexOf(i)<0&&g.room+changeM>=2*zigM+pause);
-if(free.length){
-const g=free[Math.floor(R()*free.length)];
-const sd=sideAt(g.at+1);
-changes.push({at:g.at,to:-sd,s:ET.zigS},{at:Math.round(g.at+zigM+pause),to:sd,s:ET.zigS});
-changes.sort((a,b)=>a.at-b.at);
+if(V.zig){
+const a=M.zigS*q,K=0.4*q;
+const e=x.filter((u,d)=>P.indexOf(d)<0&&u.room+et>=2*a+K);
+if(e.length){
+const t=e[Math.floor(Y()*e.length)];
+const r=k(t.at+1);
+v.push({at:t.at,to:-r,s:M.zigS},{at:Math.round(t.at+a+K),to:r,s:M.zigS});
+v.sort((a,b)=>a.at-b.at);
 }
 }
 
 
-let cp=null;
-for(let k=0;k+1<gates.length;k++){
-const mid=(passD[k]+armedD[k+1])/2;
-if(mid<EG.checkpoint.lo*sz||mid>EG.checkpoint.hi*sz)continue;
-if(cp===null||Math.abs(mid-sz/2)<Math.abs(cp-sz/2))cp=mid;
+let m=null;
+for(let k=0;k+1<Z.length;k++){
+const x=(H[k]+y[k+1])/2;
+if(x<e.checkpoint.lo*b||x>e.checkpoint.hi*b)continue;
+if(m===null||Math.abs(x-b/2)<Math.abs(m-b/2))m=x;
 }
-if(cp===null)cp=sz/2;
-cp=Math.round(cp);
+if(m===null)m=b/2;
+m=Math.round(m);
 
 
-const lines=aux&&aux.lines?aux.lines:[];
-const lineX=(mode)=>(mode==='fixL'?EC.lines[1]:(mode==='fixR'?EC.lines[2]:EC.lines[0]));
-const plateSave=(P.plates+ESCORT.plates.checkpoint+3*ESCORT.plates.perStep)*(P.plateHp+1);
-const grabM=(P.grab+ESCORT.slideS)*v;
-const lossOf=(ln)=>{
+const O=T&&T.lines?T.lines:[];
+const er=(d)=>(d==='fixL'?N.lines[1]:(d==='fixR'?N.lines[2]:N.lines[0]));
+const ei=(V.plates+B.plates.checkpoint+3*B.plates.perStep)*(V.plateHp+1);
+const eg=(V.grab+B.slideS)*q;
+const es=(a)=>{
 
 
-const xl=lineX(ln.mode);
-const free=[[0,0,0],[0,0,0]];
-let lost=0;
-for(const gr of groups){
-const n=countOf(gr);
-const tx=sideAt(gr.contact)*ET.x;
-const W=halfWidth(eAt(ln.samples,gr.contact))+EC.slack;
+const o=er(a.mode);
+const Z=[[0,0,0],[0,0,0]];
+let c=0;
+for(const t of R){
+const n=f(t);
+const r=k(t.contact)*M.x;
+const W=X(I(a.samples,t.contact))+N.slack;
 for(let i=0;i<n;i++){
-const x=tx-LINE_HALF+2*LINE_HALF*(i+0.5)/n;
-const out=(x-tx)*tx>0;
-const rail=tx+(out?1:-1)*Math.sign(tx)*1.25;
-if(Math.abs(x-xl)<=W||Math.abs(rail-xl)<=W)continue;
-const q=free[out?1:0];
-let j=0;
-for(let m=1;m<3;m++)if(q[m]<q[j])j=m;
-const done=Math.max(q[j],gr.contact)+grabM;
-if(done>sz)continue;
-q[j]=done;
-lost++;
+const e=r-l+2*l*(i+0.5)/n;
+const a=(e-r)*r>0;
+const x=r+(a?1:-1)*Math.sign(r)*1.25;
+if(Math.abs(e-o)<=W||Math.abs(x-o)<=W)continue;
+const H=Z[a?1:0];
+let k=0;
+for(let i=1;i<3;i++)if(H[i]<H[k])k=i;
+const g=Math.max(H[k],t.contact)+eg;
+if(g>b)continue;
+H[k]=g;
+c++;
 }
 }
-return lost-plateSave;
+return c-ei;
 };
-const sides=()=>{
-let mL=0,mR=0;
-for(const gr of groups){if(sideAt(gr.contact)<0)mL+=countOf(gr);else mR+=countOf(gr);}
-return{mL,mR,min:Math.min(mL,mR)/Math.max(1,mL+mR)};
+const ev=()=>{
+let e=0,t=0;
+for(const a of R){if(k(a.contact)<0)e+=f(a);else t+=f(a);}
+return{mL:e,mR:t,min:Math.min(e,t)/Math.max(1,e+t)};
 };
-let losses=lines.map(lossOf);
-let worst=losses.length?Math.min(...losses):Infinity;
-const need=EC.margin*P.T;
-for(let pass=0;pass<EC.passes&&worst<need;pass++){
-const i=losses.indexOf(worst),ln=lines[i],xl=lineX(ln.mode);
-let raised=false;
-for(const gr of groups){
-const tx=sideAt(gr.contact)*ET.x;
-const outerRail=tx+Math.sign(tx)*1.25;
-const W=halfWidth(eAt(ln.samples,gr.contact))+EC.slack;
-if(Math.abs(outerRail-xl)<=W||gr.share>=EG.check.shareMax)continue;
-gr.share=Math.min(EG.check.shareMax,gr.share+EC.shareStep);
-raised=true;
+let p=O.map(es);
+let h=p.length?Math.min(...p):Infinity;
+const a=N.margin*V.T;
+for(let i=0;i<N.passes&&h<a;i++){
+const t=p.indexOf(h),a=O[t],o=er(a.mode);
+let i=false;
+for(const t of R){
+const r=k(t.contact)*M.x;
+const x=r+Math.sign(r)*1.25;
+const W=X(I(a.samples,t.contact))+N.slack;
+if(Math.abs(x-o)<=W||t.share>=e.check.shareMax)continue;
+t.share=Math.min(e.check.shareMax,t.share+N.shareStep);
+i=true;
 }
-if(!raised)break;
-losses=lines.map(lossOf);
-worst=Math.min(...losses);
+if(!i)break;
+p=O.map(es);
+h=Math.min(...p);
 }
-const sd=sides();
-const ok=worst>=need&&sd.min>=EC.uncoveredMin;
+const n=ev();
+const ok=h>=a&&n.min>=N.uncoveredMin;
 
 
-const expected0=run.expected&&run.expected.length?run.expected:[{at:0,e:run.eBoss||1}];
-const events=keep.slice();
-for(const gr of groups){
-const n=countOf(gr);
-const units={walker:n};
-if(gr.brute)units.brute=1;
-const ev={at:gr.at,type:'wave',pattern:'line',x:sideAt(gr.contact)*ET.x,spread:4,units,hp:climberHp(eAt(expected0,gr.contact),units),truck:true};
-events.push(ev);
+const ey=u.expected&&u.expected.length?u.expected:[{at:0,e:u.eBoss||1}];
+const o=j.slice();
+for(const t of R){
+const n=f(t);
+const a={walker:n};
+if(t.brute)a.brute=1;
+const e={at:t.at,type:'wave',pattern:'line',x:k(t.contact)*M.x,spread:4,units:a,hp:ec(I(ey,t.contact),a),truck:true};
+o.push(e);
 }
-events.push(gauntletRunup);
-const spec={
-L,T:P.T,start:P.start,board:P.board,plates:P.plates,plateHp:P.plateHp,grab:+P.grab.toFixed(3),
-side0,changes,checkpoint:cp,gauntlet:Math.round(contactOf(gs)),safeZone:sz,brutes:P.brutes,debut:P.debut,
-run:{length:run.length,runup,boss},
+o.push(eh);
+const eb={
+L:K,T:V.T,start:V.start,board:V.board,plates:V.plates,plateHp:V.plateHp,grab:+V.grab.toFixed(3),
+side0:z,changes:v,checkpoint:m,gauntlet:Math.round(t(D)),safeZone:b,brutes:V.brutes,debut:V.debut,
+run:{length:u.length,runup:G,boss:J},
 };
-events.push({at:1,type:'escort',spec});
-events.sort((a,b)=>a.at-b.at);
-const expected=(run.expected||[]).filter((p)=>p.at<=sz);
-if(expected.length)expected.push({at:sz,e:expected[expected.length-1].e});
-const script=Object.assign({},run,{length:sz,events,expected,eTarget:P.T});
+o.push({at:1,type:'escort',spec:eb});
+o.sort((a,b)=>a.at-b.at);
+const $=(u.expected||[]).filter((p)=>p.at<=b);
+if($.length)$.push({at:b,e:$[$.length-1].e});
+const ew=Object.assign({},u,{length:b,events:o,expected:$,eTarget:V.T});
 return{
-script,ok,
-stats:{losses,need:+need.toFixed(1),minSide:+sd.min.toFixed(3),mL:sd.mL,mR:sd.mR,split:+best.e.split.toFixed(2),splits:best.e.splits,
-changes:changes.length,gaps:gaps.length,cp:+(cp/sz).toFixed(2),plateSave,sz},
+script:ew,ok,
+stats:{losses:p,need:+a.toFixed(1),minSide:+n.min.toFixed(3),mL:n.mL,mR:n.mR,split:+c.e.split.toFixed(2),splits:c.e.splits,
+changes:v.length,gaps:x.length,cp:+(m/b).toFixed(2),plateSave:ei,sz:b},
 };
 }

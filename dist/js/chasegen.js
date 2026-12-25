@@ -1,4 +1,4 @@
-/* Gate Rush 1.8.1 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.9.0 (c) 2026 mrvk64. All rights reserved. */
 
 
 
@@ -6,93 +6,93 @@
 
 
 
-import{mulberry32,clamp,round5,shopComp}from'./util.js';
-import{CHASE_GEN,CHASE,OBSTACLES,LEVEL_TYPES,LEVELS,WORLD,SQUAD,UPGRADES,FIRE,LEAK_MODEL,WEAPONS,eBossOf,expectedRanksOf}from'./data.js';
+import{mulberry32,clamp,round5 as m,shopComp}from'./util.js';
+import{CHASE_GEN,CHASE,OBSTACLES,LEVEL_TYPES,LEVELS,WORLD as r,SQUAD as e,UPGRADES,FIRE,LEAK_MODEL as t,WEAPONS,eBossOf,expectedRanksOf as R}from'./data.js';
 
-const G=CHASE_GEN;
-const SPAWN_DIST=-WORLD.spawnZ;
-const SIM_DT=1/20;
-const REST_X={nosteer:0,fixL:-WORLD.steerRange,fixR:WORLD.steerRange};
-const MAX_RANKS=[10,10,10,10,10];
+const j=CHASE_GEN;
+const n=-r.spawnZ;
+const s=1/20;
+const b={nosteer:0,fixL:-r.steerRange,fixR:r.steerRange};
+const l=[10,10,10,10,10];
 
 
-function lerpRows(t,L){
-if(L<=t[0][0])return t[0][1];
-for(let i=1;i<t.length;i++)if(L<=t[i][0])return t[i-1][1]+(t[i][1]-t[i-1][1])*(L-t[i-1][0])/(t[i][0]-t[i-1][0]);
-return t[t.length-1][1];
+function d(e,d){
+if(d<=e[0][0])return e[0][1];
+for(let i=1;i<e.length;i++)if(d<=e[i][0])return e[i-1][1]+(e[i][1]-e[i-1][1])*(d-e[i-1][0])/(e[i][0]-e[i-1][0]);
+return e[e.length-1][1];
 }
 
-function stepRows(t,L){
-let v=t[0][1];
-for(let i=1;i<t.length&&t[i][0]<=L;i++)v=t[i][1];
-return v;
+function v(e,d){
+let r=e[0][1];
+for(let i=1;i<e.length&&e[i][0]<=d;i++)r=e[i][1];
+return r;
 }
 
-let HW_AT=null;
+let a=null;
 
-export function halfWidthOf(n){
-if(!HW_AT){
-const sp=SQUAD.slotSpacing,rp=SQUAD.rowPitch,off=SQUAD.rowOffset,hw=SQUAD.halfWidthCap,ez=SQUAD.ellipseZ,CAP=SQUAD.slotCapacity;
-const colsHalf=Math.ceil(hw/sp)+1,rowsHalf=Math.ceil(CAP/(2*colsHalf)/2)+6,pts=[];
-for(let r=-rowsHalf;r<=rowsHalf;r++){
-const z=r*rp,odd=(Math.abs(r)%2)===1;
-for(let c=-colsHalf;c<=colsHalf;c++){
-const x=c*sp+(odd?off:0);
-if(Math.abs(x)<=hw+1e-6)pts.push([x,z,Math.round(Math.sqrt(x*x+(z/ez)*(z/ez))*1e6)/1e6]);
+export function halfWidthOf(d){
+if(!a){
+const s=e.slotSpacing,c=e.rowPitch,l=e.rowOffset,k=e.halfWidthCap,b=e.ellipseZ,d=e.slotCapacity;
+const C=Math.ceil(k/s)+1,o=Math.ceil(d/(2*C)/2)+6,r=[];
+for(let i=-o;i<=o;i++){
+const e=i*c,h=(Math.abs(i)%2)===1;
+for(let i=-C;i<=C;i++){
+const C=i*s+(h?l:0);
+if(Math.abs(C)<=k+1e-6)r.push([C,e,Math.round(Math.sqrt(C*C+(e/b)*(e/b))*1e6)/1e6]);
 }
 }
-pts.sort((a,b)=>(a[2]-b[2])||(a[1]-b[1])||(Math.abs(a[0])-Math.abs(b[0]))||(a[0]-b[0]));
-HW_AT=new Float32Array(CAP+1);
-for(let k=1;k<=CAP;k++)HW_AT[k]=Math.max(HW_AT[k-1],Math.abs(pts[k-1][0]));
+r.sort((a,b)=>(a[2]-b[2])||(a[1]-b[1])||(Math.abs(a[0])-Math.abs(b[0]))||(a[0]-b[0]));
+a=new Float32Array(d+1);
+for(let i=1;i<=d;i++)a[i]=Math.max(a[i-1],Math.abs(r[i-1][0]));
 }
-return HW_AT[n<0?0:(n>SQUAD.slotCapacity?SQUAD.slotCapacity:n|0)];
+return a[d<0?0:(d>e.slotCapacity?e.slotCapacity:d|0)];
 }
 
 
-export function wreckOverlap(kind,x,hw){
-const k=OBSTACLES.kinds[kind];
-if(!k)return 0;
-const a=x-hw,b=x+hw;
+export function wreckOverlap(i,g,n){
+const e=OBSTACLES.kinds[i];
+if(!e)return 0;
+const b=g-n,l=g+n;
 let o=0;
-for(let i=0;i<k.spans.length;i++){
-const s=k.spans[i],lo=a>s[0]?a:s[0],hi=b<s[1]?b:s[1];
-if(hi>lo)o+=hi-lo;
+for(let i=0;i<e.spans.length;i++){
+const a=e.spans[i],C=b>a[0]?b:a[0],d=l<a[1]?l:a[1];
+if(d>C)o+=d-C;
 }
-return b-a>1e-6?clamp(o/(b-a),0,1):(o>0?1:0);
-}
-
-
-
-export function shopFactor(p,pExp,exp,surplusExp){
-if(!(p>0)||!(pExp>0))return 1;
-const f=(p/pExp)*shopComp(pExp,pExp,exp,surplusExp)/shopComp(p,pExp,exp,surplusExp);
-return p>pExp?f*Math.pow(pExp/p,G.countComp):f;
+return l-b>1e-6?clamp(o/(l-b),0,1):(o>0?1:0);
 }
 
-function pOf(rk){return(UPGRADES.fireRate.effect(rk[1])/FIRE.rateBase)*UPGRADES.damage.effect(rk[2]);}
+
+
+export function shopFactor(e,o,v,a){
+if(!(e>0)||!(o>0))return 1;
+const C=(e/o)*shopComp(o,o,v,a)/shopComp(e,o,v,a);
+return e>o?C*Math.pow(o/e,j.countComp):C;
+}
+
+function w(e){return(UPGRADES.fireRate.effect(e[1])/FIRE.rateBase)*UPGRADES.damage.effect(e[2]);}
 
 
 
 
 
 
-export function chaseSpec(L,seed,opts){
-const o=opts||{};
-const eTarget=round5(G.eFrac*eBossOf(L)),eRun=round5(G.runFrac*eBossOf(L));
-const lc=LEVELS.curve.len,rp=LEVELS.curve.runPhase;
-const gates=Math.max(4,Math.round((G.lenFrac*Math.min(lc.cap,lc.base+lc.per*(L-1))-rp.lenBase)/rp.lenPerGate)+1);
-const run={gates,eEnd:round5(G.eEndK*eRun),ref:eRun,fixed:{lim:G.fixed.lim,win:G.fixed.win,shops:['expected','max'],from:1,repairFrom:999}};
-const ln=stepRows(G.lanes,L);
-const chase={
-L,seed:seed>>>0,debut:o.debut!=null?!!o.debut:L===LEVEL_TYPES.chase.debut,eTarget,eRun,
-pExp:pOf(expectedRanksOf(L)),profileExp:LEAK_MODEL.profileExpByLevel?lerpRows(LEAK_MODEL.profileExpByLevel,L):LEAK_MODEL.profileExp,
-surplusExp:LEAK_MODEL.surplusExp,c0:lerpRows(G.c0,L),amp:lerpRows(G.amp,L),pd:lerpRows(G.pd,L),
-holdM:lerpRows(G.dropM,L),holdS:0,biteK:Math.min(G.biteCap,1+Math.max(0,L-LEVEL_TYPES.chase.debut)/G.biteL),
-sprints:ln[0],planks:ln[1],wrecksPer:stepRows(G.wrecks,L),rubble:L>=G.rubbleFrom,
-sprintBase:L>=G.sprint.lateFrom?G.sprint.baseLate:G.sprint.base,
-breachM:G.breachM,startM:0,doorsM:0,v:0,surges:[],ref:null,wrecks:0,design:null,idle:null,
+export function chaseSpec(i,g,n){
+const e=n||{};
+const s=m(j.eFrac*eBossOf(i)),k=m(j.runFrac*eBossOf(i));
+const b=LEVELS.curve.len,o=LEVELS.curve.runPhase;
+const C=Math.max(4,Math.round((j.lenFrac*Math.min(b.cap,b.base+b.per*(i-1))-o.lenBase)/o.lenPerGate)+1);
+const r={gates:C,eEnd:m(j.eEndK*k),ref:k,fixed:{lim:j.fixed.lim,win:j.fixed.win,shops:['expected','max'],from:1,repairFrom:999}};
+const a=v(j.lanes,i);
+const l={
+L:i,seed:g>>>0,debut:e.debut!=null?!!e.debut:i===LEVEL_TYPES.chase.debut,eTarget:s,eRun:k,
+pExp:w(R(i)),profileExp:t.profileExpByLevel?d(t.profileExpByLevel,i):t.profileExp,
+surplusExp:t.surplusExp,c0:d(j.c0,i),amp:d(j.amp,i),pd:d(j.pd,i),
+holdM:d(j.dropM,i),holdS:0,biteK:Math.min(j.biteCap,1+Math.max(0,i-LEVEL_TYPES.chase.debut)/j.biteL),
+sprints:a[0],planks:a[1],wrecksPer:v(j.wrecks,i),rubble:i>=j.rubbleFrom,
+sprintBase:i>=j.sprint.lateFrom?j.sprint.baseLate:j.sprint.base,
+breachM:j.breachM,startM:0,doorsM:0,v:0,surges:[],ref:null,wrecks:0,design:null,idle:null,
 };
-return{run,chase,eTarget};
+return{run:r,chase:l,eTarget:s};
 }
 
 
@@ -106,31 +106,31 @@ charges:0,cool:0.5,lossAcc:0.5,caughtS:0.5,everCaught:false,splintered:false,sur
 }
 
 
-export function gapReset(st,sp,charges){
-st.g=G.g0;st.push=0;st.si=0;st.surgeT=0;st.surgeAmp=0;st.sprintLeft=0;st.sprintRate=0;st.stumbleT=0;st.stumbleRate=0;
-st.barT=0;st.charges=charges>0?Math.min(G.maxCharges,charges|0):0;st.cool=0;st.lossAcc=0;st.caughtS=0;
-st.everCaught=false;st.splintered=false;st.surged=false;
-while(st.si<sp.surges.length&&sp.surges[st.si].d<sp.startM)st.si++;
-return st;
+export function gapReset(e,t,n){
+e.g=j.g0;e.push=0;e.si=0;e.surgeT=0;e.surgeAmp=0;e.sprintLeft=0;e.sprintRate=0;e.stumbleT=0;e.stumbleRate=0;
+e.barT=0;e.charges=n>0?Math.min(j.maxCharges,n|0):0;e.cool=0;e.lossAcc=0;e.caughtS=0;
+e.everCaught=false;e.splintered=false;e.surged=false;
+while(e.si<t.surges.length&&t.surges[e.si].d<t.startM)e.si++;
+return e;
 }
 
 
-export function gapSprint(st,m){
-st.sprintLeft+=m>0?m:0;
-st.sprintRate=st.sprintLeft/G.sprint.deliverS;
+export function gapSprint(e,n){
+e.sprintLeft+=n>0?n:0;
+e.sprintRate=e.sprintLeft/j.sprint.deliverS;
 }
 
 
-export function gapTrip(st,o,v,C){
+export function gapTrip(e,o,v,a){
 if(!(o>0))return 0;
-st.stumbleT=G.stumble.s;st.stumbleRate=G.stumble.k*v*o;
-return C>0?Math.max(1,Math.round(G.stumble.crush*o*C)):0;
+e.stumbleT=j.stumble.s;e.stumbleRate=j.stumble.k*v*o;
+return a>0?Math.max(1,Math.round(j.stumble.crush*o*a)):0;
 }
 
 
-export function gapDrop(st,sp){
-if(st.charges<=0||st.cool>0||st.barT>0)return false;
-st.charges--;st.cool=G.dropCooldownS;st.barT=sp.holdS;
+export function gapDrop(e,d){
+if(e.charges<=0||e.cool>0||e.barT>0)return false;
+e.charges--;e.cool=j.dropCooldownS;e.barT=d.holdS;
 return true;
 }
 
@@ -139,144 +139,49 @@ return true;
 
 
 
-export function gapStep(st,sp,inp,dt){
-st.splintered=false;st.surged=false;
-while(st.si<sp.surges.length&&inp.d>=sp.surges[st.si].d){st.surgeT=G.ampS;st.surgeAmp=sp.surges[st.si].amp;st.si++;st.surged=true;}
-const amp=st.surgeT>0?st.surgeAmp:0;
-if(st.surgeT>0)st.surgeT-=dt;
-if(st.cool>0)st.cool-=dt;
-let g=st.g;
-if(st.barT>0){
-st.push=0;
-g+=inp.v*dt;
-st.barT-=dt;
-if(st.barT<=0){st.barT=0;st.splintered=true;}
+export function gapStep(e,t,b,n){
+e.splintered=false;e.surged=false;
+while(e.si<t.surges.length&&b.d>=t.surges[e.si].d){e.surgeT=j.ampS;e.surgeAmp=t.surges[e.si].amp;e.si++;e.surged=true;}
+const a=e.surgeT>0?e.surgeAmp:0;
+if(e.surgeT>0)e.surgeT-=n;
+if(e.cool>0)e.cool-=n;
+let d=e.g;
+if(e.barT>0){
+e.push=0;
+d+=b.v*n;
+e.barT-=n;
+if(e.barT<=0){e.barT=0;e.splintered=true;}
 }else{
-const r=inp.C/(inp.ed>1?inp.ed:1);
-const push=st.push=sp.pd*sp.c0*Math.pow(r,r<1?G.pushExp[0]:G.pushExp[1])*inp.sf*inp.w;
-g+=(push-sp.c0-amp-(g>G.gRest?G.kRb*(g-G.gRest):0))*dt;
+const i=b.C/(b.ed>1?b.ed:1);
+const s=e.push=t.pd*t.c0*Math.pow(i,i<1?j.pushExp[0]:j.pushExp[1])*b.sf*b.w;
+d+=(s-t.c0-a-(d>j.gRest?j.kRb*(d-j.gRest):0))*n;
 }
-if(st.sprintLeft>0){
-const s=st.sprintRate*dt<st.sprintLeft?st.sprintRate*dt:st.sprintLeft;
-g+=s;st.sprintLeft-=s;
+if(e.sprintLeft>0){
+const s=e.sprintRate*n<e.sprintLeft?e.sprintRate*n:e.sprintLeft;
+d+=s;e.sprintLeft-=s;
 }
-if(st.stumbleT>0){g-=st.stumbleRate*dt;st.stumbleT-=dt;}
-g=g<0?0:(g>G.gMax?G.gMax:g);
-st.g=g;
-let rate=0;
-if(g<=0){rate=(G.bite[0]+G.bite[1]*inp.C)*sp.biteK;st.caughtS+=dt;st.everCaught=true;}
-else if(g<G.danger)rate=G.claw[0]+G.claw[1]*inp.C;
-if(rate<=0||inp.C<=0)return 0;
-st.lossAcc+=rate*dt;
-const n=Math.floor(st.lossAcc);
-st.lossAcc-=n;
-return n;
-}
-
-
-export function designAt(samples,d){
-if(!samples||samples.length===0)return 1;
-if(d<=samples[0].at)return samples[0].e;
-for(let i=1;i<samples.length;i++){
-const b=samples[i];
-if(d<=b.at){const a=samples[i-1];return b.at>a.at?a.e+(b.e-a.e)*(d-a.at)/(b.at-a.at):b.e;}
-}
-return samples[samples.length-1].e;
+if(e.stumbleT>0){d-=e.stumbleRate*n;e.stumbleT-=n;}
+d=d<0?0:(d>j.gMax?j.gMax:d);
+e.g=d;
+let i=0;
+if(d<=0){i=(j.bite[0]+j.bite[1]*b.C)*t.biteK;e.caughtS+=n;e.everCaught=true;}
+else if(d<j.danger)i=j.claw[0]+j.claw[1]*b.C;
+if(i<=0||b.C<=0)return 0;
+e.lossAcc+=i*n;
+const r=Math.floor(e.lossAcc);
+e.lossAcc-=r;
+return r;
 }
 
 
-
-
-
-
-function convertLane(lanes,i,kind,sp){
-const l=lanes[i];
-const ref=Math.max(4,l.op==='+'?(l.cap|0)-(l.value|0):(l.op==='-'?(l.value|0)+(l.flipCap|0):l.step|0));
-if(kind==='sprint'){const b=sp.sprintBase;lanes[i]={op:'sprint',value:b,cap:b*G.sprint.maxMult,step:Math.max(2,Math.round(ref/(b*(G.sprint.maxMult-1)))),was:l};}
-else lanes[i]={op:'wall',value:G.wall.value,cap:G.wall.max,step:Math.max(4,Math.round(ref)),was:l};
+export function designAt(e,d){
+if(!e||e.length===0)return 1;
+if(d<=e[0].at)return e[0].e;
+for(let i=1;i<e.length;i++){
+const a=e[i];
+if(d<=a.at){const b=e[i-1];return a.at>b.at?b.e+(a.e-b.e)*(d-b.at)/(a.at-b.at):a.e;}
 }
-
-
-function scheduleSurges(sp,R){
-const v=sp.v,start=sp.startM,lastD=sp.doorsM-G.lastSurgeM,out=[];
-const gap=stepRows(G.surgeGap,sp.L),jit=stepRows(G.surgeJitter,sp.L),dbl=G.double;
-const dc=sp.L>=dbl.lateFrom?dbl.lateChance:dbl.chance;
-for(let t=G.surgeFirstS,i=0;start+v*(t+gap*0.5)<lastD;t+=gap+(R()*2-1)*jit,i++){
-out.push({d:start+v*t,amp:sp.amp});
-if(!sp.debut&&i>=1&&sp.L>=dbl.from&&R()<dc)out.push({d:start+v*(t+dbl.lagS),amp:sp.amp*dbl.amp});
-}
-out.push({d:lastD,amp:sp.amp});
-out.sort((a,b)=>a.d-b.d);
-return out;
-}
-
-
-
-function convertLanes(sp,rows,rows2,R){
-const good=[],red=[],pick2=new Map();
-for(const row of rows2)if(row.kind==='gate')pick2.set(row.ev,row.lane);
-for(const row of rows){
-if(row.kind!=='gate')continue;
-const ev=row.ev,arr=ev.at+SPAWN_DIST;
-if(arr<sp.breachM+25||arr>sp.doorsM-G.lastSurgeM+30||ev.lanes.length<2)continue;
-const opts=[];
-for(let l=0;l<ev.lanes.length;l++){const op=ev.lanes[l].op;if(l!==row.lane&&l!==pick2.get(ev)&&op!=='item'&&op!=='sprint'&&op!=='wall')opts.push(l);}
-
-const pk=ev.lanes[row.lane].op;
-if(opts.length)(pk==='-'||pk==='/'?red:good).push({ev,opts});
-}
-const total=sp.sprints+sp.planks,cand=good.slice();
-for(let k=0,need=Math.min(red.length,total-good.length);k<need;k++)cand.push(red[Math.floor((k+0.5)*red.length/need)]);
-cand.sort((x,y)=>x.ev.at-y.ev.at);
-const want=Math.min(cand.length,total);
-if(want<=0)return;
-const kinds=[];
-for(let k=0;k<total;k++)kinds.push(k<sp.sprints?'sprint':'wall');
-for(let k=kinds.length-1;k>1;k--){const j=1+Math.floor(R()*k);const t=kinds[k];kinds[k]=kinds[j];kinds[j]=t;}
-const step=cand.length/want,off=R()*step;
-for(let k=0;k<want;k++){
-const c=cand[Math.min(cand.length-1,Math.floor(off+k*step))];
-convertLane(c.ev.lanes,c.ev.lanes.length===3&&c.opts.indexOf(1)>=0?1:c.opts[Math.floor(R()*c.opts.length)],kinds[k],sp);
-}
-}
-
-
-function wreckWindows(script,sp){
-const arr=[];
-for(const ev of script.events)if(ev.type==='gates')arr.push(ev.at+SPAWN_DIST);
-arr.sort((a,b)=>a-b);
-const lo=sp.breachM+G.quietM,hi=sp.doorsM-G.doorsClearM,wins=[];
-for(let i=0;i<arr.length;i++){
-const a=Math.max(arr[i]+30,lo),b=Math.min(i+1<arr.length?arr[i+1]-30:hi,hi);
-if(b-a>=4)wins.push([a,b]);
-}
-return wins;
-}
-
-
-
-function placeWrecks(script,sp,R){
-const crates=[];
-for(const ev of script.events)if(ev.type==='crate')crates.push(ev.at+SPAWN_DIST);
-const wins=wreckWindows(script,sp),n=Math.round(sp.wrecksPer*wins.length);
-const bag=sp.rubble?['carL','carR','narrows','carL','carR','rubble']:['carL','carR','narrows'];
-for(let k=bag.length-1;k>0;k--){const j=Math.floor(R()*(k+1));const t=bag[k];bag[k]=bag[j];bag[j]=t;}
-const per=new Int32Array(wins.length),base=Math.min(n,wins.length),off=Math.floor(R()*wins.length);
-for(let k=0;k<base;k++)per[Math.floor(off+k*wins.length/Math.max(1,base))%wins.length]++;
-for(let k=base;k<n;k++)per[(off+2*k)%wins.length]++;
-const out=[];
-for(let w=0,bi=0;w<wins.length;w++){
-const[a,b]=wins[w],m=Math.min(per[w],2);
-for(let j=0;j<m;j++){
-let d=m===1?a+(b-a)*(0.3+0.4*R()):(j===0?a+2:b-2);
-for(let c=0;c<crates.length;c++)if(Math.abs(crates[c]-d)<8)d=crates[c]+(d<crates[c]?-8:8);
-let kind=bag[bi++%bag.length];
-const prev=j===1?out[out.length-1].kind:'';
-if(prev==='carL'||prev==='carR')kind=prev==='carL'?'carR':'carL';
-out.push({type:'wreck',at:Math.round(clamp(d,a,b)-SPAWN_DIST),kind});
-}
-}
-return out;
+return e[e.length-1].e;
 }
 
 
@@ -284,149 +189,244 @@ return out;
 
 
 
+function u(e,i,l,t){
+const b=e[i];
+const C=Math.max(4,b.op==='+'?(b.cap|0)-(b.value|0):(b.op==='-'?(b.value|0)+(b.flipCap|0):b.step|0));
+if(l==='sprint'){const l=t.sprintBase;e[i]={op:'sprint',value:l,cap:l*j.sprint.maxMult,step:Math.max(2,Math.round(C/(l*(j.sprint.maxMult-1)))),was:b};}
+else e[i]={op:'wall',value:j.wall.value,cap:j.wall.max,step:Math.max(4,Math.round(C)),was:b};
+}
+
+
+function L(e,R){
+const b=e.v,k=e.startM,s=e.doorsM-j.lastSurgeM,r=[];
+const a=v(j.surgeGap,e.L),d=v(j.surgeJitter,e.L),t=j.double;
+const l=e.L>=t.lateFrom?t.lateChance:t.chance;
+for(let i=j.surgeFirstS,o=0;k+b*(i+a*0.5)<s;i+=a+(R()*2-1)*d,o++){
+r.push({d:k+b*i,amp:e.amp});
+if(!e.debut&&o>=1&&e.L>=t.from&&R()<l)r.push({d:k+b*(i+t.lagS),amp:e.amp*t.amp});
+}
+r.push({d:s,amp:e.amp});
+r.sort((a,b)=>a.d-b.d);
+return r;
+}
 
 
 
-export function simulateLine(sp,script,line){
-const st=gapReset(gapState(),sp,line.charges),evs=[];
-const wpn=(id)=>(id&&id.indexOf('weapon.')===0&&WEAPONS[id.slice(7)]?CHASE.rear[id]||1:0);
-if(line.rows){
-for(const row of line.rows){
-if(row.kind!=='gate')continue;
-const lane=row.ev.lanes[row.lane],d=row.ev.at+SPAWN_DIST;
-if(lane.op==='sprint'||lane.op==='wall')evs.push([d,lane.op==='sprint'?0:1,lane.cap]);
-else if(line.fire&&lane.op==='item'&&wpn(lane.item))evs.push([d,3,wpn(lane.item)]);
+function o(t,v,k,R){
+const r=[],b=[],c=new Map();
+for(const e of k)if(e.kind==='gate')c.set(e.ev,e.lane);
+for(const e of v){
+if(e.kind!=='gate')continue;
+const s=e.ev,d=s.at+n;
+if(d<t.breachM+25||d>t.doorsM-j.lastSurgeM+30||s.lanes.length<2)continue;
+const a=[];
+for(let i=0;i<s.lanes.length;i++){const l=s.lanes[i].op;if(i!==e.lane&&i!==c.get(s)&&l!=='item'&&l!=='sprint'&&l!=='wall')a.push(i);}
+
+const l=s.lanes[e.lane].op;
+if(a.length)(l==='-'||l==='/'?b:r).push({ev:s,opts:a});
+}
+const l=t.sprints+t.planks,a=r.slice();
+for(let i=0,o=Math.min(b.length,l-r.length);i<o;i++)a.push(b[Math.floor((i+0.5)*b.length/o)]);
+a.sort((a,b)=>a.ev.at-b.ev.at);
+const C=Math.min(a.length,l);
+if(C<=0)return;
+const s=[];
+for(let i=0;i<l;i++)s.push(i<t.sprints?'sprint':'wall');
+for(let k=s.length-1;k>1;k--){const i=1+Math.floor(R()*k);const a=s[k];s[k]=s[i];s[i]=a;}
+const e=a.length/C,h=R()*e;
+for(let i=0;i<C;i++){
+const b=a[Math.min(a.length-1,Math.floor(h+i*e))];
+u(b.ev.lanes,b.ev.lanes.length===3&&b.opts.indexOf(1)>=0?1:b.opts[Math.floor(R()*b.opts.length)],s[i],t);
 }
 }
-for(const ev of script.events){
-if(ev.type==='wreck'&&line.mode!=='design')evs.push([ev.at+SPAWN_DIST,2,ev.kind]);
-else if(line.fire&&ev.type==='crate'&&wpn(ev.item))evs.push([ev.at+SPAWN_DIST,3,wpn(ev.item)]);
+
+
+function p(i,t){
+const a=[];
+for(const e of i.events)if(e.type==='gates')a.push(e.at+n);
+a.sort((a,b)=>a-b);
+const l=t.breachM+j.quietM,s=t.doorsM-j.doorsClearM,r=[];
+for(let i=0;i<a.length;i++){
+const C=Math.max(a[i]+30,l),o=Math.min(i+1<a.length?a[i+1]-30:s,s);
+if(o-C>=4)r.push([C,o]);
 }
-evs.sort((a,b)=>a[0]-b[0]);
-const v=sp.v,x=REST_X[line.mode]||0,samples=line.samples;
-const inp={C:0,ed:1,sf:shopFactor(line.shopP,sp.pExp,sp.profileExp,sp.surplusExp),w:1,v,d:0};
-let lost=0,ei=0,wT=0,wMul=1,minG=st.g,caughtD=-1,hits=0,n=0,amb=0;
-for(let d=sp.startM;d<sp.doorsM;d+=v*SIM_DT){
-while(ei<evs.length&&evs[ei][0]<=d){
-const e=evs[ei++];
-if(e[1]===0)gapSprint(st,e[2]);
-else if(e[1]===1)st.charges=Math.min(G.maxCharges,st.charges+e[2]);
-else if(e[1]===3){wMul=e[2];wT=G.idle.weaponS;}
+return r;
+}
+
+
+
+function y(i,j,R){
+const a=[];
+for(const e of i.events)if(e.type==='crate')a.push(e.at+n);
+const e=p(i,j),o=Math.round(j.wrecksPer*e.length);
+const s=j.rubble?['carL','carR','narrows','carL','carR','rubble']:['carL','carR','narrows'];
+for(let k=s.length-1;k>0;k--){const i=Math.floor(R()*(k+1));const a=s[k];s[k]=s[i];s[i]=a;}
+const b=new Int32Array(e.length),C=Math.min(o,e.length),h=Math.floor(R()*e.length);
+for(let i=0;i<C;i++)b[Math.floor(h+i*e.length/Math.max(1,C))%e.length]++;
+for(let i=C;i<o;i++)b[(h+2*i)%e.length]++;
+const r=[];
+for(let i=0,o=0;i<e.length;i++){
+const[t,m]=e[i],C=Math.min(b[i],2);
+for(let i=0;i<C;i++){
+let e=C===1?t+(m-t)*(0.3+0.4*R()):(i===0?t+2:m-2);
+for(let i=0;i<a.length;i++)if(Math.abs(a[i]-e)<8)e=a[i]+(e<a[i]?-8:8);
+let d=s[o++%s.length];
+const l=i===1?r[r.length-1].kind:'';
+if(l==='carL'||l==='carR')d=l==='carL'?'carR':'carL';
+r.push({type:'wreck',at:Math.round(clamp(e,t,m)-n),kind:d});
+}
+}
+return r;
+}
+
+
+
+
+
+
+
+
+
+export function simulateLine(t,v,i){
+const e=gapReset(gapState(),t,i.charges),a=[];
+const g=(e)=>(e&&e.indexOf('weapon.')===0&&WEAPONS[e.slice(7)]?CHASE.rear[e]||1:0);
+if(i.rows){
+for(const e of i.rows){
+if(e.kind!=='gate')continue;
+const b=e.ev.lanes[e.lane],C=e.ev.at+n;
+if(b.op==='sprint'||b.op==='wall')a.push([C,b.op==='sprint'?0:1,b.cap]);
+else if(i.fire&&b.op==='item'&&g(b.item))a.push([C,3,g(b.item)]);
+}
+}
+for(const e of v.events){
+if(e.type==='wreck'&&i.mode!=='design')a.push([e.at+n,2,e.kind]);
+else if(i.fire&&e.type==='crate'&&g(e.item))a.push([e.at+n,3,g(e.item)]);
+}
+a.sort((a,b)=>a[0]-b[0]);
+const l=t.v,m=b[i.mode]||0,c=i.samples;
+const r={C:0,ed:1,sf:shopFactor(i.shopP,t.pExp,t.profileExp,t.surplusExp),w:1,v:l,d:0};
+let d=0,x=0,o=0,u=1,h=e.g,p=-1,k=0,w=0,y=0;
+for(let n=t.startM;n<t.doorsM;n+=l*s){
+while(x<a.length&&a[x][0]<=n){
+const b=a[x++];
+if(b[1]===0)gapSprint(e,b[2]);
+else if(b[1]===1)e.charges=Math.min(j.maxCharges,e.charges+b[2]);
+else if(b[1]===3){u=b[2];o=j.idle.weaponS;}
 else{
-const C=Math.max(0,Math.round(designAt(samples,d))-lost),o=wreckOverlap(e[2],x,halfWidthOf(C));
-if(o>0){lost+=gapTrip(st,o,v,C);hits++;}
+const C=Math.max(0,Math.round(designAt(c,n))-d),o=wreckOverlap(b[2],m,halfWidthOf(C));
+if(o>0){d+=gapTrip(e,o,l,C);k++;}
 }
 }
-const C=Math.max(0,Math.round(designAt(samples,d))-lost);
-if(C<=0)return{dead:true,deadD:d,caughtD,final:0,minG,caughtS:st.caughtS,hits,amb:amb/(n||1)};
-if(line.dropAt>0&&st.g<line.dropAt)gapDrop(st,sp);
-inp.C=C;inp.ed=designAt(sp.ref,d);inp.w=wT>0?wMul:1;inp.d=d;
-if(wT>0)wT-=SIM_DT;
-lost+=gapStep(st,sp,inp,SIM_DT);
-if(st.g<minG)minG=st.g;
-n++;if(st.g>=3&&st.g<=8)amb++;
-if(st.g<=0&&caughtD<0)caughtD=d;
+const C=Math.max(0,Math.round(designAt(c,n))-d);
+if(C<=0)return{dead:true,deadD:n,caughtD:p,final:0,minG:h,caughtS:e.caughtS,hits:k,amb:y/(w||1)};
+if(i.dropAt>0&&e.g<i.dropAt)gapDrop(e,t);
+r.C=C;r.ed=designAt(t.ref,n);r.w=o>0?u:1;r.d=n;
+if(o>0)o-=s;
+d+=gapStep(e,t,r,s);
+if(e.g<h)h=e.g;
+w++;if(e.g>=3&&e.g<=8)y++;
+if(e.g<=0&&p<0)p=n;
 }
-const fin=Math.max(0,Math.round(designAt(samples,sp.doorsM))-lost);
-return{dead:fin<=0,deadD:fin<=0?sp.doorsM:-1,caughtD,final:fin,minG,caughtS:st.caughtS,hits,amb:amb/(n||1)};
+const C=Math.max(0,Math.round(designAt(c,t.doorsM))-d);
+return{dead:C<=0,deadD:C<=0?t.doorsM:-1,caughtD:p,final:C,minG:h,caughtS:e.caughtS,hits:k,amb:y/(w||1)};
 }
 
 
 
-function wreckStep(script,sp,wr,done,pass,cap,addOnly){
-const sL=done.has('fixL'),sR=done.has('fixR'),alt=pass&1?'carL':'carR';
-const kind=sL&&sR?(done.has('nosteer')?alt:'narrows'):(sL?'carL':(sR?'carR':alt));
-if(!addOnly){
-for(const w of wr){
-let hit=false;
-for(const m of done)if(wreckOverlap(w.kind,REST_X[m],1.2)>=0.5)hit=true;
-if(!hit){w.kind=kind;return true;}
+function f(t,r,s,a,v,k,R){
+const C=a.has('fixL'),h=a.has('fixR'),l=v&1?'carL':'carR';
+const d=C&&h?(a.has('nosteer')?l:'narrows'):(C?'carL':(h?'carR':l));
+if(!R){
+for(const e of s){
+let r=false;
+for(const i of a)if(wreckOverlap(e.kind,b[i],1.2)>=0.5)r=true;
+if(!r){e.kind=d;return true;}
 }
 }
-let best=null,bn=cap+1;
-for(const win of wreckWindows(script,sp)){
-let n=0;
-for(const w of wr){const d=w.at+SPAWN_DIST;if(d>=win[0]-1&&d<=win[1]+1)n++;}
-if(n<bn){bn=n;best=win;}
+let e=null,u=k+1;
+for(const i of p(t,r)){
+let o=0;
+for(const e of s){const b=e.at+n;if(b>=i[0]-1&&b<=i[1]+1)o++;}
+if(o<u){u=o;e=i;}
 }
-if(!best||bn>=cap)return false;
-const w={type:'wreck',at:Math.round(best[0]+(best[1]-best[0])*[0.5,1,0][bn%3]-SPAWN_DIST),kind};
-wr.push(w);script.events.push(w);script.events.sort((a,b)=>a.at-b.at);sp.wrecks=wr.length;
+if(!e||u>=k)return false;
+const i={type:'wreck',at:Math.round(e[0]+(e[1]-e[0])*[0.5,1,0][u%3]-n),kind:d};
+s.push(i);t.events.push(i);t.events.sort((a,b)=>a.at-b.at);r.wrecks=s.length;
 return true;
 }
 
 
-function*idleLines(script,sp,lines,rk,out){
-const set=lines(script,rk),p=pOf(rk);
-for(const mode of['nosteer','fixL','fixR']){
+function*h(v,t,i,g,n){
+const a=i(v,g),d=w(g);
+for(const i of['nosteer','fixL','fixR']){
 yield;
-const r=simulateLine(sp,script,{mode,samples:set[mode].samples,rows:set[mode].rows,charges:3*G.assistCharges,dropAt:G.idle.dropAt,fire:true,shopP:p});
-r.mode=mode;r.ok=r.dead&&r.deadD<G.idle.before*sp.doorsM;r.rank=rk===MAX_RANKS?10:0;
-out.push(r);
+const e=simulateLine(t,v,{mode:i,samples:a[i].samples,rows:a[i].rows,charges:3*j.assistCharges,dropAt:j.idle.dropAt,fire:true,shopP:d});
+e.mode=i;e.ok=e.dead&&e.deadD<j.idle.before*t.doorsM;e.rank=g===l?10:0;
+n.push(e);
 }
 }
-const idleRows=(res)=>res.map((r)=>({mode:r.mode,rank:r.rank,ok:r.ok,deadAt:r.deadD>0?Math.round(r.deadD):-1,caughtAt:Math.round(r.caughtD),hits:r.hits}));
-const shopsOf=(exp)=>(exp[0]+exp[1]+exp[2]+exp[4]<40?[exp,MAX_RANKS]:[exp]);
+const g=(e)=>e.map((e)=>({mode:e.mode,rank:e.rank,ok:e.ok,deadAt:e.deadD>0?Math.round(e.deadD):-1,caughtAt:Math.round(e.caughtD),hits:e.hits}));
+const C=(e)=>(e[0]+e[1]+e[2]+e[4]<40?[e,l]:[e]);
 
 
 
 
 
 
-export function*chaseCheck(script,sp,lines){
-const R=mulberry32((sp.seed*2654435761+sp.L*97+script.events.length)>>>0);
-script.events=script.events.filter((e)=>e.type!=='runup');
-sp.doorsM=script.length;sp.v=script.roadSpeed;sp.holdS=sp.holdM/Math.max(1,sp.v);sp.startM=sp.breachM+sp.v*1.2;
-sp.surges=scheduleSurges(sp,mulberry32((sp.seed*7919+sp.L)>>>0));
-const exp=expectedRanksOf(sp.L),shops=shopsOf(exp);
+export function*chaseCheck(t,e,n){
+const l=mulberry32((e.seed*2654435761+e.L*97+t.events.length)>>>0);
+t.events=t.events.filter((e)=>e.type!=='runup');
+e.doorsM=t.length;e.v=t.roadSpeed;e.holdS=e.holdM/Math.max(1,e.v);e.startM=e.breachM+e.v*1.2;
+e.surges=L(e,mulberry32((e.seed*7919+e.L)>>>0));
+const r=R(e.L),d=C(r);
 
 
-const g0=lines(script,exp);
-script.expected=g0.greedy.samples;
-convertLanes(sp,g0.greedy.rows,g0.max.rows,R);
+const b=n(t,r);
+t.expected=b.greedy.samples;
+o(e,b.greedy.rows,b.max.rows,l);
 yield;
-sp.ref=lines(script,exp).greedy.samples.map((s)=>({at:s.at,e:Math.max(1,Math.round(s.e))}));
+e.ref=n(t,r).greedy.samples.map((e)=>({at:e.at,e:Math.max(1,Math.round(e.e))}));
 yield;
-const wr=placeWrecks(script,sp,R);
-for(const w of wr)script.events.push(w);
-script.events.sort((a,b)=>a.at-b.at);
-sp.wrecks=wr.length;
-let res=[];
-for(let pass=0;;pass++){
-res=[];
-for(const rk of shops){yield;yield*idleLines(script,sp,lines,rk,res);}
-const done=new Set();
-for(const r of res)if(!r.ok)done.add(r.mode);
-if(!done.size||pass>=G.idle.repairs)break;
-if(!wreckStep(script,sp,wr,done,pass,2))break;
+const s=y(t,e,l);
+for(const e of s)t.events.push(e);
+t.events.sort((a,b)=>a.at-b.at);
+e.wrecks=s.length;
+let a=[];
+for(let i=0;;i++){
+a=[];
+for(const i of d){yield;yield*h(t,e,n,i,a);}
+const r=new Set();
+for(const e of a)if(!e.ok)r.add(e.mode);
+if(!r.size||i>=j.idle.repairs)break;
+if(!f(t,e,s,r,i,2))break;
 }
-sp.idle=idleRows(res);
+e.idle=g(a);
 yield;
-const d=simulateLine(sp,script,{mode:'design',samples:sp.ref,rows:null,charges:0,dropAt:0,fire:false,shopP:sp.pExp});
-sp.design={final:d.final,ratio:Math.round(d.final/sp.eRun*100)/100,minG:Math.round(d.minG*10)/10,caughtS:Math.round(d.caughtS*10)/10};
-script.chase=Object.assign({},sp);
-return res.every((r)=>r.ok);
+const i=simulateLine(e,t,{mode:'design',samples:e.ref,rows:null,charges:0,dropAt:0,fire:false,shopP:e.pExp});
+e.design={final:i.final,ratio:Math.round(i.final/e.eRun*100)/100,minG:Math.round(i.minG*10)/10,caughtS:Math.round(i.caughtS*10)/10};
+t.chase=Object.assign({},e);
+return a.every((e)=>e.ok);
 }
 
 
 
-export function*chaseHarden(script,sp,lines){
-const shops=shopsOf(expectedRanksOf(sp.L)),wr=script.events.filter((e)=>e.type==='wreck');
-for(let pass=0;pass<24;pass++){
-const res=[];
-for(const rk of shops){yield;yield*idleLines(script,sp,lines,rk,res);}
-sp.idle=idleRows(res);
-const done=new Set();
-for(const r of res)if(!r.ok)done.add(r.mode);
-if(!done.size||!wreckStep(script,sp,wr,done,pass,3,true))break;
+export function*chaseHarden(t,e,n){
+const d=C(R(e.L)),s=t.events.filter((e)=>e.type==='wreck');
+for(let i=0;i<24;i++){
+const a=[];
+for(const i of d){yield;yield*h(t,e,n,i,a);}
+e.idle=g(a);
+const r=new Set();
+for(const e of a)if(!e.ok)r.add(e.mode);
+if(!r.size||!f(t,e,s,r,i,3,true))break;
 }
-script.chase=Object.assign({},sp);
+t.chase=Object.assign({},e);
 }
 
 
-export function generateChaseScript(runScript,spec){
-const sp=Object.assign({},runScript.chase||spec.chase),events=runScript.events.filter((ev)=>ev.type!=='boss');
-events.push({type:'chase',at:sp.breachM,spec:sp},{type:'safezone',at:runScript.length});
-events.sort((a,b)=>a.at-b.at);
-return Object.assign({},runScript,{events,chase:sp});
+export function generateChaseScript(e,n){
+const a=Object.assign({},e.chase||n.chase),r=e.events.filter((e)=>e.type!=='boss');
+r.push({type:'chase',at:a.breachM,spec:a},{type:'safezone',at:e.length});
+r.sort((a,b)=>a.at-b.at);
+return Object.assign({},e,{events:r,chase:a});
 }

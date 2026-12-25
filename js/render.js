@@ -67,8 +67,8 @@ const TIER_LOW = QUALITY_TIERS.order[0];                 // 'low' — the only t
 const BLOB_CAP = RENDER.blobShadow.capacity;             // 567 discs (ARCH §6.3 slot ranges)
 const SCROLL_RESET_M = WORLD.segmentLength;              // a frame never scrolls a whole road segment: larger jumps are resets
 const FOV_EPS = 1e-4;                                    // shape constant: skip updateProjectionMatrix for sub-epsilon FOV changes
-// 1.8.0: a shadow intensity of 1 + f fades the shadows out over the share f of the light's box at its far end (_updateSun); 1 as ever
-ShaderChunk.shadowmap_pars_fragment = ShaderChunk.shadowmap_pars_fragment.replace('shadow, shadowIntensity', 'shadow, smoothstep( 0.0, shadowIntensity - 0.9999, shadowCoord.y )');
+// 1.8.0: a shadow intensity of 1 + f fades the shadows out over the share f of the light's box at its far end (_updateSun); 1 as ever; 1.9.0: under 1 all are that much lighter
+ShaderChunk.shadowmap_pars_fragment = ShaderChunk.shadowmap_pars_fragment.replace('shadow, shadowIntensity', 'shadow, smoothstep( 0.0, max( shadowIntensity - 0.9999, 0.0001 ), shadowCoord.y ) * min( shadowIntensity, 1.0 )');
 const PROBE_ATTRS = Object.freeze({ failIfMajorPerformanceCaveat: false });   // ARCH §9.4 probe attributes
 // r7 (perf-render:2): the first probe asks for a context WITHOUT a major performance caveat; Chrome refuses it for its
 // automatic SwiftShader fallback and for WARP (software rendering / a blocklisted driver), and the second probe then
@@ -1752,6 +1752,9 @@ export class RenderSystem {
     this._goOn = false; this._goStart = 0.5; this._goStart = 0;
     this._shotPos = new Vector3(); this._shotLook = new Vector3();                   // 1.8.0 shot(): its pose,
     this._shotW = 0.5; this._shotW = 0;                                              // its weight
+    this._shotZ = 0.5; this._shotZ = RENDER.shotShadowZ;                             // how far the shadow box goes with it
+    this.filming = false;                                                            // 1.9.0: a film plays (scenes.js)
+    this.shade = 0.5; this.shade = 1;                                                // … and how deep its shadows are
     this._reducedMotion = false;
     this._hc = false;
     this._lastDist = 0.5; this._lastDist = 0;
@@ -1925,6 +1928,7 @@ export class RenderSystem {
 
     const udt = time ? time.unscaledDt : dt;
     const now = theatreNow(time);                          // theatre clock: the dolly / game-over tweens hold while paused
+    if (this.filming) ctx.scenes.update();                 // 1.9.0: its light, its camera
     this._updateCamera(dt, udt, now, false);
     const most = udt * RENDER.bloom.shareRate;
     this._bloomShare += clamp(this._bloomTo - this._bloomShare, -most, most);
@@ -2015,22 +2019,34 @@ export class RenderSystem {
   /** One cross-fade frame: _cur = lerp(from, to, inOutCubic(k)), the light offset as a normalized lerp (direction nlerped,
    *  length lerped), then every consumer. Snaps exactly to the target at k = 1. Allocation-free. */
   _stepDistrictFade(now) {
-    const cur = this._cur, from = this._dFrom, to = this._dTo;
     const t = this._fadeDur > 0 ? (now - this._fadeT0) / this._fadeDur : 1;
     if (t >= 1) {
       this._fadeOn = false;
-      cur.set(to);
-    } else {
-      const k = ease.inOutCubic(t > 0 ? t : 0);
-      for (let i = 0; i < DS_N; i++) cur[i] = from[i] + (to[i] - from[i]) * k;
-      const o = DS_SUN_OFF;
-      const ax = from[o], ay = from[o + 1], az = from[o + 2], bx = to[o], by = to[o + 1], bz = to[o + 2];
-      const la = Math.hypot(ax, ay, az) || 1, lb = Math.hypot(bx, by, bz) || 1;
-      const dx = ax / la + (bx / lb - ax / la) * k, dy = ay / la + (by / lb - ay / la) * k, dz = az / la + (bz / lb - az / la) * k;
-      const s = (la + (lb - la) * k) / (Math.hypot(dx, dy, dz) || 1);
-      cur[o] = dx * s; cur[o + 1] = dy * s; cur[o + 2] = dz * s;
-    }
+      this._cur.set(this._dTo);
+    } else this._mixState(this._dFrom, this._dTo, ease.inOutCubic(t > 0 ? t : 0));
     this._applyDistrictState(false);
+  }
+
+  _mixState(from, to, k) {
+    const cur = this._cur;
+    for (let i = 0; i < DS_N; i++) cur[i] = from[i] + (to[i] - from[i]) * k;
+    const o = DS_SUN_OFF;
+    const ax = from[o], ay = from[o + 1], az = from[o + 2], bx = to[o], by = to[o + 1], bz = to[o + 2];
+    const la = Math.hypot(ax, ay, az) || 1, lb = Math.hypot(bx, by, bz) || 1;
+    const dx = ax / la + (bx / lb - ax / la) * k, dy = ay / la + (by / lb - ay / la) * k, dz = az / la + (bz / lb - az / la) * k;
+    const s = (la + (lb - la) * k) / (Math.hypot(dx, dy, dz) || 1);
+    cur[o] = dx * s; cur[o + 1] = dy * s; cur[o + 2] = dz * s;
+  }
+
+  /** 1.9.0 (scenes.js): a table of light a film passes through, resolved once, when it starts; mixDistrict: this frame's light between two of them. What
+   *  stands in the place (props, weather, skyline, puddles' places) stays as setDistrict put it up. */
+  filmLight(d) { return { d: packDistrict(d, new Float64Array(DS_N), this._dColor), e: this.env.filmLight(d) }; }
+
+  mixDistrict(a, b, k) {
+    this._fadeOn = false;
+    this._mixState(a.d, b.d, k);
+    this._applyDistrictState(false);
+    this.env.mix(a.e, b.e, k);
   }
 
   /** Writes _cur into every consumer (snap: the bloom strength is reset to the base even when held this frame — a snap is
@@ -2399,7 +2415,7 @@ export class RenderSystem {
   _requestTier(p) {
     const key = RenderSystem._programKey(p);
     // r8 night: the target tier's variant must be compiled too; a same-key change (FULL ⇄ LITE) is immediate only when it is ready
-    const N = this.night, nv = N && N.on ? this.variantForLevel(true) : 0;
+    const N = this.night, nv = N && N.variant ? this.variantForLevel(true) : 0;   // (1.9.0: N.variant, not N.on: a film keeps the night's programs into the day)
     if (key === this._committedKey && (!N || nv === N.variant || this._progReady.has(key + '|' + nv))) {
       this._cancelPendingTier();
       this._applyTierState(p);
@@ -2447,7 +2463,7 @@ export class RenderSystem {
     this._cancelPendingTier();
     this._applyTierState(pend.params);
     // r8 night: the prepared variant, shown at once while the night is still on
-    if (this.night && this.night.on && pend.variant !== this.night.variant) this.night.setVariant(pend.variant);
+    if (this.night && this.night.variant && pend.variant !== this.night.variant) this.night.setVariant(pend.variant);
     // three renders the shadow maps BEFORE it sets up the frame's lights, so the first shadow pass after a switch
     // would still see the old light state (no shadow) and link stale-keyed depth programs; an object-less compile()
     // against the scene refreshes that light state now
@@ -3083,11 +3099,12 @@ export class RenderSystem {
   get rig() { return this._rigName; }
 
   /** 1.8.0: a camera the caller moves itself (boss.js, a boss's entrance): this frame's pose and its weight over the follow preset; no-op
-   *  under reduced motion. dim = the share of its light the picture loses meanwhile (not the HUD). The caller ends it with weight 0. */
-  shot(pos, look, w, dim = 0) {
+   *  under reduced motion. dim = the share of its light the picture loses meanwhile (not the HUD). shadowZ = where the shadow box goes (the boss; 0 = it stays
+   *  with the squad). The caller ends it with weight 0. */
+  shot(pos, look, w, dim = 0, shadowZ = RENDER.shotShadowZ) {
     if (dim !== this._dim) { this._dim = dim; if (this.renderer) this.renderer.toneMappingExposure = this._exposure(); }
     if (this._reducedMotion) w = 0;
-    this._shotW = w;
+    this._shotW = w; this._shotZ = shadowZ;
     if (w > 0) { this._shotPos.copy(pos); this._shotLook.copy(look); }
   }
 
@@ -3101,8 +3118,11 @@ export class RenderSystem {
   cancelDolly() { this.shot(null, null, 0); }
 
   /** True while the boss's entrance owns the camera (round-3 FTUE: fx fades the count label and ui hides the shield
-   *  pill meanwhile — the squad is under the letterbox then, which clipped the label into a stray digit). */
-  get dollying() { return this._shotW > 0; }
+   *  pill meanwhile — the squad is under the letterbox then, which clipped the label into a stray digit) and during a film. */
+  get dollying() { return this._shotW > 0 || this.filming; }
+
+  /** 0 on a portrait screen … 1 on a wide one (eased while a phone turns). */
+  get wide() { return ease.inOutCubic(this._presetBlend); }
 
   /** Bloom strength for the composer's bloom pass (fx drives the boss-death pulse through this each frame). Round 5
    *  (docs/DISTRICTS.md §6.1): a non-finite v restores bloomBase (the district's strength, mid-fade value included); a
@@ -3134,10 +3154,11 @@ export class RenderSystem {
   }
 
   /** Title idle scene: the camera blends to the WORLD.camera.title rig (VIS-3: the marching squad between the logo and
-   *  PLAY; RENDER.idleCameraDrop is the fallback when that key is absent), tweened over WORLD.camera.presetTween. */
-  idleCamera(on) {
+   *  PLAY; RENDER.idleCameraDrop is the fallback when that key is absent), tweened over WORLD.camera.presetTween; 1.9.0: snap = there at once. */
+  idleCamera(on, snap) {
     this._idleOn = !!on;
     if (this._idleOn && this._rigTarget !== 0) { this._rigName = 'run'; this._rigTarget = 0; }   // 1.4.0: eases out with the title blend
+    if (snap) this._updateCamera(0, 0, theatreNow(this.ctx.time), true);
   }
 
   /** VIS-3: target pull-back (m, along the view line) and extra pitch (rad) for the framing constraint; writes
@@ -3416,8 +3437,8 @@ export class RenderSystem {
       ay += du * this._lxY + dv * this._lyY;
       az += du * this._lxZ + dv * this._lyZ;
     }
-    sun.shadow.intensity = 1 + (this._rigDef.landscape.fade || 0) * this._rig * this._presetBlend;
-    if (this._shotW > 0.5) az += RENDER.shotShadowZ;          // 1.8.0: an entrance's camera sees nothing of the squad: the shadow box goes to the boss
+    sun.shadow.intensity = this.shade + (this._rigDef.landscape.fade || 0) * this._rig * this._presetBlend;
+    if (this._shotW > 0.5) az += this._shotZ;                 // 1.8.0: an entrance's camera sees nothing of the squad: the shadow box goes to the boss
     sun.target.position.set(ax, ay, az);
     sun.position.set(ax + this._sunOffX, ay + this._sunOffY, az + this._sunOffZ);
     sun.updateMatrix();

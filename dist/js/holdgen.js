@@ -1,13 +1,13 @@
-/* Gate Rush 1.8.1 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.9.0 (c) 2026 mrvk64. All rights reserved. */
 
 
 
 
 import{mulberry32,round5,holdClimbK}from'./util.js';
-import{HORDE_GEN,FIRE,UPGRADES,LEAK_MODEL,BOSSES,eBossOf,expectedRanksOf,bossIdOf}from'./data.js';
+import{HORDE_GEN as y,FIRE as E,UPGRADES as g,LEAK_MODEL as c,BOSSES,eBossOf,expectedRanksOf,bossIdOf}from'./data.js';
 
 
-function lerpTable(t,L){
+function d(t,L){
 if(L<=t[0][0])return t[0][1];
 for(let i=1;i<t.length;i++){
 if(L<=t[i][0])return t[i-1][1]+(t[i][1]-t[i-1][1])*(L-t[i-1][0])/(t[i][0]-t[i-1][0]);
@@ -16,26 +16,26 @@ return t[t.length-1][1];
 }
 
 
-function stepTable(t,L){
-let v=t[0][1];
-for(let i=1;i<t.length&&t[i][0]<=L;i++)v=t[i][1];
-return v;
+function u(t,L){
+let e=t[0][1];
+for(let i=1;i<t.length&&t[i][0]<=L;i++)e=t[i][1];
+return e;
 }
 
 
-function patternBag(L){
-const bag=[],rows=HORDE_GEN.patterns.bag,at=Math.max(L,rows[0][0]);
-for(const row of rows)if(row[0]<=at)bag.push(...row[1]);
-return bag;
+function B(L){
+const e=[],S=y.patterns.bag,n=Math.max(L,S[0][0]);
+for(const a of S)if(a[0]<=n)e.push(...a[1]);
+return e;
 }
 
 
-function coinPerKill(L,n){
-const c=HORDE_GEN.coins,k=c.n1;
-const n1=(l)=>Math.round(k.mult*(k.base+k.per*Math.min(l,k.to)+k.perLate*Math.max(0,Math.min(l,k.toLate)-k.to))/k.round)*k.round;
-const last=c.scale[c.scale.length-1];
-const scaleV1=L<=last[0]?lerpTable(c.scale,L):last[1]*n1(c.lateRef)/n1(L);
-return scaleV1*n1(L)/Math.max(1,n);
+function W(L,a){
+const h=y.coins,S=h.n1;
+const n=(L)=>Math.round(S.mult*(S.base+S.per*Math.min(L,S.to)+S.perLate*Math.max(0,Math.min(L,S.toLate)-S.to))/S.round)*S.round;
+const t=h.scale[h.scale.length-1];
+const e=L<=t[0]?d(h.scale,L):t[1]*n(h.lateRef)/n(L);
+return e*n(L)/Math.max(1,a);
 }
 
 
@@ -46,109 +46,109 @@ return scaleV1*n1(L)/Math.max(1,n);
 
 
 
-export function holdSpec(L,seed,opts){
-const G=HORDE_GEN,S=G.surges;
-const o=opts||{};
-const eBoss=eBossOf(L),eHold=round5(G.eHoldShare*eBoss);
-const debut=o.debut!=null?!!o.debut:L===G.debut.level;
-const R=mulberry32((seed*7919+L)>>>0);
+export function holdSpec(L,O,a){
+const h=y,l=h.surges;
+const C=a||{};
+const D=eBossOf(L),H=round5(h.eHoldShare*D);
+const i=C.debut!=null?!!C.debut:L===h.debut.level;
+const k=mulberry32((O*7919+L)>>>0);
 
 
-const rf=G.run.fixed;
-const run={
-gates:stepTable(G.run.gates,L),eEnd:eHold,ref:eHold,
-noDiv:debut&&G.run.debut.noDiv,noTwoRed:debut&&G.run.debut.noTwoRed,noLesser:debut&&G.run.debut.noLesser,
-crate:G.run.crate,kitsLane:G.run.kitsLane,kitsLaneFrom:G.run.kitsLaneFrom,
-fixed:{lim:rf.lim,win:rf.win,shops:rf.shops.slice(),from:rf.from,repairFrom:rf.repairFrom},
+const b=h.run.fixed;
+const X={
+gates:u(h.run.gates,L),eEnd:H,ref:H,
+noDiv:i&&h.run.debut.noDiv,noTwoRed:i&&h.run.debut.noTwoRed,noLesser:i&&h.run.debut.noLesser,
+crate:h.run.crate,kitsLane:h.run.kitsLane,kitsLaneFrom:h.run.kitsLaneFrom,
+fixed:{lim:b.lim,win:b.win,shops:b.shops.slice(),from:b.from,repairFrom:b.repairFrom},
 };
 
 
-const rk=expectedRanksOf(L);
-const fire=UPGRADES.fireRate.effect(rk[1])/FIRE.rateBase,dmg=UPGRADES.damage.effect(rk[2]),bdExp=UPGRADES.bossDamage.effect(rk[4]);
-const pExp=fire*dmg;
-const profileExp=LEAK_MODEL.profileExpByLevel?lerpTable(LEAK_MODEL.profileExpByLevel,L):LEAK_MODEL.profileExp;
-const design=eHold*FIRE.rateBase*fire*dmg*FIRE.accuracy;
+const N=expectedRanksOf(L);
+const U=g.fireRate.effect(N[1])/E.rateBase,x=g.damage.effect(N[2]),J=g.bossDamage.effect(N[4]);
+const Q=U*x;
+const Z=c.profileExpByLevel?d(c.profileExpByLevel,L):c.profileExp;
+const M=H*E.rateBase*U*x*E.accuracy;
 
 
-const variant=o.variant||(L<G.variants.from?'standard':G.variants.list[(L*7+(seed>>>3))%G.variants.list.length]);
-const mix=stepTable(G.mix,L).slice();
-if(variant==='stampede'){mix[1]+=G.variants.stampedeRunners;mix[0]-=G.variants.stampedeRunners;}
-const swarm=variant==='swarm'?G.variants.swarm:1;
+const j=C.variant||(L<h.variants.from?'standard':h.variants.list[(L*7+(O>>>3))%h.variants.list.length]);
+const K=u(h.mix,L).slice();
+if(j==='stampede'){K[1]+=h.variants.stampedeRunners;K[0]-=h.variants.stampedeRunners;}
+const m=j==='swarm'?h.variants.swarm:1;
 
 
-const n=S.count;
-const starts=[S.firstAt];
-let lastGap=0;
-for(let i=1;i<n;i++){
-let g;
-do{g=S.gap+(R()*2-1)*S.jitter;}while(Math.abs(g-lastGap)<S.antiRhythm);
-lastGap=g;
-starts.push(starts[i-1]+g);
+const v=l.count;
+const t=[l.firstAt];
+let F=0;
+for(let i=1;i<v;i++){
+let L;
+do{L=l.gap+(k()*2-1)*l.jitter;}while(Math.abs(L-F)<l.antiRhythm);
+F=L;
+t.push(t[i-1]+L);
 }
-const spawnEnd=starts[n-1]+S.window[1];
+const w=t[v-1]+l.window[1];
 
 
 
-const bag=patternBag(L);
-const ns=lerpTable(S.ns,L);
-const opener=debut?['center']:G.patterns.opener.filter((q)=>bag.includes(q));
-const second=debut?['flankL','flankR']:G.patterns.second.filter((q)=>bag.includes(q));
-const sig=variant==='stampede'?'runnerRush':(variant==='siege'?'brutePush':'');
-const dbl=S.double;
-const surges=[];
-let prev='';
-for(let i=0;i<n;i++){
-const from=i===0?opener:(i===1?second:bag);
-let p,k=0;
-do{p=from[Math.floor(R()*from.length)];k++;}while((p===prev||(i>1&&variant==='pincer'&&k<3&&!/pincer|split|sweep/.test(p)))&&k<20);
-if(i===n-1&&sig!==prev&&bag.includes(sig))p=sig;
-prev=p;
-const double=L>=dbl.from&&i>=1&&R()<(L>=dbl.lateFrom?dbl.lateChance:dbl.chance)&&p!=='pincer';
-surges.push({
-t:starts[i],pattern:p,n:Math.round(ns*swarm*S.shares[i]),
-window:S.window[0]+R()*(S.window[1]-S.window[0]),double,lag:dbl.lag[0]+R()*(dbl.lag[1]-dbl.lag[0]),
+const $=B(L);
+const s=d(l.ns,L);
+const ee=i?['center']:h.patterns.opener.filter((q)=>$.includes(q));
+const et=i?['flankL','flankR']:h.patterns.second.filter((q)=>$.includes(q));
+const q=j==='stampede'?'runnerRush':(j==='siege'?'brutePush':'');
+const p=l.double;
+const Y=[];
+let z='';
+for(let i=0;i<v;i++){
+const S=i===0?ee:(i===1?et:$);
+let A,n=0;
+do{A=S[Math.floor(k()*S.length)];n++;}while((A===z||(i>1&&j==='pincer'&&n<3&&!/pincer|split|sweep/.test(A)))&&n<20);
+if(i===v-1&&q!==z&&$.includes(q))A=q;
+z=A;
+const e=L>=p.from&&i>=1&&k()<(L>=p.lateFrom?p.lateChance:p.chance)&&A!=='pincer';
+Y.push({
+t:t[i],pattern:A,n:Math.round(s*m*l.shares[i]),
+window:l.window[0]+k()*(l.window[1]-l.window[0]),double:e,lag:p.lag[0]+k()*(p.lag[1]-p.lag[0]),
 });
 }
 
 
-let fodder=0;
-for(let i=0;i<n;i++)fodder+=surges[i].n;
-const trickle=Math.round(fodder*S.trickle/(1-S.trickle));
-const siege=variant==='siege'?G.variants.siege:1;
-const cb=G.counts.brutes,cs=G.counts.spitters;
-const brutes=debut||L<cb.from?0:Math.round(Math.round(Math.min(cb.cap,cb.per*L))*siege);
-const spitters=debut||L<cs.from?0:Math.round((L<cs.lateFrom?cs.early:Math.round(Math.min(cs.cap,cs.at13+cs.per*(L-cs.lateFrom))))*siege);
-const N=fodder+trickle;
-const bh=G.baseHp;
-let hpSum=N*mix[0]*bh.walker;
-hpSum+=N*mix[1]*bh.runner;
-hpSum+=N*mix[2]*bh.crawler;
-hpSum+=brutes*bh.brute+spitters*bh.spitter;
-const hz=lerpTable(G.rho,L)*design*spawnEnd/hpSum;
+let _=0;
+for(let i=0;i<v;i++)_+=Y[i].n;
+const P=Math.round(_*l.trickle/(1-l.trickle));
+const V=j==='siege'?h.variants.siege:1;
+const T=h.counts.brutes,n=h.counts.spitters;
+const A=i||L<T.from?0:Math.round(Math.round(Math.min(T.cap,T.per*L))*V);
+const I=i||L<n.from?0:Math.round((L<n.lateFrom?n.early:Math.round(Math.min(n.cap,n.at13+n.per*(L-n.lateFrom))))*V);
+const r=_+P;
+const S=h.baseHp;
+let f=r*K[0]*S.walker;
+f+=r*K[1]*S.runner;
+f+=r*K[2]*S.crawler;
+f+=A*S.brute+I*S.spitter;
+const hz=d(h.rho,L)*M*w/f;
 
 
-const bossId=o.boss||bossIdOf(L);
-const arch=BOSSES.archetypes[bossId]||{};
-const factor=(G.boss.factor[bossId]||1)*(arch.hpMult>0?arch.hpMult:1);
-const supplyN=debut?0:stepTable(G.supply.count,L),sx=G.supply.x;
-const supply=[];
-for(let i=0;i<supplyN;i++)supply.push({t:G.supply.at[i]*spawnEnd,x:(R()<0.5?-1:1)*(sx[0]+R()*(sx[1]-sx[0]))});
+const R=C.boss||bossIdOf(L);
+const G=BOSSES.archetypes[R]||{};
+const ea=(h.boss.factor[R]||1)*(G.hpMult>0?G.hpMult:1);
+const en=i?0:u(h.supply.count,L),o=h.supply.x;
+const e=[];
+for(let i=0;i<en;i++)e.push({t:h.supply.at[i]*w,x:(k()<0.5?-1:1)*(o[0]+k()*(o[1]-o[0]))});
 
-const hold={
-L,seed,eBoss,eHold,debut,variant,
-pExp,profileExp,surplusExp:G.surplusExp,design,hz,
-surges,trickle,spawnEnd,mix,brutes,spitters,
-spitKills:stepTable(G.counts.spitKills,L),climbK:holdClimbK(eHold,G.climb),
+const er={
+L,seed:O,eBoss:D,eHold:H,debut:i,variant:j,
+pExp:Q,profileExp:Z,surplusExp:h.surplusExp,design:M,hz,
+surges:Y,trickle:P,spawnEnd:w,mix:K,brutes:A,spitters:I,
+spitKills:u(h.counts.spitKills,L),climbK:holdClimbK(H,h.climb),
 boss:{
-id:bossId,factor,bdExp,split:arch.twins?arch.hpSplit:1,at:starts[n-1]+G.boss.spawnAfter,
-enrageS:debut?G.debut.enrageS:null,attacks:!debut,
+id:R,factor:ea,bdExp:J,split:G.twins?G.hpSplit:1,at:t[v-1]+h.boss.spawnAfter,
+enrageS:i?h.debut.enrageS:null,attacks:!i,
 },
-supply,airstrike:L>=G.supply.airstrikeFrom,
-coinPerKill:coinPerKill(L,N+brutes+spitters),
-firstMeet:{threat:G.firstMeet.threat,surge1NeedsDecisions:G.firstMeet.surge1NeedsDecisions,laterNeedsAction:G.firstMeet.laterNeedsAction},
-assist:{kitsPerStep:G.assist.kitsPerStep,capPerStep:G.assist.capPerStep},
+supply:e,airstrike:L>=h.supply.airstrikeFrom,
+coinPerKill:W(L,r+A+I),
+firstMeet:{threat:h.firstMeet.threat,surge1NeedsDecisions:h.firstMeet.surge1NeedsDecisions,laterNeedsAction:h.firstMeet.laterNeedsAction},
+assist:{kitsPerStep:h.assist.kitsPerStep,capPerStep:h.assist.capPerStep},
 };
-return{run,hold,eTarget:eHold};
+return{run:X,hold:er,eTarget:H};
 }
 
 
@@ -156,13 +156,13 @@ return{run,hold,eTarget:eHold};
 
 
 
-export function generateHoldScript(runScript,spec){
-const events=[];
-let at=runScript.length;
-for(const ev of runScript.events){
-if(ev.type==='boss'){at=ev.at;continue;}
-events.push(ev);
+export function generateHoldScript(L,a){
+const Y=[];
+let e=L.length;
+for(const a of L.events){
+if(a.type==='boss'){e=a.at;continue;}
+Y.push(a);
 }
-events.push({type:'hold',at,spec:spec.hold});
-return Object.assign({},runScript,{events});
+Y.push({type:'hold',at:e,spec:a.hold});
+return Object.assign({},L,{events:Y});
 }

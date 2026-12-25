@@ -1,24 +1,24 @@
-/* Gate Rush 1.8.1 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.9.0 (c) 2026 mrvk64. All rights reserved. */
 
 
 
 
-import{Vector3,Quaternion,Matrix4}from'three';
-
-
-
-
-
+import{Vector3 as r,Quaternion,Matrix4}from'three';
 
 
 
 
 
-export function mulberry32(seed){
-let a=seed>>>0;
-return function next(){
-a=(a+0x6D2B79F5)|0;
-let t=Math.imul(a^(a>>>15),1|a);
+
+
+
+
+
+export function mulberry32(s){
+let e=s>>>0;
+return function t(){
+e=(e+0x6D2B79F5)|0;
+let t=Math.imul(e^(e>>>15),1|e);
 t=(t+Math.imul(t^(t>>>7),61|t))^t;
 return((t^(t>>>14))>>>0)/4294967296;
 };
@@ -32,8 +32,8 @@ return((t^(t>>>14))>>>0)/4294967296;
 
 export class Rng{
 
-constructor(seed){
-this._seed=(Number.isFinite(seed)?seed:1)>>>0;
+constructor(e){
+this._seed=(Number.isFinite(e)?e:1)>>>0;
 this._a=this._seed;
 }
 
@@ -41,8 +41,8 @@ this._a=this._seed;
 get seed(){return this._seed;}
 
 
-reseed(seed){
-this._seed=(Number.isFinite(seed)?seed:1)>>>0;
+reseed(e){
+this._seed=(Number.isFinite(e)?e:1)>>>0;
 this._a=this._seed;
 return this;
 }
@@ -56,36 +56,36 @@ return((t^(t>>>14))>>>0)/4294967296;
 }
 
 
-int(min,max){
-if(min>max){const s=min;min=max;max=s;}
-min=Math.ceil(min);max=Math.floor(max);
-return min+Math.floor(this.next()*(max-min+1));
+int(e,t){
+if(e>t){const s=e;e=t;t=s;}
+e=Math.ceil(e);t=Math.floor(t);
+return e+Math.floor(this.next()*(t-e+1));
 }
 
 
-range(min,max){return min+(max-min)*this.next();}
+range(e,t){return e+(t-e)*this.next();}
 
 
-pick(arr){
-const n=arr.length;
-if(n===0)return undefined;
-return arr[Math.floor(this.next()*n)];
+pick(s){
+const t=s.length;
+if(t===0)return undefined;
+return s[Math.floor(this.next()*t)];
 }
 
 
-chance(p){return this.next()<p;}
+chance(t){return this.next()<t;}
 
 
-shuffle(arr){
-for(let i=arr.length-1;i>0;i--){
-const j=Math.floor(this.next()*(i+1));
-const tmp=arr[i];arr[i]=arr[j];arr[j]=tmp;
+shuffle(s){
+for(let t=s.length-1;t>0;t--){
+const v=Math.floor(this.next()*(t+1));
+const i=s[t];s[t]=s[v];s[v]=i;
 }
-return arr;
+return s;
 }
 
 
-fork(offset){return new Rng((this._seed+(offset|0))>>>0);}
+fork(t){return new Rng((this._seed+(t|0))>>>0);}
 }
 
 
@@ -95,48 +95,48 @@ fork(offset){return new Rng((this._seed+(offset|0))>>>0);}
 export const ease={
 linear(t){return t;},
 outQuad(t){return 1-(1-t)*(1-t);},
-outCubic(t){const u=1-t;return 1-u*u*u;},
+outCubic(t){const s=1-t;return 1-s*s*s;},
 inOutCubic(t){return t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;},
 
-outBack(t,s=1.70158){const u=t-1;return 1+u*u*((s+1)*u+s);},
+outBack(e,t=1.70158){const s=e-1;return 1+s*s*((t+1)*s+t);},
 };
 
 
-export function clamp(v,a,b){return v<a?a:(v>b?b:v);}
+export function clamp(t,e,r){return t<e?e:(t>r?r:t);}
 
 
-export function lerp(a,b,t){return a+(b-a)*t;}
+export function lerp(e,t,r){return e+(t-e)*r;}
 
 
 
 
 
-export function lerpExp(cur,target,rate,dt){
-return cur+(target-cur)*(1-Math.exp(-rate*dt));
+export function lerpExp(e,t,r,n){
+return e+(t-e)*(1-Math.exp(-r*n));
 }
 
 
-export function smoothstep(a,b,x){
-if(a===b)return x<a?0:1;
-const t=clamp((x-a)/(b-a),0,1);
-return t*t*(3-2*t);
+export function smoothstep(e,n,t){
+if(e===n)return t<e?0:1;
+const s=clamp((t-e)/(n-e),0,1);
+return s*s*(3-2*s);
 }
 
 
-export function round5(v){return Math.round(v/5)*5;}
+export function round5(t){return Math.round(t/5)*5;}
 
 
-export function round10(v){return Math.round(v/10)*10;}
+export function round10(t){return Math.round(t/10)*10;}
 
 
 
 
 
-export function roundDesign(v){
-const m=Math.abs(v);
-if(m<30)return Math.round(v);
-if(m<100)return round5(v);
-return round10(v);
+export function roundDesign(t){
+const v=Math.abs(t);
+if(v<30)return Math.round(t);
+if(v<100)return round5(t);
+return round10(t);
 }
 
 
@@ -146,19 +146,19 @@ return round10(v);
 
 
 
-export function shopComp(p,pExp,exp,surplusExp){
-if(!(surplusExp>0)||!(p>pExp)||!(pExp>0))return Math.pow(p,exp);
-return Math.pow(pExp,exp)*Math.pow(p/pExp,surplusExp);
+export function shopComp(p,e,t,n){
+if(!(n>0)||!(p>e)||!(e>0))return Math.pow(p,t);
+return Math.pow(e,t)*Math.pow(p/e,n);
 }
 
 
 export function hashString(s){
-let h=0x811C9DC5;
-for(let i=0;i<s.length;i++){
-h^=s.charCodeAt(i);
-h=Math.imul(h,0x01000193);
+let e=0x811C9DC5;
+for(let t=0;t<s.length;t++){
+e^=s.charCodeAt(t);
+e=Math.imul(e,0x01000193);
 }
-return h>>>0;
+return e>>>0;
 }
 
 
@@ -168,10 +168,10 @@ return h>>>0;
 
 export function fmtCoins(n){
 n=Math.round(Number.isFinite(n)?n:0);
-const neg=n<0;
+const t=n<0;
 let s=String(Math.abs(n));
-for(let i=s.length-3;i>0;i-=3)s=s.slice(0,i)+','+s.slice(i);
-return neg?'-'+s:s;
+for(let t=s.length-3;t>0;t-=3)s=s.slice(0,t)+','+s.slice(t);
+return t?'-'+s:s;
 }
 
 
@@ -180,39 +180,19 @@ return neg?'-'+s:s;
 
 export function fmtCompact(n){
 n=Math.round(Number.isFinite(n)?n:0);
-const neg=n<0;
-const m=Math.abs(n);
-let out;
-if(m<=999)out=String(m);
-else if(m<100000)out=trimZero((m/1000).toFixed(1))+'K';
-else if(m<1000000)out=String(Math.round(m/1000))+'K';
-else if(m<100000000)out=trimZero((m/1000000).toFixed(1))+'M';
-else out=String(Math.round(m/1000000))+'M';
-return neg?'-'+out:out;
+const t=n<0;
+const v=Math.abs(n);
+let s;
+if(v<=999)s=String(v);
+else if(v<100000)s=o((v/1000).toFixed(1))+'K';
+else if(v<1000000)s=String(Math.round(v/1000))+'K';
+else if(v<100000000)s=o((v/1000000).toFixed(1))+'M';
+else s=String(Math.round(v/1000000))+'M';
+return t?'-'+s:s;
 }
 
-function trimZero(str){
-return str.endsWith('.0')?str.slice(0,-2):str;
-}
-
-
-
-
-
-
-
-export function holdHpScale(hz,p,pExp,exp,surplusExp){
-return hz*shopComp(p,pExp,exp,surplusExp)/Math.pow(pExp,exp);
-}
-
-
-export function holdLiveScale(r,live){
-return r<1?1:Math.min(live.cap,Math.pow(r,live.expAbove));
-}
-
-
-export function holdLiveHp(r,live){
-return r<1?Math.pow(Math.max(live.floor,r),live.exp):Math.pow(r,live.hpExpAbove);
+function o(s){
+return s.endsWith('.0')?s.slice(0,-2):s;
 }
 
 
@@ -221,20 +201,40 @@ return r<1?Math.pow(Math.max(live.floor,r),live.exp):Math.pow(r,live.hpExpAbove)
 
 
 
-export function holdBossHp(eBoss,factor,r,p,bd,bdExp,b){
-const squad=clamp(Math.pow(r,r>1?b.ratioExpAbove:b.ratioExp),b.ratioMin,b.ratioMax);
-const shop=clamp(Math.pow(p>0?p:1,b.mExp*Math.min(1,r)),1,b.mMax);
-return Math.round(b.hpFrac*b.hpPerE*eBoss*factor*squad*shop*Math.pow(bdExp,1-b.mExp)*Math.pow(bd,b.mExp));
+export function holdHpScale(r,p,e,t,n){
+return r*shopComp(p,e,t,n)/Math.pow(e,t);
 }
 
 
-export function holdClimbK(eHold,climb){
-return clamp(climb.ref/Math.max(1,eHold),climb.lo,climb.hi);
+export function holdLiveScale(r,e){
+return r<1?1:Math.min(e.cap,Math.pow(r,e.expAbove));
 }
 
 
-export function holdFocusRate(f,from){
-return from+(1-from)*(f<1?(f>0?f:0):1);
+export function holdLiveHp(r,e){
+return r<1?Math.pow(Math.max(e.floor,r),e.exp):Math.pow(r,e.hpExpAbove);
+}
+
+
+
+
+
+
+
+export function holdBossHp(b,a,t,n,r,p,e){
+const i=clamp(Math.pow(t,t>1?e.ratioExpAbove:e.ratioExp),e.ratioMin,e.ratioMax);
+const s=clamp(Math.pow(n>0?n:1,e.mExp*Math.min(1,t)),1,e.mMax);
+return Math.round(e.hpFrac*e.hpPerE*b*a*i*s*Math.pow(p,1-e.mExp)*Math.pow(r,e.mExp));
+}
+
+
+export function holdClimbK(r,e){
+return clamp(e.ref/Math.max(1,r),e.lo,e.hi);
+}
+
+
+export function holdFocusRate(r,e){
+return e+(1-e)*(r<1?(r>0?r:0):1);
 }
 
 
@@ -242,9 +242,9 @@ return from+(1-from)*(f<1?(f>0?f:0):1);
 
 
 export const scratch={
-v3a:new Vector3(),
-v3b:new Vector3(),
-v3c:new Vector3(),
+v3a:new r(),
+v3b:new r(),
+v3c:new r(),
 q:new Quaternion(),
 m4:new Matrix4(),
 m4b:new Matrix4(),
@@ -254,23 +254,23 @@ m4b:new Matrix4(),
 
 
 
-const HAS_NAV=typeof navigator!=='undefined'&&navigator!==null;
-const HAS_WIN=typeof window!=='undefined'&&window!==null;
+const n=typeof navigator!=='undefined'&&navigator!==null;
+const s=typeof window!=='undefined'&&window!==null;
 
-function probeIOS(){
-if(!HAS_NAV)return false;
+function t(){
+if(!n)return false;
 try{
-const platform=String(navigator.platform||'');
-if(/iP(hone|od|ad)/.test(platform))return true;
+const s=String(navigator.platform||'');
+if(/iP(hone|od|ad)/.test(s))return true;
 
-return platform==='MacIntel'&&(navigator.maxTouchPoints|0)>1;
+return s==='MacIntel'&&(navigator.maxTouchPoints|0)>1;
 }catch(_){
 return false;
 }
 }
 
-function probeHaptics(){
-if(!HAS_NAV)return false;
+function c(){
+if(!n)return false;
 try{
 return typeof navigator.vibrate==='function';
 }catch(_){
@@ -279,19 +279,19 @@ return false;
 }
 
 
-export const isIOS=probeIOS();
+export const isIOS=t();
 
-export const hasHaptics=probeHaptics();
-
-
+export const hasHaptics=c();
 
 
 
 
-export function vibrate(pattern){
+
+
+export function vibrate(t){
 if(!hasHaptics)return false;
 try{
-return!!navigator.vibrate(pattern);
+return!!navigator.vibrate(t);
 }catch(_){
 return false;
 }
@@ -303,41 +303,41 @@ return false;
 
 
 
-let ls=null;
-if(HAS_WIN){
+let e=null;
+if(s){
 try{
-ls=window.localStorage;
-ls.setItem('__t','1');
-ls.removeItem('__t');
+e=window.localStorage;
+e.setItem('__t','1');
+e.removeItem('__t');
 }catch(_){
-ls=null;
+e=null;
 }
 }
-const memStore=new Map();
+const i=new Map();
 
 export const storage={
 
-volatile:ls===null,
+volatile:e===null,
 
 
-get(key){
-if(ls!==null){
+get(t){
+if(e!==null){
 try{
-const v=ls.getItem(key);
-if(v!==null)return v;
+const s=e.getItem(t);
+if(s!==null)return s;
 }catch(_){}
 }
-const m=memStore.get(key);
-return m===undefined?null:m;
+const s=i.get(t);
+return s===undefined?null:s;
 },
 
 
-set(key,value){
-const str=String(value);
-memStore.set(key,str);
-if(ls===null)return false;
+set(t,n){
+const s=String(n);
+i.set(t,s);
+if(e===null)return false;
 try{
-ls.setItem(key,str);
+e.setItem(t,s);
 return true;
 }catch(_){
 
@@ -347,11 +347,11 @@ return false;
 },
 
 
-remove(key){
-memStore.delete(key);
-if(ls===null)return false;
+remove(t){
+i.delete(t);
+if(e===null)return false;
 try{
-ls.removeItem(key);
+e.removeItem(t);
 return true;
 }catch(_){
 return false;
@@ -363,18 +363,18 @@ return false;
 
 
 
-const warned=new Set();
+const v=new Set();
 
 
 
 
 
-export function warnOnce(key,msg){
-if(warned.has(key))return;
-warned.add(key);
+export function warnOnce(e,t){
+if(v.has(e))return;
+v.add(e);
 try{
 if(typeof console!=='undefined'&&typeof console.warn==='function'){
-console.warn('[gate-rush] '+msg);
+console.warn('[gate-rush] '+t);
 }
 }catch(_){}
 }

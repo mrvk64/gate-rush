@@ -566,6 +566,9 @@ export class Squad {
     this.setCount(start, 'start');
   }
 
+  /** 1.9.0 (scenes.js): the men reset() lets pop up one after another stand at once: the clock is past the last one's turn. */
+  stand() { this._s[S_T] += SQUAD.spawnAnim.time + SQUAD.spawnAnim.maxVisible * SQUAD.spawnAnim.stagger; }
+
   /** Removes the meshes from the scene; geometry and material belong to ModelLibrary (shared, not disposed). */
   dispose() {
     for (let p = 0; p < this.pools.length; p++) this.pools[p].dispose();

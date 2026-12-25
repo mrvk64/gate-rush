@@ -1,4 +1,4 @@
-/* Gate Rush 1.8.1 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.9.0 (c) 2026 mrvk64. All rights reserved. */
 
 
 
@@ -66,28 +66,28 @@
 
 
 
-import{ShaderMaterial,Color,AdditiveBlending,NormalBlending,DoubleSide}from'three';
-import{WORLD,PALETTE,JUICE,RENDER}from'./data.js';
+import{ShaderMaterial,Color as e,AdditiveBlending,NormalBlending,DoubleSide}from'three';
+import{WORLD as s,PALETTE as i,JUICE as a,RENDER}from'./data.js';
 
 
 
 
 
 export const FX_COLORS=Object.freeze([
-PALETTE.fx.spark,PALETTE.fx.muzzle,PALETTE.fx.gold,PALETTE.fx.blue,PALETTE.fx.acid,PALETTE.fx.armor,
-PALETTE.fx.flame,PALETTE.fx.smoke,PALETTE.fx.dust,PALETTE.fx.white,PALETTE.fx.laser,PALETTE.fx.rail,
-PALETTE.fx.rocket,PALETTE.fx.splash,PALETTE.goo.blob,
-PALETTE.fx.confetti[0],PALETTE.fx.confetti[1],PALETTE.fx.confetti[2],PALETTE.fx.confetti[3],PALETTE.fx.confetti[4],PALETTE.fx.confetti[5],
-PALETTE.flash.red,PALETTE.gate.plus.tint,PALETTE.gate.mult.tint,PALETTE.gate.minus.tint,PALETTE.gate.div.tint,
-PALETTE.gate.zero.tint,PALETTE.gate.item.tint,PALETTE.gate.max,PALETTE.boss.shield,PALETTE.ui.success,PALETTE.ui.danger,
-PALETTE.fx.brute,PALETTE.goo.dark,PALETTE.goo.splat,PALETTE.road.crack,PALETTE.soldier.helmet,
+i.fx.spark,i.fx.muzzle,i.fx.gold,i.fx.blue,i.fx.acid,i.fx.armor,
+i.fx.flame,i.fx.smoke,i.fx.dust,i.fx.white,i.fx.laser,i.fx.rail,
+i.fx.rocket,i.fx.splash,i.goo.blob,
+i.fx.confetti[0],i.fx.confetti[1],i.fx.confetti[2],i.fx.confetti[3],i.fx.confetti[4],i.fx.confetti[5],
+i.flash.red,i.gate.plus.tint,i.gate.mult.tint,i.gate.minus.tint,i.gate.div.tint,
+i.gate.zero.tint,i.gate.item.tint,i.gate.max,i.boss.shield,i.ui.success,i.ui.danger,
+i.fx.brute,i.goo.dark,i.goo.splat,i.road.crack,i.soldier.helmet,
 ]);
-const NFX=FX_COLORS.length;
+const t=FX_COLORS.length;
 
 
 export const FX_COLOR=Object.freeze({
 spark:0,muzzle:1,gold:2,blue:3,acid:4,armor:5,flame:6,smoke:7,dust:8,white:9,laser:10,rail:11,
-rocket:12,splash:13,goo:14,confetti0:15,confettiCount:PALETTE.fx.confetti.length,
+rocket:12,splash:13,goo:14,confetti0:15,confettiCount:i.fx.confetti.length,
 red:21,plus:22,mult:23,minus:24,div:25,zero:26,item:27,max:28,shield:29,success:30,danger:31,
 brute:32,gooDark:33,gooSplat:34,crack:35,helmet:36,
 });
@@ -98,18 +98,18 @@ export const PACKED_COLOR=64;
 
 
 
-export function fxColorIndex(hex){
-const h=hex>>>0;
-for(let i=0;i<NFX;i++)if(FX_COLORS[i]===h)return i;
-const r=(h>>16)&255,g=(h>>8)&255,b=h&255;
-let best=0,bestD=Infinity;
-for(let i=0;i<NFX;i++){
+export function fxColorIndex(a){
+const c=a>>>0;
+for(let i=0;i<t;i++)if(FX_COLORS[i]===c)return i;
+const g=(c>>16)&255,b=(c>>8)&255,r=c&255;
+let o=0,s=Infinity;
+for(let i=0;i<t;i++){
 const c=FX_COLORS[i];
-const dr=((c>>16)&255)-r,dg=((c>>8)&255)-g,db=(c&255)-b;
-const d=dr*dr+dg*dg+db*db;
-if(d<bestD){bestD=d;best=i;}
+const n=((c>>16)&255)-g,d=((c>>8)&255)-b,a=(c&255)-r;
+const t=n*n+d*d+a*a;
+if(t<s){s=t;o=i;}
 }
-return best;
+return o;
 }
 
 
@@ -129,20 +129,20 @@ export const DECAL_KIND=Object.freeze({ring:0,arc:1,lane:2,splat:3,xband:4,swipe
 
 
 
-const DECAL_LANE_Z=[-2,-WORLD.laneDecalZ+4];
-const DECAL_BAND_Z=[-10,6];
-const DECAL_Y=0.03;
-const ROAD_X=(WORLD.roadWidth/2).toFixed(2),CURB_X=(WORLD.roadWidth/2+RENDER.env.layout.curb.w).toFixed(2);
-const DECAL_GAIN=1.5;
+const o=[-2,-s.laneDecalZ+4];
+const c=[-10,6];
+const f=0.03;
+const d=(s.roadWidth/2).toFixed(2),l=(s.roadWidth/2+RENDER.env.layout.curb.w).toFixed(2);
+const p=1.5;
 
 
-const SWIPE_INNER=JUICE.telegraph.bruteInnerM/JUICE.telegraph.bruteReachM;
-const SWIPE_HALF_RAD=JUICE.telegraph.bruteArcHalfDeg*Math.PI/180;
+const g=a.telegraph.bruteInnerM/a.telegraph.bruteReachM;
+const v=a.telegraph.bruteArcHalfDeg*Math.PI/180;
 
 
 
 
-const FOG_DECL=`
+const k=`
 uniform vec3 fogColor; uniform float fogNear; uniform float fogFar; uniform float fogDensity;
 float grFogFactor(float depth) {
 #ifdef FOG_EXP2
@@ -169,13 +169,13 @@ return smoothstep(fogNear, fogFar, depth);
 
 
 
-const PARTICLE_VERT=`
+const y=`
 attribute vec3 p0;
 attribute vec3 v0;
 attribute vec4 pLife;
 attribute vec4 pKind;
 uniform float uTime;
-uniform vec3 uColors[${NFX}];
+uniform vec3 uColors[${t}];
 varying vec2 vUv;
 varying vec3 vColor;
 varying float vAlpha;
@@ -218,7 +218,7 @@ if (tg > 0.0) {
 vColor *= 1.0 - 0.5 * smoothstep(0.0, 0.3, tg);
 float s = size * (1.3 + 0.8 * (1.0 - exp(-12.0 * tg))) + 2.0 * edge;
 float side = p.x < 0.0 ? -1.0 : 1.0, x = side * (p.x + position.x * s), gap = edge > 0.0 ? 0.0 : 0.07;
-x = side * p.x < ${ROAD_X} ? min(x, ${ROAD_X} - gap) : max(x, ${CURB_X} + gap);
+x = side * p.x < ${d} ? min(x, ${d} - gap) : max(x, ${l} + gap);
 mv = modelViewMatrix * vec4(side * x, p.y, p.z - position.y * s, 1.0);
 vP = position.xy * 2.0;
 } else {
@@ -337,11 +337,11 @@ gl_Position = projectionMatrix * mv;
 
 
 
-const PARTICLE_FRAG=`
+const b=`
 uniform sampler2D uMap;
 uniform sampler2D uSmoke;
 uniform vec2 uHasMaps;
-${FOG_DECL}
+${k}
 varying vec2 vUv;
 varying vec3 vColor;
 varying float vAlpha;
@@ -436,10 +436,10 @@ gl_FragColor = vec4(col, a);
 
 
 
-const DECAL_VERT=`
+const w=`
 attribute vec4 iDecal;
 attribute vec4 iDecalB;
-uniform vec3 uColors[${NFX}];
+uniform vec3 uColors[${t}];
 uniform vec2 uLaneZ;
 uniform vec2 uBandZ;
 uniform float uLift;
@@ -508,13 +508,13 @@ gl_Position = projectionMatrix * mv;
 
 
 
-const DECAL_FRAG=`
+const r=`
 uniform float uTime;
 uniform float uGain;
 uniform vec2 uCover;
 uniform vec3 uHazard;
 uniform vec2 uSwipe;
-${FOG_DECL}
+${k}
 varying vec2 vUv;
 varying vec4 vDecal;
 varying vec3 vColor;
@@ -602,7 +602,7 @@ float back = 0.72 * o * o;
 d = min(0.2 + 0.55 * o + 0.2 * n * (0.4 + o) - r, r - back);
 col *= 0.75;
 }
-float x = abs(vZ), curb = (abs(vZ - c.x * vW * 0.5) < ${ROAD_X} ? ${ROAD_X} - x : x - ${CURB_X}) - 0.07;
+float x = abs(vZ), curb = (abs(vZ - c.x * vW * 0.5) < ${d} ? ${d} - x : x - ${l}) - 0.07;
 d *= vW * 0.5;
 x = max(0.5 - abs(d - curb), 0.0);
 d = min(d, curb) - 0.5 * x * x + vEdge * 0.07;
@@ -669,31 +669,31 @@ gl_FragColor = vec4(gl_FragColor.rgb * gl_FragColor.a, cover ? gl_FragColor.a : 
 
 
 
-const _c=new Color();
+const n=new e();
 
 
-function linearColorTable(){
-const out=new Float32Array(NFX*3);
-for(let i=0;i<NFX;i++){
-_c.setHex(FX_COLORS[i]);
-out[i*3]=_c.r;out[i*3+1]=_c.g;out[i*3+2]=_c.b;
+function u(){
+const o=new Float32Array(t*3);
+for(let i=0;i<t;i++){
+n.setHex(FX_COLORS[i]);
+o[i*3]=n.r;o[i*3+1]=n.g;o[i*3+2]=n.b;
 }
-return out;
+return o;
 }
 
 
-function sharedTime(ctx){
-const r=ctx&&ctx.render;
-if(r&&r.uniforms&&r.uniforms.uTime)return r.uniforms.uTime;
+function h(a){
+const i=a&&a.render;
+if(i&&i.uniforms&&i.uniforms.uTime)return i.uniforms.uTime;
 return{value:0};
 }
 
 
-function fogUniforms(){
+function m(){
 return{
-fogColor:{value:new Color(PALETTE.fog)},
-fogNear:{value:WORLD.fog.near},
-fogFar:{value:WORLD.fog.far},
+fogColor:{value:new e(i.fog)},
+fogNear:{value:s.fog.near},
+fogFar:{value:s.fog.far},
 fogDensity:{value:0.00025},
 };
 }
@@ -708,38 +708,38 @@ fogDensity:{value:0.00025},
 
 
 
-export function makeParticleMaterial(ctx,variant){
-const additive=!(variant==='norm'||variant==='normal');
-const tex=ctx&&ctx.render&&ctx.render.textures?ctx.render.textures:null;
-const map=tex&&tex.particle?tex.particle:null;
-const smoke=tex&&tex.smoke?tex.smoke:null;
-const uniforms=Object.assign(fogUniforms(),{
-uColors:{value:linearColorTable()},
-uHasMaps:{value:[map?1:0,smoke?1:0]},
+export function makeParticleMaterial(a,e){
+const c=!(e==='norm'||e==='normal');
+const n=a&&a.render&&a.render.textures?a.render.textures:null;
+const i=n&&n.particle?n.particle:null;
+const s=n&&n.smoke?n.smoke:null;
+const t=Object.assign(m(),{
+uColors:{value:u()},
+uHasMaps:{value:[i?1:0,s?1:0]},
 });
 
-uniforms.uTime=sharedTime(ctx);
-uniforms.uMap={value:map};
-uniforms.uSmoke={value:smoke};
-const m=new ShaderMaterial({
-name:additive?'gr.fx.particles.add':'gr.fx.particles.norm',
-vertexShader:PARTICLE_VERT,
-fragmentShader:PARTICLE_FRAG,
-uniforms,
-defines:additive?{GR_ADDITIVE:1}:{},
+t.uTime=h(a);
+t.uMap={value:i};
+t.uSmoke={value:s};
+const o=new ShaderMaterial({
+name:c?'gr.fx.particles.add':'gr.fx.particles.norm',
+vertexShader:y,
+fragmentShader:b,
+uniforms:t,
+defines:c?{GR_ADDITIVE:1}:{},
 transparent:true,
 depthWrite:false,
 depthTest:true,
-blending:additive?AdditiveBlending:NormalBlending,
+blending:c?AdditiveBlending:NormalBlending,
 side:DoubleSide,
 
 forceSinglePass:true,
 fog:true,
 
 
-toneMapped:!additive,
+toneMapped:!c,
 });
-return m;
+return o;
 }
 
 
@@ -747,23 +747,23 @@ return m;
 
 
 
-export function makeDecalMaterial(ctx){
-const uniforms=Object.assign(fogUniforms(),{
-uColors:{value:linearColorTable()},
-uLaneZ:{value:[DECAL_LANE_Z[0],DECAL_LANE_Z[1]]},
-uBandZ:{value:[DECAL_BAND_Z[0],DECAL_BAND_Z[1]]},
-uLift:{value:DECAL_Y},
-uGain:{value:DECAL_GAIN},
+export function makeDecalMaterial(a){
+const t=Object.assign(m(),{
+uColors:{value:u()},
+uLaneZ:{value:[o[0],o[1]]},
+uBandZ:{value:[c[0],c[1]]},
+uLift:{value:f},
+uGain:{value:p},
 uCover:{value:[1,1]},
-uHazard:{value:new Color(PALETTE.fx.hazard)},
-uSwipe:{value:[SWIPE_INNER,SWIPE_HALF_RAD]},
+uHazard:{value:new e(i.fx.hazard)},
+uSwipe:{value:[g,v]},
 });
-uniforms.uTime=sharedTime(ctx);
-const m=new ShaderMaterial({
+t.uTime=h(a);
+const n=new ShaderMaterial({
 name:'gr.fx.decals',
-vertexShader:DECAL_VERT,
-fragmentShader:DECAL_FRAG,
-uniforms,
+vertexShader:w,
+fragmentShader:r,
+uniforms:t,
 transparent:true,
 depthWrite:false,
 depthTest:true,
@@ -777,5 +777,5 @@ polygonOffset:true,
 polygonOffsetFactor:-2,
 polygonOffsetUnits:-2,
 });
-return m;
+return n;
 }

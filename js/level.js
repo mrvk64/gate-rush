@@ -22,7 +22,7 @@ import { Rng, clamp, lerpExp, warnOnce, roundDesign, shopComp } from './util.js'
 import {
   WORLD, SQUAD, ZOMBIES, LEAK_MODEL, LEAK_BANDS, BOSSES, LEVELS, ECONOMY, SCORE,
   QUALITY_TIERS, RENDER, JUICE, HINTS, GATE_RULES, PICKUPS, WAVE_PATTERNS, STRINGS, FIRE,
-  DISTRICT_RULES, districtForLevel, districtForChunk, bossIdOf, isFinale, bossUnderT, enrageExtra, expectedRanksOf,
+  DISTRICTS, DISTRICT_RULES, districtForLevel, districtForChunk, bossIdOf, isFinale, bossUnderT, enrageExtra, expectedRanksOf,
   starNeed,                                               // round 7 (r7, explain:0): the star thresholds the results print
   CODEX,                                                  // round 7 (r7, teaching:5): FIELD GUIDE entries met in play (_codexSeen)
   LEVEL_TYPES, HORDE_GEN, levelTypeOf, starThreeOf,       // r8 (P1T): level types
@@ -565,6 +565,7 @@ export class LevelRunner {
     this._gateHits = new Float64Array(GATE_SLOTS);
 
     this._offs = [];
+    this._filming = false;           // 1.9.0: a film plays on the title
   }
 
   // -------------------------------------------------------------------------------------------
@@ -1151,6 +1152,7 @@ export class LevelRunner {
   }
 
   _schedulePrefetch() {
+    if (this._filming) return;                             // 1.9.0: the title's film first (arrive)
     if (this._prefetchPending || (this._prefetchQueue.length === 0 && !(this.ctx.boss && this.ctx.boss.working))) return;
     this._prefetchPending = true;
     const run = (deadline) => { this._prefetchPending = false; this._runPrefetch(deadline); };
@@ -1264,7 +1266,9 @@ export class LevelRunner {
     this._commitPending();                                // QA LVL-19: a boss kill / game over left during its theatre
     // DISTRICTS.md §3.5: the title shows the district of the highest unlocked level (snap)
     const save = ctx.save;
-    this._district = districtForLevel(save && save.data ? Math.max(1, save.data.highestUnlocked | 0) : 1);
+    const highest = save && save.data ? Math.max(1, save.data.highestUnlocked | 0) : 1;
+    const film = ctx.scenes ? ctx.scenes.next(highest, true) : null;   // 1.9.0: a film this player has gone past without seeing it plays here, once
+    this._district = film ? DISTRICTS[film.place] : districtForLevel(highest);
     this._undoRuntimeState(WORLD.idleRoadSpeed);
     this._applyHard(0);
     this._applyDistrict(0, false);                        // r8: the title is a day scene
@@ -1286,10 +1290,35 @@ export class LevelRunner {
     this._idleDist = 0;
     this._idleNextGate = 0;                 // a decorative pair spawns on the first idle step
     this._roadTarget = WORLD.idleRoadSpeed;
+    if (film) this._filming = ctx.scenes.play(film, true);
     ctx.state.set('title');
     if (ctx.render) ctx.render.idleCamera(true);
-    if (ctx.audio) ctx.audio.setMusic('menu');
+    if (ctx.audio) ctx.audio.setMusic(this._filming ? 'none' : 'menu');
     this._emitDistrict(0, 'title', false);
+  }
+
+  /** 1.9.0: the film on the title is over: the title stands in the place it led to, and goes on as always. */
+  arrive(d) {
+    this._district = d;
+    this._filming = false;
+    if (this.ctx.audio) this.ctx.audio.setMusic('menu');
+    this._schedulePrefetch();
+  }
+
+  /** 1.9.0: a film plays over this win, once: the results wait until it ends or is skipped; finish comes here again then, and goes on. What the win brought is in the
+   *  save before the first picture. */
+  _film() {
+    const ctx = this.ctx, S = ctx.scenes;
+    if (!S) return false;
+    if (S.on) { S.end(); return false; }
+    const film = S.next(this._level, false);
+    if (!film) return false;
+    if (ctx.save) ctx.save.flushNow();
+    this._finishing = false;
+    this._finishAt = this._theatreNow() + film.seconds * 1000;
+    this._roadTweenT = -1; this._roadTarget = film.road;
+    if (ctx.engine) { ctx.engine.lockInput(true); ctx.engine.freezeQuality(film.seconds + 1); }
+    return S.play(film, false);
   }
 
   // -------------------------------------------------------------------------------------------
@@ -1384,6 +1413,8 @@ export class LevelRunner {
   _undoRuntimeState(roadSpeed) {
     const ctx = this.ctx;
     const engine = ctx.engine;
+    this._filming = false;
+    if (ctx.scenes) ctx.scenes.cancel();                 // 1.9.0
     if (engine) {
       if (ctx.state && ctx.state.is('paused')) engine.resume();
       engine.setTimeScale(1, 0);
@@ -1895,7 +1926,8 @@ export class LevelRunner {
     w.roadSpeedBase = WORLD.idleRoadSpeed;
     this._idleDist += w.roadSpeed * dt;
     w.distance = this._idleDist;
-    if (this._idleDist >= this._idleNextGate) {
+    if (this._filming) this._idleNextGate = this._idleDist;   // 1.9.0: no gates in a film; the first pair comes after it
+    else if (this._idleDist >= this._idleNextGate) {
       this._idleNextGate += WORLD.idleGateEveryM;
       if (ctx.gates) ctx.gates.spawnEvent(IDLE_GATE_EVENT);
     }
@@ -3128,6 +3160,7 @@ export class LevelRunner {
     this._lossHint = null;
     this._partCount = 0;
     this._commit(won);
+    if (won && !this._endless && this._film()) return;     // 1.9.0
     if (this._endless) this._presentEndless();
     else if (won) this._presentWon();
     else this._presentLost();

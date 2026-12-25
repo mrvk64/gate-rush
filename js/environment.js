@@ -12,7 +12,7 @@
 // Reads at build time: ctx.render.scene / textures (road, facade, windows) / materials.sky() / uniforms.uTime,
 // ctx.quality.params, ctx.events (quality:change). The smoke columns use procedural noise (see SMOKE_FRAG). ctx.models does NOT exist yet at that point (main.js
 // boot step 6 runs after render step 5), so District 1's prop geometries are built here (feet at y = 0, linear `color`
-// attribute, uv kept). The 16 district kinds (docs/DISTRICTS.md §7) are models.js geometries, adopted lazily as view
+// attribute, uv kept). The 23 district kinds (docs/DISTRICTS.md §7) are models.js geometries, adopted lazily as view
 // geometries (shared BufferAttributes) by warmDistricts() (called from ModelLibrary.init), districtWarmList() or the
 // first setDistrict().
 //
@@ -529,7 +529,7 @@ uniform float uFogMix;        // dome height (y) over which the sky blends into 
 uniform vec3 uSunDir;
 uniform vec4 uSunK;           // halo wide, halo tight, disc boost, horizon warm
 uniform vec4 uCloud;          // opacity, drift x, drift z, away-from-sun darkening
-uniform float uCols;          // skyline columns per radian of azimuth
+uniform float uCols;          // skyline columns per radian of azimuth; -1 = hills instead of towers, 0 = an empty horizon
 uniform float uTime;
 uniform vec2 uSkyK;           // skyline haze mix toward the upper stop, skyline darkening
 uniform vec3 uDisc;           // disc edge cos outer, inner, moon mottle (D1 0.9995, 0.9998, 0)
@@ -598,21 +598,31 @@ void main() {
   vec3 fogO = linearToOutputTexel( vec4( uFog, 1.0 ) ).rgb;
   vec3 outc = mix( grOut( col ), fogO, f * f * 0.92 );
 
-  // distant ruined skyline (hazy silhouette with a few lit windows)
   float a = atan( d.x, -d.z );
-  float cx = a * uCols;
-  float ci = floor( cx );
-  float hv = grHash( vec2( ci, 3.7 ) );
-  float h = hv < 0.32 ? 0.0 : 0.010 + pow( grHash( vec2( ci, 9.1 ) ), 2.0 ) * 0.045 + step( 0.94, hv ) * 0.03;
-  h -= step( 0.5, fract( cx ) ) * step( 0.7, grHash( vec2( ci, 5.3 ) ) ) * 0.008;      // stepped roofs
   float aa = max( fwidth( y ) * 1.5, 1e-5 );   // never a zero-width smoothstep (undefined in GLSL)
-  float sk = ( 1.0 - smoothstep( h - aa, h + aa, y ) ) * step( 0.0005, h );
-  vec2 wc = vec2( floor( cx * 5.0 ), floor( y * 260.0 ) );
-  vec2 wf = vec2( fract( cx * 5.0 ), fract( y * 260.0 ) );
-  float lit = step( uSkyLitTh, grHash( wc + 0.37 ) ) * step( 0.004, y ) * step( y, h - 0.004 )
-            * step( 0.25, wf.x ) * step( wf.x, 0.75 ) * step( 0.3, wf.y ) * step( wf.y, 0.8 );
-  vec3 skc = mix( fogO, grOut( uUpper ) * uSkyK.y, uSkyK.x ) + grOut( uLit ) * lit;   // hazy silhouette
-  outc = mix( outc, skc, sk * ( 0.65 + 0.35 * smoothstep( 0.0, 0.03, y ) ) * uSkyDip );
+  if ( uCols > 0.0 ) {
+    // distant ruined skyline (hazy silhouette with a few lit windows)
+    float cx = a * uCols;
+    float ci = floor( cx );
+    float hv = grHash( vec2( ci, 3.7 ) );
+    float h = hv < 0.32 ? 0.0 : 0.010 + pow( grHash( vec2( ci, 9.1 ) ), 2.0 ) * 0.045 + step( 0.94, hv ) * 0.03;
+    h -= step( 0.5, fract( cx ) ) * step( 0.7, grHash( vec2( ci, 5.3 ) ) ) * 0.008;      // stepped roofs
+    float sk = ( 1.0 - smoothstep( h - aa, h + aa, y ) ) * step( 0.0005, h );
+    vec2 wc = vec2( floor( cx * 5.0 ), floor( y * 260.0 ) );
+    vec2 wf = vec2( fract( cx * 5.0 ), fract( y * 260.0 ) );
+    float lit = step( uSkyLitTh, grHash( wc + 0.37 ) ) * step( 0.004, y ) * step( y, h - 0.004 )
+              * step( 0.25, wf.x ) * step( wf.x, 0.75 ) * step( 0.3, wf.y ) * step( wf.y, 0.8 );
+    vec3 skc = mix( fogO, grOut( uUpper ) * uSkyK.y, uSkyK.x ) + grOut( uLit ) * lit;   // hazy silhouette
+    outc = mix( outc, skc, sk * ( 0.65 + 0.35 * smoothstep( 0.0, 0.03, y ) ) * uSkyDip );
+  } else if ( uCols < 0.0 ) {
+    // three rows of hills, low where the road leads, their feet in the mist: the haze colour tinted by uLit, the near row most
+    for ( float k = 0.0; k < 3.0; k ++ ) {
+      float h = ( 0.07 - 0.02 * k ) * ( 0.8 + 0.28 * sin( a * ( 8.0 + 3.0 * k ) + 2.1 * k + 0.6 ) + 0.1 * sin( a * ( 21.0 + 8.0 * k ) + k ) )
+              * mix( 0.5, 1.0, smoothstep( 0.0, 0.3, abs( a ) ) );
+      vec3 hc = linearToOutputTexel( vec4( uFog * mix( vec3( 1.0 ), uLit, 0.55 + 0.2 * k ), 1.0 ) ).rgb;
+      outc = mix( outc, mix( fogO, hc, smoothstep( -0.01, h, y ) ), ( 1.0 - smoothstep( h - aa, h + aa, y ) ) * uSkyDip );
+    }
+  }
 
   outc = mix( outc, fogO, 1.0 - smoothstep( -0.03, 0.0, y ) );       // below the horizon: pure fog
   gl_FragColor = vec4( outc, 1.0 );
@@ -630,7 +640,8 @@ vGrWorld = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
 `;
 const GROUND_FRAG_PARS = /* glsl */`
 varying vec3 vGrWorld;
-uniform float uGrScroll;
+uniform float uGrScroll; uniform float uTime;
+uniform float uGrWave;   // 1 = the land is the sea (LOW TIDE ROAD), 0 = every other place
 uniform vec3 uGrGround; uniform vec3 uGrShoulder; uniform vec3 uGrGrass;
 uniform vec4 uGrBands;   // shoulder from, shoulder to, ditch |x|, gutter |x|
 uniform vec3 uGrPool;    // light-pool radiance (colour × intensity; 0 = none)
@@ -658,9 +669,41 @@ const GROUND_FRAG_MAIN = /* glsl */`
   c = mix( c, uGrShoulder * mix( 0.9, 1.08, n2 ), sh );
   float gr = smoothstep( 0.58, 0.78, n1 * 0.55 + n2 * 0.45 ) * smoothstep( uGrBands.y, uGrBands.y + 2.5, ax );
   c = mix( c, uGrGrass * mix( 0.8, 1.15, n2 ), gr * 0.75 );
-  c *= 1.0 - 0.22 * ( 1.0 - smoothstep( 0.15, 0.7, abs( ax - uGrBands.z ) ) );
-  c *= mix( 0.62, 1.0, smoothstep( uGrBands.w, uGrBands.w + 0.7, ax ) );
-  c *= 0.93 + 0.07 * n3 + 0.1 * n3 * sh;
+  if ( uGrWave > 0.0 ) {
+    float vd = length( vViewPosition ), fine = 1.0 - smoothstep( 24.0, 62.0, vd );   // small detail ends before it could flicker
+    float n4 = grNoiseP( vec2( gp.x * 0.55 + n2 * 1.6, gp.y + uTime * 0.22 ), ${GROUND.periodM.toFixed(1)} );
+    // depth of the water (m, below 0 = dry): away from the road, and around the sandbanks
+    float dp = min( ( ax - uGrBands.x + 0.4 ) * 0.2 + ( n2 - 0.5 ) * 0.22, ( 0.66 - n1 * 0.8 - n2 * 0.2 ) * 5.0 + 2.5 * ( 1.0 - smoothstep( 6.2, 9.0, ax ) ) );
+    float aa = fwidth( dp ) + 0.004, e = dp - 0.05 - 0.05 * sin( uTime * 0.8 + n1 * 9.0 );   // e: from the moving edge of the water
+    vec3 sand = uGrGrass * ( 0.95 + 0.1 * n3 * fine ) * mix( 0.58, 1.0, smoothstep( 0.02, 0.14, -dp ) );
+    vec3 sea = mix( vec3( 0.07, 0.56, 0.53 ), uGrGround, smoothstep( 0.0, 1.5, dp ) );
+    float rp = smoothstep( 0.8, 1.0, 1.0 - abs( 2.0 * n4 - 1.0 ) );
+    sea *= 1.0 + 0.3 * rp * fine;
+    c = mix( sand, sea, smoothstep( -aa, 0.08 + aa, e ) );
+    float wv = fract( dp * 1.7 + uTime * 0.09 + n1 * 0.7 );   // low waves run to the shore: a crisp front, a soft back
+    float foam = smoothstep( 0.0, aa, e ) * ( 1.0 - smoothstep( 0.05, 0.05 + aa, e ) )
+      + 0.55 * fine * smoothstep( 0.0, 0.03 + 1.7 * aa, wv ) * ( 1.0 - smoothstep( 0.05, 0.28, wv ) ) * smoothstep( 0.1, 0.3, dp ) * ( 1.0 - smoothstep( 0.3, 1.1, dp ) );
+    c = mix( c, vec3( 0.85, 0.92, 0.9 ), min( foam, 1.0 ) );
+    // the stone edge of the causeway: a row of dry blocks, then a row of dark wet ones, each a little longer or shorter than the next
+    float rx = ax - uGrBands.x + 0.95, rw = step( 0.0, rx ), by = gp.y * 0.625 + 0.5 * rw + 0.25 * sign( gp.x );
+    float bh = grHash( vec2( mod( floor( by ), ${(GROUND.periodM * 0.625).toFixed(1)} ), 5.0 + sign( gp.x ) + 9.0 * rw ) ), jd = 0.5 - abs( fract( by ) - 0.5 );
+    float jt = 1.0 - 0.5 * fine * ( 1.0 - smoothstep( 0.02, 0.05, min( jd, 0.6 * abs( rx ) ) ) );
+    rx -= 0.95 + 0.4 * bh - 2.0 * max( 0.0, 0.12 - jd );   // from the outer edge of the block, whose corners are cut; its foot is darker
+    c = mix( c, uGrShoulder * mix( 1.0, 0.6, rw ) * ( 0.85 + 0.35 * bh + ( bh - 0.5 ) * ( fract( by ) - 0.5 ) ) * jt * ( 1.0 - 0.5 * rw * smoothstep( -0.3, -0.15, rx ) ),
+      1.0 - smoothstep( 0.0, 0.05 + 5.0 * aa, rx ) );
+    // glints of the sun: little stars, upright on the screen; the cells they live in grow with the distance (vd - ax: few of them close by
+    // and far out to the sides, where only a wide screen looks); none whose middle lies on the stone edge
+    float gs = exp2( floor( log2( vd * 0.05 ) ) );
+    vec2 gc = gs * vec2( 0.9, 0.9 * gs + 0.9 ), gq = gp / gc, gf = ( fract( gq ) - 0.5 ) * gc;
+    float gh = grHash( floor( gq ) ), tw = abs( fract( gh * 31.0 + uTime * ( 0.2 + 0.2 * gh ) ) - 0.5 );
+    gf = sqrt( abs( ( viewMatrix * vec4( gf.x, 0.0, gf.y, 0.0 ) ).xy ) * ( 30.0 / vd ) * ( 1.0 + 0.012 * vd ) );
+    c += 4.0 * step( mix( 0.82, 0.4, smoothstep( 12.0, 36.0, vd - ax ) ), gh ) * ( 1.0 - smoothstep( 0.2, 0.8 - 4.0 * min( tw, 0.14 ), gf.x + gf.y ) ) * step( tw, 0.14 ) * smoothstep( 0.03, 0.12, dp )
+      * step( uGrBands.x + 0.5, abs( floor( gq.x ) + 0.5 ) * gc.x );
+  } else {
+    c *= 1.0 - 0.22 * ( 1.0 - smoothstep( 0.15, 0.7, abs( ax - uGrBands.z ) ) );
+    c *= mix( 0.62, 1.0, smoothstep( uGrBands.w, uGrBands.w + 0.7, ax ) );
+    c *= 0.93 + 0.07 * n3 + 0.1 * n3 * sh;
+  }
   diffuseColor.rgb = c;
 }
 `;
@@ -706,6 +749,10 @@ uniform vec3 uGrWet;         // puddle reflection of the sky band (horizon colou
 float grPud = 0.0;
 ${GLSL_HASH}
 `;
+// 1.9.0: v grows away from the player within a segment, but from segment to segment towards him, so the puddles' noise jumps at every seam: a straight cut
+// through the big puddles of a film's wet road. There the last row before a seam runs over into the next segment's first one (weight 0 up to a cover of 0.25,
+// the most a level has: levels look as before). By the place, not by v: on the edge itself v is a hair over the end
+const SEG_ROWS = SEG_LEN / ROAD_TEX_M[1] * 12;
 const ROAD_FRAG_MAP = /* glsl */`
 #ifdef USE_MAP
 {
@@ -714,7 +761,11 @@ const ROAD_FRAG_MAP = /* glsl */`
   float grDash = 1.0 - step( 0.1, abs( vMapUv.x - 0.5 ) );
   vec3 grPaintMul = uGrEdgeMul + ( uGrDashMul - uGrEdgeMul ) * grDash;
   diffuseColor.rgb *= uGrAsphaltMul + ( grPaintMul - uGrAsphaltMul ) * grPaint;
-  grPud = smoothstep( 1.0 - uGrPuddles.x, 1.08 - uGrPuddles.x, grNoise( vMapUv * vec2( 6.0, 12.0 ) ) );
+  vec2 grP = vMapUv * vec2( 6.0, 12.0 );
+  float grN = grNoise( grP );
+  float grR = 1.0 - ( vGrLocal.y + ${(SEG_LEN / 2).toFixed(1)} ) * ${(SEG_ROWS / SEG_LEN).toFixed(3)};
+  if ( grR > 0.0 ) grN = mix( grN, grNoise( vec2( grP.x, grP.y + ( grP.y < ${(1.5 * SEG_ROWS).toFixed(1)} ? ${(SEG_ROWS * (SEGMENTS - 2)).toFixed(1)} : ${(-2 * SEG_ROWS).toFixed(1)} ) ) ), min( grR, 1.0 ) * smoothstep( 0.25, 0.35, uGrPuddles.x ) );
+  grPud = smoothstep( 1.0 - uGrPuddles.x, 1.08 - uGrPuddles.x, grN );
   diffuseColor.rgb *= 1.0 - 0.25 * grPud;
 }
 #endif
@@ -952,14 +1003,17 @@ void main() {
 
 // Weather (env.dust, DISTRICTS.md §6.2): world-anchored points wrapped into a box that follows the camera (no CPU
 // writes ever). One program for every kind: fall / sway / flicker are uniforms; uStreak > 0 draws a slanted thin
-// streak (rain) instead of the round mote. D1 (dust): fall 0, sway 1, flicker 1, streak 0 → the shipped motes.
+// streak (rain) instead of the round mote, uStreak < 0 a petal that turns and tumbles. D1 (dust): fall 0, sway 1, flicker 1,
+// streak 0 → the shipped motes.
 const DUST_VERT = /* glsl */`
 attribute float aPhase;
 uniform vec3 uBox; uniform vec3 uCenter; uniform float uScroll; uniform float uTime; uniform float uSpeed;
 uniform float uSize; uniform float uPx;
 uniform float uFall; uniform float uSway; uniform float uFlicker;
-varying float vA;
+varying float vA; varying vec3 vTurn;
 void main() {
+  float turn = aPhase * 40.0 + uTime * ( 0.8 + aPhase );
+  vTurn = vec3( cos( turn ), sin( turn ), 0.35 + 0.65 * abs( cos( turn * 1.3 ) ) );
   vec3 drift = vec3( uTime * uSpeed + sin( uTime * 0.37 + aPhase * 6.283 ) * 0.6 * uSway,
                      uFall * uTime + sin( uTime * 0.53 + aPhase * 12.566 ) * 0.35 * uSway,
                      uScroll + cos( uTime * 0.29 + aPhase * 6.283 ) * 0.6 * uSway );
@@ -977,7 +1031,7 @@ void main() {
 const DUST_FRAG = /* glsl */`
 uniform vec3 uColor; uniform float uOpacity;
 uniform float uStreak; uniform float uSlant;
-varying float vA;
+varying float vA; varying vec3 vTurn;
 void main() {
   vec2 p = gl_PointCoord - 0.5;
   float a;
@@ -985,6 +1039,9 @@ void main() {
     float cs = cos( uSlant ), sn = sin( uSlant );
     vec2 q = vec2( cs * p.x - sn * p.y, sn * p.x + cs * p.y );
     a = ( 1.0 - smoothstep( 0.0, uStreak, abs( q.x ) ) ) * ( 1.0 - smoothstep( 0.3, 0.5, abs( q.y ) ) );
+  } else if ( uStreak < 0.0 ) {
+    vec2 q = vec2( vTurn.x * p.x - vTurn.y * p.y, vTurn.y * p.x + vTurn.x * p.y );
+    a = 1.0 - smoothstep( 0.34, 0.46, length( vec2( q.x * ( 1.5 + 1.4 * q.y ) / vTurn.z, q.y ) ) );
   } else {
     a = 1.0 - smoothstep( 0.1, 0.5, length( p ) );
   }
@@ -1012,7 +1069,7 @@ const BUILTIN_LAYOUT = Object.freeze({
   barricade: LAYOUT.barricade, sandbags: LAYOUT.sandbags, car: LAYOUT.car, building: LAYOUT.building,
   tree: LAYOUT.tree, rubble: LAYOUT.rubble, lamppost: LAYOUT.lamp, smoke: LAYOUT.smoke,
 });
-/** Slot capacity = max(RENDER.env.props[slot], 6 × the largest `per` of the slot's kinds) (§6.2: only the tree slot grows, 40 → 60). */
+/** Slot capacity = max(RENDER.env.props[slot], 6 × the largest `per` of the slot's kinds) (§6.2: tree 72, sandbags 42). */
 const SLOT_CAP = SLOTS.map((slot) => {
   let per = 0;
   for (const k in DISTRICT_PROPS) if (DISTRICT_PROPS[k].slot === slot) per = Math.max(per, DISTRICT_PROPS[k].per);
@@ -1030,7 +1087,7 @@ const POOL_HEAD_X = LAYOUT.lamp.x - LAMP_HEAD_X;                      // |x| of 
 // the centred segment is 15 m = one pitch off, so the phases hold in either frame)
 const POOL_PHASE_L = posMod(LAYOUT.lamp.offset - SEG_LEN / 2, LAMP_PITCH);
 const POOL_PHASE_R = posMod(LAYOUT.lamp.offset + LAMP_PITCH / 2 - SEG_LEN / 2, LAMP_PITCH);
-const ANCHOR_REC = 16;                                                // anchor records per slot and segment (per ≤ 10)
+const ANCHOR_REC = 16;                                                // anchor records per slot and segment (per ≤ 12)
 const BAKED_LIT = PALETTE.props.windowLitFraction;                    // the windows texture's baked lit share (0.15)
 // DISTRICT_RULES.puddleReflect: puddle reflection of the sky horizon band (× horizon colour × fresnel); 0 = spec-only sheen.
 // Read guarded (fallback = the data value, 0.3 since the round-5 integration's full-dressing readability pass)
@@ -1047,12 +1104,12 @@ let VN = 0;
 for (const [k, n] of [
   ['zenith', 3], ['upper', 3], ['horizon', 3], ['glow', 3], ['disc', 3], ['fog', 3], ['lit', 3],
   ['stops', 4], ['fogMix', 1], ['sunDir', 3], ['sunK', 4], ['cloud', 4], ['skyK', 2], ['discK', 3], ['cover', 1], ['stars', 2], ['litTh', 1],
-  ['gGround', 3], ['gShoulder', 3], ['gGrass', 3], ['pool', 3], ['poolR', 2],
+  ['gGround', 3], ['gShoulder', 3], ['gGrass', 3], ['gBand', 2], ['gRough', 1], ['gWave', 1], ['pool', 3], ['poolR', 2],
   ['asphalt', 3], ['dash', 3], ['edge', 3], ['curb', 3], ['puddles', 2], ['rough', 1],
   ['bColor', 3], ['bWin', 3], ['bWinE', 1], ['bDark', 1], ['bBounce', 1], ['bWinAD', 2], ['snow', 4],
   ['lampGain', 1], ['beaconGain', 1], ['blinkDuty', 2], ['unlit', 1],
   ['smBottom', 3], ['smTop', 3], ['smEmber', 3], ['smGlowBounce', 1], ['smAlpha', 1],
-  ['fogNear', 1], ['farScale', 1],
+  ['farScale', 1],
 ]) { V[k] = VN; VN += n; }
 
 const _rc = new Color();
@@ -1087,6 +1144,8 @@ function resolveDistrict(d) {
   v[V.litTh] = 1 - S.skyline.litDensity;
   putHex(v, V.gGround, d.ground.ground); putHex(v, V.gShoulder, d.ground.shoulder); putHex(v, V.gGrass, d.ground.grass);
   const pools = d.road.pools;
+  const gb = d.ground.band || GROUND.shoulder;
+  v[V.gBand] = gb[0]; v[V.gBand + 1] = gb[1]; v[V.gRough] = d.ground.rough || PALETTE.material.asphalt.roughness; v[V.gWave] = d.ground.wave || 0;
   if (pools) putHex(v, V.pool, pools.color, pools.intensity);
   const pr = pools ? pools.radius : POOL_R_DEFAULT;
   v[V.poolR] = pr[0]; v[V.poolR + 1] = pr[1];
@@ -1106,7 +1165,7 @@ function resolveDistrict(d) {
   const M = d.smoke;
   putHex(v, V.smBottom, M.bottom); putHex(v, V.smTop, M.top); putHex(v, V.smEmber, M.emberColor, M.ember);
   v[V.smGlowBounce] = M.glowBounce; v[V.smAlpha] = M.alpha;
-  v[V.fogNear] = d.fog.near; v[V.farScale] = d.fog.farScale;
+  v[V.farScale] = d.fog.farScale;
 
   const slots = [], fallback = [];
   for (let s = 0; s < SLOT_N; s++) {
@@ -1129,7 +1188,7 @@ function resolveDistrict(d) {
   });
   const anchor = M.anchor ? SLOTS.indexOf(M.anchor) : -1;
   return Object.freeze({
-    d, v, slots: Object.freeze(slots), fallback: Object.freeze(fallback), weather, cols: S.skyline.cols,
+    d, v, slots: Object.freeze(slots), fallback: Object.freeze(fallback), weather, cols: { hills: -1, none: 0 }[S.skyline.shape] ?? S.skyline.cols,
     lamps: d.lamps, blinkRate: d.beacon.blinkRate,
     smoke: Object.freeze({ chance: M.chance, w: M.w, h: M.h, anchor }),
   });
@@ -1281,10 +1340,13 @@ export class Environment {
     this._proxies = [];
     this._dry = false;                            // placers compute (same RNG draws) but write nothing
     this._recN = new Int32Array(SLOT_N);          // anchor records of the segment being placed, per slot
+    this._foot = new Float32Array(128); this._footN = 0;   // x, z, radius of what stands in the segment being placed (props with a layout.keep, the horde's wall)
+    this._keep = 0; this._footZ = 0; this._side = 0;   // keep of the slot being placed (0 = every place but LOW TIDE ROAD), z of its segment, its side (layout.every: they take turns; 0 = either)
     this._recX = new Float64Array(SLOT_N * ANCHOR_REC);
     this._recZ = new Float64Array(SLOT_N * ANCHOR_REC);
     this._recSY = new Float64Array(SLOT_N * ANCHOR_REC);
     this._lampBits = null;                        // per lamppost instance: 1 upright, 2 seeded-lit
+    this._treeOut = 0;                            // m the right-hand trees stand further out right now (_titleClear)
     this._roadU = null; this._roadMat = null; this._bU = null; this._buildingMat = null; this._bBase = new Color(1, 1, 1);
     this._hasWindows = false;
     this._lampU = null; this._beaconU = null;
@@ -1348,7 +1410,7 @@ export class Environment {
       uGrBands: { value: new Vector4(GROUND.shoulder[0], GROUND.shoulder[1], GROUND.ditchX, GROUND.gutterX) },
       uGrPool: { value: new Vector3(v0[V.pool], v0[V.pool + 1], v0[V.pool + 2]) },
       uGrPoolK: { value: new Vector4(v0[V.poolR], v0[V.poolR + 1], POOL_HEAD_X, LAMP_PITCH) },
-      uGrLampPhase: { value: 0 },
+      uGrLampPhase: { value: 0 }, uGrWave: { value: 0 }, uTime,
     };
     const groundMat = new MeshStandardMaterial({ name: 'env.ground', color: 0xFFFFFF, roughness: M.asphalt.roughness, metalness: 0 });
     const gU = this._groundU;
@@ -1571,6 +1633,7 @@ export class Environment {
   setFog(near, far, lerpSeconds) {
     const fog = this.ctx.render && this.ctx.render.scene ? this.ctx.render.scene.fog : null;
     if (!fog) return;
+    if (near === this._T.d.fog.near) near = this._fogNear();   // render and level hand over the row's own near
     this._fogFade = false;
     if (!(lerpSeconds > 0)) {
       fog.near = near; fog.far = far;
@@ -1634,7 +1697,7 @@ export class Environment {
     // fog near / far ride the district clock (a later setFog takes them over)
     const fog = this.ctx.render.scene.fog;
     this._fogFade = !!fog;
-    if (fog) { this._dfFromN = fog.near; this._dfFromF = fog.far; this._dfToN = R.v[V.fogNear]; this._dfToF = this._fogFar(); }
+    if (fog) { this._dfFromN = fog.near; this._dfFromF = fog.far; this._dfToN = this._fogNear(); this._dfToF = this._fogFar(); }
     // cirrus continuity across the drift change
     const uT = this._skyMat.uniforms.uTime.value;
     const off = this._skyMat.uniforms.uCloudOff.value;
@@ -1643,9 +1706,29 @@ export class Environment {
     this._cloudT = uT;
     // slots: drain toward the target kind (a new target equal to the shown kind cancels the drain)
     for (let s = 0; s < SLOT_N; s++) {
+      this._setCount(s);
       if (s === S_SMOKE) continue;
       this._drain[s] = this._geoKind[s] === this._tSlot[s].kind ? 0 : DRAIN_RECYCLES;
     }
+  }
+
+  /** 1.9.0 (render.filmLight / mixDistrict): a film's own table, and the look between two of them written straight into the uniforms, the weather's colour and the
+   *  fog. No dip, no swap, nothing re-laid: a film changes the place itself, in the dark. (The weather's speeds stay: they multiply the clock, so it would jump.)
+   *  Low has no bloom around the sun: a film's own suns (`men`: its tables, not a place's) shine and glow more there. */
+  filmLight(d) {
+    const T = resolveDistrict(d);
+    if (d.men && this._params && this._params.bloom === 'off') { T.v[V.sunK + 1] *= 2.5; T.v[V.sunK + 2] *= 2.5; }
+    return T;
+  }
+
+  mix(A, B, k) {
+    const a = A.v, b = B.v, cur = this._vCur;
+    for (let j = 0; j < VN; j++) cur[j] = a[j] + (b[j] - a[j]) * k;
+    this._applyVec(true);
+    const p = A.weather, q = B.weather, u = this._dustMat.uniforms, fog = this.ctx.render.scene.fog;
+    u.uColor.value.setRGB(lerp(p.color[0], q.color[0], k), lerp(p.color[1], q.color[1], k), lerp(p.color[2], q.color[2], k));
+    u.uOpacity.value = lerp(p.opacity, q.opacity, k);
+    fog.near = lerp(this._fogNear(A), this._fogNear(B), k); fog.far = lerp(this._fogFar(A), this._fogFar(B), k);
   }
 
   /** Every (slot mesh, alternative kind geometry) pair, for warm-up draws with the geometry temporarily assigned
@@ -1706,6 +1789,7 @@ export class Environment {
    *  segments, fog far × district farScale, shadow type. */
   applyQuality(params) {
     if (!params || !this._built) return;
+    const was = this._fogNear();
     this._params = params;
     if (Number.isFinite(params.propDensity)) this._density = params.propDensity;   // applies as segments recycle (no pop)
     this._applyDustCount();
@@ -1715,6 +1799,7 @@ export class Environment {
       const far = this._fogFar();
       if (this._fogFade) this._dfToF = far;
       else if (this._fogActive) this._fogToF = far;
+      else if (fog.near === was) this._snapFog();                                 // the row's own mist: near has a value for Low too
       else fog.far = far;
     }
     if (params.shadowType !== this._shadowType) {
@@ -1871,9 +1956,16 @@ export class Environment {
   }
 
   /** params.fogFar × the target district's farScale. */
-  _fogFar() {
+  _fogFar(T = this._T) {
     const p = this._params || QUALITY_TIERS.high;
-    return p.fogFar * this._T.v[V.farScale];
+    return p.fogFar * T.v[V.farScale];
+  }
+
+  /** The target row's fog near, on Low its nearLow if it has one: a gate's panel grows denser with the mist behind it, and
+   *  Low has no bloom to help a thin one (gate meter, 29 px). */
+  _fogNear(T = this._T) {
+    const f = T.d.fog;
+    return (this._fogFar(T) < 95 && f.nearLow) || f.near;                         // far under 95 m = Low
   }
 
   _snapFog() {
@@ -1881,7 +1973,7 @@ export class Environment {
     this._fogFade = false;
     this._fogActive = false;
     if (!fog) return;
-    fog.near = this._T.v[V.fogNear];
+    fog.near = this._fogNear();
     fog.far = this._fogFar();
   }
 
@@ -1932,6 +2024,13 @@ export class Environment {
         const def = DISTRICT_PROPS[this._geoKind[S_LAMP]];
         m.castShadow = hold ? false : (def && def.castShadow === false ? false : this._slotCast[S_LAMP]);
       }
+    }
+    // BLOSSOM VALLEY (kind key titleOut): the wide title's camera stands beside the right-hand trees; they step back from it
+    const out = (1 - r) * (DISTRICT_PROPS[this._geoKind[S_TREE]].titleOut || 0), d = out - this._treeOut;
+    if (d) {
+      const M = this._slotMesh[S_TREE].instanceMatrix, a = M.array;
+      for (let o = 12; o < a.length; o += 16) if (a[o] > 0) a[o] += d;              // a hidden one has x 0
+      M.needsUpdate = true; this._treeOut = out;
     }
   }
 
@@ -2026,6 +2125,7 @@ export class Environment {
     gu.uGrShoulder.value.setRGB(v[V.gShoulder], v[V.gShoulder + 1], v[V.gShoulder + 2]);
     gu.uGrGrass.value.setRGB(v[V.gGrass], v[V.gGrass + 1], v[V.gGrass + 2]);
     gu.uGrPool.value.set(v[V.pool], v[V.pool + 1], v[V.pool + 2]);
+    gu.uGrBands.value.x = v[V.gBand]; gu.uGrBands.value.y = v[V.gBand + 1]; gu.uGrWave.value = v[V.gWave]; this.ground.material.roughness = v[V.gRough];
     gu.uGrPoolK.value.x = v[V.poolR]; gu.uGrPoolK.value.y = v[V.poolR + 1];
     const ru = this._roadU;
     ru.uGrAsphaltMul.value.set(v[V.asphalt], v[V.asphalt + 1], v[V.asphalt + 2]);
@@ -2126,6 +2226,14 @@ export class Environment {
     const e = geo.attributes.iEmit;
     if (e) { e.array.fill(0); e.needsUpdate = true; }
     if (s === S_LAMP) { this._lampBits.fill(0); if (this._lampCastHold) m.castShadow = false; }
+    if (s === S_TREE) this._treeOut = 0;
+  }
+
+  /** Draw count of slot s: 6 × per; none where the place has no such prop at all (weight 0), then the slot costs neither a draw
+   *  nor triangles. A fade always draws them all: what the old place put there is still leaving. */
+  _setCount(s) {
+    const st = this._tSlot[s];
+    this._slotMesh[s].count = st.weight || (s === S_BUILDING && st.far) || this._fadeOn ? SEGMENTS * this._per[SLOTS[s]] : 0;
   }
 
   /** Called after every segment recycle: drain countdown, then swap + refill beyond hiddenBeyondZ (DISTRICTS.md §3.3). */
@@ -2193,6 +2301,7 @@ export class Environment {
       this._segG[k] = SEGMENTS - 1 - k;                               // nearest segment = index 0; indices grow with distance
     }
     for (let k = 0; k < SEGMENTS; k++) this._placeSegment(k);
+    for (let s = 0; s < SLOT_N; s++) this._setCount(s);
     this._sync();
   }
 
@@ -2227,13 +2336,34 @@ export class Environment {
   }
 
   _put(m, i, x, y, z, yaw, pitch, roll, sx, sy, sz) {
+    _pos.set(x, y, z);
+    if (this._keep && !this._clear(this._keep * sx)) { this._hide(m, i); return; }
     if (this._dry) return;
     _euler.set(pitch, yaw, roll, 'YXZ');
     _quat.setFromEuler(_euler);
-    _pos.set(x, y, z - this._anchor);
+    _pos.z -= this._anchor;
     _scl.set(sx, sy, sz);
     _mat.compose(_pos, _quat, _scl);
     _mat.toArray(m.instanceMatrix.array, i * 16);
+  }
+
+  _stand(x, z, r) {
+    const F = this._foot, n = this._footN;
+    F[n] = x; F[n + 1] = z; F[n + 2] = r; this._footN = n + 3;
+  }
+
+  /** layout.keep: moves _pos to a spot of the segment where a prop of radius r stands in no other one (the same |x|, another side
+   *  too, for a kind with a _side only from draw 20 on, and another z, up to 40 draws, taken in dry runs too). false = no room, the prop is left out. */
+  _clear(r) {
+    const F = this._foot, n = this._footN, z0 = this._footZ;
+    for (let t = 0; t < 40; t++) {
+      let ok = _pos.z > z0 + r && _pos.z < z0 + SEG_LEN - r;          // the next segment does not know this one
+      for (let j = 0; ok && j < n; j += 3) ok = Math.hypot(_pos.x - F[j], _pos.z - F[j + 1]) > r + F[j + 2];
+      if (ok) { this._stand(_pos.x, _pos.z, r); return true; }
+      const s = rside();
+      _pos.x = Math.abs(_pos.x) * (t < 20 && this._side || s); _pos.z = z0 + rnd() * SEG_LEN;
+    }
+    return false;
   }
 
   _hide(m, i) {
@@ -2294,8 +2424,11 @@ export class Environment {
 
   /** Seeded placement of every prop belonging to segment k (mulberry32(levelSeed·propSeedMult + index)). */
   _placeSegment(k) {
-    rseed(this._seed * ENV.propSeedMult + this._segG[k]);
-    const z0 = this._segZ[k];
+    const G = this._segG[k], z0 = this._segZ[k], at = this._T.d.wallAt;
+    rseed(this._seed * ENV.propSeedMult + G);
+    this._footN = 0;
+    // the two wings of the horde's wall (hold.js, wing walls: |x| 4.4 to 11.4, 7 to 25 m ahead of the metre `wallAt`) take their ground first
+    for (let i = 0; at && i < 9; i++) for (let s = -1; s < 2; s += 2) this._stand(s * (4.4 + 0.875 * i), z0 + SEG_LEN * G + 3 - at - 2.25 * i, 1.3);
     this._placeCurbs(k, z0);
     for (let j = 0; j < PLACE_ORDER.length; j++) this._placeSlot(PLACE_ORDER[j], k, z0);
     this._placeSmoke(k, z0);
@@ -2318,6 +2451,8 @@ export class Environment {
     const pending = this._geoKind[s] !== st.kind;
     const per = st.def.per;
     this._recN[s] = 0;
+    this._keep = st.layout.keep || 0; this._footZ = z0;
+    this._side = st.layout.every ? (this._seed + this._segG[k] / st.layout.every[0] & 1) * 2 - 1 : 0;
     this._dry = pending;
     if (st.builtin) {
       switch (st.kind) {
@@ -2338,7 +2473,7 @@ export class Environment {
         default: break;
       }
     }
-    this._dry = false;
+    this._dry = false; this._keep = 0;
     if (pending) {
       const p = this._per[SLOTS[s]];
       for (let i = k * p; i < (k + 1) * p; i++) this._hide(m, i);
@@ -2387,6 +2522,9 @@ export class Environment {
     while (i < end) { this._hide(m, i); if (!this._dry) bits[i] = 0; i++; }
   }
 
+  /** The side of the road (−1 / 1) that has the fence in segment k: golden-ratio steps, so never more than two in a row, the same for every placer that asks. */
+  _fenceSide(k) { return Math.imul(this._seed + this._segG[k], 0x9E3779B1) < 0 ? -1 : 1; }
+
   _placeBarricades(m, k, z0, per, st) {
     const B = st.layout;
     const end = (k + 1) * per;
@@ -2394,9 +2532,10 @@ export class Environment {
     const n = this._count(per, st.weight);
     let placed = 0;
     while (placed < n && i < end) {
-      const side = rside();
+      const f = B.fence, side = f ? -this._fenceSide(k) : rside();   // layout.fence: across the road from the fence
       const chain = Math.min(1 + Math.floor(rnd() * B.maxChain), n - placed);
-      const zc = z0 + rnd() * SEG_LEN;
+      const w = (SEG_LEN - 6) / n;                                   // and 3 m inside the segment, every chain in its own stretch of it: none stands in another
+      const zc = z0 + (f ? 3 + (placed + chain / 2) * w + (rnd() - 0.5) * chain * (w - B.chain) : rnd() * SEG_LEN);
       const xc = side * rpick2(B.x);
       const yaw = HALF_PI + (rnd() - 0.5) * B.jitter + (rnd() < B.diagonal ? side * 0.7 : 0);   // long axis along the road
       const ax = Math.cos(yaw), az = -Math.sin(yaw);                  // local +x in world space
@@ -2448,7 +2587,8 @@ export class Environment {
       let y = 0, pitch = (rnd() - 0.5) * 0.05, roll = (rnd() - 0.5) * 0.06;
       if (pose < C.flipped) { roll = Math.PI; y = 1.37; pitch = 0; }                    // on its roof (roof height 1.37 m)
       else if (pose < C.flipped + C.onSide) { roll = (rnd() < 0.5 ? -1 : 1) * HALF_PI; y = 0.9; pitch = 0; }   // on its side (half width)
-      this._put(m, i, x, y, z, yaw, pitch, roll, 1, 1, 1);
+      if (C.lean) { pitch += (rnd() - 0.5) * C.lean; roll += (rnd() - 0.5) * C.lean; }
+      this._put(m, i, x, y - (C.sink || 0), z, yaw, pitch, roll, 1, 1, 1);
       if (rnd() < C.burnt) {
         _col.setHex(PALETTE.props.rust);
         const b = rrange(0.35, 0.55);
@@ -2574,13 +2714,14 @@ export class Environment {
     } else n = this._count(per, st.weight);
     const mode = L.yaw || 'along';
     const spacing = L.chain !== undefined ? L.chain : 2, maxChain = L.maxChain || 1;
-    const jit = L.jitter || 0, diag = L.diagonal || 0, topp = L.toppled || 0, emitOn = L.emitOn || 0;
+    const jit = L.jitter || 0, diag = L.diagonal || 0, topp = L.toppled || 0, emitOn = L.emitOn || 0, lean = L.lean || 0, sink = L.sink || 0;
     const height = this._kindH[st.kind] || Math.max(def.half[0], def.half[1]);
     let placed = 0;
     while (placed < n && i < end) {
-      const side = rside();
-      const chain = Math.min(1 + Math.floor(rnd() * maxChain), n - placed);
-      const zc = z0 + rnd() * SEG_LEN;
+      // layout.fence: one run per segment, on the segment's fence side, all of it inside the segment
+      const run = L.fence ? n * spacing : 0, side = run ? this._fenceSide(k) : rside();
+      const chain = run ? n : Math.min(1 + Math.floor(rnd() * maxChain), n - placed);
+      const zc = z0 + run / 2 + rnd() * (SEG_LEN - run);
       const xc = side * rpick2(L.x);
       let yaw = this._yawBase(mode) + (rnd() - 0.5) * jit;
       if (rnd() < diag && mode === 'along') yaw += side * 0.7;
@@ -2594,7 +2735,7 @@ export class Environment {
         let across = this._across(def, yaw, 1, mode === 'random');
         if (toppled) across = Math.max(across, height);                // lying on its side: its height may point at the road
         x = this._clearX(x, side, across);
-        this._put(m, i, x, toppled ? def.half[1] : 0, z, yaw, pitch, 0, 1, 1, 1);
+        this._put(m, i, x, (toppled ? def.half[1] : 0) - sink, z, yaw, pitch, lean && (rnd() - 0.5) * lean, 1, 1, 1);
         const on = rnd() < emitOn;
         this._emit(m, i, on && !toppled ? 1 : 0);
         this._tintJitter(m, i, LAYOUT.tintJitter, st.tint);
@@ -2610,24 +2751,25 @@ export class Environment {
     const L = st.layout, def = st.def;
     const end = (k + 1) * per;
     let i = k * per;
-    const gated = L.chance !== undefined;
-    const p = gated ? this._gateChance(L, st.weight) : 0;
+    const gated = L.chance !== undefined || !!L.every;
+    const p = L.every ? +(this._segG[k] % L.every[0] === L.every[1]) : gated ? this._gateChance(L, st.weight) : 0;
     const n = gated ? per : this._count(per, st.weight);
     const mode = L.yaw || 'random';
     const jit = L.jitter || 0, lean = L.lean || 0, emitOn = L.emitOn || 0;
     const paint = def.colors && def.colors.paint ? def.colors.paint : null;
+    const rows = L.even ? (n + 1) >> 1 : 0;                           // layout.even: an avenue, the sides in turn, equal steps along the road
     for (let c = 0; c < n && i < end; c++) {
       if (gated && rnd() >= p) { this._hide(m, i++); continue; }
-      const side = rside();
+      const r = rows ? (c & 1) * 2 - 1 : rside(), side = this._side || r;
       const xa = L.bias === 'shoulder' ? L.x[0] + (L.x[1] - L.x[0]) * rnd() * rnd() : rpick2(L.x);
-      const z = z0 + rnd() * SEG_LEN;
+      const z = z0 + (rows ? (c / 2 + rnd() * L.even) / rows : rnd()) * SEG_LEN;
       const yaw = this._yawBase(mode) + (rnd() - 0.5) * jit;
       const sc = L.scale ? rpick2(L.scale) : 1;
       const sy = sc * (L.squash ? rpick2(L.squash) : 1);
       const pitch = lean ? (rnd() - 0.5) * lean : 0;
       const roll = lean ? (rnd() - 0.5) * lean : 0;
-      const x = this._clearX(side * xa, side, this._across(def, yaw, sc, mode === 'random'));
-      this._put(m, i, x, 0, z, yaw, pitch, roll, sc, sy, sc);
+      const x = this._clearX(side * xa, side, this._across(def, yaw, sc, mode === 'random')) + (def.titleOut && side > 0 ? this._treeOut : 0);
+      this._put(m, i, x, 0 - (L.sink || 0), z, yaw, pitch, roll, sc, sy, sc);
       this._emit(m, i, rnd() < emitOn ? 1 : 0);
       this._tintJitter(m, i, LAYOUT.tintJitter, st.tint);
       if (paint) {                                                    // container: one paint per instance (data: "paint: one per instance")
@@ -2665,7 +2807,8 @@ export class Environment {
       let across = this._across(def, yaw, 1, false);
       if (onSide) across = Math.max(across, poseY[1]);
       const x = this._clearX(xa, side, across);
-      this._put(m, i, x, y, z, yaw, pitch, roll, 1, 1, 1);
+      if (L.lean) { pitch += (rnd() - 0.5) * L.lean; roll += (rnd() - 0.5) * L.lean; }
+      this._put(m, i, x, y - (L.sink || 0), z, yaw, pitch, roll, 1, 1, 1);
       const burnt = rnd() < burntP;
       if (burnt) {
         _col.setHex(PALETTE.props.rust);

@@ -126,6 +126,13 @@ function rungIndex(s) {
   return k;
 }
 
+/** ' @ file.js:line' of where an error was thrown, '' when the browser gives no stack: the shipped scripts have short local
+ *  names (1.9.0), so the message alone ('r.update is not a function') no longer says who failed. */
+function errPlace(err) {
+  const m = /([\w.-]+\.js)(?:\?[^:\s]*)?:(\d+)/.exec((err && err.stack) || '');
+  return m ? ' @ ' + m[1] + ':' + m[2] : '';
+}
+
 /** 'id.class1.class2' of a DOM node for the diagnostics log (r7; event-driven, never per frame). */
 function nodeTag(el) {
   if (!el || typeof el !== 'object') return '?';
@@ -489,7 +496,7 @@ export class Engine {
     this._onDiagError = (e) => this._diag(e && e.message
       ? 'error ' + e.message + (e.filename ? ' @ ' + String(e.filename).replace(/^.*\//, '') + ':' + (e.lineno | 0) : '')
       : 'load error on ' + nodeTag(e ? e.target : null));   // capture phase: a failed <img>/<script>/<link> as well
-    this._onDiagRejection = (e) => { const r = e ? e.reason : null; this._diag('rejection ' + (r && r.message ? r.message : String(r))); };
+    this._onDiagRejection = (e) => { const r = e ? e.reason : null; this._diag('rejection ' + (r && r.message ? r.message : String(r)) + errPlace(r)); };
     this._onDiagWatch = () => { this._diagWatchdog(); this._pollFocus(); };
     this._onDiagScreen = () => { this._diagScreenTimer = 0; this._diag('screens ' + this._visibleScreens() + ' (state ' + this._ctx.state.current + ')'); };
     this._onDiagState = (p) => this._diagState(p);
@@ -1693,7 +1700,7 @@ export class Engine {
       // A throwing frame would repeat every 16 ms: report once (fatal → RELOAD) and stop the loop.
       if (!this._frameFailed) {
         this._frameFailed = true;
-        const msg = (err && err.message) ? err.message : String(err);
+        const msg = ((err && err.message) ? err.message : String(err)) + errPlace(err);
         warnOnce('engine.frameError', 'frame error: ' + msg + (err && err.stack ? '\n' + err.stack : ''));
         this._diag('frame error, loop stopped: ' + msg);
         const ctx = this._ctx;

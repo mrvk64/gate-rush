@@ -1,212 +1,212 @@
-/* Gate Rush 1.8.1 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.9.0 (c) 2026 mrvk64. All rights reserved. */
 
 import{Vector3}from'three';
 import{Sculpt}from'./bosskit.js';
 import{C,MARKS}from'./bossacts.js';
 import{clamp}from'./util.js';
-import{mats,paw,foot,SKIN,PALE,MUSCLE,BONE,CLOTH,DARK,GOO,PAINT,RUST,STEEL,GLASS,BRAIN,THREAD}from'./bossforms.js';
+import{mats,paw,foot,SKIN as t,PALE as P,MUSCLE as i,BONE as a,CLOTH as v,DARK as n,GOO,PAINT as J,RUST as j,STEEL as d,GLASS,BRAIN,THREAD as m}from'./bossforms.js';
 
-const RUBBER=13,HIDE=14;
+const h=13,T=14;
 
-const own=(c,c2,p,p2)=>new Sculpt(mats({[SKIN]:{c:0x587850,c2:0x88A860},[PALE]:{c:0x93AD6A,c2:0xB4C886},[CLOTH]:{c,c2},[PAINT]:{c:p,c2:p2},[STEEL]:{c:0x9AA0AB,c2:0x6A707B,m:.3},[BRAIN]:{c:0xD87CA4,c2:0xB45A88}},{c:0x484C58,c2:0x5C6070,f:1},{c:0xCBA45C,c2:0xA07C40}));
+const o=(s,a,x,r)=>new Sculpt(mats({[t]:{c:0x587850,c2:0x88A860},[P]:{c:0x93AD6A,c2:0xB4C886},[v]:{c:s,c2:a},[J]:{c:x,c2:r},[d]:{c:0x9AA0AB,c2:0x6A707B,m:.3},[BRAIN]:{c:0xD87CA4,c2:0xB45A88}},{c:0x484C58,c2:0x5C6070,f:1},{c:0xCBA45C,c2:0xA07C40}));
 
 
-function frame(s,C,L,R,r,P){
-['torso','chest','head','jaw','core'].forEach((b,i)=>s.bone(b,[null,'torso','chest','head','chest'][i],0,...C[i]));
+function f(s,a,u,r,p,e){
+['torso','chest','head','jaw','core'].forEach((p,i)=>s.bone(p,[null,'torso','chest','head','chest'][i],0,...a[i]));
 s.both((x,n)=>{
-const[a,b,c,d,e,f]=(x>0?L:R).map((p)=>[p[0]*x,p[1],p[2]]);
-s.bone('arm'+n,'chest',...a).bone('delt'+n,'chest',...a,'arm'+n).bone('fore'+n,'arm'+n,...b).bone('hand'+n,'fore'+n,...c);
-s.bone('leg'+n,null,...d).bone('shin'+n,'leg'+n,...e).bone('foot'+n,'shin'+n,...f);
-s.on({mat:SKIN,g:0,k:.26,bone:'delt'+n}).ell(...a,r[0],r[0]*.95,r[0]);
-s.on({bone:'arm'+n}).cone(...a,...b,r[1],r[2]);
-s.on({bone:'fore'+n,k:.2,g:4}).cone(...b,...c,r[3],r[4]);
-s.on({mat:CLOTH,g:0,bone:'leg'+n,k:.26}).cone(...d,...e,r[5],r[6]);
-s.on({bone:'shin'+n,k:.14,mat:x>0?CLOTH:r[8]}).cone(...e,...f,r[6],r[7]).ell(...e,r[6],r[6]*1.2,r[6]*1.3);
-s.on({mat:SKIN,g:4,bone:'foot'+n}).at(f[0]*1.03,0,f[2]+.3,null,()=>foot(s));
+const[c,a,b,f,d,i]=(x>0?u:r).map((p)=>[p[0]*x,p[1],p[2]]);
+s.bone('arm'+n,'chest',...c).bone('delt'+n,'chest',...c,'arm'+n).bone('fore'+n,'arm'+n,...a).bone('hand'+n,'fore'+n,...b);
+s.bone('leg'+n,null,...f).bone('shin'+n,'leg'+n,...d).bone('foot'+n,'shin'+n,...i);
+s.on({mat:t,g:0,k:.26,bone:'delt'+n}).ell(...c,p[0],p[0]*.95,p[0]);
+s.on({bone:'arm'+n}).cone(...c,...a,p[1],p[2]);
+s.on({bone:'fore'+n,k:.2,g:4}).cone(...a,...b,p[3],p[4]);
+s.on({mat:v,g:0,bone:'leg'+n,k:.26}).cone(...f,...d,p[5],p[6]);
+s.on({bone:'shin'+n,k:.14,mat:x>0?v:p[8]}).cone(...d,...i,p[6],p[7]).ell(...d,p[6],p[6]*1.2,p[6]*1.3);
+s.on({mat:t,g:4,bone:'foot'+n}).at(i[0]*1.03,0,i[2]+.3,null,()=>foot(s));
 });
-P.forEach((p,i)=>s.bone('plate'+(i+1),...p));
+e.forEach((p,i)=>s.bone('plate'+(i+1),...p));
 }
 
-const eye=(s,x,y,z,a,b,t,u,v,r)=>s.on({mat:DARK,k:.04}).ell(x,y,z+.12,a*1.2,b*1.2,.22,{rot:[0,0,t]}).cut().ell(x,y,z,a*1.7,b*1.8,.3,{rot:[0,0,t],rag:.03}).paint()
-.glow('eyes',x,y,z,a,b,.12,{rot:[0,0,t]}).cyl(x+u,y+v,z+.12,r,r,.03,8,{mat:THREAD,rot:[1.57,0,0]});
+const k=(s,x,y,z,w,b,t,g,u,r)=>s.on({mat:n,k:.04}).ell(x,y,z+.12,w*1.2,b*1.2,.22,{rot:[0,0,t]}).cut().ell(x,y,z,w*1.7,b*1.8,.3,{rot:[0,0,t],rag:.03}).paint()
+.glow('eyes',x,y,z,w,b,.12,{rot:[0,0,t]}).cyl(x+g,y+u,z+.12,r,r,.03,8,{mat:m,rot:[1.57,0,0]});
 
-const teeth=(s,T)=>{for(const[x,y,z,w,h,t]of T)s.plate(x,y,z,w,h,.12,{mat:BONE,bevel:.035,rot:[0,x*.6,t]});};
+const y=(s,r)=>{for(const[x,y,z,w,b,t]of r)s.plate(x,y,z,w,b,.12,{mat:a,bevel:.035,rot:[0,x*.6,t]});};
 
-const studs=(s,n,R,y,r,h,k,o)=>{for(let i=0;i<n;i++){const w=i/n*6.283;s.cyl(Math.sin(w)*R,y,Math.cos(w)*R,r,r,h,k,{rot:[0,w+.785,0],...o});}};
+const p=(s,a,x,y,u,b,k,r)=>{for(let i=0;i<a;i++){const p=i/a*6.283;s.cyl(Math.sin(p)*x,y,Math.cos(p)*x,u,u,b,k,{rot:[0,p+.785,0],...r});}};
 
-const hem=(s,b,x,y,z,R)=>s.on({bone:b,mat:CLOTH,g:0,k:.04}).ell(x,y,z,R,.16,R).fringe([[x+R*.8,y,z],[x,y,z+R*.8],[x-R*.8,y,z],[x,y,z-R*.8]],.36,8,{closed:true,mid:[x,z]});
+const w=(s,a,x,y,z,r)=>s.on({bone:a,mat:v,g:0,k:.04}).ell(x,y,z,r,.16,r).fringe([[x+r*.8,y,z],[x,y,z+r*.8],[x-r*.8,y,z],[x,y,z-r*.8]],.36,8,{closed:true,mid:[x,z]});
 
-const bib=(s,y,z)=>s.on({bone:'torso',mat:CLOTH}).at(.03,y,z,[-.12,0,.05],()=>s.plate(0,0,0,.92,.72,.09).plate(.02,.04,.06,.52,.4,.07).both((x)=>s.cyl(.36*x,-.24,.05,.08,.08,.06,6,{mat:STEEL,rot:[1.57,0,0]})).fringe([[-.42,-.3,0],[.42,-.3,0]],.26,5,{r:.12,out:.02}));
+const E=(s,u,r)=>s.on({bone:'torso',mat:v}).at(.03,u,r,[-.12,0,.05],()=>s.plate(0,0,0,.92,.72,.09).plate(.02,.04,.06,.52,.4,.07).both((x)=>s.cyl(.36*x,-.24,.05,.08,.08,.06,6,{mat:d,rot:[1.57,0,0]})).fringe([[-.42,-.3,0],[.42,-.3,0]],.26,5,{r:.12,out:.02}));
 
-const brace=(s,pts)=>s.on({bone:'chest',mat:CLOTH}).strap(pts,.4,.09).strap(pts.slice(0,2),.5,.12,{mat:STEEL});
+const g=(s,r)=>s.on({bone:'chest',mat:v}).strap(r,.4,.09).strap(r.slice(0,2),.5,.12,{mat:d});
 
-const band=(s,w,h,d,u,a)=>s.plate(0,0,0,w,h,d,{bevel:.07}).both((x)=>s.plate((w+u*Math.cos(a))/2*x,0,-.22,u,h,d,{rot:[0,a*x,0],bevel:.07}));
+const b=(s,u,b,k,r,p)=>s.plate(0,0,0,u,b,k,{bevel:.07}).both((x)=>s.plate((u+r*Math.cos(p))/2*x,0,-.22,r,b,k,{rot:[0,p*x,0],bevel:.07}));
 
 
 export function*twinA(){
-const s=own(0x44699A,0x6A8EC0,0xE0762A,0xC05E1E),J=[[1.6,4.15,-.05],[2.08,3.42,-.15],[1.92,2.6,.95],[.62,1.5,-.15],[.76,.95,.1],[.8,.42,-.1]];
-frame(s,[[1.7,-.1],[2,-.1],[4.85,.7],[4.95,1.15],[3.75,1.35]],J,J,[.58,.46,.4,.46,.3,.68,.56,.46,CLOTH],[['chest',0,4.6,.2],['head',0,6,1.2],['torso',0,2,1.4],['armL',1.9,4.7,0]]);
+const s=o(0x44699A,0x6A8EC0,0xE0762A,0xC05E1E),u=[[1.6,4.15,-.05],[2.08,3.42,-.15],[1.92,2.6,.95],[.62,1.5,-.15],[.76,.95,.1],[.8,.42,-.1]];
+f(s,[[1.7,-.1],[2,-.1],[4.85,.7],[4.95,1.15],[3.75,1.35]],u,u,[.58,.46,.4,.46,.3,.68,.56,.46,v],[['chest',0,4.6,.2],['head',0,6,1.2],['torso',0,2,1.4],['armL',1.9,4.7,0]]);
 s.both((x,n)=>{
-const b=x<0?1.12:1;
-s.on({bone:'fore'+n,mat:SKIN,g:4,k:.12}).ell(2.05*x,3.05,.35,.48*b,.56*b,.68,{rot:[.6,0,0]});
-s.on({bone:'hand'+n,g:3,mat:x<0?SKIN:HIDE}).at(1.75*x,2.15,1.42,[-.1,-.2*x,-.32*x],()=>paw(s,x,b));
-hem(s,'shin'+n,.8*x,.66,-.05,.6);
+const p=x<0?1.12:1;
+s.on({bone:'fore'+n,mat:t,g:4,k:.12}).ell(2.05*x,3.05,.35,.48*p,.56*p,.68,{rot:[.6,0,0]});
+s.on({bone:'hand'+n,g:3,mat:x<0?t:T}).at(1.75*x,2.15,1.42,[-.1,-.2*x,-.32*x],()=>paw(s,x,p));
+w(s,'shin'+n,.8*x,.66,-.05,.6);
 });
-s.cyl(1.97,2.94,.6,.72,.6,.56,10,{bone:'foreL',mat:HIDE,rot:[-.9,0,-.1]});
+s.cyl(1.97,2.94,.6,.72,.6,.56,10,{bone:'foreL',mat:T,rot:[-.9,0,-.1]});
 yield;
 
-s.on({bone:'torso',mat:CLOTH,k:.3,g:0}).ell(0,1.6,-.1,1.1,.6,1);
-s.on({bone:'chest',mat:PALE}).ell(0,2.7,.2,2,1.6,1.7).ell(0,2.3,.7,1.5,1.1,1.4);
-s.on({mat:SKIN,k:.35}).ell(0,4,-.1,1.6,.8,1.1).cone(0,4.5,.1,0,5.1,.8,.7,.5);
-s.on({mat:SKIN,k:.3}).both((x)=>s.ell(2.1*x,3,0,.8,1.8,1.4,{rag:.3}).paint());
-s.on({mat:CLOTH,k:.04}).ell(0,.7,0,3,.95,3,{rag:.1}).paint().ell(0,2.1,-1.5,3,1.4,1.5,{rag:.1}).paint();
-s.ell(0,3.75,1.85,.6,.6,.7,{mat:DARK,k:.1}).cut().ell(0,3.7,1.4,.8,.85,.9,{mat:MUSCLE,rag:.2,k:.05}).paint().ell(0,3.75,1.3,.6,.6,.7,{mat:DARK,rag:.05}).paint();
+s.on({bone:'torso',mat:v,k:.3,g:0}).ell(0,1.6,-.1,1.1,.6,1);
+s.on({bone:'chest',mat:P}).ell(0,2.7,.2,2,1.6,1.7).ell(0,2.3,.7,1.5,1.1,1.4);
+s.on({mat:t,k:.35}).ell(0,4,-.1,1.6,.8,1.1).cone(0,4.5,.1,0,5.1,.8,.7,.5);
+s.on({mat:t,k:.3}).both((x)=>s.ell(2.1*x,3,0,.8,1.8,1.4,{rag:.3}).paint());
+s.on({mat:v,k:.04}).ell(0,.7,0,3,.95,3,{rag:.1}).paint().ell(0,2.1,-1.5,3,1.4,1.5,{rag:.1}).paint();
+s.ell(0,3.75,1.85,.6,.6,.7,{mat:n,k:.1}).cut().ell(0,3.7,1.4,.8,.85,.9,{mat:i,rag:.2,k:.05}).paint().ell(0,3.75,1.3,.6,.6,.7,{mat:n,rag:.05}).paint();
 s.on({bone:'core'}).glow('core',0,3.75,1.32,.5,.52,.42);
 yield;
 
-s.on({bone:'chest',mat:THREAD});
+s.on({bone:'chest',mat:m});
 for(const[a,b]of[[4.06,3.9],[3.7,3.88],[3.5,3.36]])s.horn([[-.78,a,1.45,.06],[-.4,a*.7+b*.3,1.8,.06],[.4,a*.3+b*.7,1.8,.06],[.78,b,1.45,.06]],{root:0});
 s.stitch(0,3.05,2,0,1.9,2.2,4,{w:.42});
 yield;
-s.on({mat:CLOTH}).strap([[1.15,1.6,1.4],[1.3,2.7,1.6],[1.15,3.9,1.3],[1,4.7,.3],[.9,4.4,-1]],.42,.09);
-brace(s,[[-1.31,3,1.6],[-1.29,3.25,1.5],[-1.15,3.9,1.3],[-.95,4.5,.8]]);
-bib(s,1.15,1.75);
+s.on({mat:v}).strap([[1.15,1.6,1.4],[1.3,2.7,1.6],[1.15,3.9,1.3],[1,4.7,.3],[.9,4.4,-1]],.42,.09);
+g(s,[[-1.31,3,1.6],[-1.29,3.25,1.5],[-1.15,3.9,1.3],[-.95,4.5,.8]]);
+E(s,1.15,1.75);
 yield;
 
-s.on({bone:'head',mat:SKIN,k:.16,g:2}).ell(0,5.48,.95,.78,.54,.74);
-s.on({mat:PALE,k:.12}).ell(0,5.17,1.55,.72,.24,.42).both((x)=>s.ell(.66*x,5.24,1.3,.35,.3,.4));
-s.on({mat:SKIN,k:.07}).cone(.16,5.88,1.62,.66,5.74,1.42,.14,.13).cone(-.16,5.76,1.66,-.62,5.68,1.44,.14,.13);
-s.ell(0,5.36,1.95,.18,.14,.16,{mat:PALE,k:.05}).ell(0,4.86,1.35,.72,.16,.5,{mat:DARK,k:.04,rag:0}).paint();
+s.on({bone:'head',mat:t,k:.16,g:2}).ell(0,5.48,.95,.78,.54,.74);
+s.on({mat:P,k:.12}).ell(0,5.17,1.55,.72,.24,.42).both((x)=>s.ell(.66*x,5.24,1.3,.35,.3,.4));
+s.on({mat:t,k:.07}).cone(.16,5.88,1.62,.66,5.74,1.42,.14,.13).cone(-.16,5.76,1.66,-.62,5.68,1.44,.14,.13);
+s.ell(0,5.36,1.95,.18,.14,.16,{mat:P,k:.05}).ell(0,4.86,1.35,.72,.16,.5,{mat:n,k:.04,rag:0}).paint();
 s.both((x)=>s.ell(.84*x,5.42,.85,.1,.22,.2,{rot:[0,.5*x,-.3*x],k:.05}));
-eye(s,.32,5.56,1.64,.22,.2,0,.05,.05,.075);eye(s,-.3,5.53,1.66,.17,.14,0,.03,-.04,.062);
-teeth(s,[[-.19,4.86,1.92,.25,.32,.06],[.17,4.88,1.92,.22,.27,-.08],[-.56,4.98,1.7,.16,.2,.12]]);
-s.on({bone:'jaw',mat:SKIN,k:.12,g:1}).both((x)=>s.cone(.8*x,5.2,1.1,.54*x,4.68,1.62,.17,.19).cone(.54*x,4.68,1.62,0,4.53,1.82,.19,.2));
-s.ell(0,4.6,1.4,.64,.24,.5).ell(0,4.8,1.45,.6,.35,.5,{mat:DARK,k:.03});
-s.on({mat:BONE}).horn([[.56,4.7,1.7,.13],[.6,4.9,1.82,.11],[.58,5.12,1.78,.03]]).horn([[-.5,4.68,1.74,.13],[-.56,4.84,1.86,.11],[-.55,5,1.82,.04]]);
+k(s,.32,5.56,1.64,.22,.2,0,.05,.05,.075);k(s,-.3,5.53,1.66,.17,.14,0,.03,-.04,.062);
+y(s,[[-.19,4.86,1.92,.25,.32,.06],[.17,4.88,1.92,.22,.27,-.08],[-.56,4.98,1.7,.16,.2,.12]]);
+s.on({bone:'jaw',mat:t,k:.12,g:1}).both((x)=>s.cone(.8*x,5.2,1.1,.54*x,4.68,1.62,.17,.19).cone(.54*x,4.68,1.62,0,4.53,1.82,.19,.2));
+s.ell(0,4.6,1.4,.64,.24,.5).ell(0,4.8,1.45,.6,.35,.5,{mat:n,k:.03});
+s.on({mat:a}).horn([[.56,4.7,1.7,.13],[.6,4.9,1.82,.11],[.58,5.12,1.78,.03]]).horn([[-.5,4.68,1.74,.13],[-.56,4.84,1.86,.11],[-.55,5,1.82,.04]]);
 s.horn([[.32,4.74,1.5,.17],[.35,4.77,1.95,.18],[.39,4.6,2.08,.17],[.42,4.46,2.06,.12],[.42,4.4,2.03,.02]],{mat:BRAIN,sides:6,root:0});
-for(const x of[-.2,.02,.26])s.horn([[x,5.9,.6,.06],[x*2.6,6.6,.7,.01]],{bone:'head',mat:THREAD,sides:3});
+for(const x of[-.2,.02,.26])s.horn([[x,5.9,.6,.06],[x*2.6,6.6,.7,.01]],{bone:'head',mat:m,sides:3});
 yield;
 
-s.on({bone:'plate1',mat:RUBBER}).at(0,4.76,.06,[.13,0,-.07],()=>{
-s.ring(0,0,0,1.12,.37,{sides:8,seg:16,rot:[1.57,0,0]}).ring(0,.33,0,1.03,.07,{sides:4,seg:16,rot:[1.57,0,0],mat:BONE});
-studs(s,15,1.3,0,.3,.6,4);
+s.on({bone:'plate1',mat:h}).at(0,4.76,.06,[.13,0,-.07],()=>{
+s.ring(0,0,0,1.12,.37,{sides:8,seg:16,rot:[1.57,0,0]}).ring(0,.33,0,1.03,.07,{sides:4,seg:16,rot:[1.57,0,0],mat:a});
+p(s,15,1.3,0,.3,.6,4);
 });
-s.on({bone:'plate2',mat:STEEL}).at(0,5.98,1.25,[-.85,0,.06],()=>{
-s.plate(0,.1,0,.74,1.05,.12).both((x)=>s.plate(.52*x,.1,-.14,.46,.98,.12,{rot:[0,.7*x,0]}).cyl(.74*x,.05,-.5,.14,.14,.14,6,{mat:RUST,rot:[0,0,1.57]}));
-s.plate(0,.28,.07,.7,.42,.1,{mat:RUST}).plate(0,.28,.11,.54,.26,.08,{mat:GLASS});
+s.on({bone:'plate2',mat:d}).at(0,5.98,1.25,[-.85,0,.06],()=>{
+s.plate(0,.1,0,.74,1.05,.12).both((x)=>s.plate(.52*x,.1,-.14,.46,.98,.12,{rot:[0,.7*x,0]}).cyl(.74*x,.05,-.5,.14,.14,.14,6,{mat:j,rot:[0,0,1.57]}));
+s.plate(0,.28,.07,.7,.42,.1,{mat:j}).plate(0,.28,.11,.54,.26,.08,{mat:GLASS});
 });
-s.on({bone:'plate3'}).at(0,1.66,2,[.1,0,.03],()=>band(s,1.5,.32,.22,.75,.65).both((x)=>s.plate(.5*x,0,.12,.17,.5,.16,{mat:RUBBER})).plate(.1,-.2,.12,.6,.26,.05,{mat:BONE,rot:[0,0,-.2]}));
-s.on({bone:'plate4',mat:PAINT}).at(1.86,4.66,0,[0,0,-.55],()=>s.cyl(0,.55,0,.07,.4,1.1,10).cyl(0,.6,0,.19,.29,.26,10,{mat:BONE}).plate(0,0,0,1,.12,1));
+s.on({bone:'plate3'}).at(0,1.66,2,[.1,0,.03],()=>b(s,1.5,.32,.22,.75,.65).both((x)=>s.plate(.5*x,0,.12,.17,.5,.16,{mat:h})).plate(.1,-.2,.12,.6,.26,.05,{mat:a,rot:[0,0,-.2]}));
+s.on({bone:'plate4',mat:J}).at(1.86,4.66,0,[0,0,-.55],()=>s.cyl(0,.55,0,.07,.4,1.1,10).cyl(0,.6,0,.19,.29,.26,10,{mat:a}).plate(0,0,0,1,.12,1));
 yield;
 
-s.on({bone:'deltR',mat:SKIN,g:0}).boil(-1.75,4.6,.5,.22).boil(-2.1,4.4,.15,.17).on({bone:'foreR',g:4}).boil(-2.4,3.3,.7,.2).boil(-2.15,3.55,.75,.14);
-s.on({bone:'deltR',mat:BONE,g:0}).spike(-1.75,4.8,-.15,.8,.2).spike(-2.15,4.55,-.2,.55,.16);
+s.on({bone:'deltR',mat:t,g:0}).boil(-1.75,4.6,.5,.22).boil(-2.1,4.4,.15,.17).on({bone:'foreR',g:4}).boil(-2.4,3.3,.7,.2).boil(-2.15,3.55,.75,.14);
+s.on({bone:'deltR',mat:a,g:0}).spike(-1.75,4.8,-.15,.8,.2).spike(-2.15,4.55,-.2,.55,.16);
 yield;
 s.on({bone:'chest',mat:GOO,g:0}).drip(-.35,3.18,1.9,.85,.08).on({bone:'jaw',g:1}).drip(-.25,4.62,2,.35,.05);
-return{sc:s,cells:{0:.2,1:.1,2:.09,3:.13,4:.18},anim:air};
+return{sc:s,cells:{0:.2,1:.1,2:.09,3:.13,4:.18},anim:q};
 }
 
 
 export function*twinB(){
-const s=own(0xA5683E,0xC88C58,0xD9B84A,0xB08C34);
-const L=[[1.15,5.45,-.15],[1.6,3.85,-.45],[1.64,2,.45],[.36,3.1,-.25],[.52,1.8,.15],[.6,.45,-.25]],R=L.slice();
-R[1]=[1.64,3.85,-.5];R[2]=[1.6,4,.8];
-frame(s,[[3.2,-.3],[4,-.25],[6.1,.6],[6.1,1],[4.4,.8]],L,R,[.43,.3,.23,.28,.25,.46,.31,.23,SKIN],[['foreL',1.7,2.9,.6],['armR',-1.3,5.9,0],['torso',0,3.2,.5],['legR',-.55,1.8,.5]]);
+const s=o(0xA5683E,0xC88C58,0xD9B84A,0xB08C34);
+const x=[[1.15,5.45,-.15],[1.6,3.85,-.45],[1.64,2,.45],[.36,3.1,-.25],[.52,1.8,.15],[.6,.45,-.25]],u=x.slice();
+u[1]=[1.64,3.85,-.5];u[2]=[1.6,4,.8];
+f(s,[[3.2,-.3],[4,-.25],[6.1,.6],[6.1,1],[4.4,.8]],x,u,[.43,.3,.23,.28,.25,.46,.31,.23,t],[['foreL',1.7,2.9,.6],['armR',-1.3,5.9,0],['torso',0,3.2,.5],['legR',-.55,1.8,.5]]);
 s.bone('club','handR',-1.6,4.2,1.1);
-s.on({bone:'handL',mat:SKIN,g:3}).at(1.65,1.58,.8,null,()=>paw(s,1,.95));
+s.on({bone:'handL',mat:t,g:3}).at(1.65,1.58,.8,null,()=>paw(s,1,.95));
 s.both((x,n)=>{
 s.on({bone:'arm'+n,g:0,k:.08}).cone(1.3*x,5,.12,1.52*x,4.3,-.05,.17,.14).cone(1.42*x,5,-.42,1.65*x,4.3,-.6,.17,.13);
-s.horn([[1.64*x,4,-.55,.17],[1.72*x,4,-.9,.12],[1.76*x,4.2,-1.3,.02]],{mat:BONE,bone:'fore'+n});
+s.horn([[1.64*x,4,-.55,.17],[1.72*x,4,-.9,.12],[1.76*x,4.2,-1.3,.02]],{mat:a,bone:'fore'+n});
 });
 
-s.on({bone:'torso',mat:CLOTH,k:.25,g:0}).ell(0,3.1,-.25,.65,.45,.5);
-s.on({mat:MUSCLE,k:.2}).cone(0,3.2,-.3,0,4.1,-.3,.3,.4);
-s.on({bone:'chest',mat:SKIN,k:.3}).ell(0,4.6,-.1,.85,1,.8).ell(0,5.55,-.65,1,.75,.9);
-s.on({k:.25}).cone(0,5.7,-.1,0,6.2,.65,.5,.4).ell(0,5.95,.8,.35,.4,.4,{mat:DARK}).paint();
-s.on({k:.08}).both((x)=>s.cone(.15*x,5.45,.5,1.05*x,5.7,.05,.14,.12).ell(.45*x,5.15,.52,.45,.26,.24,{mat:PALE,rot:[.2,.4*x,.25*x]}));
-s.ell(0,4.4,1.2,.5,.6,.7,{mat:DARK,k:.1}).cut().ell(0,4.3,.75,.85,1,.75,{mat:MUSCLE,rag:.2,k:.05}).paint().ell(0,4.4,.75,.5,.6,.6,{mat:DARK,rag:.05}).paint();
-for(let i=0;i<4;i++)s.both((x)=>{const y=4.98-i*.31,l=[.42,.34,.44,.68][i]+x*.05;s.horn([[.74*x,y+.14,-.2,.1],[.96*x,y+.04,.4,.11],[.76*x,y-.08,.86,.09],[l*x,y-.18,1.08,.03]],{mat:BONE});});
+s.on({bone:'torso',mat:v,k:.25,g:0}).ell(0,3.1,-.25,.65,.45,.5);
+s.on({mat:i,k:.2}).cone(0,3.2,-.3,0,4.1,-.3,.3,.4);
+s.on({bone:'chest',mat:t,k:.3}).ell(0,4.6,-.1,.85,1,.8).ell(0,5.55,-.65,1,.75,.9);
+s.on({k:.25}).cone(0,5.7,-.1,0,6.2,.65,.5,.4).ell(0,5.95,.8,.35,.4,.4,{mat:n}).paint();
+s.on({k:.08}).both((x)=>s.cone(.15*x,5.45,.5,1.05*x,5.7,.05,.14,.12).ell(.45*x,5.15,.52,.45,.26,.24,{mat:P,rot:[.2,.4*x,.25*x]}));
+s.ell(0,4.4,1.2,.5,.6,.7,{mat:n,k:.1}).cut().ell(0,4.3,.75,.85,1,.75,{mat:i,rag:.2,k:.05}).paint().ell(0,4.4,.75,.5,.6,.6,{mat:n,rag:.05}).paint();
+for(let i=0;i<4;i++)s.both((x)=>{const y=4.98-i*.31,u=[.42,.34,.44,.68][i]+x*.05;s.horn([[.74*x,y+.14,-.2,.1],[.96*x,y+.04,.4,.11],[.76*x,y-.08,.86,.09],[u*x,y-.18,1.08,.03]],{mat:a});});
 s.on({bone:'core'}).glow('core',0,4.4,.75,.42,.5,.4);
 yield;
-bib(s,2.75,.42);
-hem(s,'shinL',.58,.8,-.14,.37);hem(s,'legR',-.47,2.15,.04,.46);
+E(s,2.75,.42);
+w(s,'shinL',.58,.8,-.14,.37);w(s,'legR',-.47,2.15,.04,.46);
 s.on({g:9}).ell(0,5.35,-.3,1.02,.86,1.15);
-brace(s,[[.62,5.06,.75],[.63,5.24,.7],[.66,5.6,.6],[.66,6.2,-.3],[.6,6,-1]]);
+g(s,[[.62,5.06,.75],[.63,5.24,.7],[.66,5.6,.6],[.66,6.2,-.3],[.6,6,-1]]);
 yield;
 
-s.on({bone:'head',mat:SKIN,k:.14,g:2}).ell(0,6.62,.85,.54,.5,.74).cone(0,6.4,1.2,0,6.2,1.62,.4,.27,{mat:PALE}).ell(0,6.08,1.66,.32,.12,.26,{mat:PALE,k:.05});
-s.both((x)=>s.cone(.56*x,6.42,1,.3*x,6.28,1.62,.13,.11,{mat:PALE,k:.06}).cone(.62*x,6.88,1.2,.08*x,6.54,1.75,.15,.17,{k:.06}).cone(.5*x,6.5,.8,1.04*x,6.8,.45,.16,.03,{k:.06}));
+s.on({bone:'head',mat:t,k:.14,g:2}).ell(0,6.62,.85,.54,.5,.74).cone(0,6.4,1.2,0,6.2,1.62,.4,.27,{mat:P}).ell(0,6.08,1.66,.32,.12,.26,{mat:P,k:.05});
+s.both((x)=>s.cone(.56*x,6.42,1,.3*x,6.28,1.62,.13,.11,{mat:P,k:.06}).cone(.62*x,6.88,1.2,.08*x,6.54,1.75,.15,.17,{k:.06}).cone(.5*x,6.5,.8,1.04*x,6.8,.45,.16,.03,{k:.06}));
 s.cone(0,6.46,1.75,0,6.18,2.2,.1,.1,{k:.05});
-s.both((x)=>eye(s,.27*x,6.46,1.57,.19,.08,.42*x,-.04*x,-.01,.05));
-teeth(s,[[-.2,5.95,1.8,.13,.22,0],[0,5.93,1.88,.15,.17,0],[.2,5.95,1.8,.13,.2,0]]);
-s.on({bone:'jaw',mat:SKIN,k:.12,g:1}).both((x)=>s.cone(.46*x,6.25,.85,.3*x,5.6,1.95,.17,.17)).ell(0,5.5,2.1,.36,.2,.26,{mat:PALE}).ell(0,5.6,1.6,.34,.16,.5);
-s.ell(0,5.78,1.75,.27,.16,.5,{mat:DARK,k:.05}).cut().ell(0,5.73,1.7,.28,.16,.45,{mat:DARK,k:.04,rag:.02}).paint();
-s.on({mat:BONE}).horn([[.3,5.6,2.12,.1],[.36,5.88,2.24,.085],[.34,6.2,2.16,.015]]).horn([[-.29,5.6,2.12,.1],[-.34,5.78,2.24,.085],[-.33,6,2.18,.015]]);
-teeth(s,[[-.12,5.74,2.26,.13,.2,.1],[.04,5.76,2.28,.12,.26,-.05],[.18,5.73,2.24,.12,.18,.1]]);
-[[6.95,1.3,.65],[7.05,.95,.95],[7.05,.55,1.12],[6.9,.15,1],[6.25,-.5,1.25],[6.1,-1.05,1.1],[5.5,-1.45,.9]].forEach(([y,z,l],i)=>{
-const b=(i%2?-.18:.18)*l;
-s.horn([[0,y-.2,z,.24],[b*.4,y+l*.5,z-l*.2,.17],[b,y+l,z-l*.5,.02]],{bone:i<4?'head':'chest',mat:BONE});
+s.both((x)=>k(s,.27*x,6.46,1.57,.19,.08,.42*x,-.04*x,-.01,.05));
+y(s,[[-.2,5.95,1.8,.13,.22,0],[0,5.93,1.88,.15,.17,0],[.2,5.95,1.8,.13,.2,0]]);
+s.on({bone:'jaw',mat:t,k:.12,g:1}).both((x)=>s.cone(.46*x,6.25,.85,.3*x,5.6,1.95,.17,.17)).ell(0,5.5,2.1,.36,.2,.26,{mat:P}).ell(0,5.6,1.6,.34,.16,.5);
+s.ell(0,5.78,1.75,.27,.16,.5,{mat:n,k:.05}).cut().ell(0,5.73,1.7,.28,.16,.45,{mat:n,k:.04,rag:.02}).paint();
+s.on({mat:a}).horn([[.3,5.6,2.12,.1],[.36,5.88,2.24,.085],[.34,6.2,2.16,.015]]).horn([[-.29,5.6,2.12,.1],[-.34,5.78,2.24,.085],[-.33,6,2.18,.015]]);
+y(s,[[-.12,5.74,2.26,.13,.2,.1],[.04,5.76,2.28,.12,.26,-.05],[.18,5.73,2.24,.12,.18,.1]]);
+[[6.95,1.3,.65],[7.05,.95,.95],[7.05,.55,1.12],[6.9,.15,1],[6.25,-.5,1.25],[6.1,-1.05,1.1],[5.5,-1.45,.9]].forEach(([y,z,r],n)=>{
+const x=(n%2?-.18:.18)*r;
+s.horn([[0,y-.2,z,.24],[x*.4,y+r*.5,z-r*.2,.17],[x,y+r,z-r*.5,.02]],{bone:n<4?'head':'chest',mat:a});
 });
 yield;
 
-s.on({bone:'plate1',mat:RUBBER}).at(1.7,2.85,.52,[1.4,0,-.1],()=>{
-s.cyl(0,0,0,.78,.78,.14,16).on({mat:STEEL}).ring(0,.07,0,.73,.07,{sides:4,seg:16,rot:[1.57,0,0]});
-studs(s,11,.5,.07,.1,.08,4);studs(s,5,.22,.07,.1,.08,4);
+s.on({bone:'plate1',mat:h}).at(1.7,2.85,.52,[1.4,0,-.1],()=>{
+s.cyl(0,0,0,.78,.78,.14,16).on({mat:d}).ring(0,.07,0,.73,.07,{sides:4,seg:16,rot:[1.57,0,0]});
+p(s,11,.5,.07,.1,.08,4);p(s,5,.22,.07,.1,.08,4);
 });
-s.on({bone:'plate2',mat:PAINT}).at(-1.05,5.95,.12,[.35,-.3,.3],()=>{for(let i=0;i<3;i++)s.plate(-.4*i,-.13*i*i,0,.62,.1,1.1,{rot:[0,0,i*.4],mat:i&1?STEEL:PAINT});});
-s.on({bone:'plate3',mat:HIDE}).at(0,3.3,.3,null,()=>band(s,1,.26,.16,.5,1.1).on({mat:STEEL}).plate(.05,0,.1,.4,.38,.1).plate(-.62,-.4,.05,.13,.75,.07).both((x)=>s.plate(-.62+.1*x,-.85,.05,.1,.26,.08,{rot:[0,0,.3*x]})));
+s.on({bone:'plate2',mat:J}).at(-1.05,5.95,.12,[.35,-.3,.3],()=>{for(let i=0;i<3;i++)s.plate(-.4*i,-.13*i*i,0,.62,.1,1.1,{rot:[0,0,i*.4],mat:i&1?d:J});});
+s.on({bone:'plate3',mat:T}).at(0,3.3,.3,null,()=>b(s,1,.26,.16,.5,1.1).on({mat:d}).plate(.05,0,.1,.4,.38,.1).plate(-.62,-.4,.05,.13,.75,.07).both((x)=>s.plate(-.62+.1*x,-.85,.05,.1,.26,.08,{rot:[0,0,.3*x]})));
 s.on({bone:'plate4'}).cyl(-.54,1.75,.54,.34,.3,.2,12,{rot:[1.57,0,0]}).glow('eyes',-.54,1.75,.62,.25,.25,.1);
 yield;
 
 s.at(-1.6,4.2,1.1,[.28,0,.11],()=>{
-s.on({bone:'handR',mat:SKIN,g:3,k:.1}).box(0,0,-.1,.32,.4,.3,.2);
+s.on({bone:'handR',mat:t,g:3,k:.1}).box(0,0,-.1,.32,.4,.3,.2);
 for(let i=0;i<4;i++)s.cone(-.3,.33-i*.22,.12,.28,.33-i*.22,.24,.15,.13);
 s.cone(.34,.2,0,.12,.45,.24,.15,.12);
-s.on({bone:'club',mat:RUST}).cyl(0,.65,.05,.11,.13,3.1,8).cyl(0,2.05,.05,.34,.26,.4,10).cyl(0,2.3,.05,.62,.62,.15,16,{mat:STEEL}).cyl(0,2.45,.05,.2,.26,.2,10).cyl(0,-.75,.05,.2,.2,.14,8,{mat:STEEL});
-studs(s,5,.42,2.45,.08,.26,6);
+s.on({bone:'club',mat:j}).cyl(0,.65,.05,.11,.13,3.1,8).cyl(0,2.05,.05,.34,.26,.4,10).cyl(0,2.3,.05,.62,.62,.15,16,{mat:d}).cyl(0,2.45,.05,.2,.26,.2,10).cyl(0,-.75,.05,.2,.2,.14,8,{mat:d});
+p(s,5,.42,2.45,.08,.26,6);
 });
 yield;
-s.on({bone:'armL',mat:MUSCLE,g:0,k:.1}).ell(1.4,4.85,.2,.4,.5,.4,{rag:.2}).paint().ell(-1.3,5.6,.2,.4,.5,.4,{rag:.2}).paint().ell(1.7,3,.4,.3,.4,.3,{g:4,rag:.1}).paint().on({mat:GOO}).drip(1.4,4.85,.6,.6,.075).on({bone:'jaw',g:1}).drip(-.2,5.55,2.4,.4,.05);
-return{sc:s,cells:{0:.18,1:.085,2:.085,3:.125,4:.15},anim:whirl};
+s.on({bone:'armL',mat:i,g:0,k:.1}).ell(1.4,4.85,.2,.4,.5,.4,{rag:.2}).paint().ell(-1.3,5.6,.2,.4,.5,.4,{rag:.2}).paint().ell(1.7,3,.4,.3,.4,.3,{g:4,rag:.1}).paint().on({mat:GOO}).drip(1.4,4.85,.6,.6,.075).on({bone:'jaw',g:1}).drip(-.2,5.55,2.4,.4,.05);
+return{sc:s,cells:{0:.18,1:.085,2:.085,3:.125,4:.15},anim:z};
 }
 
 export const FORMS={twinA,twinB};
 
-const _v=new Vector3(),AIR={size:.9,life:.7,spread:.6,vx:0,vy:.5,vz:6,colorIdx:9};
+const l=new Vector3(),r={size:.9,life:.7,spread:.6,vx:0,vy:.5,vz:6,colorIdx:9};
 
-function air(by,a,p){
-const f=p[C.o1],k=1+p[C.belly],T=by.torso;
-if(!a.loose){if(k>1)by.head.scale.multiplyScalar(k**.9);return;}
-T.scale.set(k*(1+.5*f),k*(1+.5*f),k*(1-.85*f));T.position.y+=(.2-T.position.y)*f;
+function q(e,a,p){
+const b=p[C.o1],x=1+p[C.belly],s=e.torso;
+if(!a.loose){if(x>1)e.head.scale.multiplyScalar(x**.9);return;}
+s.scale.set(x*(1+.5*b),x*(1+.5*b),x*(1-.85*b));s.position.y+=(.2-s.position.y)*b;
 }
 
-function whirl(by,a,p){
-if(a.loose){by.plate1.position.y+=p[C.o3];return;}
-const k=clamp(p[C.o1]*(1.4*(p[C.armR]-p[C.armL])-.8),0,1),x=2.6*a.raise+1.6*Math.max(0,Math.sin(6.28*a.raise))+p[C.o3];
-by.foreR.rotation.x+=k;by.club.rotation.set(x+(1.32*p[C.armR]-1.2-x)*k,k&&14*a.t,1.57*k);
+function z(e,a,p){
+if(a.loose){e.plate1.position.y+=p[C.o3];return;}
+const b=clamp(p[C.o1]*(1.4*(p[C.armR]-p[C.armL])-.8),0,1),x=2.6*a.raise+1.6*Math.max(0,Math.sin(6.28*a.raise))+p[C.o3];
+e.foreR.rotation.x+=b;e.club.rotation.set(x+(1.32*p[C.armR]-1.2-x)*b,b&&14*a.t,1.57*b);
 }
 
-const marks={
+const s={
 
-bump(fx,g,u,r){const p=u.show.p,z=g.z+p[C.hub]*Math.sin(p[C.tip]);fx.emit('dust',g.x,.1,z,6);if(r){fx.shock(g.x,z,r);fx.addTrauma(r*.07);}},
-say(fx,g,u,name,pitch){fx.sound(name,g.x,g.z,1,pitch);},
-drum(fx,g,u){fx.sound('landing',g.x,g.z,.35);MARKS.spew(fx,g,u,1);},
-clack(fx,g,u,r){fx.sound('hold_stagger',g.x,g.z,.7,1.7-r*.3);fx.shock(g.x,g.z,r);},
+bump(e,g,u,n){const p=u.show.p,b=g.z+p[C.hub]*Math.sin(p[C.tip]);e.emit('dust',g.x,.1,b,6);if(n){e.shock(g.x,b,n);e.addTrauma(n*.07);}},
+say(e,g,u,r,n){e.sound(r,g.x,g.z,1,n);},
+drum(e,g,n){e.sound('landing',g.x,g.z,.35);MARKS.spew(e,g,n,1);},
+clack(e,g,u,n){e.sound('hold_stagger',g.x,g.z,.7,1.7-n*.3);e.shock(g.x,g.z,n);},
 
-aside(fx,g,u,m){u.show.aside=m*u.show.side-u.x;},
+aside(e,g,u,n){u.show.aside=n*u.show.side-u.x;},
 
-jet(fx,g,u,n){const m=u.rig.sculpt.mouth(_v);fx.emit('smoke',m.x,m.y,m.z,2,AIR);fx.goo(m.x,m.y,m.z,n,7,0,.6);},
+jet(e,a,u,n){const g=u.rig.sculpt.mouth(l);e.emit('smoke',g.x,g.y,g.z,2,r);e.goo(g.x,g.y,g.z,n,7,0,.6);},
 
-gone(fx,g,u,r,b,sys){MARKS[sys._dead?'burst':'behead'](fx,g,u,undefined,b,sys);fx.shock(g.x,g.z,r);fx.goo(g.x,1,g.z,16,7);fx.splat(g.x,g.z+1,2);},
+gone(e,g,u,r,b,n){MARKS[n._dead?'burst':'behead'](e,g,u,undefined,b,n);e.shock(g.x,g.z,r);e.goo(g.x,1,g.z,16,7);e.splat(g.x,g.z+1,2);},
 };
 
-const when=(u,sys)=>{const o=sys._units[1-u.idx];return u.phaseIdx>1||o.state>1||o.phaseIdx>1;};
+const x=(s,x)=>{const p=x._units[1-s.idx];return s.phaseIdx>1||p.state>1||p.phaseIdx>1;};
 
-const rage={arms:'',out:'',bend:''};
+const c={arms:'',out:'',bend:''};
 
 export const ACTS={
 twinA:{
-marks,when,
+marks:s,when:x,
 
 fury:'armL .35 0 1.57 armR .35 0 1.57 outL .1 0 1.57 outL .6 13 -1.57 outR .1 0 1.57 outR .6 13 1.57 crane .07 13 0 belly .03 26 0 lean -.12 0 1.57',furyMarks:[[.4833,'drum']],
 
@@ -222,7 +222,7 @@ look:'1.02 0 1.14 .66o 1.4 .66 1.47 0',twist:'1.02 0 1.16 .12 1.4 .12 1.47 0',ja
 eyes:'1.46 0 1.56 1.6 2 0a',core:'0 0 1.5 .8 1.6 0',gait:'1.85 0 1.92 1',home:'1.82 0 2.36 1',
 marks:[[.14,'bump',0],[.24,'bump',0],[.32,'bump',0],[.4,'bump',0],[.48,'bump',2],[.74,'bump',3.4],[.88,'say','bonk',.7],[1.52,'roar'],[1.6,'spew',2],[1.74,'spew',1]],
 },
-rage:{...rage,lift:''},
+rage:{...c,lift:''},
 
 die:{
 keep:'torso',hub:'0 2.9',x:'.06 0 .6 1',stray:'.74 0 .92 1.6d 1.1 -2.8 1.28 1.8 1.46 -1.4 1.64 1.6 1.88 2',z:'.12 0 .62 -3.6 .74 -3.6 .92 -7 1.28 -12 1.88 -12.5',
@@ -233,11 +233,11 @@ lean:'0 0 .06 .3d .2 -.05 1.88 0',chest:'0 0 .06 .25d .2 0',neck:'0 0 .62 -.2 .8
 nod:'0 0 .06 .4d .24 -.1 .5 0 .66 .35 .74 0 .9 -1 1.74 -1 1.88 -.2',tilt:'.74 0 1.6 .3 1.88 .1',jaw:'0 0 .06 .9d .16 .1 .24 0 .72 0 .78 1.2d 1.6 1.1 1.74 .4 1.88 .9 2 0a 2.4 .15 2.5 .5 2.7 .1',shake:'0 0 .06 .6 .2 0 .5 .2 .72 2 .78 1.2 1.6 1.4 1.7 0',
 core:'0 0 .06 .5 .74 1 1 -.4 1.88 -1',glow:'0 0 .72 .3 .8 0',eyes:'0 0 .06 1 .6 1.5 2.4 .5 2.48 -.5h 2.54 .3h 2.72 -1h',
 o1:'1.88 0 2 1a 2.2 1 2.36 .7 2.55 1',hk:'1.88 1 2.02 0d',hy:'1.88 0 2 .8d 2.12 0a',hx:'',hz:'1.88 0 2.1 1.4',htip:'',hroll:'',
-marks:[[.02,'aside',.9],[.04,'spew',2],[.74,'say','pfft'],...[0,1,2,3,4,5,6,7,8].map((i)=>[.77+.1*i,'jet',3-(i>>2)]),[1.88,'gone',3],[2.12,'bonk',.7]],
+marks:[[.02,'aside',.9],[.04,'spew',2],[.74,'say','pfft'],...[0,1,2,3,4,5,6,7,8].map((x)=>[.77+.1*x,'jet',3-(x>>2)]),[1.88,'gone',3],[2.12,'bonk',.7]],
 },
 },
 twinB:{
-marks,when,
+marks:s,when:x,
 
 fury:'armR 2.45 0 1.57 outL .7 0 1.57 o1 1 0 1.57 down .6 0 1.57 lean .1 9 0 roll .1 9 1.57 jaw .3 0 1.57',
 
@@ -252,7 +252,7 @@ jaw:'.9 .5 1.05 .1 1.2 0 1.57 .1 1.69 .95d 1.96 .8 2.08 .1 2.4 0',shake:'1.64 0 
 marks:[[1.05,'pound',3],[1.05,'say','hold_stagger',1.2],[1.68,'roar'],[1.68,'say','roar'],[1.76,'spew',2]],
 },
 calm:{x:'0 -.9 1.85 -.9 2.36 0',y:'.5 0 .8 .9 1.05 0a'},
-rage:{...rage,down:''},
+rage:{...c,down:''},
 
 die:{
 keep:'plate1',x:'.05 0 .34 1',stray:'.05 0 .34 .4',z:'.05 0 .34 -4.6 .36 -4.8a .54 -4.8 .6 -6a',feet:'.05 0 .2 -1.6 .34 -4.6 .36 -6.1a',y:'.05 0 .19 .8d .34 0a',lift:'.3 0 .36 .15a',down:'0 0 .05 .3d .12 -.05o .3 -.05 .36 1.4a .4 1.32 .54 1.32 .6 2.4a .64 2.34',turn:'.06 0 .32 -1.1',

@@ -163,10 +163,12 @@ void grPose(int p, inout vec3 q, inout vec3 n) {
     q.y -= max(d - 0.55, 0.0) * 0.9;
   }
 }
+uniform float uWade;   // LOW TIDE ROAD: how deep (m) a body stands in the sea beside the road; drawing only, 0 everywhere else
+float grWade() { return uWade * smoothstep(6.2, 7.4, abs(grXZ.x)); }
 void grPlace(vec3 q, vec3 n, out vec3 wp, out vec3 wn) {
   vec2 f = normalize(vec2(iPos.z, iPos.w + uFace));
   float cy = -f.y, sy = -f.x;
-  wp = vec3(cy * q.x + sy * q.z + grXZ.x, q.y, -sy * q.x + cy * q.z + grXZ.y); wn = vec3(cy * n.x + sy * n.z, n.y, -sy * n.x + cy * n.z);
+  wp = vec3(cy * q.x + sy * q.z + grXZ.x, q.y - grWade(), -sy * q.x + cy * q.z + grXZ.y); wn = vec3(cy * n.x + sy * n.z, n.y, -sy * n.x + cy * n.z);
 }
 float grEyeK(float z) { return mix(mix(uEyeK.y, uEyeK.x, smoothstep(uEyeZ.z, uEyeZ.y, z)), 1.0, smoothstep(uEyeZ.y, uEyeZ.x, z)); }
 vec3 grIrr(vec3 n) { return uSunCol * max(dot(n, uSunDir), 0.0) + mix(uGround, uSky, n.y * 0.5 + 0.5); }
@@ -240,7 +242,7 @@ void main() {
   vB = uFar[grType];
   vec2 o = vec2(position.x == 1.0 || position.x == 2.0 ? vB.z : -vB.z, position.x > 1.0 ? vB.w : 0.0);
   vec3 wp = vec3(grXZ.x, 0.0, grXZ.y) + camR * o.x;
-  wp.y = o.y * (1.0 - 0.75 * min(d * 1.7, 1.0)) + abs(cos(grW)) * 0.05 - max(d - 0.5, 0.0);
+  wp.y = o.y * (1.0 - 0.75 * min(d * 1.7, 1.0)) + abs(cos(grW)) * 0.05 - max(d - 0.5, 0.0) - grWade();
   vec3 irr = grIrr(camF);
   for (int i = 0; i < 4; i++) vC[i] = grPal(int(uImp[grType][i]) + 1) * grBright * vec4(0.6, 0.85, 0.85, 1.0)[i] * (1.0 - d * 0.6) * irr;
   vC[4] = grPal(5) * uEyeHdr * grEyeK(grXZ.y) * (1.0 - d);
@@ -1189,6 +1191,7 @@ export class CrowdSystem {
     }
     if (hemi) { u.uSky.value.copy(hemi.color).multiplyScalar(hemi.intensity * k); u.uGround.value.copy(hemi.groundColor).multiplyScalar(hemi.intensity * k); }
     u.uFill.value.copy(u.uSunCol.value).multiplyScalar(RD.fill[0]).add(_c.copy(u.uSky.value).multiplyScalar(RD.fill[1]));
+    u.uWade.value = this.ctx.render.district.ground.wade || 0;
   }
 
   /** The pierce streaks' draw on / off (a hold's draw budget while a laser fires). */
@@ -1221,7 +1224,7 @@ export class CrowdSystem {
       uSince: { value: 0 }, uDeathS: { value: RD.deathS }, uFlash: { value: RD.flash }, uBodyMax: { value: RD.bodyMax }, uSac: { value: RD.sac },
       uSunDir: { value: new Vector3(0, 1, 0) }, uSunCol: { value: new Color(1, 1, 1) }, uSky: { value: new Color() }, uGround: { value: new Color() },
       uFill: { value: new Color() }, uEyeHdr: { value: E.hdr }, uChomp: { value: new Vector4(...ZOMBIES.common.chomp) }, uEyeZ: { value: new Vector4(E.nearZ, E.bandZ, E.farZ, 0) },
-      uEyeK: { value: new Vector2(E.band, E.far) }, uFace: { value: FACE_HOLD }, uGait: { value: 0 },
+      uEyeK: { value: new Vector2(E.band, E.far) }, uFace: { value: FACE_HOLD }, uGait: { value: 0 }, uWade: { value: 0 },
     }]);
     cu.uTime = uTime; cu.uData = { value: tex };
     const { tex: bodies, quads, piv } = bodyTexture(), Z = PALETTE.zombie, all = TYPES.map((t) => CROWD.units[t]);

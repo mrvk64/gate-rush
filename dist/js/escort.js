@@ -1,4 +1,4 @@
-/* Gate Rush 1.8.1 (c) 2026 mrvk64. All rights reserved. */
+/* Gate Rush 1.9.0 (c) 2026 mrvk64. All rights reserved. */
 
 
 
@@ -7,56 +7,56 @@
 
 
 import{
-BufferGeometry,BufferAttribute,Mesh,Group,MeshBasicMaterial,InstancedMesh,DynamicDrawUsage,Vector3,
+BufferGeometry,BufferAttribute as W,Mesh as T,Group,MeshBasicMaterial,InstancedMesh,DynamicDrawUsage as r,Vector3,
 }from'three';
-import{clamp,warnOnce}from'./util.js';
-import{ESCORT,LEVELS,STRINGS,TROOPS}from'./data.js';
+import{clamp as O,warnOnce}from'./util.js';
+import{ESCORT as a,LEVELS,STRINGS as o,TROOPS}from'./data.js';
 import{CharacterInstances}from'./models.js';
 
 
 
 
-const ET=ESCORT.truck,EB=ESCORT.bed,EH=ESCORT.hud,EP=ESCORT.props,EL=ESCORT.look;
-const ZR=ET.rearZ,ZF=ET.rearZ-ET.length,ZC=ET.rearZ-ET.length/2;
-const NS=ESCORT.slots.length;
-const SLX=new Float32Array(NS),SLZ=new Float32Array(NS);
-for(let i=0;i<NS;i++){SLX[i]=ESCORT.slots[i][0];SLZ[i]=ESCORT.slots[i][1];}
-const C_ATTACH=1,C_CRUSH=2,C_HOLD=3,C_BRUTE=4,C_BUMPER=5;
-const ST_IDLE=0,ST_RUN=1,ST_WON=2,ST_LOST=3;
-const VIEW_STATES=['idle','run','won','lost'];
-const FIG_BED=EB.max,FIG_FX=4,FIG_CAP=FIG_BED+FIG_FX;
-const RIB=EH.ribbonRows;
-const RIB_STEP=EH.ribbonM/(RIB-1);
-const PLATE_PAD=0.06;
-const CP_SIDE=1.15;
+const e=a.truck,D=a.bed,n=a.hud,C=a.props,N=a.look;
+const l=e.rearZ,L=e.rearZ-e.length,i=e.rearZ-e.length/2;
+const p=a.slots.length;
+const d=new Float32Array(p),G=new Float32Array(p);
+for(let i=0;i<p;i++){d[i]=a.slots[i][0];G[i]=a.slots[i][1];}
+const U=1,M=2,R=3,F=4,B=5;
+const z=0,P=1,j=2,S=3;
+const I=['idle','run','won','lost'];
+const q=D.max,m=4,V=q+m;
+const y=n.ribbonRows;
+const b=n.ribbonM/(y-1);
+const Y=0.06;
+const h=1.15;
 
 
-function hash01(n){let h=Math.imul(n^0x9E3779B9,0x85EBCA6B);h^=h>>>13;h=Math.imul(h,0xC2B2AE35);h^=h>>>16;return(h>>>0)/4294967296;}
+function H(s){let n=Math.imul(s^0x9E3779B9,0x85EBCA6B);n^=n>>>13;n=Math.imul(n,0xC2B2AE35);n^=n>>>16;return(n>>>0)/4294967296;}
 
-function sx(r,x,y,z){V3.set(x,y,z);r.worldToScreen(V3,SCR);return SCR.x;}
+function K(c,x,y,z){s.set(x,y,z);c.worldToScreen(s,f);return f.x;}
 
-function smooth(u){return u<=0?0:(u>=1?1:u*u*(3-2*u));}
-
-
+function E(n){return n<=0?0:(n>=1?1:n*n*(3-2*n));}
 
 
-const P_PROGRESS={variant:'segments',segments:2,filled:-0,endIcon:'flag',label:''};
-const P_ACTION={on:false,icon:'plate',badge:0,disabled:false,label:''};
-const P_BANNER={text:'',kicker:'',color:0,seconds:-0};
-const P_PILL={id:'',icon:'',text:'',seconds:-0,x:-0,y:-0,merge:false};
-const P_COUNTER={on:false,text:'',red:true};
-const P_CUE={x:-0,z:-0,survivors:0};
-const P_BURST={kind:'',x:-0,y:-0,z:-0,n:0};
-const HINT_OPTS={hold:-0,until:null,priority:false,event:-1};
-const V3=new Vector3();
-const SCR={x:-0,y:-0};
-const SEEN=['escort.truck','escort.climb','escort.plate','escort.checkpoint'];
+
+
+const g={variant:'segments',segments:2,filled:-0,endIcon:'flag',label:''};
+const c={on:false,icon:'plate',badge:0,disabled:false,label:''};
+const u={text:'',kicker:'',color:0,seconds:-0};
+const k={id:'',icon:'',text:'',seconds:-0,x:-0,y:-0,merge:false};
+const v={on:false,text:'',red:true};
+const t={x:-0,z:-0,survivors:0};
+const w={kind:'',x:-0,y:-0,z:-0,n:0};
+const A={hold:-0,until:null,priority:false,event:-1};
+const s=new Vector3();
+const f={x:-0,y:-0};
+const x=['escort.truck','escort.climb','escort.plate','escort.checkpoint'];
 
 export class EscortSystem{
-constructor(ctx){
+constructor(e){
 
-this.ctx=ctx;this.active=false;this.programsReady=false;this.botView=null;this.keepsRun=true;
-this._state=ST_IDLE;this._spec=null;this._group=null;this._built=false;this._prep=null;this._prepRun=null;
+this.ctx=e;this.active=false;this.programsReady=false;this.botView=null;this.keepsRun=true;
+this._state=z;this._spec=null;this._group=null;this._built=false;this._prep=null;this._prepRun=null;
 this._tx=0.5;this._tx=0;this._t=0.5;this._t=0;this._hudAcc=0.5;this._hudAcc=0;this._v=0.5;this._v=1;
 
 this._fwX=0.5;this._fwEnd=0.5;this._fwTravel=0.5;this._fwPrevX=0.5;this._fwOk=false;this._fwNext=0;
@@ -65,40 +65,40 @@ this._lossAt=0.5;this._slide=0.5;this._slide=0;this._side=0;
 
 
 init(){
-const ctx=this.ctx,self=this;
-this._occ=new Int32Array(NS).fill(-1);
-this._grabT=new Float32Array(NS);
-this._ring=new Int32Array(NS).fill(-1);
-this._plateHp=new Int8Array(NS);
-this._figT=new Float32Array(FIG_CAP);
-this._figX=new Float32Array(FIG_CAP);this._figZ=new Float32Array(FIG_CAP);this._figK=new Uint8Array(FIG_CAP);
+const c=this.ctx,f=this;
+this._occ=new Int32Array(p).fill(-1);
+this._grabT=new Float32Array(p);
+this._ring=new Int32Array(p).fill(-1);
+this._plateHp=new Int8Array(p);
+this._figT=new Float32Array(V);
+this._figX=new Float32Array(V);this._figZ=new Float32Array(V);this._figK=new Uint8Array(V);
 this._ribPos=null;this._ribCol=null;
 this._contact={
-zMin:ZF-1.2,zMax:ZR+1.2,cx:0.5,cz:ZC,slideS:ESCORT.slideS,climbY:ESCORT.climbY,climbPitch:ESCORT.climbPitch,lastX:0.5,
-touches(x,z,r){if(x-self._tx>ET.halfW+r||self._tx-x>ET.halfW+r||z<ZF-r||z>ZR+r)return false;this.lastX=x;return true;},
-onContact(id,type,climber){return self._onContact(id,type,climber,this.lastX);},
-slotPos(slot,out){out.x=self._tx+SLX[slot];out.z=ZC+SLZ[slot];},
-onSwing(id){self._onSwing(id);},
+zMin:L-1.2,zMax:l+1.2,cx:0.5,cz:i,slideS:a.slideS,climbY:a.climbY,climbPitch:a.climbPitch,lastX:0.5,
+touches(s,i,n){if(s-f._tx>e.halfW+n||f._tx-s>e.halfW+n||i<L-n||i>l+n)return false;this.lastX=s;return true;},
+onContact(e,a,n){return f._onContact(e,a,n,this.lastX);},
+slotPos(s,t){t.x=f._tx+d[s];t.z=i+G[s];},
+onSwing(s){f._onSwing(s);},
 };
 this._contact.cx=0;this._contact.lastX=0;
-this._placement={place(key,out){if(key!=='apc')return false;out.z=-(ESCORT.apcAhead+TROOPS.apc.length*0.5);return true;}};
+this._placement={place(s,t){if(s!=='apc')return false;t.z=-(a.apcAhead+TROOPS.apc.length*0.5);return true;}};
 this.botView={
 active:false,state:'',survivors:0,delivered:0,lost:0,plates:0,grab:0.5,
-occ:new Int32Array(NS),grabT:new Float32Array(NS),plateHp:new Int8Array(NS),routeAt:(d)=>self._routeX(d),
+occ:new Int32Array(p),grabT:new Float32Array(p),plateHp:new Int8Array(p),routeAt:(s)=>f._routeX(s),
 };
 this._reset();
-const ev=ctx.events;
-if(ev){
-ev.on('ui:action',()=>{this._actionQ++;});
-ev.on('zombie:die',(p)=>{if(this._state===ST_RUN&&p)this._onZombieDie(p.id);});
-ev.on('squad:dead',()=>{if(this._state===ST_RUN)this._end(ST_LOST);});
+const t=c.events;
+if(t){
+t.on('ui:action',()=>{this._actionQ++;});
+t.on('zombie:die',(o)=>{if(this._state===P&&o)this._onZombieDie(o.id);});
+t.on('squad:dead',()=>{if(this._state===P)this._end(S);});
 }
 return this;
 }
 
 
 _reset(){
-this._state=ST_IDLE;this._spec=null;this._t=0;this._tx=0;this._hudAcc=0;
+this._state=z;this._spec=null;this._t=0;this._tx=0;this._hudAcc=0;
 this._survivors=0;this._delivered=0;this._lost=0;this._plates=0;this._presses=0;this._actionQ=0;
 this._cpDone=false;this._gauntletOn=false;this._changeI=0;this._hornI=-1;this._blink=0;
 this._climbSeen=false;this._laneSeen=false;this._plateSeen=false;this._bruteSeen=false;
@@ -115,11 +115,11 @@ this._removeRings();
 
 prepare(){
 if(this._prep)return this._prep;
-const r=this.ctx.render;
-if(!r||!r.scene||!r.renderer){this.programsReady=true;return(this._prep=Promise.resolve());}
+const t=this.ctx.render;
+if(!t||!t.scene||!t.renderer){this.programsReady=true;return(this._prep=Promise.resolve());}
 this._build();
-const run=this._prepRun={dead:false};
-return(this._prep=Promise.resolve(r.addWarmable(this._group,run)).then(()=>{if(!run.dead){this.programsReady=true;this._prepRun=null;}}));
+const c=this._prepRun={dead:false};
+return(this._prep=Promise.resolve(t.addWarmable(this._group,c)).then(()=>{if(!c.dead){this.programsReady=true;this._prepRun=null;}}));
 }
 
 
@@ -136,43 +136,43 @@ if(this.active)this._hudOff();
 this.active=false;
 this._reset();
 if(this._group)this._group.visible=false;
-const fx=this.ctx.fx;
-if(fx&&fx.label2)fx.label2.hide(EH.slot);
+const e=this.ctx.fx;
+if(e&&e.label2)e.label2.hide(n.slot);
 if(this.botView)this.botView.active=false;
 }
 
 dispose(){
 this.reset();
-const r=this.ctx.render,g=this._group;
-if(!g)return;
-if(r){r.removeWarmable(g);if(r.scene)r.scene.remove(g);}
+const t=this.ctx.render,n=this._group;
+if(!n)return;
+if(t){t.removeWarmable(n);if(t.scene)t.scene.remove(n);}
 if(this._figs)this._figs.dispose();
-g.traverse((o)=>{if(o.geometry&&o.geometry.userData&&o.geometry.userData.escortOwned)o.geometry.dispose();if(o.material&&o.material.userData&&o.material.userData.escortOwned)o.material.dispose();});
+n.traverse((o)=>{if(o.geometry&&o.geometry.userData&&o.geometry.userData.escortOwned)o.geometry.dispose();if(o.material&&o.material.userData&&o.material.userData.escortOwned)o.material.dispose();});
 this._group=null;this._built=false;this._prep=null;this.programsReady=false;
 }
 
 
-begin(script,opts){
-const ctx=this.ctx;
-const o=opts||{};
-const ev=o.event;
-if(!ev||!ev.spec){warnOnce('escort.noSpec','escort.begin without an escort spec');return;}
+begin(l,d){
+const t=this.ctx;
+const f=d||{};
+const r=f.event;
+if(!r||!r.spec){warnOnce('escort.noSpec','escort.begin without an escort spec');return;}
 this._reset();
-const sp=this._spec=ev.spec;
-this._v=Math.max(1,script.roadSpeed);
-this._survivors=sp.start;
+const c=this._spec=r.spec;
+this._v=Math.max(1,l.roadSpeed);
+this._survivors=c.start;
 
-this._plates=sp.plates+(o.assistK>0?(o.assistK|0)*ESCORT.plates.perStep:0);
-this._tx=this._routeX(ctx.world.distance);
+this._plates=c.plates+(f.assistK>0?(f.assistK|0)*a.plates.perStep:0);
+this._tx=this._routeX(t.world.distance);
 this._contact.cx=this._tx;
-this._followOpen(sp.side0*ET.x,ctx.world.distance+ESCORT.follow.firstS*this._v,ctx.input?ctx.input.targetX||0:0);
-this.active=true;this._state=ST_RUN;
-if(!this._built&&ctx.render&&ctx.render.scene)this._build();
+this._followOpen(c.side0*e.x,t.world.distance+a.follow.firstS*this._v,t.input?t.input.targetX||0:0);
+this.active=true;this._state=P;
+if(!this._built&&t.render&&t.render.scene)this._build();
 if(this._group)this._group.visible=true;
-if(ctx.zombies&&ctx.zombies.setContactProvider)ctx.zombies.setContactProvider(this._contact);
-if(ctx.troops&&ctx.troops.setPlacement)ctx.troops.setPlacement(this._placement);
-this._seen(SEEN[0]);
-this._banner(STRINGS.escort.start,'',EH.banner,EH.bannerS);
+if(t.zombies&&t.zombies.setContactProvider)t.zombies.setContactProvider(this._contact);
+if(t.troops&&t.troops.setPlacement)t.troops.setPlacement(this._placement);
+this._seen(x[0]);
+this._banner(o.escort.start,'',n.banner,n.bannerS);
 this._emitAction(true);
 this._hud();
 }
@@ -184,79 +184,79 @@ fireEvent(){return false;}
 
 
 
-step(dt){
-if(this._state===ST_IDLE)return;
-const ctx=this.ctx,sp=this._spec,d=ctx.world.distance;
-this._t+=dt;
-if(this._deliverT>=0)this._stepDeliver(dt);
-this._stepFigs(dt);
-if(this._state!==ST_RUN)return;
+step(r){
+if(this._state===z)return;
+const t=this.ctx,f=this._spec,s=t.world.distance;
+this._t+=r;
+if(this._deliverT>=0)this._stepDeliver(r);
+this._stepFigs(r);
+if(this._state!==P)return;
 
-this._tx=this._routeX(d);
+this._tx=this._routeX(s);
 this._contact.cx=this._tx;
-const zb=ctx.zombies;
-const wp=ctx.weapons;
-if(wp&&wp.setTracerClip)wp.setTracerClip(this._tx-ET.halfW,this._tx+ET.halfW,ZF);
-this._stepChanges(d);
-this._stepFollow(d);
+const x=t.zombies;
+const c=t.weapons;
+if(c&&c.setTracerClip)c.setTracerClip(this._tx-e.halfW,this._tx+e.halfW,L);
+this._stepChanges(s);
+this._stepFollow(s);
 
-const fx=ctx.fx,rk=ctx.hard?ctx.hard.ring:1;
-for(let s=0;s<NS;s++){
+const w=t.fx,R=t.hard?t.hard.ring:1;
+for(let s=0;s<p;s++){
 if(this._occ[s]<0)continue;
-const t=this._grabT[s]+dt*rk;
-this._grabT[s]=t;
-if(this._ring[s]>=0&&fx){fx.moveDecal(this._ring[s],this._tx+SLX[s],ZC+SLZ[s]);fx.decalProgress(this._ring[s],t/sp.grab);}
-if(!this._plateSeen&&this._plates>0&&t>=sp.grab*ESCORT.lessons.plateAt){
+const e=this._grabT[s]+r*R;
+this._grabT[s]=e;
+if(this._ring[s]>=0&&w){w.moveDecal(this._ring[s],this._tx+d[s],i+G[s]);w.decalProgress(this._ring[s],e/f.grab);}
+if(!this._plateSeen&&this._plates>0&&e>=f.grab*a.lessons.plateAt){
 this._plateSeen=true;
 this._lesson('escort.plate',null,4,null,true);
 }
-if(t>=sp.grab){this._grab(s);if(this._state!==ST_RUN)return;}
+if(e>=f.grab){this._grab(s);if(this._state!==P)return;}
 }
 
 while(this._actionQ>0){this._actionQ--;this._pressPlate();}
 
-if(!this._cpDone&&d>=sp.checkpoint)this._checkpoint();
-if(!this._gauntletOn&&d>=sp.gauntlet){
+if(!this._cpDone&&s>=f.checkpoint)this._checkpoint();
+if(!this._gauntletOn&&s>=f.gauntlet){
 this._gauntletOn=true;
-this._banner(STRINGS.escort.gauntlet,STRINGS.escort.safeAhead,EH.banner,EH.bannerS);
+this._banner(o.escort.gauntlet,o.escort.safeAhead,n.banner,n.bannerS);
 }
-if(d>=sp.safeZone){this._safeZone();return;}
-this._hudAcc+=dt;
-if(this._hudAcc>=1/EH.hz){this._hudAcc-=1/EH.hz;this._hud();}
+if(s>=f.safeZone){this._safeZone();return;}
+this._hudAcc+=r;
+if(this._hudAcc>=1/n.hz){this._hudAcc-=1/n.hz;this._hud();}
 this._updateView();
 }
 
 
-_routeX(d){
-const sp=this._spec;
-if(!sp)return 0;
-let x=sp.side0*ET.x;
-const ch=sp.changes;
-for(let i=0;i<ch.length;i++){
-const c=ch[i];
-if(d<=c.at)break;
-const u=(d-c.at)/(c.s*this._v);
-const to=c.to*ET.x;
-x=u>=1?to:x+(to-x)*smooth(u);
+_routeX(s){
+const n=this._spec;
+if(!n)return 0;
+let R=n.side0*e.x;
+const a=n.changes;
+for(let i=0;i<a.length;i++){
+const c=a[i];
+if(s<=c.at)break;
+const n=(s-c.at)/(c.s*this._v);
+const t=c.to*e.x;
+R=n>=1?t:R+(t-R)*E(n);
 }
-return x;
+return R;
 }
 
 
 
-_stepFollow(d){
-const inp=this.ctx.input,tx=inp?inp.targetX||0:0,ch=this._spec.changes;
+_stepFollow(s){
+const t=this.ctx.input,n=t?t.targetX||0:0,f=this._spec.changes;
 if(this._fwEnd>=0){
-this._fwTravel+=Math.abs(tx-this._fwPrevX);
-if(this._fwTravel>=LEVELS.curve.assist.minTravelM&&Math.abs(tx-this._fwX)<=ESCORT.follow.tolM)this._fwOk=true;
-if(d>=this._fwEnd)this._followClose();
+this._fwTravel+=Math.abs(n-this._fwPrevX);
+if(this._fwTravel>=LEVELS.curve.assist.minTravelM&&Math.abs(n-this._fwX)<=a.follow.tolM)this._fwOk=true;
+if(s>=this._fwEnd)this._followClose();
 }
-this._fwPrevX=tx;
-const c=this._fwNext<ch.length?ch[this._fwNext]:null;
-if(c&&d>=c.at-ET.blinkS*this._v){this._fwNext++;this._followClose();this._followOpen(c.to*ET.x,c.at+(c.s+ESCORT.follow.graceS)*this._v,tx);}
+this._fwPrevX=n;
+const c=this._fwNext<f.length?f[this._fwNext]:null;
+if(c&&s>=c.at-e.blinkS*this._v){this._fwNext++;this._followClose();this._followOpen(c.to*e.x,c.at+(c.s+a.follow.graceS)*this._v,n);}
 }
 
-_followOpen(x,end,tx){this._fwX=x;this._fwEnd=end;this._fwTravel=0;this._fwOk=false;this._fwPrevX=tx;}
+_followOpen(e,z,n){this._fwX=e;this._fwEnd=z;this._fwTravel=0;this._fwOk=false;this._fwPrevX=n;}
 
 _followClose(){
 if(this._fwEnd>=0&&this._fwOk&&this.ctx.level)this.ctx.level.addActivity(1,0);
@@ -264,18 +264,18 @@ this._fwEnd=-1;
 }
 
 
-_stepChanges(d){
-const ch=this._spec.changes,lead=ET.blinkS*this._v;
-while(this._changeI<ch.length&&d>ch[this._changeI].at+ch[this._changeI].s*this._v)this._changeI++;
+_stepChanges(s){
+const a=this._spec.changes,P=e.blinkS*this._v;
+while(this._changeI<a.length&&s>a[this._changeI].at+a[this._changeI].s*this._v)this._changeI++;
 this._blink=0;
-if(this._changeI>=ch.length)return;
-const c=ch[this._changeI];
-if(d<c.at-lead)return;
+if(this._changeI>=a.length)return;
+const c=a[this._changeI];
+if(s<c.at-P)return;
 this._blink=c.to;
 if(this._hornI!==this._changeI){
 this._hornI=this._changeI;
-P_CUE.x=this._tx;P_CUE.z=ZC;P_CUE.survivors=this._survivors;
-this._emit('escort:horn',P_CUE);
+t.x=this._tx;t.z=i;t.survivors=this._survivors;
+this._emit('escort:horn',t);
 if(!this._laneSeen){this._laneSeen=true;this._lesson('escort.lane',null,4);}
 }
 }
@@ -287,152 +287,152 @@ if(!this._laneSeen){this._laneSeen=true;this._lesson('escort.lane',null,4);}
 
 
 
-_onContact(id,type,climber,x){
-if(this._state!==ST_RUN)return C_HOLD;
-if(!climber)return C_BUMPER;
-if(type==='brute')return C_BRUTE;
-const zb=this.ctx.zombies;
-const side=x<this._tx?0:1;
+_onContact(e,a,n,i){
+if(this._state!==P)return R;
+if(!n)return B;
+if(a==='brute')return F;
+const t=this.ctx.zombies;
+const r=i<this._tx?0:1;
 
 
 for(let k=2;k>=0;k--){
-const s=k*2+side;
+const s=k*2+r;
 if(this._occ[s]>=0)continue;
-if(this._plateHp[s]>0){this._plateHit(s,1);return C_CRUSH;}
-if(!zb||!zb.attach(id,s))return C_HOLD;
-this._occ[s]=id;this._grabT[s]=0;
+if(this._plateHp[s]>0){this._plateHit(s,1);return M;}
+if(!t||!t.attach(e,s))return R;
+this._occ[s]=e;this._grabT[s]=0;
 this._startRing(s);
-if(!this._climbSeen){this._climbSeen=true;this._seen(SEEN[1]);this._lesson('escort.climber',null,4);}
-return C_ATTACH;
+if(!this._climbSeen){this._climbSeen=true;this._seen(x[1]);this._lesson('escort.climber',null,4);}
+return U;
 }
-return C_HOLD;
+return R;
 }
 
 
 _onSwing(){
-if(this._state!==ST_RUN)return;
-const f=this._plateHp[4]>0?4:(this._plateHp[5]>0?5:-1);
-if(f>=0){this._plateHit(f,ESCORT.plates.bruteCost);return;}
+if(this._state!==P)return;
+const s=this._plateHp[4]>0?4:(this._plateHp[5]>0?5:-1);
+if(s>=0){this._plateHit(s,a.plates.bruteCost);return;}
 if(!this._spec.brutes)return;
 if(!this._bruteSeen){this._bruteSeen=true;this._lesson('escort.brute');}
-this._loseSurvivor(this._tx,ZF);
+this._loseSurvivor(this._tx,L);
 }
 
 
-_onZombieDie(id){
-for(let s=0;s<NS;s++)if(this._occ[s]===id){this._occ[s]=-1;this._grabT[s]=0;this._removeRing(s);return;}
+_onZombieDie(e){
+for(let s=0;s<p;s++)if(this._occ[s]===e){this._occ[s]=-1;this._grabT[s]=0;this._removeRing(s);return;}
 }
 
 
 _grab(s){
-const id=this._occ[s];
+const a=this._occ[s];
 this._occ[s]=-1;this._grabT[s]=0;this._removeRing(s);
-const zb=this.ctx.zombies;
-if(zb)zb.detach(id,'grab');
-this._loseSurvivor(this._tx+SLX[s],ZC+SLZ[s]);
+const t=this.ctx.zombies;
+if(t)t.detach(a,'grab');
+this._loseSurvivor(this._tx+d[s],i+G[s]);
 }
 
 
-_loseSurvivor(x,z){
+_loseSurvivor(x,i){
 if(this._survivors<=0)return;
 this._survivors--;
 this._lost++;
-P_CUE.x=x;P_CUE.z=z;P_CUE.survivors=this._survivors;
-this._emit('escort:grab',P_CUE);
+t.x=x;t.z=i;t.survivors=this._survivors;
+this._emit('escort:grab',t);
 this._lossN=this._t-this._lossAt<1.5?this._lossN+1:1;
 this._lossAt=this._t;
-P_PILL.merge=true;this._pill('escort.grab',STRINGS.escort.minus(this._lossN),x,ET.bedY+1.4,z,1.2);P_PILL.merge=false;
+k.merge=true;this._pill('escort.grab',o.escort.minus(this._lossN),x,e.bedY+1.4,i,1.2);k.merge=false;
 this._tally++;this._counter();
 if(this.ctx.fx)this.ctx.fx.haptic(20);
-this._figStart(1,x,z);
+this._figStart(1,x,i);
 this._hud();
 if(this._survivors<=0){
-const lvl=this.ctx.level;
-this._end(ST_LOST);
-if(lvl&&lvl.finish)lvl.finish(false,'truck');
+const e=this.ctx.level;
+this._end(S);
+if(e&&e.finish)e.finish(false,'truck');
 }
 }
 
 
 
 _pressPlate(){
-if(this._state!==ST_RUN||this._plates<=0)return;
-let s=-1,best=-1;
-for(let i=0;i<NS;i++)if(this._occ[i]>=0&&this._plateHp[i]<=0&&this._grabT[i]>best){best=this._grabT[i];s=i;}
+if(this._state!==P||this._plates<=0)return;
+let s=-1,a=-1;
+for(let i=0;i<p;i++)if(this._occ[i]>=0&&this._plateHp[i]<=0&&this._grabT[i]>a){a=this._grabT[i];s=i;}
 if(s>=0){
-const id=this._occ[s];
+const a=this._occ[s];
 this._occ[s]=-1;this._grabT[s]=0;this._removeRing(s);
-const zb=this.ctx.zombies;
-if(zb)zb.detach(id,'crush');
+const t=this.ctx.zombies;
+if(t)t.detach(a,'crush');
 }else{
-const side=this._massSide();
+const t=this._massSide();
 for(let k=2;k>=0&&s<0;k--){
-if(this._plateHp[k*2+side]<=0)s=k*2+side;
-else if(this._plateHp[k*2+1-side]<=0)s=k*2+1-side;
+if(this._plateHp[k*2+t]<=0)s=k*2+t;
+else if(this._plateHp[k*2+1-t]<=0)s=k*2+1-t;
 }
 if(s<0)return;
 }
 this._plates--;
 this._presses++;
 this._plateHp[s]=this._spec.plateHp;
-this._seen(SEEN[2]);
-P_CUE.x=this._tx+SLX[s];P_CUE.z=ZC+SLZ[s];P_CUE.survivors=this._survivors;
-this._emit('escort:plate',P_CUE);
+this._seen(x[2]);
+t.x=this._tx+d[s];t.z=i+G[s];t.survivors=this._survivors;
+this._emit('escort:plate',t);
 this._done('escort.plate');
 this._emitAction(true);
 }
 
 
 _massSide(){
-const zb=this.ctx.zombies;
-if(!zb||!zb.forEachAlive)return 0;
-const tx=this._tx,lim=ET.halfW+1.0;
-let l=0,r=0;
-zb.forEachAlive((id,type,x,z)=>{if(z<ZF&&z>ZF-40&&x>tx-lim&&x<tx+lim){if(x<tx)l++;else r++;}});
-return r>l?1:0;
+const t=this.ctx.zombies;
+if(!t||!t.forEachAlive)return 0;
+const c=this._tx,f=e.halfW+1.0;
+let n=0,R=0;
+t.forEachAlive((e,a,s,o)=>{if(o<L&&o>L-40&&s>c-f&&s<c+f){if(s<c)n++;else R++;}});
+return R>n?1:0;
 }
 
 
-_plateHit(s,n){
-const hp=this._plateHp[s]-n;
-this._plateHp[s]=hp>0?hp:0;
-if(hp>0)return;
-const x=this._tx+SLX[s]+(SLX[s]<0?-0.2:0.2),z=ZC+SLZ[s];
-P_CUE.x=x;P_CUE.z=z;P_CUE.survivors=this._survivors;
-this._emit('escort:break',P_CUE);
-P_BURST.kind='spark';P_BURST.x=x;P_BURST.y=ET.bedY+0.3;P_BURST.z=z;P_BURST.n=10;
-this._emit('fx:burst',P_BURST);
+_plateHit(s,a){
+const n=this._plateHp[s]-a;
+this._plateHp[s]=n>0?n:0;
+if(n>0)return;
+const c=this._tx+d[s]+(d[s]<0?-0.2:0.2),r=i+G[s];
+t.x=c;t.z=r;t.survivors=this._survivors;
+this._emit('escort:break',t);
+w.kind='spark';w.x=c;w.y=e.bedY+0.3;w.z=r;w.n=10;
+this._emit('fx:burst',w);
 this._emitAction(true);
 }
 
 _startRing(s){
-const fx=this.ctx.fx;
-if(!fx||!fx.decal||this._ring[s]>=0)return;
-const id=fx.decal('ring',this._tx+SLX[s],ZC+SLZ[s],1.3,Infinity,EL.ring,true);
-this._ring[s]=typeof id==='number'&&id>=0?id:-1;
+const t=this.ctx.fx;
+if(!t||!t.decal||this._ring[s]>=0)return;
+const e=t.decal('ring',this._tx+d[s],i+G[s],1.3,Infinity,N.ring,true);
+this._ring[s]=typeof e==='number'&&e>=0?e:-1;
 }
 
-_removeRing(s){const fx=this.ctx.fx;if(this._ring[s]>=0&&fx)fx.removeDecal(this._ring[s]);this._ring[s]=-1;}
+_removeRing(s){const t=this.ctx.fx;if(this._ring[s]>=0&&t)t.removeDecal(this._ring[s]);this._ring[s]=-1;}
 
-_removeRings(){if(this._ring)for(let s=0;s<NS;s++)this._removeRing(s);}
+_removeRings(){if(this._ring)for(let s=0;s<p;s++)this._removeRing(s);}
 
 
 
 
 
 _checkpoint(){
-const sp=this._spec;
+const c=this._spec;
 this._cpDone=true;
-const was=this._survivors;
-this._survivors+=sp.board;
+const s=this._survivors;
+this._survivors+=c.board;
 this._tally=0;this._counter();
-this._plates+=ESCORT.plates.checkpoint;
+this._plates+=a.plates.checkpoint;
 this._popT=0.45;
-P_CUE.x=this._tx;P_CUE.z=ZC;P_CUE.survivors=this._survivors;
-this._emit('escort:checkpoint',P_CUE);
-this._banner(STRINGS.escort.checkpoint,STRINGS.escort.roll(was,this._survivors,sp.board),EH.banner,EH.bannerS);
-this._pill('escort.plates',STRINGS.escort.plus(ESCORT.plates.checkpoint),this._tx,ET.bedY+2.0,ZC,1.4);
-this._seen(SEEN[3]);
+t.x=this._tx;t.z=i;t.survivors=this._survivors;
+this._emit('escort:checkpoint',t);
+this._banner(o.escort.checkpoint,o.escort.roll(s,this._survivors,c.board),n.banner,n.bannerS);
+this._pill('escort.plates',o.escort.plus(a.plates.checkpoint),this._tx,e.bedY+2.0,i,1.4);
+this._seen(x[3]);
 this._lesson('escort.checkpoint',null,3);
 this._emitAction(true);
 this._hud();
@@ -441,66 +441,66 @@ this._hud();
 
 _safeZone(){
 this._delivered=this._survivors;
-this._end(ST_WON);
+this._end(j);
 this._deliverT=0;this._deliverN=0;
-const lvl=this.ctx.level;
-if(lvl&&lvl.finish)lvl.finish(true,'delivered');
+const e=this.ctx.level;
+if(e&&e.finish)e.finish(true,'delivered');
 }
 
-_end(st){
-if(this._state!==ST_RUN)return;
-this._state=st;
-const wp=this.ctx.weapons;
-if(wp&&wp.setTracerClip)wp.setTracerClip(NaN,NaN,NaN);
+_end(e){
+if(this._state!==P)return;
+this._state=e;
+const c=this.ctx.weapons;
+if(c&&c.setTracerClip)c.setTracerClip(NaN,NaN,NaN);
 this._removeRings();
-for(let s=0;s<NS;s++)this._occ[s]=-1;
+for(let s=0;s<p;s++)this._occ[s]=-1;
 this._blink=0;
 this._hudOff();
-if(this.botView){this.botView.state=VIEW_STATES[st];this.botView.delivered=this._delivered;this.botView.survivors=this._survivors;}
+if(this.botView){this.botView.state=I[e];this.botView.delivered=this._delivered;this.botView.survivors=this._survivors;}
 }
 
 
-_stepDeliver(dt){
-this._deliverT+=dt;
-const n=Math.min(this._delivered,Math.floor(this._deliverT/EB.tickS));
+_stepDeliver(e){
+this._deliverT+=e;
+const n=Math.min(this._delivered,Math.floor(this._deliverT/D.tickS));
 while(this._deliverN<n){
 this._deliverN++;
-P_CUE.x=this._tx;P_CUE.z=ZC;P_CUE.survivors=this._deliverN;
-this._emit('escort:delivered',P_CUE);
-if(this._deliverN<=FIG_BED)this._figStart(2,this._tx,ZC);
+t.x=this._tx;t.z=i;t.survivors=this._deliverN;
+this._emit('escort:delivered',t);
+if(this._deliverN<=q)this._figStart(2,this._tx,i);
 }
-if(this._deliverN>=this._delivered&&this._deliverT>(this._delivered+4)*EB.tickS)this._deliverT=-1;
+if(this._deliverN>=this._delivered&&this._deliverT>(this._delivered+4)*D.tickS)this._deliverT=-1;
 }
 
 
 end(){
-if(this._state===ST_RUN)this._end(ST_LOST);
+if(this._state===P)this._end(S);
 }
 
 
-metric(){return this._state===ST_WON?this._delivered:this._survivors;}
+metric(){return this._state===j?this._delivered:this._survivors;}
 
 
-fraction(){const sp=this._spec;return sp?clamp(this.ctx.world.distance/sp.safeZone,0,1):0;}
+fraction(){const t=this._spec;return t?O(this.ctx.world.distance/t.safeZone,0,1):0;}
 
 
-stat(out){
-const won=this._state===ST_WON,L=this._spec?this._spec.L:0;
-out.presses=this._presses;
-out.total=this._spec?this._spec.T:0;
-out.kills=0;
-out.kits=0;
-out.score=won?ESCORT.score.delivered*this._delivered+(this._lost===0?ESCORT.score.noLoss:0):0;
-out.bonus=won?ESCORT.coins.perSurvivorL*L*this._delivered:0;
-return out;
+stat(t){
+const s=this._state===j,f=this._spec?this._spec.L:0;
+t.presses=this._presses;
+t.total=this._spec?this._spec.T:0;
+t.kills=0;
+t.kits=0;
+t.score=s?a.score.delivered*this._delivered+(this._lost===0?a.score.noLoss:0):0;
+t.bonus=s?a.coins.perSurvivorL*f*this._delivered:0;
+return t;
 }
 
 
-debugSkip(kind){
-if(this._state!==ST_RUN)return false;
-const w=this.ctx.world,sp=this._spec;
-if(kind==='run'){if(w.distance>=sp.gauntlet-30)return false;w.distance=sp.gauntlet-30;return true;}
-if(kind==='win'){w.distance=sp.safeZone;return true;}
+debugSkip(e){
+if(this._state!==P)return false;
+const t=this.ctx.world,f=this._spec;
+if(e==='run'){if(t.distance>=f.gauntlet-30)return false;t.distance=f.gauntlet-30;return true;}
+if(e==='win'){t.distance=f.safeZone;return true;}
 return false;
 }
 
@@ -510,72 +510,72 @@ return false;
 
 
 _hud(){
-const sp=this._spec;
-if(!sp||this._state!==ST_RUN)return;
-const d=this.ctx.world.distance;
-const cp=sp.checkpoint;
-P_PROGRESS.filled=d<cp?clamp(d/cp,0,1):1+clamp((d-cp)/Math.max(1,sp.safeZone-cp),0,1);
-P_PROGRESS.label=this._cpDone?STRINGS.escort.safeZone:STRINGS.escort.checkpoint;
-this._emit('hud:progress',P_PROGRESS);
+const t=this._spec;
+if(!t||this._state!==P)return;
+const e=this.ctx.world.distance;
+const c=t.checkpoint;
+g.filled=e<c?O(e/c,0,1):1+O((e-c)/Math.max(1,t.safeZone-c),0,1);
+g.label=this._cpDone?o.escort.safeZone:o.escort.checkpoint;
+this._emit('hud:progress',g);
 this._emitAction(false);
 }
 
-_emitAction(force){
-let open=false;
-for(let s=0;s<NS;s++)if(this._plateHp[s]<=0){open=true;break;}
-const disabled=this._plates<=0||!open;
-if(!force&&this._lastBadge===this._plates&&this._lastDisabled===disabled)return;
-this._lastBadge=this._plates;this._lastDisabled=disabled;
-P_ACTION.on=this._state===ST_RUN;P_ACTION.icon='plate';P_ACTION.badge=this._plates;P_ACTION.disabled=disabled;
-P_ACTION.label=STRINGS.escort.plate;
-this._emit('hud:action',P_ACTION);
+_emitAction(s){
+let r=false;
+for(let s=0;s<p;s++)if(this._plateHp[s]<=0){r=true;break;}
+const e=this._plates<=0||!r;
+if(!s&&this._lastBadge===this._plates&&this._lastDisabled===e)return;
+this._lastBadge=this._plates;this._lastDisabled=e;
+c.on=this._state===P;c.icon='plate';c.badge=this._plates;c.disabled=e;
+c.label=o.escort.plate;
+this._emit('hud:action',c);
 }
 
 
 _hudOff(){
-P_ACTION.on=false;
-this._emit('hud:action',P_ACTION);
+c.on=false;
+this._emit('hud:action',c);
 this._tally=0;this._counter();
 this._lastBadge=-1;
 }
 
-_counter(){P_COUNTER.on=this._tally>0;P_COUNTER.text=STRINGS.escort.lost(this._tally);this._emit('hud:counter',P_COUNTER);}
+_counter(){v.on=this._tally>0;v.text=o.escort.lost(this._tally);this._emit('hud:counter',v);}
 
-_banner(text,kicker,color,seconds){
-P_BANNER.text=text;P_BANNER.kicker=kicker||'';P_BANNER.color=color;P_BANNER.seconds=seconds;
-this._emit('hud:banner',P_BANNER);
+_banner(n,x,z,a){
+u.text=n;u.kicker=x||'';u.color=z;u.seconds=a;
+this._emit('hud:banner',u);
 }
 
 
-_pill(id,text,x,y,z,seconds){
-const r=this.ctx.render;
-P_PILL.id=id;P_PILL.icon='plate';P_PILL.text=text;P_PILL.seconds=seconds;P_PILL.x=0;P_PILL.y=0;
-if(r&&r.worldToScreen){V3.set(x,y,z);r.worldToScreen(V3,SCR);P_PILL.x=SCR.x;P_PILL.y=SCR.y;}
-this._emit('hud:pill',P_PILL);
+_pill(e,n,x,y,z,a){
+const c=this.ctx.render;
+k.id=e;k.icon='plate';k.text=n;k.seconds=a;k.x=0;k.y=0;
+if(c&&c.worldToScreen){s.set(x,y,z);c.worldToScreen(s,f);k.x=f.x;k.y=f.y;}
+this._emit('hud:pill',k);
 }
 
 
-_lesson(id,arg,hold,release,priority){
-const lvl=this.ctx.level;
-if(!lvl||!lvl.showHint)return false;
-HINT_OPTS.hold=hold>0?hold:0;HINT_OPTS.until=release||null;HINT_OPTS.priority=!!priority;HINT_OPTS.event=-1;
-return lvl.showHint(id,arg,HINT_OPTS);
+_lesson(s,a,n,x,d){
+const t=this.ctx.level;
+if(!t||!t.showHint)return false;
+A.hold=n>0?n:0;A.until=x||null;A.priority=!!d;A.event=-1;
+return t.showHint(s,a,A);
 }
 
-_done(id){const save=this.ctx.save;if(save&&save.markHint)save.markHint(id);}
+_done(s){const e=this.ctx.save;if(e&&e.markHint)e.markHint(s);}
 
 
-_seen(id){this._done('seen:'+id);}
+_seen(s){this._done('seen:'+s);}
 
-_emit(name,payload){const ev=this.ctx.events;if(ev)ev.emit(name,payload);}
+_emit(e,s){const t=this.ctx.events;if(t)t.emit(e,s);}
 
 
 _updateView(){
-const v=this.botView,ctx=this.ctx,sp=this._spec;
-if(!ctx.debug||!ctx.debug.enabled)return;
-v.active=this.active;v.state=VIEW_STATES[this._state];
-v.survivors=this._survivors;v.delivered=this._delivered;v.lost=this._lost;v.plates=this._plates;v.grab=sp.grab;
-for(let s=0;s<NS;s++){v.occ[s]=this._occ[s];v.grabT[s]=this._grabT[s];v.plateHp[s]=this._plateHp[s];}
+const c=this.botView,t=this.ctx,f=this._spec;
+if(!t.debug||!t.debug.enabled)return;
+c.active=this.active;c.state=I[this._state];
+c.survivors=this._survivors;c.delivered=this._delivered;c.lost=this._lost;c.plates=this._plates;c.grab=f.grab;
+for(let s=0;s<p;s++){c.occ[s]=this._occ[s];c.grabT[s]=this._grabT[s];c.plateHp[s]=this._plateHp[s];}
 }
 
 
@@ -583,18 +583,18 @@ for(let s=0;s<NS;s++){v.occ[s]=this._occ[s];v.grabT[s]=this._grabT[s];v.plateHp[
 
 
 
-_figStart(kind,x,z){
-let f=FIG_BED,oldest=-1;
-for(let i=FIG_BED;i<FIG_CAP;i++){if(this._figT[i]<0){f=i;oldest=-1;break;}if(this._figT[i]>oldest){oldest=this._figT[i];f=i;}}
-this._figT[f]=0;this._figX[f]=x;this._figZ[f]=z;this._figK[f]=kind;
+_figStart(n,z,e){
+let s=q,a=-1;
+for(let i=q;i<V;i++){if(this._figT[i]<0){s=i;a=-1;break;}if(this._figT[i]>a){a=this._figT[i];s=i;}}
+this._figT[s]=0;this._figX[s]=z;this._figZ[s]=e;this._figK[s]=n;
 }
 
-_stepFigs(dt){
-if(this._popT>0)this._popT=Math.max(0,this._popT-dt);
-for(let i=FIG_BED;i<FIG_CAP;i++){
+_stepFigs(r){
+if(this._popT>0)this._popT=Math.max(0,this._popT-r);
+for(let i=q;i<V;i++){
 if(this._figT[i]<0)continue;
-this._figT[i]+=dt;
-if(this._figT[i]>EB.hopS*1.6)this._figT[i]=-1;
+this._figT[i]+=r;
+if(this._figT[i]>D.hopS*1.6)this._figT[i]=-1;
 }
 }
 
@@ -602,128 +602,128 @@ if(this._figT[i]>EB.hopS*1.6)this._figT[i]=-1;
 
 
 
-render(alpha){
+render(V){
 if(!this.active||!this._group)return;
-const ctx=this.ctx,sp=this._spec,w=ctx.world;
-const v=w.roadSpeed;
-const d=w.distance+v*alpha*(1/60);
-const tx=this._state===ST_RUN?this._routeX(d):this._tx;
-const t=this._t;
+const a=this.ctx,f=this._spec,D=a.world;
+const v=D.roadSpeed;
+const d=D.distance+v*V*(1/60);
+const s=this._state===P?this._routeX(d):this._tx;
+const p=this._t;
 
-const truck=this._truck;
-truck.position.set(tx,0.02*Math.sin(t*9.1),ZC);
-truck.rotation.z=0.012*Math.sin(t*5.3);
-const on=this._blink!==0&&(t*3)%1<0.55;
-this._blinkL.visible=on&&this._blink<0;
-this._blinkR.visible=on&&this._blink>0;
-this._renderFigs(tx,t);
-this._renderPlates(tx);
+const c=this._truck;
+c.position.set(s,0.02*Math.sin(p*9.1),i);
+c.rotation.z=0.012*Math.sin(p*5.3);
+const Y=this._blink!==0&&(p*3)%1<0.55;
+this._blinkL.visible=Y&&this._blink<0;
+this._blinkR.visible=Y&&this._blink>0;
+this._renderFigs(s,p);
+this._renderPlates(s);
 this._renderRibbon(d);
 
-const cpz=ZC+(d-sp.checkpoint),szz=ZF+(d-sp.safeZone);
-this._cpMesh.visible=cpz>EP.appearZ&&cpz<20;
-if(this._cpMesh.visible)this._cpMesh.position.set((this._routeX(sp.checkpoint)<0?1:-1)*(EP.cpX+CP_SIDE),0,cpz);
-this._szMesh.visible=szz>EP.appearZ&&szz<20;
-if(this._szMesh.visible)this._szMesh.position.set(0,0,szz);
+const w=i+(d-f.checkpoint),S=L+(d-f.safeZone);
+this._cpMesh.visible=w>C.appearZ&&w<20;
+if(this._cpMesh.visible)this._cpMesh.position.set((this._routeX(f.checkpoint)<0?1:-1)*(C.cpX+h),0,w);
+this._szMesh.visible=S>C.appearZ&&S<20;
+if(this._szMesh.visible)this._szMesh.position.set(0,0,S);
 
-const fx=ctx.fx,run=this._state===ST_RUN;
-if(fx&&fx.label2){
-if(run||this._deliverT>=0){
-const n=run?this._survivors:Math.max(0,this._delivered-this._deliverN),a=run?t-this._lossAt:9,low=run&&n<0.4*sp.T;
-fx.label2.set(EH.slot,n,'',n<=EH.lowAt||low||a<0.3?EH.low:EH.color,a<0.35?EH.px*(1.4-a*8/7):EH.px,tx,EH.y,ZC-1.6,0);
-}else fx.label2.hide(EH.slot);
+const o=a.fx,R=this._state===P;
+if(o&&o.label2){
+if(R||this._deliverT>=0){
+const a=R?this._survivors:Math.max(0,this._delivered-this._deliverN),P=R?p-this._lossAt:9,t=R&&a<0.4*f.T;
+o.label2.set(n.slot,a,'',a<=n.lowAt||t||P<0.3?n.low:n.color,P<0.35?n.px*(1.4-P*8/7):n.px,s,n.y,i-1.6,0);
+}else o.label2.hide(n.slot);
 }
 
 
-const lb=fx&&fx.label,r=ctx.render;
-if(!run||!lb||!lb.hasPos||!r||!r.worldToScreen)return;
-const lx=sx(r,lb.x,lb.y,lb.z),hw=lb.width*0.5/lb.mPerPx+6,lo=hw+2,hi=r.size.w-lo;
-const l=sx(r,tx-ET.halfW-0.3,1,ZR)-hw,rr=sx(r,tx+ET.halfW+0.3,1,ZR)+hw;
-const roomL=l-lo,roomR=hi-rr;
-let q=this._side||(lb.x>tx||(lb.x===tx&&tx<0)?1:-1),s=this._slide;
-if(lx<l&&roomL>0)q=-1;else if(lx>rr&&roomR>0)q=1;
-if(q>0?roomR<0&&roomL>roomR+10:roomL<0&&roomR>roomL+10)q=-q;
-this._side=q;
-const want=clamp(q>0?Math.max(lx,rr):Math.min(lx,l),lo,hi)-lx;
-s+=(want-s)*Math.min(1,(ctx.time?ctx.time.dt:0.017)/0.15);
-this._slide=s=clamp(lx+s,lo,hi)-lx;
-if(s*s>0.25)lb.setWorldPos(lb.x+s*lb.mPerPx,lb.y,lb.z);
+const t=o&&o.label,r=a.render;
+if(!R||!t||!t.hasPos||!r||!r.worldToScreen)return;
+const q=K(r,t.x,t.y,t.z),m=t.width*0.5/t.mPerPx+6,y=m+2,z=r.size.w-y;
+const k=K(r,s-e.halfW-0.3,1,l)-m,u=K(r,s+e.halfW+0.3,1,l)+m;
+const b=k-y,T=z-u;
+let x=this._side||(t.x>s||(t.x===s&&s<0)?1:-1),j=this._slide;
+if(q<k&&b>0)x=-1;else if(q>u&&T>0)x=1;
+if(x>0?T<0&&b>T+10:b<0&&T>b+10)x=-x;
+this._side=x;
+const g=O(x>0?Math.max(q,u):Math.min(q,k),y,z)-q;
+j+=(g-j)*Math.min(1,(a.time?a.time.dt:0.017)/0.15);
+this._slide=j=O(q+j,y,z)-q;
+if(j*j>0.25)t.setWorldPos(t.x+j*t.mPerPx,t.y,t.z);
 }
 
 
-_renderFigs(tx,t){
-const inst=this._figs;
-const shown=this._state===ST_WON?Math.max(0,Math.min(FIG_BED,this._delivered-this._deliverN)):Math.min(FIG_BED,this._survivors);
+_renderFigs(l,d){
+const c=this._figs;
+const p=this._state===j?Math.max(0,Math.min(q,this._delivered-this._deliverN)):Math.min(q,this._survivors);
 let n=0;
-const by=ET.bedY;
-for(let i=0;i<shown;i++){
-const row=i<6?0:1,col=i%6;
-const x=tx+(col-2.5)*EB.dx+(row?0.15:0);
-const z=ZC+EB.rows[row];
-const sway=0.08*Math.sin(t*(2.1+hash01(i)*1.3)+i);
-const sc=this._popT>0&&i>=shown-this._spec.board?1-this._popT/0.45:1;
-inst.writeMatrix(n,x,by,z,Math.PI+sway,0,sc>0.01?sc:0.01);
+const a=e.bedY;
+for(let s=0;s<p;s++){
+const t=s<6?0:1,y=s%6;
+const x=l+(y-2.5)*D.dx+(t?0.15:0);
+const w=i+D.rows[t];
+const Y=0.08*Math.sin(d*(2.1+H(s)*1.3)+s);
+const e=this._popT>0&&s>=p-this._spec.board?1-this._popT/0.45:1;
+c.writeMatrix(n,x,a,w,Math.PI+Y,0,e>0.01?e:0.01);
 n++;
 }
-for(let i=FIG_BED;i<FIG_CAP;i++){
-const a=this._figT[i];
-if(a<0)continue;
-const u=a/EB.hopS;
-let x=this._figX[i],y=by,z=this._figZ[i],pitch=0;
+for(let i=q;i<V;i++){
+const s=this._figT[i];
+if(s<0)continue;
+const t=s/D.hopS;
+let x=this._figX[i],y=a,f=this._figZ[i],e=0;
 if(this._figK[i]===1){
-const sd=x<tx?-1:1;
-x+=sd*1.4*Math.min(1,u);
-y=by+0.8*Math.sin(Math.PI*Math.min(1,u))-by*Math.min(1,u);
-z+=this.ctx.world.roadSpeed*a*0.8;
-pitch=1.2*Math.min(1,u);
+const n=x<l?-1:1;
+x+=n*1.4*Math.min(1,t);
+y=a+0.8*Math.sin(Math.PI*Math.min(1,t))-a*Math.min(1,t);
+f+=this.ctx.world.roadSpeed*s*0.8;
+e=1.2*Math.min(1,t);
 }else{
-z-=5*a;
-y=Math.max(0,by*(1-u));
+f-=5*s;
+y=Math.max(0,a*(1-t));
 }
-const sc=u<1.2?1:Math.max(0.01,1-(u-1.2)*2.5);
-inst.writeMatrix(n,x,y,z,this._figK[i]===1?Math.PI:0,pitch,sc);
+const w=t<1.2?1:Math.max(0.01,1-(t-1.2)*2.5);
+c.writeMatrix(n,x,y,f,this._figK[i]===1?Math.PI:0,e,w);
 n++;
 }
-inst.mesh.count=n;
-inst.count=n;
-inst.mesh.visible=n>0;
-inst.commit();
+c.mesh.count=n;
+c.count=n;
+c.mesh.visible=n>0;
+c.commit();
 }
 
 
-_renderPlates(tx){
-const m=this._plateMesh,a=m.instanceMatrix.array;
+_renderPlates(a){
+const c=this._plateMesh,t=c.instanceMatrix.array;
 let n=0;
-for(let s=0;s<NS;s++){
+for(let s=0;s<p;s++){
 if(this._plateHp[s]<=0)continue;
-const o=n*16;
-a[o]=1;a[o+1]=0;a[o+2]=0;a[o+3]=0;
-a[o+4]=0;a[o+5]=1;a[o+6]=0;a[o+7]=0;
-a[o+8]=0;a[o+9]=0;a[o+10]=1;a[o+11]=0;
-a[o+12]=tx+(SLX[s]<0?-1:1)*(ET.halfW+PLATE_PAD);a[o+13]=ET.bedY+0.3;a[o+14]=ZC+SLZ[s];a[o+15]=1;
+const c=n*16;
+t[c]=1;t[c+1]=0;t[c+2]=0;t[c+3]=0;
+t[c+4]=0;t[c+5]=1;t[c+6]=0;t[c+7]=0;
+t[c+8]=0;t[c+9]=0;t[c+10]=1;t[c+11]=0;
+t[c+12]=a+(d[s]<0?-1:1)*(e.halfW+Y);t[c+13]=e.bedY+0.3;t[c+14]=i+G[s];t[c+15]=1;
 n++;
 }
-m.count=n;
-m.visible=n>0;
-if(n>0)m.instanceMatrix.needsUpdate=true;
+c.count=n;
+c.visible=n>0;
+if(n>0)c.instanceMatrix.needsUpdate=true;
 }
 
 
 
 _renderRibbon(d){
-const pos=this._ribPos,col=this._ribCol,hw=EH.ribbonW*0.5;
-const live=this._state===ST_RUN;
-for(let i=0;i<RIB;i++){
-const ahead=i*RIB_STEP;
-const x=this._routeX(d+ahead),z=ZF-ahead;
-const o=i*6;
-pos[o]=x-hw;pos[o+1]=0.035;pos[o+2]=z;
-pos[o+3]=x+hw;pos[o+4]=0.035;pos[o+5]=z;
-const dash=0.55+0.45*Math.cos((d+ahead)*1.4);
-const fade=live?(1-i/RIB)*(i===0?0:1):0;
-const al=0.55*dash*fade;
-const c=i*8;
-col[c+3]=al;col[c+7]=al;
+const t=this._ribPos,f=this._ribCol,m=n.ribbonW*0.5;
+const s=this._state===P;
+for(let i=0;i<y;i++){
+const r=i*b;
+const a=this._routeX(d+r),e=L-r;
+const c=i*6;
+t[c]=a-m;t[c+1]=0.035;t[c+2]=e;
+t[c+3]=a+m;t[c+4]=0.035;t[c+5]=e;
+const Y=0.55+0.45*Math.cos((d+r)*1.4);
+const x=s?(1-i/y)*(i===0?0:1):0;
+const n=0.55*Y*x;
+const w=i*8;
+f[w+3]=n;f[w+7]=n;
 }
 this._ribGeo.attributes.position.needsUpdate=true;
 this._ribGeo.attributes.color.needsUpdate=true;
@@ -735,64 +735,64 @@ this._ribGeo.attributes.color.needsUpdate=true;
 
 _build(){
 if(this._built)return;
-const ctx=this.ctx,models=ctx.models,r=ctx.render;
-const g=new Group();
-g.name='escort';
-g.visible=false;
+const a=this.ctx,f=a.models,o=a.render;
+const c=new Group();
+c.name='escort';
+c.visible=false;
 
-this._truck=models.buildRescueTruck();
+this._truck=f.buildRescueTruck();
 this._blinkL=this._truck.getObjectByName('blinkL');
 this._blinkR=this._truck.getObjectByName('blinkR');
 this._truck.traverse((o)=>{if(o.isMesh){o.castShadow=o.name==='body';o.receiveShadow=false;}});
-g.add(this._truck);
+c.add(this._truck);
 
-this._figs=new CharacterInstances(ctx,'survivor',FIG_CAP,{castShadow:false,receiveShadow:false});
-for(let i=0;i<FIG_CAP;i++){
-const k=this._figs.alloc();
-const hex=EB.palette[i%EB.palette.length];
-this._figs.setTint(k,((hex>>16)&255)/255*1.1,((hex>>8)&255)/255*1.1,(hex&255)/255*1.1);
-this._figs.setPhase(k,i*1.7);
-this._figs.setSpeed(k,0.6+0.08*(i%5));
+this._figs=new CharacterInstances(a,'survivor',V,{castShadow:false,receiveShadow:false});
+for(let i=0;i<V;i++){
+const s=this._figs.alloc();
+const e=D.palette[i%D.palette.length];
+this._figs.setTint(s,((e>>16)&255)/255*1.1,((e>>8)&255)/255*1.1,(e&255)/255*1.1);
+this._figs.setPhase(s,i*1.7);
+this._figs.setSpeed(s,0.6+0.08*(i%5));
 }
 this._figs.mesh.count=0;
-g.add(this._figs.mesh);
-const plateMat=r&&r.materials&&r.materials.standard?r.materials.standard(0xffffff,{vertexColors:true,roughness:0.45,metalness:0.7}):null;
-this._plateMesh=new InstancedMesh(models.geo.escortPlate,plateMat,NS);
-this._plateMesh.instanceMatrix.setUsage(DynamicDrawUsage);
+c.add(this._figs.mesh);
+const x=o&&o.materials&&o.materials.standard?o.materials.standard(0xffffff,{vertexColors:true,roughness:0.45,metalness:0.7}):null;
+this._plateMesh=new InstancedMesh(f.geo.escortPlate,x,p);
+this._plateMesh.instanceMatrix.setUsage(r);
 this._plateMesh.frustumCulled=false;
 this._plateMesh.count=0;
 this._plateMesh.name='escort.plates';
-g.add(this._plateMesh);
+c.add(this._plateMesh);
 
-const geo=new BufferGeometry();
-this._ribPos=new Float32Array(RIB*6);
-this._ribCol=new Float32Array(RIB*8);
-const rc=EL.ribbon;
-for(let i=0;i<RIB*2;i++){this._ribCol[i*4]=((rc>>16)&255)/255;this._ribCol[i*4+1]=((rc>>8)&255)/255;this._ribCol[i*4+2]=(rc&255)/255;}
-const idx=new Uint16Array((RIB-1)*6);
-for(let i=0;i<RIB-1;i++){const a=i*2,o=i*6;idx[o]=a;idx[o+1]=a+1;idx[o+2]=a+2;idx[o+3]=a+1;idx[o+4]=a+3;idx[o+5]=a+2;}
-geo.setAttribute('position',new BufferAttribute(this._ribPos,3).setUsage(DynamicDrawUsage));
-geo.setAttribute('color',new BufferAttribute(this._ribCol,4).setUsage(DynamicDrawUsage));
-geo.setIndex(new BufferAttribute(idx,1));
-geo.userData.escortOwned=true;
-this._ribGeo=geo;
-const ribMat=new MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,toneMapped:false});
-ribMat.userData.escortOwned=true;
-const rib=new Mesh(geo,ribMat);
-rib.name='escort.ribbon';
-rib.frustumCulled=false;
-rib.renderOrder=1;
-g.add(rib);
+const s=new BufferGeometry();
+this._ribPos=new Float32Array(y*6);
+this._ribCol=new Float32Array(y*8);
+const e=N.ribbon;
+for(let i=0;i<y*2;i++){this._ribCol[i*4]=((e>>16)&255)/255;this._ribCol[i*4+1]=((e>>8)&255)/255;this._ribCol[i*4+2]=(e&255)/255;}
+const t=new Uint16Array((y-1)*6);
+for(let i=0;i<y-1;i++){const a=i*2,c=i*6;t[c]=a;t[c+1]=a+1;t[c+2]=a+2;t[c+3]=a+1;t[c+4]=a+3;t[c+5]=a+2;}
+s.setAttribute('position',new W(this._ribPos,3).setUsage(r));
+s.setAttribute('color',new W(this._ribCol,4).setUsage(r));
+s.setIndex(new W(t,1));
+s.userData.escortOwned=true;
+this._ribGeo=s;
+const n=new MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,toneMapped:false});
+n.userData.escortOwned=true;
+const d=new T(s,n);
+d.name='escort.ribbon';
+d.frustumCulled=false;
+d.renderOrder=1;
+c.add(d);
 
-const propMat=r&&r.materials&&r.materials.standard?r.materials.standard(0xffffff,{vertexColors:true,roughness:0.85,metalness:0}):null;
-this._cpMesh=new Mesh(models.geo.escortCheckpoint,propMat);
+const w=o&&o.materials&&o.materials.standard?o.materials.standard(0xffffff,{vertexColors:true,roughness:0.85,metalness:0}):null;
+this._cpMesh=new T(f.geo.escortCheckpoint,w);
 this._cpMesh.name='escort.checkpoint';
-this._szMesh=new Mesh(models.geo.escortSafe,propMat);
+this._szMesh=new T(f.geo.escortSafe,w);
 this._szMesh.name='escort.safe';
 this._cpMesh.castShadow=true;this._szMesh.castShadow=true;
-g.add(this._cpMesh,this._szMesh);
-if(r&&r.scene)r.scene.add(g);
-this._group=g;
+c.add(this._cpMesh,this._szMesh);
+if(o&&o.scene)o.scene.add(c);
+this._group=c;
 this._built=true;
 }
 }
